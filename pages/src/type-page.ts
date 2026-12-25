@@ -11,6 +11,8 @@
  * once, Arabic words among them, so it downloads the face on every first load.
  */
 
+import { FAVICON } from "./site.ts"
+
 /** Where `build.ts` writes the pages, under the artefact root. */
 export const TYPE_DEMO_DIRECTORY = "type-demo"
 
@@ -86,6 +88,7 @@ export function renderTypePage(cssHref: string, language: keyof typeof PAGES): s
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>${text.title}</title>
+    <link rel="icon" href="${FAVICON}">
     <link rel="stylesheet" href="${cssHref}">
   </head>
   <body class="theme-base">

@@ -37,6 +37,7 @@ const sizes: Record<ButtonSize, string> = {
 
 /** One row per size, every variant in it, with the size named in a fixed-width first column. */
 function ButtonMatrix() {
+  const pressed = useSignal(true)
   return (
     <Stack gap="sm">
       {entries(sizes).map(([size, sizeLabel]) => (
@@ -51,6 +52,17 @@ function ButtonMatrix() {
           </Cluster>
         </Cluster>
       ))}
+      <Cluster align="baseline" class="flex-nowrap">
+        <span class="w-16 shrink-0 text-xs text-muted">toggle</span>
+        <Button
+          variant="outline"
+          title="outline toggle"
+          aria-pressed={pressed.value}
+          onClick={() => pressed.value = !pressed.value}
+        >
+          Bold
+        </Button>
+      </Cluster>
       <Cluster align="baseline" class="flex-nowrap">
         <span class="w-16 shrink-0 text-xs text-muted">disabled</span>
         <Cluster>
@@ -145,7 +157,8 @@ function ButtonLinkDemo() {
 /**
  * A press on "Confirm" makes it busy until "Finish" ends the work, standing in for a request.
  * The count proves a busy button ignores presses: it moves once however often Confirm is pressed.
- * `pages/checks/ui.ts` drives both buttons with real key presses.
+ * Confirm also answers to Shift+B, with no hint, to prove a busy button announces no shortcut.
+ * `pages/checks/ui.ts` and `pages/e2e/ui/button.spec.ts` drive both buttons with real key presses.
  */
 function BusyButtonDemo() {
   const busy = useSignal(false)
@@ -155,6 +168,8 @@ function BusyButtonDemo() {
       <Button
         busy={busy.value}
         busyLabel="Confirming…"
+        hotkey="shift+b"
+        hotkeyHint={false}
         data-e2e="busy-confirm"
         onClick={() => {
           busy.value = true
@@ -239,8 +254,9 @@ function SucceededDemo() {
  * `hotkey`: N clicks "New note", which counts its presses, unless the checkbox has disabled it or
  * focus is in the text field, where N is typed instead. Control+Enter (Command+Enter on a Mac)
  * clicks "Send" even from inside the field, because a combination holding a modifier types no text.
- * Each button shows its key in a `Kbd` hint and announces it with `aria-keyshortcuts`.
- * `pages/checks/ui.ts` drives all of it with real key presses.
+ * Each button announces its key even when the hint is hidden, but not while it is disabled.
+ * `pages/checks/ui.ts` drives all of it with real key presses; `pages/e2e/ui/button.spec.ts` checks
+ * the announcement.
  */
 function HotkeyButtonDemo() {
   const notes = useSignal(0)
@@ -290,6 +306,22 @@ function ShownKeyButtonDemo() {
   const presses = useSignal(0)
   return (
     <Cluster>
+      <Button
+        keyshortcuts={["ctrl+s"]}
+        data-e2e="shown-key-save"
+        onClick={() => presses.value += 1}
+      >
+        Save
+      </Button>
+      <Button
+        lang="ar"
+        dir="rtl"
+        keyshortcuts={["ctrl+s"]}
+        data-e2e="shown-key-save-ar"
+        onClick={() => presses.value += 1}
+      >
+        حفظ
+      </Button>
       <Button
         keyshortcuts={["b"]}
         variant="secondary"
@@ -467,7 +499,7 @@ export const buttonDemos = {
         type: "ButtonVariant",
         default: `"primary"`,
         description:
-          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation.',
+          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation. An outline button shows the selection tint and border when `aria-pressed="true"`.',
       },
       {
         name: "size",
@@ -516,20 +548,20 @@ export const buttonDemos = {
         name: "hotkey",
         type: "string",
         description:
-          'A key such as `"n"` or `"mod+enter"` that clicks the button while it is shown and enabled. A plain key never fires while you type in a field; a combination holding Control, Command or `mod` does, except the editing chords a field keeps, such as `mod+z`. Sets `aria-keyshortcuts`.',
+          'A key such as `"n"` or `"mod+enter"` that clicks the button while it is shown and enabled. A plain key never fires while you type in a field; a combination holding Control, Command or `mod` does, except the editing chords a field keeps, such as `mod+z`. Sets `aria-keyshortcuts` while enabled and not busy.',
       },
       {
         name: "keyshortcuts",
         type: "readonly string[]",
         description:
-          'Keys the app binds itself. Announced in `aria-keyshortcuts`, the first shown as the hint, none bound by the button. `hotkey` comes first in both. A sequence such as `"g p"` is shown but not announced.',
+          'Keys the app binds itself. Announced in `aria-keyshortcuts` while the button is enabled and not busy, the first shown as the hint, none bound by the button. `hotkey` comes first in both. A sequence such as `"g p"` is shown but not announced.',
       },
       {
         name: "hotkeyHint",
         type: "boolean",
         default: "true, false on an icon button",
         description:
-          "Shows the key in a `Kbd` hint inside the button. Never shown where the main pointer is coarse, such as a phone.",
+          "Shows the key from `sm` up with a fine pointer (mouse or trackpad). The shortcut still works when hidden.",
       },
       {
         name: "kbdLabels",
@@ -551,6 +583,7 @@ export const buttonDemos = {
     ],
     snippet: `<Button variant="primary" size="md" onClick={save}>Save</Button>
 <Button variant="danger" disabled>Delete</Button>
+<Button variant="outline" aria-pressed={bold.value} onClick={toggleBold}>Bold</Button> // tinted while pressed
 <Button type="submit" busy={saving.value} busyLabel="Confirming…">Confirm</Button>
 <Button href="/reports" navigate={router.navigate}>Reports</Button>
 <Button href="/book" size="none" class="px-6 py-3">Book a call</Button>

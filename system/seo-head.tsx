@@ -15,10 +15,16 @@ import type { JSX } from "preact"
 import type { PageHead } from "./head.ts"
 import { breadcrumbListJsonLd, jsonLdText, normalizeCanonical } from "@spy4x/platform/universal/seo"
 
-/** Which `<head>` element a {@link HeadTag} describes. */
+/**
+ * HTML element name allowed in a `SEOHead` {@link HeadTag}: `"title"`, `"meta"`, `"link"`, or
+ * `"script"`.
+ */
 export type HeadTagName = "title" | "meta" | "link" | "script"
 
-/** A serialisable `<head>` element, in document order. */
+/**
+ * Serialisable `<head>` element descriptor returned by {@link seoHeadTags} for {@link SEOHead}:
+ * `tag`, `attrs`, optional `text`, and `key`.
+ */
 export interface HeadTag {
   tag: HeadTagName
   attrs: Record<string, string>
@@ -51,23 +57,29 @@ export function seoHeadJsonLd(head: PageHead): unknown[] {
 }
 
 /**
- * The `og:locale:alternate` values for a page's alternates: each `lang` written the Open Graph
- * way, with `_` (`pt-BR` → `pt_BR`), once each. `x-default`, the entry pointing at this page and
- * the page's own `og:locale` are left out, since they name no other language.
+ * Each alternate Open Graph locale, supplied or derived from `lang`, once each.
+ * Excludes `x-default`, links to this page and the page's own locale.
  */
 function alternateLocales(
   locale: string,
   canonical: string,
-  alternates: readonly { lang: string; url: string }[],
+  alternates: NonNullable<PageHead["alternates"]>,
 ): string[] {
-  const own = locale.replaceAll("-", "_").toLowerCase()
-  const seen = new Set<string>([own])
+  function canonicalLocale(lang: string): string | undefined {
+    try {
+      return Intl.getCanonicalLocales(lang)[0].replaceAll("-", "_")
+    } catch {
+      return undefined
+    }
+  }
+
+  const seen = new Set([canonicalLocale(locale.replaceAll("_", "-"))])
   const locales: string[] = []
-  for (const { lang, url } of alternates) {
-    const value = lang.replaceAll("-", "_")
+  for (const { lang, url, ogLocale } of alternates) {
     if (lang.toLowerCase() === "x-default" || url === canonical) continue
-    if (seen.has(value.toLowerCase())) continue
-    seen.add(value.toLowerCase())
+    const value = ogLocale ?? canonicalLocale(lang)
+    if (!value || seen.has(value)) continue
+    seen.add(value)
     locales.push(value)
   }
   return locales
@@ -81,9 +93,8 @@ function alternateLocales(
  * rather than emitted empty — no `og:image=""`, no `og:site_name` a caller did not supply. The
  * image's alt text and size are emitted only with the image they describe.
  *
- * `<link rel="canonical">`, `og:url` and every `hreflang` link carry the *normalised* address rather than the string the
- * caller handed in, and the whole set is refused before a tag exists when that address is not an
- * `http`/`https` one: a tag set built on a wrong canonical address is wrong everywhere it is read.
+ * `<link rel="canonical">`, `og:url` and every `hreflang` link carry the *normalised* address.
+ * An address outside `http`/`https` rejects the whole set before any tags are emitted.
  *
  * @param head Page head; only `title`, `description` and `canonical` are required.
  * @returns Tag descriptors, ready to render or to hand to a non-JSX head pipeline.
@@ -94,8 +105,9 @@ export function seoHeadTags(head: PageHead): HeadTag[] {
   // `ogImage` is given, unless the caller overrides it — see `PageHead.twitterCard`.
   const twitterCard = head.twitterCard ?? (head.ogImage ? "summary_large_image" : "summary")
 
-  const alternates = (head.alternates ?? []).map(({ lang, url }) => ({
+  const alternates = (head.alternates ?? []).map(({ lang, url, ogLocale }) => ({
     lang,
+    ogLocale,
     url: normalizeCanonical(url),
   }))
 
@@ -205,7 +217,7 @@ function renderTag(tag: HeadTag) {
       return (
         <script
           {...tag.attrs}
-          // The body is JSON this module serialised, with `<`, `>` and `&` escaped; see `jsonLdText`.
+          // `jsonLdText` serialises this JSON with `<`, `>` and `&` escaped.
           dangerouslySetInnerHTML={{ __html: tag.text ?? "" }}
         />
       )
@@ -215,7 +227,8 @@ function renderTag(tag: HeadTag) {
 }
 
 /**
- * Render the head tag set for a page.
+ * Render the `seoHeadTags(head)` descriptor list (meta, canonical, hreflang, Open Graph, Twitter
+ * Card, JSON-LD) as JSX.
  *
  * The fragment goes wherever the host framework puts head tags — `<Head>` in Fresh, a
  * `<HeadContent>` in a custom `_app.tsx`, or straight into an SSR string. The component itself

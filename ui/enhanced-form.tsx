@@ -108,7 +108,8 @@ export interface EnhancedFormProps {
    * Submits the form's data in the background once hydrated, instead of letting the browser post
    * natively. Omit it to always let the native post to `action` proceed, hydrated or not — the same
    * fallback {@link https://github.com/spy4x/preact-components/blob/main/system/auth-form.tsx AuthForm}
-   * uses for a callback-less step.
+   * uses for a callback-less step. `data` includes the pressed submit button's `name` and `value`,
+   * as a native post does.
    *
    * A rejected promise, and a synchronous throw, both resolve to `"failed"` — the sending state
    * always ends, whichever way this callback fails. The error is not swallowed: it goes to the
@@ -390,7 +391,7 @@ export function EnhancedForm(
       globalThis.document?.activeElement ?? null,
     )
 
-    const data = new FormData(event.currentTarget)
+    const data = new FormData(event.currentTarget, event.submitter)
     busyRef.current = true
     setStatus("sending")
     const id = ++submitIdRef.current

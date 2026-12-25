@@ -69,11 +69,32 @@ async function blur(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
 }
 
+/**
+ * Ticks `checkbox` and waits until `document` has the `keydown` listener it turns on: the hook adds
+ * it in an effect after the next paint, so on a loaded host a press sent at once is lost.
+ */
+async function turnKeysOn(page: Page, checkbox: Locator): Promise<void> {
+  const listener = await page.evaluateHandle(() => {
+    const state = { added: false }
+    const original = document.addEventListener
+    document.addEventListener = function (this: Document, ...args: Parameters<typeof original>) {
+      original.apply(this, args)
+      if (args[0] !== "keydown") return
+      document.addEventListener = original
+      state.added = true
+    }
+    return state
+  })
+  await checkbox.check()
+  await page.waitForFunction((state) => state.added, listener)
+  await listener.dispose()
+}
+
 export const specs: readonly Spec[] = [
   {
     name: "useRowCursor on card rows: off, the keys do nothing; on, j and k highlight one row " +
       "and stop at both ends, the Cyrillic о moves like j, a modifier or a press in a field does " +
-      "nothing, Enter on a control stays with it, Enter opens the row, and axe passes",
+      "nothing, Start highlights its job without taking focus, Enter opens the row, and axe passes",
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-Elapsed")
@@ -85,7 +106,7 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press("j")
       if (await currentRow(rows) !== -1) throw new Error("j moved the cursor while it was off")
 
-      await keys.check()
+      await turnKeysOn(page, keys)
       // No row is highlighted yet, so Enter opens nothing, on the checkbox or off it.
       await page.keyboard.press("Enter")
       await blur(page)
@@ -118,10 +139,19 @@ export const specs: readonly Spec[] = [
       await highlightIs(rows, 1)
 
       // Enter on a button stays with the button; on the checkbox, which ignores Enter, it opens.
-      await card.locator(`[data-e2e="elapsed-step"]`).focus()
+      const step = card.locator(`[data-e2e="elapsed-step"]`)
+      await step.focus()
       await page.keyboard.press("Enter")
+      await highlightIs(rows, 0)
+      if (!await step.evaluate((button) => button === document.activeElement)) {
+        throw new Error("moving the cursor took focus from the button")
+      }
       await nothingOpened(opened)
       await keys.focus()
+      await page.keyboard.press("Enter")
+      await opened.getByText("Opened: Import invoices", { exact: true }).waitFor()
+      await page.keyboard.press("j")
+      await highlightIs(rows, 1)
       await page.keyboard.press("Enter")
       await opened.getByText("Opened: Nightly backup", { exact: true }).waitFor()
       return await axeCleanIn(page, ["#demo-Elapsed"])
@@ -138,7 +168,7 @@ export const specs: readonly Spec[] = [
       const rows = block.locator("tbody > tr")
       const opened = block.locator(`[data-e2e="data-table-opened"]`)
       await block.scrollIntoViewIfNeeded()
-      await block.locator(`[data-e2e="data-table-cursor-keys"]`).check()
+      await turnKeysOn(page, block.locator(`[data-e2e="data-table-cursor-keys"]`))
       await blur(page)
 
       await page.keyboard.press("j")

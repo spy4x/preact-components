@@ -29,6 +29,7 @@ import {
   TagInput,
   Textarea,
   Turnstile,
+  turnstileField,
   useFocusOnChange,
   useFocusOnError,
 } from "@spy4x/preact-ui"
@@ -525,6 +526,30 @@ function RequiredDemo() {
   )
 }
 
+/** Two submit buttons: `onSubmit` receives the pressed one's `name` and `value`, as a post does. */
+function SubmitterDemo() {
+  const intent = useSignal("nothing yet")
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="submitter-form">
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        onSubmit={(data) => void (intent.value = String(data.get("intent")))}
+      >
+        <Stack gap="md">
+          <Field id="guide-submitter-title" label="Title">
+            <Input name="title" />
+          </Field>
+          <Cluster>
+            <Button type="submit" name="intent" value="draft" variant="outline">Save draft</Button>
+            <Button type="submit" name="intent" value="publish">Publish</Button>
+          </Cluster>
+        </Stack>
+      </EnhancedForm>
+      <Count e2e="submitter-form-last">last: {intent.value}</Count>
+    </Stack>
+  )
+}
+
 /**
  * The card: the raw building block first, then the two forms an app most often builds from it — a
  * sign-up form, shipped as `SubscribeForm`, and a contact form written here from `Field`, `Input`
@@ -559,6 +584,13 @@ function EnhancedFormCard() {
           browser's.
         </DemoNote>
         <RequiredDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
+          Two submit buttons: the data holds the one pressed, also when Enter in a field presses the
+          first.
+        </DemoNote>
+        <SubmitterDemo />
       </Stack>
       <Grid minColumnWidth="md" gap="xl">
         <Stack gap="md">
@@ -678,6 +710,9 @@ function SubscribeFormDemo() {
 /** Cloudflare's public test site key: the check always passes, and the widget is visible. */
 const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA"
 
+/** Global callback name demonstrated by the server-rendered Turnstile field. */
+const TURNSTILE_FIELD_CALLBACK = "guideTurnstileFieldCallback"
+
 /**
  * Two widgets, light and dark, with no site key until the visitor asks for one: the guide page
  * makes no request to Cloudflare on load, so its own checks never depend on a third party. The
@@ -689,6 +724,16 @@ function TurnstileDemo() {
   const tokens = useSignal<Record<string, boolean>>({})
   const refused = useSignal(false)
   const spanish = useSignal(false)
+  const fieldKey = useSignal("")
+  const fieldToken = useSignal(false)
+  useEffect(() => {
+    Reflect.set(globalThis, TURNSTILE_FIELD_CALLBACK, (token: string) => {
+      fieldToken.value = token.length > 0
+    })
+    return () => {
+      Reflect.deleteProperty(globalThis, TURNSTILE_FIELD_CALLBACK)
+    }
+  }, [])
   return (
     <Stack gap="md" class="max-w-md" data-e2e="turnstile-demo">
       <DemoNote>
@@ -732,7 +777,7 @@ function TurnstileDemo() {
             theme={theme}
             language={spanish.value ? "es" : "auto"}
             error={refused.value && theme === "light"
-              ? "The server refused the bot check. Check the box again."
+              ? "The server refused the bot check. Wait for a new check to finish."
               : undefined}
             action="guide-demo"
             resetKey={resets.value}
@@ -744,6 +789,24 @@ function TurnstileDemo() {
           </Count>
         </Stack>
       ))}
+      <DemoNote>
+        The server-rendered field loads Cloudflare's own script tag. With the script blocked, its
+        box stays empty and, after 5 seconds, shows the load error.
+      </DemoNote>
+      <Button
+        variant="secondary"
+        disabled={fieldKey.value !== ""}
+        onClick={() => fieldKey.value = TURNSTILE_TEST_SITE_KEY}
+        data-e2e="turnstile-field-load"
+      >
+        Draw the server-rendered field
+      </Button>
+      <div data-e2e="turnstile-field">
+        {turnstileField(fieldKey.value, { callback: TURNSTILE_FIELD_CALLBACK })}
+      </div>
+      <Count e2e="turnstile-field-token">
+        field token: {fieldToken.value ? "received" : "none"}
+      </Count>
     </Stack>
   )
 }
@@ -761,7 +824,7 @@ const turnstileCard = {
       name: "onToken",
       type: "(token: string | null) => void",
       description:
-        "Gets the token on success, and `null` on expiry, error, reset or a failed load.",
+        "Gets the token on success, and `null` on expiry, error, reset or a failed load. `turnstileField` takes `callback`, the name of a global function Cloudflare calls with the token (`data-callback`).",
     },
     {
       name: "resetKey",
@@ -790,7 +853,7 @@ const turnstileCard = {
       name: "label / loadError",
       type: "string",
       description:
-        "The group's accessible name, and the alert shown when the script does not load.",
+        "The group's accessible name, and the alert shown when the script does not load. `turnstileField` takes both too: its `loadError` shows over the empty box after 5 seconds.",
     },
     {
       name: "failedMessage / expiredMessage",
@@ -809,8 +872,13 @@ const turnstileCard = {
   onToken={(token) => turnstileToken.value = token}
 />
 
-// A server-rendered page: one per page.
-{turnstileField(siteKey, { action: "subscribe", label: t("Turnstile.label") })}`,
+// A server-rendered page: one per page. The message shows if the script is blocked.
+{turnstileField(siteKey, {
+  action: "subscribe",
+  callback: "onTurnstileToken",
+  label: t("Turnstile.label"),
+  loadError: t("Turnstile.loadError"),
+})}`,
   wide: false,
   render: () => <TurnstileDemo />,
 } satisfies DemoFragment[string]

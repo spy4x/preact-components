@@ -37,7 +37,7 @@ import { memberConfig, readConfig, workspaceMembers } from "../infra/scripts/wor
 import { stylesheetLoader } from "./integration/load-stylesheet.ts"
 
 /** The Tailwind version the root import map pins; the stylesheets are resolved at it. */
-const TAILWIND_VERSION = "4.1.12"
+const TAILWIND_VERSION = "4.1.18"
 
 /** The repository root, as a directory URL. */
 const ROOT = new URL("../", import.meta.url)

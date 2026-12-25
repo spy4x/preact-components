@@ -92,6 +92,15 @@ describe("SiteFooter", () => {
     expect(linkTo(html, "/docs")).not.toContain("sr-only")
   })
 
+  it("says no link is the current page, so a renderer that marks links leaves them alone", () => {
+    const links = [...render(<SiteFooter groups={groups} />).matchAll(/<a [^>]*>/g)].map((m) =>
+      m[0]
+    )
+
+    expect(links).toHaveLength(3)
+    for (const link of links) expect(link).toContain('aria-current="false"')
+  })
+
   it("draws no icon on a link that is not external", () => {
     const html = render(<SiteFooter groups={groups} />)
 

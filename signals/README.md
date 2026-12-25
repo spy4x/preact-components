@@ -11,9 +11,9 @@ import { buildModelStore, createToastStore } from "@spy4x/preact-signals"
 
 ## Why it exists
 
-`buildModelStore` is one factory that replaced eleven hand-rolled CRUD stores, and
-`build-model-store` here is that factory rewritten for arktype. The other modules each collapse a
-per-app copy of the same idea: one source application's `theme`/`toast`/`clipboard` singletons.
+`buildModelStore` is a single factory for CRUD stores over REST collections, validated with arktype.
+The other modules replace per-app state singletons such as theme and toast stores with reusable
+factories.
 
 Table sort rules (`SortRule`, `toggleSort`, `sortRows`, `parseSort`, `serializeSort`) used to live
 here as `table-state`. They are framework-free, and an API has to read the same `?sort=` a page
@@ -24,6 +24,7 @@ writes, so they now live in spy4x/ts-libs: import them from `@spy4x/platform/uni
 | Module              | Exports                                                                                                                                                                                                                                                                                                                           |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `build-model-store` | `buildModelStore` — CRUD over one REST collection, arktype-validated                                                                                                                                                                                                                                                              |
+| `guarded-read`      | `createReadGuard` — tells a read whether a newer one has started since, so it can drop a stale answer; `createListState` — a filtered list from the server, with its pending and error state, where only the newest read's answer lands                                                                                           |
 | `theme`             | `createThemeStore` — light/dark/system, persistence, `matchMedia`; `ThemeValue`, the choice; `themeBootstrapScript` — the inline `<head>` script that paints it before the first paint; `syncThemeWithSettings` — the theme follows a `settings` store across devices                                                             |
 | `settings`          | `createSettingsStore` — one person's versioned settings from the server, saved optimistically, with conflicts rolled back to the record that won                                                                                                                                                                                  |
 | `toast`             | `createToastStore` — the list behind `Toastr`; runs no timers                                                                                                                                                                                                                                                                     |
@@ -104,31 +105,38 @@ import { createToastStore } from "@spy4x/preact-signals/toast"
 const toast = createToastStore()
 const dateSchema = type("Date | string.date.iso.parse")
 
-const zoneSchema = type({
+const articleSchema = type({
   id: "number",
   createdAt: dateSchema,
   updatedAt: dateSchema,
   deletedAt: dateSchema.or("null"),
-  name: "1 <= string <= 255",
+  title: "1 <= string <= 255",
+  published: "boolean",
 })
-const zoneCreateSchema = zoneSchema.omit("id", "createdAt", "updatedAt", "deletedAt")
-const zoneUpdateSchema = zoneCreateSchema.partial()
+const articleCreateSchema = articleSchema.omit(
+  "id",
+  "createdAt",
+  "updatedAt",
+  "deletedAt",
+  "published",
+)
+const articleUpdateSchema = articleCreateSchema.partial()
 
-export const zone = buildModelStore({
-  model: "zone",
-  endpoint: "/api/zones",
-  schemas: { full: zoneSchema, create: zoneCreateSchema, update: zoneUpdateSchema },
+export const article = buildModelStore({
+  model: "article",
+  endpoint: "/api/articles",
+  schemas: { full: articleSchema, create: articleCreateSchema, update: articleUpdateSchema },
   toast,
-  sort: (a, b) => a.name.localeCompare(b.name),
+  sort: (a, b) => a.title.localeCompare(b.title),
   session: () => currentUser.value !== null,
   extraOps: ({ request, setUpdateOp, pathFor }) => ({
-    turn: async (id: string | number, isOn: boolean) => {
+    publish: async (id: string | number, published: boolean) => {
       setUpdateOp(id, { inProgress: true, error: null, result: null })
-      const outcome = await request(`${pathFor(id)}/turn`, {
+      const outcome = await request(`${pathFor(id)}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isOn }),
-      }, zoneSchema)
+        body: JSON.stringify({ published }),
+      }, articleSchema)
       if (outcome.error) {
         setUpdateOp(id, { inProgress: false, error: outcome.error, result: null })
         return false
@@ -139,15 +147,15 @@ export const zone = buildModelStore({
   }),
 })
 
-zone.list.nonDeleted.value // rows with no deletedAt
-zone.one.byId(3).value // Zone | undefined; the same signal on every call, until reset()
-zone.op.update(3).value?.error // per-row operation state
-await zone.create({ name: "North" })
-await zone.delete(3) // soft delete: the row keeps its place in the list
-await zone.undelete(3)
-zone.remove(3) // local eviction, no request
-await zone.onWs(message.p, RemoteEvent.CREATED)
-zone.init() // one session watch, with a disposer
+article.list.nonDeleted.value // rows with no deletedAt
+article.one.byId(3).value // Article | undefined; the same signal on every call, until reset()
+article.op.update(3).value?.error // per-row operation state
+await article.create({ title: "Hello" })
+await article.delete(3) // soft delete: the row keeps its place in the list
+await article.undelete(3)
+article.remove(3) // local eviction, no request
+await article.onWs(message.p, RemoteEvent.CREATED)
+article.init() // one session watch, with a disposer
 ```
 
 ### Endpoints it calls
@@ -318,7 +326,7 @@ still logs. That error shows no toast; a form such as `CrudEditor` shows its mes
 
 ```ts
 buildModelStore({
-  model: "Zone",
+  model: "Article",
   // ...
   messages: {
     created: (model) => `${model} erstellt`,
@@ -747,7 +755,7 @@ socket.on(`settings`, (record) => settings.apply(record))
   every few runs as `pages/e2e/signals.spec.ts` does, or assert on what the filters drive.
 - **A `number | null` filter needs a `parser`.** Without one, only a field whose `initialValue` is
   a number is parsed with `parseInt`; any other, one that starts as `null` included, gets the
-  parameter as a string, so `?zone=5` gives `"5"` and `zone === row.zoneId` is never true.
+  parameter as a string, so `?category=5` gives `"5"` and `category === row.categoryId` is never true.
   `parser: (value) => /^\d+$/.test(value) ? Number(value) : null` reads it. A parser is called
   only with a parameter the address has; an absent one means `initialValue`.
 - **`useUrlFilters` needs a DOM and a wouter router**, so what can be tested here is what it does to

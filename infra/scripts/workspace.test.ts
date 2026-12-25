@@ -5,6 +5,8 @@ import {
   memberConfig,
   memberProblems,
   packageDirectories,
+  readConfig,
+  ROOT,
   workspaceMembers,
 } from "./workspace.ts"
 
@@ -48,4 +50,27 @@ describe("entryPoints", () => {
     ])
     expect(points[0].href).toMatch(/\/theme\/\+index\.ts$/)
   })
+})
+
+Deno.test("check and test share one workspace type check across all test groups", async () => {
+  const { tasks } = await readConfig(new URL("deno.jsonc", ROOT)) as {
+    tasks: {
+      "check:all": { dependencies: string[] }
+      test: { dependencies: string[] }
+      "test:run": string
+    }
+  }
+  expect(tasks["check:all"].dependencies).toContain("test")
+  expect(tasks.test.dependencies).toEqual(["ts:check", "test:run"])
+  const groups = tasks["test:run"].split("&&")
+  for (const group of groups) expect(group).toContain("deno test --no-check ")
+})
+
+Deno.test("the theme test task leaves type checks to the root ts:check", async () => {
+  const { tasks } = await readConfig(new URL("theme/deno.json", ROOT)) as {
+    tasks: { test: string }
+  }
+  const groups = tasks.test.split("&&")
+  expect(groups).toHaveLength(3)
+  for (const group of groups) expect(group).toContain("deno test --no-check ")
 })

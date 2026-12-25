@@ -54,7 +54,7 @@ describe("turnstileField", () => {
 
     expect(html).toContain('role="group"')
     expect(html).toContain('aria-label="Bot-Check"')
-    expect(html).toContain('class="cf-turnstile ')
+    expect(html).toContain("cf-turnstile ")
     expect(html).toContain(`data-sitekey="${TEST_SITE_KEY}"`)
     expect(html).toContain('data-theme="dark"')
     expect(html).toContain('data-language="de"')
@@ -77,15 +77,59 @@ describe("turnstileField", () => {
     expect(field(TEST_SITE_KEY)).not.toContain("data-action")
   })
 
+  it("sets data-callback on the cf-turnstile box when given a callback name", () => {
+    expect(field(TEST_SITE_KEY, { callback: "onBotCheck" })).toMatch(
+      /class="peer cf-turnstile[^"]*"[^>]*data-callback="onBotCheck"/,
+    )
+  })
+
+  it("omits data-callback when callback is omitted or empty", () => {
+    expect(field(TEST_SITE_KEY)).not.toContain("data-callback")
+    expect(field(TEST_SITE_KEY, { callback: "" })).not.toContain("data-callback")
+  })
+
+  it("escapes a callback name into the attribute instead of breaking out of it", () => {
+    const html = field(TEST_SITE_KEY, { callback: `"><script>alert(1)</script>` })
+
+    expect(html.match(/<script/g)?.length).toBe(1)
+    expect(html).toContain(`data-callback="&quot;>&lt;script>alert(1)&lt;/script>"`)
+  })
+
+  it("returns null for an empty site key even when a callback is given", () => {
+    expect(turnstileField("", { callback: "onBotCheck" })).toBeNull()
+  })
+
   it("shows the page's error in the alert after the box, which stays empty without one", () => {
     const html = field(TEST_SITE_KEY, { error: "Confirm you are a person" })
 
-    expect(html).toMatch(/class="cf-turnstile[^>]*><\/div><p role="alert"[^>]*>Confirm you are/)
+    expect(html).toMatch(
+      /class="peer cf-turnstile[^>]*><\/div><p role="alert"[^>]*>Confirm you are/,
+    )
     expect(field(TEST_SITE_KEY)).toMatch(/<p role="alert"[^>]*><\/p>/)
   })
 
   it("reserves the widget's height before Cloudflare's script draws it", () => {
-    expect(field(TEST_SITE_KEY)).toContain('class="cf-turnstile min-h-[65px]"')
+    expect(field(TEST_SITE_KEY)).toContain('class="peer cf-turnstile min-h-[65px]"')
+  })
+
+  it("renders no whitespace in the box, so it is empty until Cloudflare fills it", () => {
+    expect(field(TEST_SITE_KEY)).toMatch(/class="peer cf-turnstile[^>]*><\/div>/)
+  })
+
+  it("shows the load error over the empty box, only after a delay and never in the layout", () => {
+    const html = field(TEST_SITE_KEY)
+
+    expect(html).toMatch(
+      /<p role="alert" class="absolute [^"]*\bhidden\b[^"]*\bpeer-empty:block\b[^"]*">The bot check did not load\. Reload the page to try again\.<\/p>/,
+    )
+    expect(html).toMatch(/\bstarting:invisible\b[^"]*\bdelay-5000\b/)
+    expect(html).toContain('class="relative"')
+  })
+
+  it("shows the page's own load error text", () => {
+    expect(field(TEST_SITE_KEY, { loadError: "Der Bot-Check wurde nicht geladen." })).toContain(
+      ">Der Bot-Check wurde nicht geladen.</p>",
+    )
   })
 
   it("escapes a site key into the attribute instead of breaking out of it", () => {

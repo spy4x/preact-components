@@ -17,6 +17,7 @@ import {
   platformCloseHandler,
   restoreFocus,
   shouldRetargetFocus,
+  shouldRetryFocusReturn,
   supportsClosedBy,
 } from "./modal-internals.ts"
 import { applyScrollLock, clientWidthWithoutScrollbar, scrollLockPadding } from "./scroll-lock.ts"
@@ -868,6 +869,28 @@ describe("restoreFocus", () => {
 
   it("reports nothing to restore when there is no target", () => {
     expect(restoreFocus(null)).toBe(false)
+  })
+})
+
+// https://github.com/spy4x/preact-components/issues/2114: a nested dialog still open at the restore
+// leaves focus where the teardown drops it, so the restore tries once more after the commit.
+describe("shouldRetryFocusReturn", () => {
+  const body = { name: "body" }
+
+  it("retries when focus fell to the body", () => {
+    expect(shouldRetryFocusReturn(true, body, body)).toBe(true)
+  })
+
+  it("retries when nothing holds focus", () => {
+    expect(shouldRetryFocusReturn(true, null, body)).toBe(true)
+  })
+
+  it("leaves focus that another element holds", () => {
+    expect(shouldRetryFocusReturn(true, { name: "button" }, body)).toBe(false)
+  })
+
+  it("does not focus a trigger that left the page", () => {
+    expect(shouldRetryFocusReturn(false, body, body)).toBe(false)
   })
 })
 
