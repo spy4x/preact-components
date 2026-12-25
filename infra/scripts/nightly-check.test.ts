@@ -3,10 +3,12 @@ import { describe, it } from "@std/testing/bdd"
 import { parse } from "@std/yaml"
 import {
   DEFAULT_MAX_AGE_SECONDS,
+  DEFAULT_REQUEST_TIMEOUT_MS,
   evaluateNightlyPipelines,
   parseMaxAgeSeconds,
   parseWoodpeckerTarget,
   runNightlyCheck,
+  runNightlyCheckCli,
   sendNtfyAlert,
   type WoodpeckerPipeline,
 } from "./nightly-check.ts"
@@ -353,6 +355,51 @@ describe("sendNtfyAlert", () => {
     expect(networkMsg).not.toContain("secret-topic")
     expect(networkMsg).not.toContain("tk_secret")
   })
+
+  it("aborts and times out without leaking ntfy config when a request never answers", async () => {
+    expect(DEFAULT_REQUEST_TIMEOUT_MS).toBe(15_000)
+
+    let aborted = false
+    const hangingFetch: typeof fetch = (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true
+          reject(new DOMException("aborted", "AbortError"))
+        }, { once: true })
+      })
+
+    let message = ""
+    try {
+      await sendNtfyAlert(
+        { url: "https://ntfy.example.test", topic: "secret-topic", token: "tk_secret" },
+        "title",
+        "body",
+        hangingFetch,
+        25,
+      )
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+    expect(aborted).toBe(true)
+    expect(message).toBe("ntfy alert request timed out after 25ms.")
+    expect(message).not.toContain("ntfy.example.test")
+    expect(message).not.toContain("secret-topic")
+    expect(message).not.toContain("tk_secret")
+  })
+
+  it("rejects invalid timeoutMs values", async () => {
+    for (const bad of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expect(
+        sendNtfyAlert(
+          { url: "https://ntfy.example.test", topic: "t", token: "k" },
+          "title",
+          "body",
+          () => Promise.resolve(new Response("ok", { status: 200 })),
+          bad,
+        ),
+      ).rejects.toThrow("positive finite number")
+    }
+  })
 })
 
 describe("runNightlyCheck", () => {
@@ -503,6 +550,349 @@ describe("runNightlyCheck", () => {
         log: () => {},
       }),
     ).rejects.toThrow("JSON array")
+  })
+
+  it("alerts naming check-nightly when the Woodpecker request is refused", async () => {
+    const alerts: { url: string; title: string | null; body: string }[] = []
+    const fakeFetch: typeof fetch = (input, init) => {
+      const url = String(input)
+      if (url.startsWith(BASE_URL)) {
+        return Promise.reject(new TypeError("Connection refused for wp_secret_refused"))
+      }
+      alerts.push({
+        url,
+        title: new Headers(init?.headers).get("Title"),
+        body: String(init?.body ?? ""),
+      })
+      return Promise.resolve(new Response("ok", { status: 200 }))
+    }
+
+    let message = ""
+    try {
+      await runNightlyCheck({
+        baseUrl: BASE_URL,
+        repoId: REPO_ID,
+        woodpeckerToken: "wp_secret_refused",
+        ntfy,
+        nowSeconds: NOW,
+        fetchImpl: fakeFetch,
+        log: () => {},
+      })
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+
+    expect(message).toContain("Woodpecker API request failed")
+    expect(message).toContain("Connection refused")
+    expect(message).not.toContain("wp_secret_refused")
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].url).toBe("https://ntfy.example.test/ci-alerts")
+    expect(alerts[0].title).toBe("preact-components: check-nightly failed")
+    expect(alerts[0].body).toContain("check-nightly")
+    expect(alerts[0].body).toContain("Connection refused")
+    expect(alerts[0].body).not.toContain("wp_secret_refused")
+  })
+
+  it("alerts naming check-nightly on HTTP error, invalid JSON, and non-array JSON", async () => {
+    const scenarios = [
+      {
+        response: () => new Response("nope", { status: 502, statusText: "Bad Gateway" }),
+        expectedError: "502 Bad Gateway",
+      },
+      {
+        response: () => new Response("{not-json", { status: 200 }),
+        expectedError: "invalid JSON",
+      },
+      {
+        response: () => new Response(JSON.stringify({ pipelines: [] }), { status: 200 }),
+        expectedError: "JSON array",
+      },
+    ]
+
+    for (const scenario of scenarios) {
+      const alerts: { title: string | null; body: string }[] = []
+      const fakeFetch: typeof fetch = (input, init) => {
+        if (String(input).startsWith(BASE_URL)) {
+          return Promise.resolve(scenario.response())
+        }
+        alerts.push({
+          title: new Headers(init?.headers).get("Title"),
+          body: String(init?.body ?? ""),
+        })
+        return Promise.resolve(new Response("ok", { status: 200 }))
+      }
+
+      let message = ""
+      try {
+        await runNightlyCheck({
+          baseUrl: BASE_URL,
+          repoId: REPO_ID,
+          ntfy,
+          nowSeconds: NOW,
+          fetchImpl: fakeFetch,
+          log: () => {},
+        })
+      } catch (error) {
+        message = error instanceof Error ? error.message : String(error)
+      }
+
+      expect(message).toContain(scenario.expectedError)
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0].title).toBe("preact-components: check-nightly failed")
+      expect(alerts[0].body).toContain("check-nightly")
+    }
+  })
+
+  it("aborts and alerts when a Woodpecker request hangs with or without signal support", async () => {
+    let signalAborted = false
+    const scenarios = [
+      {
+        name: "respects signal",
+        woodpeckerFetch: (init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              signalAborted = true
+              reject(new DOMException("aborted", "AbortError"))
+            }, { once: true })
+          }),
+      },
+      {
+        name: "ignores signal",
+        woodpeckerFetch: () => new Promise<Response>(() => {}),
+      },
+    ]
+
+    for (const scenario of scenarios) {
+      const alerts: { title: string | null; body: string }[] = []
+      const fakeFetch: typeof fetch = (input, init) => {
+        if (String(input).startsWith(BASE_URL)) {
+          return scenario.woodpeckerFetch(init)
+        }
+        alerts.push({
+          title: new Headers(init?.headers).get("Title"),
+          body: String(init?.body ?? ""),
+        })
+        return Promise.resolve(new Response("ok", { status: 200 }))
+      }
+
+      await expect(
+        runNightlyCheck({
+          baseUrl: BASE_URL,
+          repoId: REPO_ID,
+          ntfy,
+          nowSeconds: NOW,
+          fetchImpl: fakeFetch,
+          log: () => {},
+          timeoutMs: 25,
+        }),
+      ).rejects.toThrow("Woodpecker API request timed out after 25ms.")
+
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0].title).toBe("preact-components: check-nightly failed")
+      expect(alerts[0].body).toContain("check-nightly")
+      expect(alerts[0].body).toContain("timed out after 25ms")
+    }
+    expect(signalAborted).toBe(true)
+  })
+
+  it("times out and alerts when the Woodpecker JSON body read never finishes", async () => {
+    const alerts: { title: string | null; body: string }[] = []
+    let streamController: ReadableStreamDefaultController<Uint8Array> | undefined
+    const hangingBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller
+      },
+    })
+    const fakeFetch: typeof fetch = (input, init) => {
+      if (String(input).startsWith(BASE_URL)) {
+        return Promise.resolve(new Response(hangingBody, { status: 200 }))
+      }
+      alerts.push({
+        title: new Headers(init?.headers).get("Title"),
+        body: String(init?.body ?? ""),
+      })
+      return Promise.resolve(new Response("ok", { status: 200 }))
+    }
+
+    try {
+      await expect(
+        runNightlyCheck({
+          baseUrl: BASE_URL,
+          repoId: REPO_ID,
+          ntfy,
+          nowSeconds: NOW,
+          fetchImpl: fakeFetch,
+          log: () => {},
+          timeoutMs: 25,
+        }),
+      ).rejects.toThrow("Woodpecker API request timed out after 25ms.")
+    } finally {
+      streamController?.close()
+    }
+
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].title).toBe("preact-components: check-nightly failed")
+    expect(alerts[0].body).toContain("timed out after 25ms")
+  })
+
+  it("logs the alert failure without leaking secrets and rethrows the original error", async () => {
+    const errors: string[] = []
+    const fakeFetch: typeof fetch = (input) => {
+      if (String(input).startsWith(BASE_URL)) {
+        return Promise.reject(new TypeError("Connection refused"))
+      }
+      return Promise.reject(new TypeError(`failed sending to ${String(input)}`))
+    }
+
+    await expect(
+      runNightlyCheck({
+        baseUrl: BASE_URL,
+        repoId: REPO_ID,
+        woodpeckerToken: "wp_secret",
+        ntfy: { url: "https://ntfy.example.test", topic: "secret-topic", token: "tk_secret" },
+        nowSeconds: NOW,
+        fetchImpl: fakeFetch,
+        log: () => {},
+        errorLog: (line) => errors.push(line),
+      }),
+    ).rejects.toThrow("Connection refused")
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("check-nightly")
+    expect(errors[0]).toContain("ntfy alert request failed")
+    expect(errors[0]).not.toContain("secret-topic")
+    expect(errors[0]).not.toContain("tk_secret")
+  })
+
+  it("rejects invalid timeoutMs before making requests", async () => {
+    let called = false
+    await expect(
+      runNightlyCheck({
+        baseUrl: BASE_URL,
+        repoId: REPO_ID,
+        ntfy,
+        fetchImpl: () => {
+          called = true
+          return Promise.resolve(new Response("[]", { status: 200 }))
+        },
+        timeoutMs: 0,
+      }),
+    ).rejects.toThrow("positive finite number")
+    expect(called).toBe(false)
+  })
+})
+
+describe("runNightlyCheckCli", () => {
+  const ntfyEnv = {
+    NTFY_URL: "https://ntfy.example.test",
+    NTFY_TOPIC: "ci-alerts",
+    NTFY_TOKEN: "tk_secret",
+  }
+
+  it("alerts naming check-nightly and returns 1 on config errors when ntfy env exists", async () => {
+    const scenarios = [
+      { ...ntfyEnv, CI_PIPELINE_URL: "https://ci.example.test/invalid/path" },
+      {
+        ...ntfyEnv,
+        CI_PIPELINE_URL: "https://ci.example.test/repos/9/pipeline/1",
+        NIGHTLY_MAX_AGE_HOURS: "0",
+      },
+    ]
+
+    for (const env of scenarios) {
+      const alerts: { title: string | null; body: string }[] = []
+      const errors: string[] = []
+      const code = await runNightlyCheckCli(envFrom(env), {
+        fetchImpl: (_input, init) => {
+          alerts.push({
+            title: new Headers(init?.headers).get("Title"),
+            body: String(init?.body ?? ""),
+          })
+          return Promise.resolve(new Response("ok", { status: 200 }))
+        },
+        errorLog: (line) => errors.push(line),
+      })
+
+      expect(code).toBe(1)
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0].title).toBe("preact-components: check-nightly failed")
+      expect(alerts[0].body).toContain("check-nightly")
+      expect(errors).toHaveLength(1)
+    }
+  })
+
+  it("logs and returns 1 without sending an alert when ntfy env is incomplete", async () => {
+    let called = false
+    const errors: string[] = []
+    const code = await runNightlyCheckCli(
+      envFrom({ CI_PIPELINE_URL: "https://ci.example.test/invalid/path" }),
+      {
+        fetchImpl: () => {
+          called = true
+          return Promise.resolve(new Response("ok", { status: 200 }))
+        },
+        errorLog: (line) => errors.push(line),
+      },
+    )
+
+    expect(code).toBe(1)
+    expect(called).toBe(false)
+    expect(errors).toHaveLength(1)
+  })
+
+  it("sends only one alert when Woodpecker fails through the CLI", async () => {
+    let ntfyCalls = 0
+    const errors: string[] = []
+    const code = await runNightlyCheckCli(
+      envFrom({
+        ...ntfyEnv,
+        CI_PIPELINE_URL: `${BASE_URL}/repos/${REPO_ID}/pipeline/1`,
+      }),
+      {
+        fetchImpl: (input) => {
+          if (String(input).startsWith(BASE_URL)) {
+            return Promise.reject(new TypeError("Connection refused"))
+          }
+          ntfyCalls++
+          return Promise.resolve(new Response("ok", { status: 200 }))
+        },
+        errorLog: (line) => errors.push(line),
+      },
+    )
+
+    expect(code).toBe(1)
+    expect(ntfyCalls).toBe(1)
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("Connection refused")
+  })
+
+  it("does not retry ntfy when sending an unhealthy-pipeline alert fails", async () => {
+    let ntfyCalls = 0
+    const errors: string[] = []
+    const code = await runNightlyCheckCli(
+      envFrom({
+        ...ntfyEnv,
+        CI_PIPELINE_URL: `${BASE_URL}/repos/${REPO_ID}/pipeline/1`,
+      }),
+      {
+        nowSeconds: NOW,
+        fetchImpl: (input) => {
+          if (String(input).startsWith(BASE_URL)) {
+            return Promise.resolve(
+              new Response(JSON.stringify([pipeline({ status: "failure" })]), { status: 200 }),
+            )
+          }
+          ntfyCalls++
+          return Promise.resolve(new Response("bad", { status: 503, statusText: "Unavailable" }))
+        },
+        errorLog: (line) => errors.push(line),
+      },
+    )
+
+    expect(code).toBe(1)
+    expect(ntfyCalls).toBe(1)
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("503 Unavailable")
   })
 })
 
