@@ -135,6 +135,16 @@ describe("timeTicks", () => {
         end: "2026-04-07T00:00:00Z",
         timeZone: "America/Santiago",
       },
+      {
+        start: "2026-03-08T06:00:00Z",
+        end: "2026-03-08T09:00:00Z",
+        timeZone: "America/New_York",
+      },
+      {
+        start: "2026-03-29T00:00:00Z",
+        end: "2026-03-29T03:00:00Z",
+        timeZone: "Europe/London",
+      },
     ]
     for (const { start, end, timeZone } of cases) {
       const { step, ticks } = timeTicks(at(start), at(end), { timeZone })
@@ -146,6 +156,19 @@ describe("timeTicks", () => {
         expect(labels[index]).not.toBe(labels[index - 1])
       }
     }
+
+    const ny = timeTicks(at("2026-03-08T06:00:00Z"), at("2026-03-08T09:00:00Z"), {
+      timeZone: "America/New_York",
+    })
+    expect(ny.ticks.map((time) => formatTimeTick(time, ny.step, { timeZone: "America/New_York" })))
+      .toEqual(["01:00", "01:30", "03:00", "03:30", "04:00", "04:30", "05:00"])
+
+    const london = timeTicks(at("2026-03-29T00:00:00Z"), at("2026-03-29T03:00:00Z"), {
+      timeZone: "Europe/London",
+    })
+    expect(
+      london.ticks.map((time) => formatTimeTick(time, london.step, { timeZone: "Europe/London" })),
+    ).toEqual(["29 Mar", "00:30", "02:00", "02:30", "03:00", "03:30", "04:00"])
   })
 })
 

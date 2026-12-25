@@ -94,9 +94,13 @@ export function timeTicks(start: number, end: number, options: TimeTickOptions =
     STEPS.find((candidate) => span / (UNIT_MS[candidate.unit] * candidate.count) <= limit) ??
       { unit: "year", count: niceYears(span / YEAR / limit) }
   const zone = options.timeZone ?? "UTC"
-  const ticks = stepTicks(toWall(low, zone), toWall(high, zone), step)
-    .map((wall) => fromWall(wall, zone))
-    .filter((time, index, all) => time >= low && time <= high && time !== all[index - 1])
+  const ticks: number[] = []
+  for (const wall of stepTicks(toWall(low, zone), toWall(high, zone), step)) {
+    const time = fromWall(wall, zone)
+    if (time >= low && time <= high && (ticks.length === 0 || time > ticks[ticks.length - 1])) {
+      ticks.push(time)
+    }
+  }
   return { step, ticks }
 }
 
@@ -140,7 +144,10 @@ export function toWall(time: number, timeZone = "UTC"): number {
   return wall + (((time % 1000) + 1000) % 1000)
 }
 
-/** The instant whose wall clock in `timeZone` reads `wall`, or the first instant after a spring-forward gap. */
+/**
+ * The instant whose wall clock in `timeZone` reads `wall`: the later one across a fall-back
+ * overlap, or shifted forward past a spring-forward gap.
+ */
 function fromWall(wall: number, timeZone: string): number {
   if (timeZone === "UTC") return wall
   const guess = wall - (toWall(wall, timeZone) - wall)
