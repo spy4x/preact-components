@@ -4,11 +4,10 @@ import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX, RefObject } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
-import { type CoachmarkSide, placeCoachmark } from "./coachmark-place.ts"
+import { type CoachmarkPlacement, placeCoachmark } from "./coachmark-place.ts"
 import { translate, useLabels, useT } from "./i18n.tsx"
 
-/** Side of the target a coachmark sits on. */
-export type CoachmarkPlacement = CoachmarkSide
+export type { CoachmarkPlacement }
 
 /**
  * Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to
@@ -32,8 +31,8 @@ export interface CoachmarkProps {
   /** The body. It describes the target, which points at it through `aria-describedby`. */
   children?: ComponentChildren
   /**
-   * Side of the target to sit on. Defaults to `"bottom"`; it flips when there is no room there, and
-   * shifts along the target to stay inside the viewport.
+   * Side of the target to sit on. Defaults to `"bottom"`. Start and end follow the target's text
+   * direction. The hint flips when there is no room and shifts to stay inside the viewport.
    */
   placement?: CoachmarkPlacement
   /** Called on Escape, on the × button and on Go to. The app sets `open` to `false`. */
@@ -282,6 +281,8 @@ export function Coachmark(
         surface.offsetWidth,
         surface.offsetHeight,
         { width: document.documentElement.clientWidth, height: innerHeight },
+        (placement === "start" || placement === "end") &&
+          getComputedStyle(current).direction === "rtl",
       )
       mode.value = "measured"
       if (top !== spot.value.top || left !== spot.value.left) spot.value = { top, left }

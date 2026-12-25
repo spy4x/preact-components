@@ -39,10 +39,15 @@ import { useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
-/** Why a day cannot be picked. */
+/**
+ * Reason a `Calendar` day is disabled: `"past"`, `"after"`, `"none-left"`, or `"unavailable"`.
+ */
 export type CalendarDayReason = "past" | "after" | "none-left" | "unavailable"
 
-/** One cell of the grid, resolved. Passed to `labels.day` and exported so callers can wrap it. */
+/**
+ * Resolved `Calendar` grid cell passed to `labels.day`: `date`, `label`, `inMonth`, `disabled`,
+ * `reason`, `availableCount`, `selected`, and `today`.
+ */
 export interface CalendarDay {
   /** `YYYY-MM-DD` of the cell, including the blank cells that lead and trail the month. */
   date: string
@@ -59,7 +64,10 @@ export interface CalendarDay {
   today: boolean
 }
 
-/** Copy the calendar renders. Override per key through the `labels` prop. */
+/**
+ * Copy overrides for `Calendar`: `previousMonth`, `nextMonth`, and the `day` accessible-description
+ * formatter.
+ */
 export interface CalendarLabels {
   previousMonth: string
   nextMonth: string
@@ -67,7 +75,10 @@ export interface CalendarLabels {
   day: (day: CalendarDay) => string
 }
 
-/** Default day description: the date as the locale writes it, then why it cannot be picked. */
+/**
+ * Default `Calendar` day description: formats `day.label` followed by its availability count or
+ * disabled reason.
+ */
 export function describeCalendarDay(day: CalendarDay): string {
   switch (day.reason) {
     case "past":

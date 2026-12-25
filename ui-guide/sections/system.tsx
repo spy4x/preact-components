@@ -323,7 +323,7 @@ const QUIET_MESSAGE = "A newer catalogue build is ready"
  * button then runs a whole install cycle through `watchForUpdate`, which is what puts the message
  * *into* the region that was already there, rather than putting a region carrying a message into
  * the page. That difference is the whole reason the component is shaped this way, and it is not
- * visible: the region is an empty, unstyled element, and what proves the message arrived as a
+ * visible: the region is an empty element, and what proves the message arrived as a
  * change to it is `pages/checks/system.ts`, which parks a reference to the element and a
  * `MutationObserver` on it before pressing the button.
  *
@@ -350,7 +350,8 @@ function SwUpdaterQuietDemo() {
         <p class={NOTE}>
           Mounted now with nothing waiting, it renders an empty live region. The first button makes
           an update ready inside that same element; the second fires that update's events again,
-          which leaves a dismissed bar dismissed.
+          which leaves a dismissed bar dismissed. Dismiss returns focus to the control you came
+          from, or to the live region if that control can no longer take focus.
         </p>
         <Cluster>
           <Button
@@ -1757,7 +1758,7 @@ function StateInitDemo() {
 const railShellItems: RailShellItem[] = [
   { key: "home", label: "Dashboard", href: "#rail-home", Icon: IconHome },
   { key: "projects", label: "Projects", href: "#rail-projects", Icon: IconFolder },
-  { key: "notes", label: "Notes", href: "#rail-notes", Icon: IconBookOpen, counter: 3 },
+  { key: "notes", label: "Notes", href: "#rail-notes", Icon: IconBookOpen, counter: 5 },
   { key: "stats", label: "Stats", href: "#rail-stats", Icon: IconChartPie },
   { key: "search", label: "Search", href: "#rail-search", Icon: IconSearch },
   { key: "alerts", label: "Alerts", href: "#rail-alerts", Icon: IconBell },
@@ -1892,7 +1893,7 @@ function RailShellDemoSwitcher(
       triggerLabel={`Workspace: ${workspace.name}`}
       triggerClasses={compact
         ? `flex w-full cursor-pointer justify-center rounded-md py-2 hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
-        : "flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-hover"}
+        : `flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-hover ${railFocusRing}`}
       containerClasses="flex w-full"
       triggerDataE2E={`rail-shell-demo-switcher-${place}`}
       menuLabel="Switch workspace"
@@ -1934,17 +1935,18 @@ function RailShellDemoAccount(
       <a
         href="#rail-notifications"
         class={compact
-          ? "relative flex justify-center rounded-md py-3 text-muted hover:bg-hover"
-          : "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover"}
+          ? `relative flex justify-center rounded-md py-3 text-muted hover:bg-hover ${railFocusRing}`
+          : `flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover ${railFocusRing}`}
         aria-label={`Notifications, ${unread} unread`}
         data-e2e={`rail-shell-demo-notifications-${place}`}
       >
         <IconBell class="size-6 shrink-0" aria-hidden="true" />
         <span class={compact ? "sr-only" : "min-w-0 flex-1 truncate"}>Notifications</span>
+        {/* The rail's own counter badge colours: `badge` in `system/rail-parts.tsx`. */}
         <span
           class={compact
-            ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"
-            : "h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"}
+            ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground ring-2 ring-surface dark:bg-accent-400 dark:text-canvas"
+            : "h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground dark:bg-accent-400 dark:text-canvas"}
           aria-hidden="true"
         >
           {unread}
@@ -2245,6 +2247,15 @@ function RailDemo() {
   )
 }
 
+/**
+ * The `AppShell` demo's signed-in person, with an e-mail too long for the menu's or the phone
+ * sheet's header, so it shows where the address breaks.
+ */
+const appShellUser = {
+  name: "Uma Lee",
+  email: "uma.lee.konstantinopoulou@accounts.northwindtraders.example.com",
+}
+
 /** The `AppShell` demo's two apps: a product's and its admin panel's destinations. */
 const appShellApps: Record<"product" | "admin", AppShellItem[]> = {
   product: [
@@ -2400,7 +2411,7 @@ function AppShellDemo() {
             keyshortcuts: ["g i"],
           }}
           account={{
-            user: railShellUser,
+            user: appShellUser,
             tag: admin ? "Admin" : undefined,
             headerHref: admin ? undefined : "#app-account",
             headerKeyshortcuts: admin ? undefined : ["g p"],
@@ -3423,7 +3434,7 @@ useEffect(() => {
         name: "switcher",
         type: "(place: RailPlace) => ComponentChildren",
         description:
-          "The workspace switcher, in the column's top zone and the sheet. In the column, wrap its control in `RailCell` and give the control `railFocusRing`, so it gets the rail's tooltip and focus ring.",
+          "The workspace switcher, in the column's top zone and the sheet, where it sits under a \"Workspace\" heading (`labels.switcher`) unless it draws nothing there. In the column, wrap its control in `RailCell` and give the control `railFocusRing`, so it gets the rail's tooltip and focus ring.",
       },
       {
         name: "width",

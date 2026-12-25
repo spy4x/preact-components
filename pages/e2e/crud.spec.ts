@@ -216,7 +216,6 @@ export const specs: readonly Spec[] = [
       await remove.and(focused).waitFor()
       await page.keyboard.press("Enter")
       await dialog.filter({ hasText: "It can be attached again later." }).waitFor()
-      await page.keyboard.press("Tab")
       await dialog.locator(`[data-e2e="confirm-dialog-cancel"]`).and(focused)
         .and(page.getByRole("button", { name: "Keep it as it is", exact: true })).waitFor()
       await page.keyboard.press("Enter")
@@ -235,7 +234,6 @@ export const specs: readonly Spec[] = [
       await remove.and(focused).waitFor()
       await page.keyboard.press("Enter")
       await dialog.waitFor()
-      await page.keyboard.press("Tab")
       await page.keyboard.press("Tab")
       await dialog.locator(`[data-e2e="confirm-dialog-confirm"]`).and(focused).waitFor()
       await page.keyboard.press("Enter")
@@ -888,6 +886,9 @@ export const specs: readonly Spec[] = [
     name:
       "AssociationEditor: a store that throws on Delete leaves the dialog open with what went wrong, and the row as it was",
     pageId: "crud",
+    expectedConsoleError: (message) =>
+      message.args().length === 2 &&
+      /^Delete failed Error: the connection dropped(?:\n\s+at |$)/.test(message.text()),
     run: async (page) => {
       const card = page.locator("#demo-AssociationEditor")
       const rows = card.locator(`[data-e2e="association-rows"]`)

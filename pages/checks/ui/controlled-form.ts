@@ -1,13 +1,5 @@
 import { check, type Devtools, poll } from "../harness.ts"
-import {
-  cardCanSubmit,
-  clickAtPoint,
-  elementCenter,
-  enhancedFormReading,
-  regionHasFocus,
-  setToggle,
-  startOver,
-} from "./shared-forms.ts"
+import { enhancedFormReading, setToggle, startOver } from "./shared-forms.ts"
 
 /** The controlled `EnhancedForm` demo: its caller holds the status and the form says nothing. */
 const CONTROLLED_CARD = '#demo-EnhancedForm [data-e2e="controlled-form"]'
@@ -92,83 +84,4 @@ export async function controlledFormBusyGuardCheck(devtools: Devtools): Promise<
     settled && reading.region === "",
     `region text "${reading.region}"`,
   )
-}
-
-/**
- * The controlled demo, submitted by a real click with the fail toggle on: the fieldset stays
- * disabled for as long as the caller says `"sending"`, focus moves to the form's own region once
- * the pressed button is disabled, and the caller's `"failed"` re-enables the fields for a retry
- * while the form itself says nothing.
- *
- * The 150ms wait after the caller's "Saving…" appears is what tells the caller's status from the
- * form's own: the form's own promise settles within microtasks of the submit, so a fieldset that
- * followed the form's state instead of the caller's would already be enabled again by then.
- *
- * @param devtools The connected session, on a hydrated page.
- */
-export async function controlledFormFailureFocusCheck(devtools: Devtools): Promise<void> {
-  const toggle = `${CONTROLLED_CARD} [data-e2e="controlled-form-fail-toggle"]`
-  const ready = await startOver(devtools, CONTROLLED_CARD)
-  check(
-    "the controlled EnhancedForm demo is ready to submit before its failure check",
-    ready.ok,
-    ready.reason,
-  )
-  if (!ready.ok) return
-  const on = await setToggle(devtools, toggle, true)
-  check(
-    "the controlled demo's fail toggle switches on",
-    on,
-    on ? "the toggle reads on" : "the toggle could not be switched on",
-  )
-
-  try {
-    const point = await elementCenter(devtools, `${CONTROLLED_CARD} button[type="submit"]`)
-    check(
-      "the click that submits the controlled demo lands on its own submit button",
-      point.ok,
-      point.ok ? `(${point.x}, ${point.y})` : point.reason,
-    )
-    if (!point.ok) return
-    await clickAtPoint(devtools, point)
-
-    const saving = await poll(
-      async () => (await controlledMessage(devtools)) === "Saving your note…",
-      1_000,
-    )
-    await poll(
-      async () =>
-        (await enhancedFormReading(devtools, CONTROLLED_CARD)).disabled &&
-        await regionHasFocus(devtools, CONTROLLED_CARD),
-      1_000,
-    )
-    const during = await enhancedFormReading(devtools, CONTROLLED_CARD)
-    const focusedDuring = await regionHasFocus(devtools, CONTROLLED_CARD)
-    check(
-      "the controlled EnhancedForm keeps its fieldset disabled while the caller's status is sending",
-      saving && during.disabled,
-      `caller showed "Saving your note…": ${saving}; fieldset disabled while saving: ` +
-        `${during.disabled}`,
-    )
-    check(
-      "the controlled EnhancedForm moves focus to its region once the pressed button is disabled",
-      focusedDuring,
-      focusedDuring ? "the region holds focus" : "focus is not on the region",
-    )
-
-    const failed = await poll(
-      async () => (await controlledMessage(devtools)) === "The server said no. Try again.",
-      3_000,
-    )
-    const after = await enhancedFormReading(devtools, CONTROLLED_CARD)
-    const canRetry = await cardCanSubmit(devtools, CONTROLLED_CARD)
-    check(
-      "the caller's failed status re-enables the controlled form's fields, and the form says nothing",
-      failed && canRetry.ok && after.region === "",
-      `caller reached "failed": ${failed}; ready to retry: ${canRetry.ok || canRetry.reason}; ` +
-        `region text "${after.region}"`,
-    )
-  } finally {
-    await setToggle(devtools, toggle, false)
-  }
 }

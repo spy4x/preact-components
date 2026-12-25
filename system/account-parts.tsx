@@ -32,7 +32,10 @@ export function AccountTag({ tag }: { tag: string }): JSX.Element {
  * then the name with the tag after it, and the e-mail under them. A fragment, so the caller's own
  * flex row (a trigger, a menu header, the sheet's header) lays it out. With `wrap`, as in a menu's
  * or the sheet's header, a long e-mail breaks onto more lines instead of ending in an ellipsis,
- * so the whole address can be read; a trigger keeps it on one line.
+ * so the whole address can be read: after the `@` and before each dot, or inside a part only when
+ * that part alone is wider than the column. Each part is its own element: axe leaves sibling text
+ * nodes undecided when the page under the menu differs from one node to the next. A trigger keeps
+ * it on one line.
  */
 export function AccountIdentity(
   { user, tag, wrap = false }: { user: AccountMenuUser; tag?: string; wrap?: boolean },
@@ -46,8 +49,13 @@ export function AccountIdentity(
           {tag && <AccountTag tag={tag} />}
         </span>
         {user.email && (
-          <span class={cn("text-xs text-muted", wrap ? "break-all" : "truncate")}>
-            {user.email}
+          <span class={cn("text-xs text-muted", wrap ? "break-words" : "truncate")}>
+            {wrap
+              ? user.email.split(/(?<=@)|(?=\.)/).flatMap((part, index) => [
+                index > 0 && <wbr key={`wbr${index}`} />,
+                <span key={index}>{part}</span>,
+              ])
+              : user.email}
           </span>
         )}
       </span>

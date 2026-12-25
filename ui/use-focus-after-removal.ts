@@ -1,5 +1,6 @@
 import type { RefObject } from "preact"
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
+import { focusIsLost } from "./use-focus-after-removal-internals.ts"
 
 /** The id of a row: what the caller's list of ids holds. */
 export type RowId = string | number
@@ -47,7 +48,9 @@ const FOCUSABLE =
  * removal still runs; never later. The hook stops waiting when `removingId` clears with the row
  * still in `ids`, so a list that is loaded again one render after the request ended moves nothing
  * and focus falls to the body. A row that leaves early moves focus once, when it leaves: the end of
- * its request moves nothing more.
+ * its request moves nothing more. Focus the person moved to another control in the meantime is left
+ * where it is: the hook moves focus only when it is lost, on the body or on an element that left
+ * the page.
  *
  * `list` is the element whose children are the rows, one child per id and in the order of `ids`: a
  * `<ul>` of `<li>`, or a `<tbody>` of `<tr>`. Keep that element mounted when the last row leaves,
@@ -86,6 +89,8 @@ export function useFocusAfterRemoval(
     // and move focus a second time when the request ends.
     awaited.current = removingId === gone.id ? { ...gone, moved: true } : null
     if (gone.moved) return
+    // Focus the person moved to another control stays there.
+    if (!focusIsLost(globalThis.document?.activeElement ?? null)) return
     const { fallback, target = firstControl, earlier = true } = options
     const rows = Array.from(list.current?.children ?? [])
     // An id that was not in the list when its removal started has no place: start from the top.

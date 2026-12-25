@@ -432,7 +432,7 @@ export const PRESET_CSS: string = `/*
 
 /* A secondary button's edge, at 3:1 or more against the page and a card in every palette. */
 @utility border-button {
-  border-color: var(--color-border-button, oklch(0.551 0.027 264.364));
+  border-color: var(--color-border-button, oklch(0.64 0.025 264.364));
 }
 
 @utility decoration-control {
@@ -632,6 +632,13 @@ export const PRESET_CSS: string = `/*
   }
   & :where(a:hover) {
     @apply decoration-2;
+  }
+  /* Give the ring one box around the block image instead of two empty inline fragments. */
+  & :where(a:has(> img:only-child:not([class~="inline"], [class~="inline-block"]))) {
+    @apply block w-fit max-w-full rounded-primary;
+    &:hover > :where(img) {
+      @apply opacity-90;
+    }
   }
   & :where(a:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;

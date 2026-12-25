@@ -63,11 +63,19 @@ describe("Kpi", () => {
     expect(render(<Kpi label="a" value={1} />)).toContain("tabular-nums")
   })
 
-  it("keeps the caller's class", () => {
+  it("uses the WidgetCard title style without forcing capitals", () => {
+    const html = render(<Kpi label="Open orders" value={1} />)
+
+    expect(html).not.toContain("uppercase")
+    expect(html).toContain('class="line-clamp-2 text-sm font-medium text-foreground">Open orders')
+  })
+
+  it("keeps the caller's class alongside the shared card radius", () => {
     const html = render(<Kpi label="a" value={1} class="col-span-2" />)
 
     expect(html).toContain("col-span-2")
-    expect(html).toContain("rounded-lg")
+    expect(html).toContain("rounded-card")
+    expect(html).not.toContain("rounded-lg")
   })
 
   it("appends a caller's class instead of merging it", () => {

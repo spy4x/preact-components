@@ -7,7 +7,7 @@ import { FieldError } from "./field-error.tsx"
 import { isImeKeyPress } from "./ime.ts"
 import { Input, Textarea } from "./input.tsx"
 import { type FocusTarget, focusTarget, type PendingFocus } from "./list-field-focus.ts"
-import { TOUCH_TARGET } from "./touch-target.ts"
+import { TOUCH_HEIGHT, TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
 
 /** The words a {@link ListField} shows. */
@@ -249,7 +249,7 @@ export function ListField(
             type="button"
             variant="ghost"
             size="sm"
-            class="min-h-11 sm:min-h-9"
+            class={TOUCH_HEIGHT}
             onClick={() => change([...value, ""], { index: value.length, atEnd: false })}
           >
             <IconPlus class="size-4" aria-hidden="true" />

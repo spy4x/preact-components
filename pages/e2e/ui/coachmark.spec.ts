@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, startedTour } from "./shared.ts"
 
 /** Where a coachmark spec pins the demo's target: CSS insets from the viewport's edges. */
 interface CoachmarkCorner {
@@ -119,32 +119,40 @@ interface ScrollTrace {
   wrong: string[]
 }
 
-/**
- * The `Tour` card's parts, in a 1280x900 window unless told otherwise, with the tour started by
- * Enter on Start.
- */
-async function startedTour(page: Page, width = 1280, height = 900) {
-  await page.setViewportSize({ width, height })
-  const card = page.locator("#demo-Tour")
-  const step = card.locator("[data-coachmark-mode]")
-  const start = card.locator(`[data-e2e="tour-start"]`)
-  await start.press("Enter")
-  await step.and(page.locator(":popover-open")).getByRole("heading", { name: "Search everything" })
-    .waitFor()
-  return {
-    step,
-    search: card.locator(`[data-e2e="tour-search"]`),
-    newProject: card.locator(`[data-e2e="tour-new"]`),
-    help: card.locator(`[data-e2e="tour-help"]`),
-    helpCompact: card.locator(`[data-e2e="tour-help-compact"]`),
-    next: step.getByRole("button", { name: "Next", exact: true }),
-    skip: step.getByRole("button", { name: "Skip tour", exact: true }),
-  }
-}
-
 /** `Coachmark` and `Tour`: where the step is drawn while the page, its target or its text change. */
 function coachmarkSpecs(): Spec[] {
   return [
+    ...(["light", "dark"] as const).map((palette): Spec => ({
+      name:
+        `Coachmark (${palette}): start and end follow the target's inherited direction while open`,
+      pageId: "ui",
+      colorScheme: palette,
+      run: async (page) => {
+        const { target, surface, pin, open, close, closed } = await coachmarkCard(page, 1440, 900)
+        await pin("top: 400px; left: 50%; transform: translateX(-50%)")
+        for (const side of ["start", "end"]) {
+          await open(side)
+          for (const dir of ["ltr", "rtl"]) {
+            await target.evaluate((node, dir) => node.parentElement!.dir = dir, dir)
+            await page.waitForFunction(({ right, gap }) => {
+              const card = document.querySelector("#demo-Coachmark")!
+              const box = card.querySelector("[data-coachmark-mode]")!.getBoundingClientRect()
+              const on = card.querySelector('[data-e2e="coachmark-target"]')!
+                .getBoundingClientRect()
+              return Math.abs((right ? box.left - on.right : on.left - box.right) - gap) <= 1
+            }, { right: dir === "ltr" ? side === "end" : side === "start", gap: COACHMARK_MARGIN })
+              .catch(async () => {
+                throw new Error(`${side} in ${dir}: ${await describeBoxes(surface, target)}`)
+              })
+          }
+          if (side === "start") {
+            await close.press("Enter")
+            await closed()
+          }
+        }
+        return await axePasses(page, ["#demo-Coachmark [data-coachmark-mode]"])
+      },
+    })),
     coachmarkInViewportSpec(1280, 900, [
       { name: "top left", style: "top: 12px; left: 12px" },
       { name: "top right", style: "top: 12px; right: 12px" },
@@ -406,8 +414,8 @@ function coachmarkSpecs(): Spec[] {
       pageId: "ui",
       run: async (page) => {
         const { step, search, skip } = await startedTour(page)
-        await step.and(page.locator(`:not([data-coachmark-mode="sheet"])`)).waitFor()
-        await step.getByRole("heading", { name: "Search everything" }).and(page.locator(":focus"))
+        await step.and(page.locator(`:popover-open[data-coachmark-mode="measured"]`))
+          .getByRole("heading", { name: "Search everything" }).and(page.locator(":focus"))
           .waitFor()
         await step.getByText("Step 1 of 4", { exact: true }).waitFor()
         await page.waitForFunction((gap) => {
@@ -422,6 +430,41 @@ function coachmarkSpecs(): Spec[] {
         const where = await describeBoxes(step, search)
         await skip.click()
         return where
+      },
+    },
+    {
+      name: "Tour: Start scrolls an offscreen first target into view and opens the step beside it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const card = page.locator("#demo-Tour")
+        const start = card.locator(`[data-e2e="tour-start"]`)
+        const search = card.locator(`[data-e2e="tour-search"]`)
+        const step = card.locator("[data-coachmark-mode]")
+        // Start sits flush with the bottom edge, which leaves Search, in the row below, outside.
+        await start.evaluate((element) => {
+          element.focus({ preventScroll: true })
+          element.scrollIntoView({ block: "end", behavior: "instant" })
+        })
+        const from = await start.boundingBox()
+        const before = await search.boundingBox()
+        // 901: the scroll position is rounded, so Start can end a fraction of a pixel past 900.
+        if (!from || !before || from.y < 0 || from.y + from.height > 901 || before.y < 900) {
+          throw new Error(
+            `Search is not offscreen under a visible Start: ${JSON.stringify({ from, before })}`,
+          )
+        }
+        // Not `start.press`, which may scroll on its own.
+        await page.keyboard.press("Enter")
+        await step.and(page.locator(":popover-open"))
+          .getByRole("heading", { name: "Search everything" }).waitFor()
+        const after = await search.boundingBox()
+        if (!after || after.y < 0 || after.y + after.height > 900) {
+          throw new Error(`Search is not in view after Start: ${JSON.stringify({ before, after })}`)
+        }
+        await step.and(page.locator(`[data-coachmark-mode="measured"]`)).waitFor()
+        await step.getByRole("button", { name: "Skip tour", exact: true }).click()
+        return `Search before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`
       },
     },
     {

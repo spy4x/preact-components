@@ -69,6 +69,27 @@ async function blur(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
 }
 
+/**
+ * Ticks `checkbox` and waits until `document` has the `keydown` listener it turns on: the hook adds
+ * it in an effect after the next paint, so on a loaded host a press sent at once is lost.
+ */
+async function turnKeysOn(page: Page, checkbox: Locator): Promise<void> {
+  const listener = await page.evaluateHandle(() => {
+    const state = { added: false }
+    const original = document.addEventListener
+    document.addEventListener = function (this: Document, ...args: Parameters<typeof original>) {
+      original.apply(this, args)
+      if (args[0] !== "keydown") return
+      document.addEventListener = original
+      state.added = true
+    }
+    return state
+  })
+  await checkbox.check()
+  await page.waitForFunction((state) => state.added, listener)
+  await listener.dispose()
+}
+
 export const specs: readonly Spec[] = [
   {
     name: "useRowCursor on card rows: off, the keys do nothing; on, j and k highlight one row " +
@@ -85,7 +106,7 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press("j")
       if (await currentRow(rows) !== -1) throw new Error("j moved the cursor while it was off")
 
-      await keys.check()
+      await turnKeysOn(page, keys)
       // No row is highlighted yet, so Enter opens nothing, on the checkbox or off it.
       await page.keyboard.press("Enter")
       await blur(page)
@@ -147,7 +168,7 @@ export const specs: readonly Spec[] = [
       const rows = block.locator("tbody > tr")
       const opened = block.locator(`[data-e2e="data-table-opened"]`)
       await block.scrollIntoViewIfNeeded()
-      await block.locator(`[data-e2e="data-table-cursor-keys"]`).check()
+      await turnKeysOn(page, block.locator(`[data-e2e="data-table-cursor-keys"]`))
       await blur(page)
 
       await page.keyboard.press("j")

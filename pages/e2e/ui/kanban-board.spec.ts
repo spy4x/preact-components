@@ -586,10 +586,13 @@ function kanbanLiveUpdateSpecs(): Spec[] {
         const noErrors = pageErrors(page)
         const kanban = await kanbanDemo(page)
         const from = await kanban.middle(kanban.handle("notes"))
-        const to = await kanban.middle(kanban.list("review"))
+        // Review's centre is in the board's auto-scroll zone. Aim a quarter of the way
+        // across its list so Done cannot scroll under the pointer before the caller moves Notes.
+        const review = await kanban.list("review").boundingBox()
+        if (review === null) throw new Error("the Review list is not drawn")
         await page.mouse.move(from.x, from.y)
         await page.mouse.down()
-        await page.mouse.move(to.x, to.y, { steps: 10 })
+        await page.mouse.move(review.x + review.width / 4, from.y, { steps: 10 })
         await kanban.card.locator(`[data-kanban-column="review"] [data-kanban-indicator]`).waitFor()
         await kanban.change({ moveItem: { id: "notes", column: "doing" } })
         await twoFrames(page)

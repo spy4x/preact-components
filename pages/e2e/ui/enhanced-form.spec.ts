@@ -5,6 +5,7 @@ import type { Spec } from "../runner.ts"
 import { focusTrail, holdTimer } from "./shared.ts"
 
 const DEMO = `[data-e2e="required-enhanced-form"]`
+const RETRY_DEMO = `[data-e2e="retry-form"]`
 
 /** The `EnhancedForm` card's required-fields demo, and each control in it. */
 function requiredDemo(page: Page) {
@@ -143,6 +144,58 @@ const focusSpecs: Spec[] = [
       if (focused !== "BODY") throw new Error(`the failed status moved focus to ${focused}`)
     },
   },
+  {
+    name:
+      "EnhancedForm controlled with empty labels: submitting with a failing request does not focus the empty status region",
+    pageId: "ui",
+    run: async (page) => {
+      const cardSelector = `#demo-EnhancedForm [data-e2e="controlled-form"]`
+      const card = page.locator(cardSelector)
+      const { form, submit, region } = formParts(page, "controlled-form")
+      const fieldset = form.locator("fieldset")
+      const message = card.locator(`[data-e2e="controlled-form-message"]`)
+      await card.locator(`[data-e2e="controlled-form-fail-toggle"]`).check()
+      const release = await holdTimer(page, 600)
+      await submit.click()
+      await message.getByText("Saving your note…", { exact: true }).waitFor()
+      await fieldset.and(page.locator("[disabled]")).waitFor()
+      // Let Preact's focus effect run after the disabled fieldset drops focus to <body>.
+      await page.evaluate(() =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        )
+      )
+      const regionText = (await region.textContent()) ?? ""
+      if (regionText !== "") {
+        throw new Error(`the form's status region says "${regionText}" while sending`)
+      }
+      const box = await region.boundingBox()
+      if (!box || box.height > 1) {
+        throw new Error(`the empty status region has height ${box?.height}`)
+      }
+      const focusedDuring = await region.evaluate((node) => document.activeElement === node)
+      if (focusedDuring) {
+        throw new Error("the empty status region took focus while sending")
+      }
+      await release()
+      await message.getByText("The server said no. Try again.", { exact: true }).waitFor()
+      await form.locator("fieldset:not([disabled])").waitFor()
+      await page.evaluate(() =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        )
+      )
+      const afterText = (await region.textContent()) ?? ""
+      if (afterText !== "") {
+        throw new Error(`the form's status region says "${afterText}" after failure`)
+      }
+      const focusedAfter = await region.evaluate((node) => document.activeElement === node)
+      if (focusedAfter) {
+        throw new Error("the empty status region took focus after failure")
+      }
+      await axeCleanIn(page, cardSelector)
+    },
+  },
 ]
 
 /** An empty required control says what it needs in the app's words, not the browser's (#1256). */
@@ -256,6 +309,30 @@ export const specs: Spec[] = [
       await form.terms.evaluate((node) => (node as HTMLInputElement).checked = true)
       await form.submit.click()
       await form.submits.getByText("submits: 1", { exact: true }).waitFor()
+    },
+  },
+  {
+    name:
+      "EnhancedForm: with a failed slot and the caller's status, Try again brings the field back holding what was typed, with focus on it",
+    pageId: "ui",
+    run: async (page) => {
+      const demo = page.locator(RETRY_DEMO)
+      const note = demo.locator("#guide-retry-form-note")
+      await note.fill("Call the bank")
+      await demo.getByRole("button", { name: "Save", exact: true }).click()
+      await demo.locator("p:not([role=status])", { hasText: "Your note was not saved." }).waitFor()
+      await demo.getByRole("status").filter({ hasText: "Your note was not saved." }).waitFor({
+        state: "attached",
+      })
+      const retry = demo.getByRole("button", { name: "Try again", exact: true })
+      await retry.and(page.locator(":focus")).waitFor()
+      await axeCleanIn(page, RETRY_DEMO)
+      await retry.click()
+      await note.and(page.locator(":focus")).waitFor()
+      const value = await note.inputValue()
+      if (value !== "Call the bank") {
+        throw new Error(`after "Try again" the note holds "${value}", not "Call the bank"`)
+      }
     },
   },
 ]

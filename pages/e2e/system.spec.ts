@@ -168,20 +168,6 @@ async function expectVisible(locator: Locator, visible: boolean, what: string): 
   }
 }
 
-/** Run axe over `selector`, colour contrast included, and throw on any violation. */
-async function expectAxeClean(page: Page, selector: string): Promise<string> {
-  const { violations, passes } = await new AxeBuilder({ page }).include(selector).analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join("; "),
-    )
-  }
-  if (!passes.some((rule) => rule.id === "color-contrast")) {
-    throw new Error(`axe did not measure colour contrast in ${selector}`)
-  }
-  return `${passes.length} axe rules passed`
-}
-
 /** The `Rail` and `AppShell` cards, and one element in either by its `data-e2e`. */
 const RAIL_CARD = "#demo-Rail"
 const APP = "#demo-AppShell"
@@ -215,6 +201,9 @@ async function appShellAdmin(page: Page): Promise<void> {
 /** A name longer than any account menu is wide. */
 const LONG_NAME = "Maximiliana Konstantinopolskaya-Vandenberghe of Northumberland"
 
+/** The `AppShell` demo's e-mail, too long for the menu's or the phone sheet's header. */
+const LONG_EMAIL = "uma.lee.konstantinopoulou@accounts.northwindtraders.example.com"
+
 /** What {@link measureAccountMenu} reads off the open menu, in CSS pixels. */
 interface AccountMenuWidths {
   panel: number
@@ -226,17 +215,17 @@ interface AccountMenuWidths {
   hint: boolean
 }
 
-/**
- * Open the `AppShell` card's account menu, print `name` ({@link LONG_NAME} unless given) in its
- * header and measure it.
- * The admin's "Admin" badge is hidden first, as it would take room the product's name has.
- */
-async function measureAccountMenu(page: Page, name = LONG_NAME): Promise<AccountMenuWidths> {
+async function openAccountMenu(page: Page): Promise<Locator> {
   const trigger = inCard(page, APP, "account-menu-button")
   await trigger.scrollIntoViewIfNeeded()
   await trigger.click()
   const header = inCard(page, APP, "account-menu-header")
   await header.waitFor({ state: "visible" })
+  return header
+}
+
+/** Measure the given name without the admin badge so only the key hint competes for space. */
+async function measureAccountMenu(header: Locator, name = LONG_NAME): Promise<AccountMenuWidths> {
   return await header.evaluate((row, name) => {
     const panel = row.closest(`[role="menu"]`)
     const label = row.querySelector<HTMLElement>("span.truncate")
@@ -474,17 +463,26 @@ function expectContrast(measured: Record<string, number>, minimum: number, where
 /**
  * Run axe over the whole page and throw on any violation, or when the page-level `region` rule
  * (content outside every landmark) or colour contrast was not measured. `region` runs only over a
- * whole page, never over an `include`d part, so {@link expectAxeClean} cannot catch it.
+ * whole page, never over an `include`d part, so {@link axeCleanIn} cannot catch it.
  */
 async function expectPageAxeClean(page: Page): Promise<string> {
   // The page's own heading is the caller's content, and the demo's page has none of level one.
   const skipped = ["page-has-heading-one"]
-  const { violations, passes } = await new AxeBuilder({ page }).disableRules(skipped).analyze()
+  // Direct, not `axeCleanIn`: that scans an `include`d part, where `region` never runs.
+  const { violations, passes, incomplete } = await new AxeBuilder({ page })
+    .disableRules(skipped).analyze()
   if (violations.length > 0) {
     throw new Error(
       violations.map((rule) =>
         `${rule.id}: ${rule.help} (${rule.nodes.map((node) => node.target.join(" ")).join(", ")})`
       ).join("; "),
+    )
+  }
+  const unsure = incomplete.find((rule) => rule.id === "color-contrast")
+  if (unsure) {
+    throw new Error(
+      `axe could not decide colour contrast on ` +
+        unsure.nodes.map((node) => node.target.join(" ")).join(", "),
     )
   }
   for (const rule of ["region", "color-contrast"]) {
@@ -875,11 +873,7 @@ export const specs: readonly Spec[] = [
     pageId: "system",
     run: async (page) => {
       const { field, received } = await openMailedCodeStep(page)
-      const { violations } = await new AxeBuilder({ page })
-        .include(`[data-e2e="mailed-code-step"]`).analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
-      }
+      await axeCleanIn(page, `[data-e2e="mailed-code-step"]`)
       await field.pressSequentially("k_q - 2xm")
       if (await received.textContent() !== "onSubmit received: nothing yet") {
         throw new Error(`typing submitted by itself: ${await received.textContent()}`)
@@ -890,6 +884,28 @@ export const specs: readonly Spec[] = [
         .getByText("That code is wrong or has expired.").waitFor()
       await field.and(page.locator(":focus")).waitFor()
       if (!await focusedAndSelected(field)) throw new Error("the refused code is not selected")
+    },
+  },
+  {
+    name: "MailedCodeStep: text typed the moment a refusal appears replaces the refused code",
+    pageId: "system",
+    run: async (page) => {
+      const { demo, field } = await openMailedCodeStep(page)
+      await field.pressSequentially("AAA-BBB")
+      // An observer runs right after the render that draws the error, before any later task or
+      // frame, so this is the earliest a person could type.
+      await demo.evaluate((element) => {
+        const observer = new MutationObserver(() => {
+          if (!element.textContent?.includes("That code is wrong or has expired.")) return
+          observer.disconnect()
+          document.execCommand("insertText", false, "K")
+        })
+        observer.observe(element, { childList: true, characterData: true, subtree: true })
+      })
+      await page.keyboard.press("Enter")
+      await demo.getByText("That code is wrong or has expired.").waitFor()
+      const value = await field.inputValue()
+      if (value !== "K") throw new Error(`the refused code was not replaced: ${value}`)
     },
   },
   {
@@ -1154,14 +1170,7 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await page.locator(`${SAVED_COPY} [data-e2e="saved-copy-lose"]`).click()
       await page.locator(SAVED_COPY_REGION).filter({ hasText: "Saved copy" }).waitFor()
-      const { violations, passes } = await new AxeBuilder({ page }).include(SAVED_COPY_REGION)
-        .analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((rule) => `${rule.id}: ${rule.help}`).join("; "))
-      }
-      if (!passes.some((rule) => rule.id === "color-contrast")) {
-        throw new Error("axe did not measure the notice's colour contrast")
-      }
+      await axeCleanIn(page, SAVED_COPY_REGION)
     },
   },
   {
@@ -1333,6 +1342,8 @@ export const specs: readonly Spec[] = [
       if (!(box.y < band.y && box.y + box.height > band.y)) {
         throw new Error(`the link spans y ${box.y}–${box.y + box.height}, not the band's top edge`)
       }
+      // Direct, not `axeCleanIn`: one rule on purpose, the target size of a half-covered link; this
+      // spec injects the link and no scan measures its colour contrast.
       const { violations, passes } = await new AxeBuilder({ page })
         .include(`[data-e2e="rail-shell-demo-half-covered"]`)
         .withRules(["target-size"])
@@ -1425,7 +1436,7 @@ export const specs: readonly Spec[] = [
         )
       }
       // The tab bar and the closed overlay are not drawn at this width, so the rail's is the one.
-      const notes = rail(page, "rail-shell-rail").getByRole("link", { name: "Notes, 3 unread" })
+      const notes = rail(page, "rail-shell-rail").getByRole("link", { name: "Notes, 5 unread" })
       await notes.waitFor({ state: "visible" })
       return `column ${box.width} px; slots at y ${top.y} and ${bottom.y}`
     },
@@ -1474,7 +1485,7 @@ export const specs: readonly Spec[] = [
         )
       }
       const notes = page.locator(`${RAIL} [data-e2e="rail-shell-rail"]`).getByRole("link", {
-        name: "Notes, 3 unread",
+        name: "Notes, 5 unread",
         exact: true,
       })
       const tip = tipOf(notes)
@@ -1551,6 +1562,47 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "RailShell demo: the notifications link in the rail and the workspace switcher in the " +
+      "overlay, reached with Tab, draw the components' focus ring (#1427)",
+    pageId: "system",
+    run: async (page) => {
+      // Without `.theme-base` the preset rings no plain link, so only the demo's classes can.
+      await page.evaluate(() => document.body.classList.remove("theme-base"))
+      const drawn: string[] = []
+      for (
+        const [width, e2e] of [[900, "notifications-rail"], [390, "switcher-overlay"]] as const
+      ) {
+        await page.setViewportSize({ width, height: 844 })
+        if (width === 390) {
+          const more = page.locator(RAIL).getByRole("button", { name: "Account, 3 unread" })
+          await more.scrollIntoViewIfNeeded()
+          await more.click()
+          await rail(page, "rail-shell-dialog").waitFor({ state: "visible" })
+        }
+        const control = rail(page, `rail-shell-demo-${e2e}`)
+        await control.scrollIntoViewIfNeeded()
+        await control.focus()
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Shift+Tab")
+        await control.and(page.locator(":focus-visible")).waitFor()
+        const { style, colour, ring } = await control.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ring = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return { style: style.outlineStyle, colour: style.outlineColor, ring }
+        })
+        if (style !== "solid" || colour !== ring) {
+          throw new Error(`the ${e2e} focused draws a ${style} ${colour} outline, not ${ring}`)
+        }
+        drawn.push(`${e2e} ${style} ${colour}`)
+      }
+      return drawn.join("; ")
+    },
+  },
+  {
     name: "RailShell: AccountMenu theme items keep unique data-e2e names across the rail and " +
       "the overlay (#1801)",
     pageId: "system",
@@ -1579,7 +1631,9 @@ export const specs: readonly Spec[] = [
       if (await dark.getAttribute("aria-checked") !== "true") {
         throw new Error("Dark is not checked after clicking its scoped data-e2e hook")
       }
-      await expectAxeClean(page, `${RAIL} [data-e2e="rail-shell-column"]`)
+      // The open menu, not the whole column: the menu half-covers the notification badge, where
+      // axe can read no background. Other specs scan the column with the menu closed.
+      await axeCleanIn(page, `${RAIL} [role="menu"]`)
       await page.keyboard.press("Escape")
       return "each theme item data-e2e unique; rail Dark item clicked and checked"
     },
@@ -1589,7 +1643,7 @@ export const specs: readonly Spec[] = [
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
-      return await expectAxeClean(page, `${RAIL} [data-e2e="rail-shell-column"]`)
+      return await axeCleanIn(page, `${RAIL} [data-e2e="rail-shell-column"]`)
     },
   },
   {
@@ -1622,7 +1676,7 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "RailShell below md: a nine-letter tab label fits its tab at 390 px, " +
+    name: "RailShell below md: a nine-letter tab label fits its tab at 390 and 375 px, " +
       "and every tab stays a 44 px target",
     pageId: "system",
     run: async (page) => {
@@ -1664,6 +1718,9 @@ export const specs: readonly Spec[] = [
             `left, ${last ? pageWidth - last.x - last.width : undefined} px on the right`,
         )
       }
+      await page.setViewportSize({ width: 375, height: 844 })
+      const narrow = await label.evaluate((element) => element.scrollWidth - element.clientWidth)
+      if (narrow > 0) throw new Error(`"Dashboard" is clipped by ${narrow} px at 375 px (#1427)`)
       return `"Dashboard" needs ${fit.scroll} px and has ${fit.client} px; five tabs of 44 px or more`
     },
   },
@@ -1791,8 +1848,8 @@ export const specs: readonly Spec[] = [
             (span) => span.textContent = "W".repeat(200),
           )
         }
-        // The demo's Notes tab, the fourth of five, counts 3.
-        const notes = bar.getByRole("link", { name: "Notes, 3" })
+        // The demo's Notes tab, the fourth of five, counts 5.
+        const notes = bar.getByRole("link", { name: "Notes, 5" })
         const tab = await notes.boundingBox()
         const badge = await notes.locator(`[data-e2e="rail-shell-counter"]`).boundingBox()
         if (!tab || !badge) throw new Error("the Notes tab or its badge is not drawn")
@@ -1849,13 +1906,13 @@ export const specs: readonly Spec[] = [
     colorScheme: "dark",
     run: async (page) => {
       await page.setViewportSize({ width: 900, height: 900 })
-      return await expectAxeClean(page, `${RAIL} [data-e2e="rail-shell-column"]`)
+      return await axeCleanIn(page, `${RAIL} [data-e2e="rail-shell-column"]`)
     },
   },
   {
     name: "RailShell: the focus ring of an entry and of the account menu's trigger stands 3:1 or " +
-      "more off the rail, as do the primary action's edge and a counter badge, in light, dark " +
-      "and ink at 900 and 1440 px, and axe passes there",
+      "more off the rail, as do the primary action's edge, a counter badge and the demo's " +
+      "notifications badge (#1427), in light, dark and ink at 900 and 1440 px, and axe passes there",
     pageId: "system",
     run: async (page) => {
       // Entries ease their colours, the ring's among them; without motion every colour read below
@@ -1887,6 +1944,10 @@ export const specs: readonly Spec[] = [
             "primary fill": [`[data-e2e="rail-shell-entry"]`, "background-color"],
             "primary border": [`[data-e2e="rail-shell-entry"]`, "border-top-color"],
             "badge": [`[data-e2e="rail-shell-counter"]`, "background-color"],
+            "notifications badge": [
+              `[data-e2e="rail-shell-demo-notifications-rail"] > span:last-child`,
+              "background-color",
+            ],
           })
           const borderWidth = await entries.first().evaluate((element) =>
             parseFloat(getComputedStyle(element).borderTopWidth)
@@ -1895,6 +1956,7 @@ export const specs: readonly Spec[] = [
             ...ring,
             ...accountRing,
             badge: fills.badge,
+            "notifications badge": fills["notifications badge"],
             "primary edge": Math.max(
               fills["primary fill"],
               borderWidth >= 1 ? fills["primary border"] : 1,
@@ -1902,7 +1964,7 @@ export const specs: readonly Spec[] = [
           }
           try {
             expectContrast(measured, 3, where)
-            await expectAxeClean(page, `${RAIL} [data-e2e="rail-shell-column"]`)
+            await axeCleanIn(page, `${RAIL} [data-e2e="rail-shell-column"]`)
           } catch (error) {
             failures.push(error instanceof Error ? error.message : String(error))
           }
@@ -2072,13 +2134,32 @@ export const specs: readonly Spec[] = [
       await entries.nth(1).focus()
       await page.keyboard.press("Tab")
       const focused = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
-      const ring = () => focused.evaluate((element) => getComputedStyle(element).outlineColor)
-      const first = await ring()
-      // A fade would change the colour within this time; nothing should change.
-      await hold(400)
-      const settled = await ring()
-      if (first !== settled) throw new Error(`the ring was ${first} at first, ${settled} later`)
-      return `the ring is ${settled} from the start`
+      // A fade would show as a running animation or a transition on the outline with a duration,
+      // and either would leave the colour short of the ring's: no wait decides any of it.
+      const seen = await focused.evaluate((element) => {
+        const probe = element.appendChild(document.createElement("span"))
+        probe.style.color = "var(--color-ring)"
+        const ring = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        const durations = style.transitionDuration.split(", ")
+        const fades = style.transitionProperty.split(", ").filter((property, index) =>
+          ["all", "outline", "outline-color"].includes(property) &&
+          parseFloat(durations[index % durations.length]) > 0
+        )
+        return {
+          outline: style.outlineColor,
+          ring,
+          animations: element.getAnimations().length,
+          fades,
+        }
+      })
+      const text = `outline ${seen.outline}, ring ${seen.ring}, ${seen.animations} animations, ` +
+        `outline transitions [${seen.fades.join(", ")}]`
+      if (seen.outline !== seen.ring || seen.animations > 0 || seen.fades.length > 0) {
+        throw new Error(`right after focus: ${text}`)
+      }
+      return `right after focus: ${text}`
     },
   },
   {
@@ -2397,7 +2478,7 @@ export const specs: readonly Spec[] = [
     [
       "Rail below md: the primary action takes the tab bar's centre slot and More the last",
       RAIL,
-      ["Dashboard", "Projects", "Write", "Notes, 3 unread", "Account, 3 unread"],
+      ["Dashboard", "Projects", "Write", "Notes, 5 unread", "Account, 3 unread"],
     ],
     [
       "Rail below md: a personal site's tab bar holds four destinations and More last, with no " +
@@ -2588,7 +2669,7 @@ export const specs: readonly Spec[] = [
       await tab.click()
       await sheet.waitFor({ state: "visible" })
       await row.locator(`[lang="ar"][dir="rtl"]`).filter({ hasText: "العربية" }).waitFor()
-      const axe = await expectAxeClean(page, `${APP} [data-e2e="rail-shell-dialog"]`)
+      const axe = await axeCleanIn(page, `${APP} [data-e2e="rail-shell-dialog"]`)
       return `English → Deutsch (Escape) → العربية (Done), focus back on the tab; ${axe}`
     },
   },
@@ -2639,13 +2720,18 @@ export const specs: readonly Spec[] = [
           await inCard(page, APP, "account-menu-button").and(page.locator(":focus")).waitFor()
           await page.locator(`${APP} [lang="ar"][dir="rtl"] [data-e2e="app-shell-demo"]`).waitFor()
         }
-        const keys = await measureAccountMenu(page)
-        const axe = await expectAxeClean(page, `${APP} [role="menu"]`)
+        const header = await openAccountMenu(page)
+        // Scan the demo name before the layout test replaces it with clipped text.
+        const axe = await axeCleanIn(page, `${APP} [role="menu"]`)
+        const keys = await measureAccountMenu(header)
         await closeAccountMenu(page)
         await inCard(page, APP, "app-shell-demo-admin").check()
-        const plain = await measureAccountMenu(page)
+        const plain = await measureAccountMenu(await openAccountMenu(page))
         await closeAccountMenu(page)
-        const short = await measureAccountMenu(page, "Maximiliana Konstantinopolskay")
+        const short = await measureAccountMenu(
+          await openAccountMenu(page),
+          "Maximiliana Konstantinopolskay",
+        )
         await closeAccountMenu(page)
         const seen = `${language}: panel ${keys.panel} px and name ${keys.name} px with keys, ` +
           `panel ${plain.panel} px and name ${plain.name} px without; ` +
@@ -2674,7 +2760,7 @@ export const specs: readonly Spec[] = [
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
       const account = column.getByRole("button", {
-        name: "Account: Uma Lee (uma@example.com), Admin",
+        name: `Account: Uma Lee (${LONG_EMAIL}), Admin`,
         exact: true,
       })
       const badge = account.getByText("Admin", { exact: true })
@@ -2734,7 +2820,7 @@ export const specs: readonly Spec[] = [
         throw new Error("Keyboard shortcuts does not announce ? in aria-keyshortcuts")
       }
       await shortcuts.locator("[data-hotkey-hint] kbd").filter({ hasText: "?" }).waitFor()
-      await expectAxeClean(page, `[data-e2e="account-menu-demo"]`)
+      await axeCleanIn(page, `[data-e2e="account-menu-demo"]`)
       await radio("Dark").click()
       await menu.waitFor({ state: "hidden" })
       await card.locator(`[data-e2e="account-menu-demo-theme"]`).filter({ hasText: "dark" })
@@ -2777,7 +2863,7 @@ export const specs: readonly Spec[] = [
       await item.filter({ hasText: "Sprache" }).locator(`[lang="de"]`)
         .filter({ hasText: "Deutsch" }).waitFor()
       await card.getByRole("group", { name: "Design" }).waitFor()
-      await expectAxeClean(page, `[data-e2e="account-menu-demo"]`)
+      await axeCleanIn(page, `[data-e2e="account-menu-demo"]`)
       return "English → Deutsch; the menu reads Sprache and Design; focus back on the trigger"
     },
   },
@@ -2949,19 +3035,38 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await unsentDemo(page, "unsent-demo-offline").scrollIntoViewIfNeeded()
       await unsentDemo(page, "unsent-demo-offline").click()
+      // Direct, not `axeCleanIn`: in both states axe at times cannot decide the contrast of the
+      // body paragraphs and the status text ("partially overlaps other elements"), though nothing
+      // is found over them (#2115): always while sending, in CI also while asking.
+      const scan = async (state: string) => {
+        const { violations, passes } = await new AxeBuilder({ page }).include(
+          `dialog[data-e2e="unsent-dialog"]`,
+        )
+          .analyze()
+        if (violations.length > 0) {
+          throw new Error(
+            `${state}: ` +
+              violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`)
+                .join("; "),
+          )
+        }
+        if (!passes.some((rule) => rule.id === "color-contrast")) {
+          throw new Error(`axe did not measure colour contrast in the ${state} dialog`)
+        }
+      }
       await openUnsentDialog(page)
-      const asking = await expectAxeClean(page, `dialog[data-e2e="unsent-dialog"]`)
+      await scan("asking")
       await unsentDialog(page, "unsent-wait").click()
       await unsentDialog(page, "unsent-status").filter({ hasText: "You're offline." }).waitFor()
-      const waiting = await expectAxeClean(page, `dialog[data-e2e="unsent-dialog"]`)
-      return `asking: ${asking}; offline: ${waiting}`
+      await scan("offline")
+      return "asking and offline: no violations"
     },
   })),
   // #857: the phone sheet leaves a modified click to the browser, and its theme choice is the
   // desktop menu's radio set.
   {
-    name: "Rail and AppShell below md: a Ctrl-click on a link row in the sheet opens it in a new " +
-      "tab and leaves the sheet open",
+    name: "Rail and AppShell below md: a Ctrl-click on a link row in the sheet is left to the " +
+      "browser and leaves the sheet open",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -2976,21 +3081,61 @@ export const specs: readonly Spec[] = [
         await tab.scrollIntoViewIfNeeded()
         await tab.click()
         await dialog.waitFor({ state: "visible" })
-        const opened = page.context().waitForEvent("page")
-        await dialog.getByRole("link", { name: rowName, exact: true }).click({
-          modifiers: ["ControlOrMeta"],
-        })
-        const popup = await opened
-        const url = popup.url()
-        await popup.close()
+        const row = dialog.getByRole("link", { name: rowName, exact: true })
+        if (await clickCancelled(row, ["Control"])) {
+          throw new Error(`the ${card} sheet cancelled a Ctrl-click on "${rowName}"`)
+        }
         if (!await dialog.evaluate((element: HTMLDialogElement) => element.open)) {
           throw new Error(`the ${card} sheet closed on a Ctrl-click on "${rowName}"`)
         }
         await inCard(page, card, "rail-shell-close").click()
         await dialog.waitFor({ state: "hidden" })
-        results.push(`${card} "${rowName}": new tab ${url}, sheet still open`)
+        results.push(`${card} "${rowName}": left to the browser, sheet still open`)
       }
       return results.join("; ")
+    },
+  },
+  {
+    name: "AppShell: the phone sheet breaks a long e-mail only after the @ or before a dot, and " +
+      "heads the switcher with Workspace",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const tab = page.locator(APP).getByRole("button", { name: "Account, 3 unread" })
+      await tab.scrollIntoViewIfNeeded()
+      await tab.click()
+      const dialog = inCard(page, APP, "rail-shell-dialog")
+      await dialog.getByRole("group", { name: "Workspace", exact: true }).waitFor()
+      const email = inCard(page, APP, "app-shell-sheet-account-header")
+        .getByText(LONG_EMAIL, { exact: true })
+      // Each drawn line of the address, read from where each of its characters lands.
+      const lines = await email.evaluate((span) => {
+        const lines: string[] = []
+        let top = -Infinity
+        const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ""
+          for (let index = 0; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index)
+            range.setEnd(node, index + 1)
+            const { top: charTop } = range.getBoundingClientRect()
+            if (charTop > top + 1) lines.push("")
+            top = Math.max(top, charTop)
+            lines[lines.length - 1] += text[index]
+          }
+        }
+        return lines
+      })
+      const seen = lines.join(" | ")
+      if (lines.length < 2 || lines.join("") !== LONG_EMAIL) {
+        throw new Error(`the e-mail is not drawn on several lines: ${seen}`)
+      }
+      const misplaced = lines.slice(0, -1)
+        .filter((line, index) => !line.endsWith("@") && !lines[index + 1].startsWith("."))
+      if (misplaced.length > 0) throw new Error(`a line ends mid-part: ${seen}`)
+      const axe = await axeCleanIn(page, `${APP} [data-e2e="rail-shell-dialog"]`)
+      return `${seen}; ${axe}`
     },
   },
   {
@@ -3021,7 +3166,7 @@ export const specs: readonly Spec[] = [
         await closeSheet()
         await page.setViewportSize({ width: 1440, height: 900 })
         const trigger = inCard(page, APP, "rail-shell-column")
-          .getByRole("button", { name: "Account: Uma Lee (uma@example.com)", exact: true })
+          .getByRole("button", { name: `Account: Uma Lee (${LONG_EMAIL})`, exact: true })
         await trigger.scrollIntoViewIfNeeded()
         await trigger.click()
         await menuTheme.getByRole("menuitemradio", { name: checked, checked: true }).waitFor()
@@ -3583,7 +3728,7 @@ export const specs: readonly Spec[] = [
           )
         }
       }
-      return await expectAxeClean(page, bare)
+      return await axeCleanIn(page, bare)
     },
   },
   {
@@ -3847,6 +3992,43 @@ export const specs: readonly Spec[] = [
 
       const axe = await axeCleanIn(page, '[data-e2e="site-footer-demo"]')
       return `${count} links in ${colorScheme}, with and without .theme-base; ${axe}`
+    },
+  })),
+  ...[false, true].map((disabled): Spec => ({
+    name: disabled
+      ? "SWUpdater Dismiss focuses the status when the previous button is disabled"
+      : "SWUpdater Dismiss returns focus to the button before the bar (#2110)",
+    pageId: "system",
+    run: async (page) => {
+      const quiet = `#demo-SWUpdater [data-e2e="sw-quiet"]`
+      await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
+      const previous = page.locator(`${quiet} [data-e2e="sw-quiet-repeat"]`)
+      const status = page.locator(`${quiet} [role="status"]`)
+      const dismiss = status.getByRole("button", { name: "Dismiss" })
+      await dismiss.waitFor()
+      await previous.press("Tab")
+      await page.keyboard.press("Tab")
+      if (!await dismiss.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Tab did not reach Dismiss")
+      }
+      if (disabled) await previous.evaluate((el) => el.setAttribute("disabled", ""))
+      await page.keyboard.press("Enter")
+      await dismiss.waitFor({ state: "detached" })
+      if (!await (disabled ? status : previous).evaluate((el) => el.matches(":focus"))) {
+        throw new Error(
+          `Dismiss left focus on ${await page.evaluate(() => document.activeElement?.tagName)}`,
+        )
+      }
+      if (disabled) {
+        const outline = await status.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return [style.outlineStyle, style.outlineWidth, style.outlineOffset].join(" ")
+        })
+        if (outline !== "solid 2px 2px") {
+          throw new Error(`Expected a visible outline around the empty status, got ${outline}`)
+        }
+      }
+      return await axeCleanIn(page, quiet)
     },
   })),
   {

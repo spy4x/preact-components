@@ -8,7 +8,7 @@
  */
 
 /**
- * The eight light series colours in draw order: blue, orange, green, violet, magenta,
+ * The eight light fallback colours in draw order: blue, orange, green, violet, magenta,
  * amber, teal, olive.
  *
  * A palette validator checked both the light and dark steps. Every colour reaches 3:1 against its
@@ -20,16 +20,8 @@
  * amber (10.7 light, 13.3 dark). The order matters: green next to magenta was the pair colour-blind
  * readers could not tell apart.
  */
-const SERIES_STEPS: readonly string[] = [
-  "#2a78d6",
-  "#d95926",
-  "#15935f",
-  "#4a3aa7",
-  "#c93f75",
-  "#9a5b00",
-  "#0b8aa0",
-  "#6b7a00",
-]
+const SERIES_STEPS: readonly string[] = "2a78d6 d95926 15935f 4a3aa7 c93f75 9a5b00 0b8aa0 6b7a00"
+  .split(" ")
 
 /**
  * Classes a chart puts on its root so {@link DEFAULT_CHART_PALETTE} resolves to the light steps, or
@@ -46,12 +38,13 @@ export const CHART_PALETTE_CLASS =
  * Series colours, in draw order. Consumed through {@link seriesColor}.
  *
  * An app recolours a slot by setting `--color-chart-1` … `--color-chart-8`, in both of its palettes.
- * Without that, a chart's root sets `--chart-N` ({@link CHART_PALETTE_CLASS}); outside a chart the
- * light step is the last fallback.
+ * The first slot then uses the app's accent tone (`--color-primary-muted`). Each slot falls back
+ * to the chart's `--chart-N` ({@link CHART_PALETTE_CLASS}), then to its standalone light step.
  */
-export const DEFAULT_CHART_PALETTE: readonly string[] = SERIES_STEPS.map((light, index) =>
-  `var(--color-chart-${index + 1}, var(--chart-${index + 1}, ${light}))`
-)
+export const DEFAULT_CHART_PALETTE: readonly string[] = SERIES_STEPS.map((light, index) => {
+  const step = `var(--chart-${index + 1}, #${light})`
+  return `var(--color-chart-${index + 1}, ${index ? step : `var(--color-primary-muted, ${step})`})`
+})
 
 /** Axis and frame line colour. */
 export const DEFAULT_AXIS_COLOR = "var(--color-border-control, oklch(0.872 0.01 258.338))"

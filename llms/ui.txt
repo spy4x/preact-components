@@ -52,7 +52,7 @@ ClusterAlign	type	@spy4x/preact-ui	How a `Cluster`'s children line up across the
 ClusterJustify	type	@spy4x/preact-ui	Where a `Cluster`'s children sit along the row.
 Coachmark	component	@spy4x/preact-ui	One hint anchored to one element of the page, shown while the app says `open`.
 CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to button, which has just clicked the target.
-CoachmarkPlacement	type	@spy4x/preact-ui	Side of the target a coachmark sits on.
+CoachmarkPlacement	type	@spy4x/preact-ui	A physical side or the start or end of the target's text direction.
 CoachmarkTarget	type	@spy4x/preact-ui	The element a coachmark points at: a CSS selector, which names its first visible match, or a ref the app holds.
 ColorField	component	@spy4x/preact-ui	A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native colour input and a hex text field.
 ColorFieldLabels	type	@spy4x/preact-ui	The words of a `ColorField`, each with an English default.
@@ -184,6 +184,7 @@ HelpPopover	component	@spy4x/preact-ui	A help button that opens a short explanat
 HotkeyBinding	type	@spy4x/preact-ui	One keyboard shortcut for `useHotkeys`: a combination, what it does and how it is listed.
 HotkeyPress	type	@spy4x/preact-ui	A key press as `pickHotkey` sees it: the key, the modifiers and where it landed.
 HotkeyProps	type	@spy4x/preact-ui	The props a component takes to bind a key to its own button: `hotkey` binds it and announces it, and a `Kbd` hint inside the button shows it.
+HoverCard	component	@spy4x/preact-ui	A small card of facts and quick actions for a named thing in a list, shown when a mouse or pen rests on its name.
 I18nContext	component	@spy4x/preact-ui	Preact context with the translator every component reads its words from; provide one to show the library's labels in the app's language.
 IconPicker	component	@spy4x/preact-ui	An icon picker: a search box over a grid of icons, one of which a person chooses for a category, a list or a folder.
 IconPickerLabels	type	@spy4x/preact-ui	The words of an `IconPicker` besides its legend and "No icon", each with an English default.
@@ -228,7 +229,7 @@ LayoutElement	type	@spy4x/preact-ui	The block elements a layout component may re
 LayoutEntry	type	@spy4x/preact-ui	One part's place in a saved layout: its id and whether the person hid it.
 LeaveGuard	type	@spy4x/preact-ui	The question "leave with unsaved changes?" for navigation an app starts from code: a sidebar button, a keyboard shortcut, a redirect.
 Lightbox	component	@spy4x/preact-ui	The shared image dialog — see the module doc for what it is built on and why.
-LightboxImage	type	@spy4x/preact-ui	One image a `Lightbox` can show.
+LightboxImage	type	@spy4x/preact-ui	One image or video a `Lightbox` can show.
 Link	component	@spy4x/preact-ui	A real `<a href>` that hands plain clicks to a `navigate` port.
 LinkChipOption	type	@spy4x/preact-ui	One chip of a `LinkChips` row: a link, with an optional count after its label.
 LinkChips	component	@spy4x/preact-ui	A row of chips that are links, for a filter a server renders, such as a blog index's topics: it works as plain links without JavaScript, and progressively enhances scrolling once scripts run.
@@ -387,6 +388,7 @@ SubscriptionStatus	enum	@spy4x/preact-ui	Where a subscription stands.
 SwatchChips	component	@spy4x/preact-ui	A choice of colour drawn as chips with a swatch before each colour's name, on native radios, so it works before, or without, any JavaScript.
 SwatchOption	type	@spy4x/preact-ui	One colour of a `SwatchChips` group.
 TIMELINE_ANNOUNCE_MS	constant	@spy4x/preact-ui	How long a `live` timeline gathers new entries before its live region announces them, so a fast stream is one announcement, not one per entry.
+TOUCH_HEIGHT	constant	@spy4x/preact-ui	Only the height of a touch target, 44 px on a phone and 36 px from `sm` up, for a control that keeps its own width and alignment: a text link on its own line, a `<summary>`, a checkbox label.
 TOUCH_TARGET	constant	@spy4x/preact-ui	A touch target of 44 px on a phone and the library's own 36 px from `sm` up, for a small button a thumb has to hit.
 TabItem	type	@spy4x/preact-ui	One tab and the panel it controls.
 Table	component	@spy4x/preact-ui	Data table: a table shell with header, body and optional footer slots that scrolls sideways on a narrow screen, or turns each row into a card there with `stacked`, the caller rendering every cell.
@@ -406,12 +408,12 @@ TimelineItem	type	@spy4x/preact-ui	One entry of a `Timeline`: something that hap
 TimelineLiveLabels	type	@spy4x/preact-ui	The words of a `live` `Timeline`'s toolbar, jump button and announcements.
 TimelineTone	type	@spy4x/preact-ui	The colour of an entry's dot.
 TldrBox	component	@spy4x/preact-ui	The few points a reader takes away from an article, before its body: a hairline box with a heading ("In short") and a bulleted list.
-ToastAction	type	@spy4x/preact-ui	A button on a toast, such as "Undo" after a delete.
+ToastAction	type	@spy4x/preact-ui	Action button on a toast (such as "Undo" after a delete), matching `ToastAction` in `@spy4x/preact-signals`.
 ToastCorner	type	@spy4x/preact-ui	The window corner a `Toastr` stack sits in.
-ToastId	type	@spy4x/preact-ui	What identifies one toast in a stack: the type of `ToastItem.id` and of the id `ToastrProps.onDismiss` is called with.
-ToastItem	type	@spy4x/preact-ui	One toast in a `Toastr` stack: its id, heading, body, kind and optional action.
-ToastVariant	type	@spy4x/preact-ui	Kind of a toast, selecting its colour and glyph.
-Toastr	component	@spy4x/preact-ui	Stack of transient notifications in a corner of the window — top right unless `corner` says otherwise.
+ToastId	type	@spy4x/preact-ui	What identifies one toast in a stack (`ToastItem.id` and `ToastrProps.onDismiss`), matching `ToastId` accepted by `createToastStore().remove` in `@spy4x/preact-signals`.
+ToastItem	type	@spy4x/preact-ui	One toast rendered in a `Toastr` stack (id, heading, body, kind and optional action), satisfied by `ToastEntry` from `createToastStore` in `@spy4x/preact-signals`.
+ToastVariant	type	@spy4x/preact-ui	Kind of a toast, selecting its colour and glyph, matching `ToastVariant` in `@spy4x/preact-signals`.
+Toastr	component	@spy4x/preact-ui	Renders a stack of transient notifications (bottom on phones, top end on larger screens unless `corner` says otherwise), wired to `createToastStore` / `ToastStore` in `@spy4x/preact-signals` via `<Toastr toasts={store.list.value} onDismiss={store.remove} />`.
 ToggleChangeProps	type	@spy4x/preact-ui	The value port of a toggle: `onChange`, or its deprecated alias `onToggle`.
 ToggleChipOption	type	@spy4x/preact-ui	One chip of a `ToggleChips` group.
 ToggleChips	component	@spy4x/preact-ui	A group of pressable chips for filtering a list — the clickable counterpart of `Badge`, which only shows text.
@@ -633,6 +635,8 @@ stripPositionFor	helper	@spy4x/preact-ui/image-gallery	The slide a strip's count
 stripSlideExtent	helper	@spy4x/preact-ui/image-gallery	A slide's `StripSlide` from its box and the row's, both in viewport pixels.
 stripTargets	helper	@spy4x/preact-ui/image-gallery	Where the row scrolls to show each slide at its snap point, from the slide's measured start and width: its start lined up with the row's start, or its centre with the row's centre with `snap="center"`.
 thumbnailKey	helper	@spy4x/preact-ui/image-gallery	A stable key for the thumbnail at `index`: its `src`, plus how many times that `src` already appeared earlier in `images`.
+VIDEO_SCRUB_BAR_PX	constant	@spy4x/preact-ui/lightbox	Height, in CSS pixels, at the bottom of a `<video>` reserved for its native scrub bar.
+isInVideoScrubBar	helper	@spy4x/preact-ui/lightbox	Whether a touch at `(clientX, clientY)` landed inside the bottom `VIDEO_SCRUB_BAR_PX` strip of a `<video>` element's bounding box, where native timeline scrubbing happens.
 backdropDismissesByDefault	helper	@spy4x/preact-ui/modal	Whether a click on the backdrop dismisses a `Modal` that says nothing about the policy.
 editableText	helper	@spy4x/preact-ui/money-input	The text a person edits: the amount's digits and decimal mark in `locale`, with no currency symbol and no grouping — grouping separators would have to be re-parsed back out on every keystroke for no benefit, since `parseMoney` already understands them being absent.
 ImageSequence	type	@spy4x/preact-ui/zoomable-images	What `collectSequence` hands back: the lightbox's whole sequence, and where it opened.

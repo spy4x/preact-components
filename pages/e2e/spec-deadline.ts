@@ -1,9 +1,6 @@
 /**
  * The deadlines around one spec: opening its browser context, running it, closing the context.
  *
- * Kept apart from `runner.ts` so a unit test can drive it with a fake context: importing
- * `playwright-core` needs more permissions than the `test` task grants.
- *
  * @module
  */
 import { describeError } from "../checks/harness.ts"

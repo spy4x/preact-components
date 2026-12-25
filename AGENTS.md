@@ -42,8 +42,8 @@ Business wording, one app's data model, or a renamed copy of something generic d
 - Removing an export breaks apps: move every app that imports it onto a replacement first.
 - This is a public repository: no private application's code, paths, file lists or vocabulary,
   and never a raw production URL.
-  Known mentions are tracked in [#1607](https://github.com/spy4x/preact-components/issues/1607)
-  and [#1928](https://github.com/spy4x/preact-components/issues/1928); do not remove one in an
+  Known mentions are tracked in [#1928](https://github.com/spy4x/preact-components/issues/1928); do
+  not remove one in an
   unrelated change. A project deleted before its components were extracted is not a source; do not
   name it.
 
@@ -101,12 +101,16 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   `verify` after any change outside the verify-only files ("Mutations" above); `--static` and
   `--only` are not full runs. On a busy machine run the full run in parts
   (same file, "Running a full run in parts").
-- CI (`.woodpecker/woodpecker.yml`): Woodpecker runs `check` and `publish:dry` on every PR and
-  every push to `main`. The build and the browser checks (`verify-ui`, `e2e` in eight shards and
-  `verify-rest`) run only on a ready PR and on the nightly cron, never on a push to `main`, and a
-  PR limited to Markdown and top-level server TypeScript skips them. See the browser test path in
-  `pages/README.md` for narrower spec-only runs. A `[WIP]` title prefix runs only `check`
-  (`.woodpecker/wip.yml`). GitHub Actions only deploys `main` to Pages.
+- CI: Woodpecker (`.woodpecker/woodpecker.yml`) runs `check` and `publish:dry` on every ready PR
+  and every push to `main`; a `[WIP]` title prefix runs only `check` (`.woodpecker/wip.yml`).
+  GitHub Actions (`.github/workflows/browser.yml`) runs the build and the browser checks
+  (`verify-ui`, `e2e` in up to eight shards and `verify-rest`) on every PR, `[WIP]` included, and
+  reports them as the one check `browser`. A PR limited to Markdown, top-level server TypeScript,
+  `llms/*.txt`, unit tests or package versions skips them; spec-only and component PRs narrow them
+  (`infra/scripts/browser-plan.ts`, `pages/README.md`). Woodpecker repeats all ten parts on `main`
+  every night. A separate cron (`.woodpecker/nightly-check.yml`, `infra/scripts/nightly-check.ts`)
+  checks the latest `nightly` run from outside the pipeline and alerts on ntfy if it failed, was
+  killed, is missing, or is older than 26 hours. GitHub Actions also deploys `main` to Pages.
 
 ## Releases
 

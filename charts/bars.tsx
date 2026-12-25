@@ -139,11 +139,12 @@ export function Bars({
   })
   const Heading = `h${headingLevel}` as "h3"
   const heading = title ? <Heading class="text-sm font-medium">{title}</Heading> : null
+  const textProps = barTextProps(textColor)
   if (data.length === 0) {
     return (
       <div class={join("flex flex-col gap-2", className)}>
         {heading}
-        <p class={join("text-sm", barText)} {...barTextProps(textColor)}>{emptyLabel}</p>
+        <p class={`text-sm ${barText}`} {...textProps}>{emptyLabel}</p>
       </div>
     )
   }
@@ -163,7 +164,6 @@ export function Bars({
       <table class="w-full bg-transparent text-sm" aria-label={ariaLabel ?? title}>
         <tbody>
           {data.map((datum, index) => {
-            const stacked = isStacked(datum)
             const total = barTotal(datum)
             const bar = barTrack(datum, index, top, trackColor, colors, colorOf)
             return (
@@ -183,8 +183,8 @@ export function Bars({
                     ? (
                       <a
                         href={datum.href}
-                        class={join("hover:underline", barText)}
-                        {...barTextProps(textColor)}
+                        class={`hover:underline ${barText}`}
+                        {...textProps}
                       >
                         {datum.label}
                       </a>
@@ -200,22 +200,18 @@ export function Bars({
                           <span
                             aria-hidden="true"
                             data-bars-reference
-                            class={join(
-                              "absolute -inset-y-1 border-s-2 border-dashed border-current",
-                              "[inset-inline-start:attr(data-at_type(<percentage>))]",
-                              barText,
-                            )}
+                            class={`absolute -inset-y-1 border-s-2 border-dashed border-current [inset-inline-start:attr(data-at_type(<percentage>))] ${barText}`}
                             {...barTextProps(textColor, at)}
                           />
                         </span>
                       )
                       : bar}
                     <span
-                      class={join("min-w-[4.5rem] text-end tabular-nums", barText)}
-                      {...barTextProps(textColor)}
+                      class={`min-w-[4.5rem] text-end tabular-nums ${barText}`}
+                      {...textProps}
                     >
                       {format(total)}
-                      {stacked && (
+                      {isStacked(datum) && (
                         <span class="sr-only">
                           {` (${
                             datum.segments.map((segment) =>
@@ -235,8 +231,8 @@ export function Bars({
       {(series.length > 0 || reference) && (
         <ul
           role="list"
-          class={join("flex flex-wrap gap-x-4 gap-y-1 text-xs", barText)}
-          {...barTextProps(textColor)}
+          class={`flex flex-wrap gap-x-4 gap-y-1 text-xs ${barText}`}
+          {...textProps}
           data-bars-legend
         >
           {series.map((name) => (

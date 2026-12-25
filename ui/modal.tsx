@@ -112,7 +112,7 @@ export interface ModalProps {
    *
    * No default, and deliberately not one: this label decides whether the header carries a dismiss
    * control at all, so defaulting it would put a close button on every dialog that never asked for
-   * one. `ConfirmDialog` passes its own cancel label down, which is where the English default lives.
+   * one. `ConfirmDialog` supplies its close label unless a footer button already has that name.
    */
   cancelLabel?: string
   /** Colour register of the dialog. Defaults to `"default"`. */
@@ -138,6 +138,8 @@ export interface ModalProps {
 /**
  * Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the
  * top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
+ * If the browser focuses the header's close button, the first editable field in the body takes
+ * focus instead. A caller's `autofocus` takes precedence.
  *
  * **What covers it.** This repository has no DOM environment, and the behaviour a modal is mostly
  * made of — top-layer stacking, focus containment, Escape, `::backdrop` — is the *browser's*,
@@ -167,14 +169,17 @@ export interface ModalProps {
  * out of the picture, and the component's own `keydown` listener then routes Escape through
  * {@link ModalProps.onClose} before anything has closed. No shipping WebKit honours it — Chrome/Edge
  * 134+, Firefox 141+, Safari preview only — so the attribute alone is not a contract. Where
- * `HTMLDialogElement` has no `closedBy` the attribute is inert, Escape closes the dialog whatever the
- * port answers, and the component listens for the platform's `cancel` event instead: `cancel` is not
- * cancelable — `preventDefault()` inside it is a measured no-op — so the port is *told*, never asked,
- * and the component's own open state follows the dialog. That last part is the whole point of the
+ * `HTMLDialogElement` has no `closedBy` the attribute is inert, uncancelled Escape closes the dialog
+ * whatever the port answers, and the component registers both `keydown` and `cancel`: `cancel` is
+ * not cancelable — `preventDefault()` inside it is a measured no-op — so uncancelled Escape still
+ * *tells* the port rather than asking it, and the component's own open state follows the dialog,
+ * while a `defaultPrevented` Escape that was not stopped (such as a closed `Combobox` or `TagInput`)
+ * never fires `cancel` and is routed through `keydown`. Partitioning the two by `defaultPrevented`
+ * keeps one Escape from reaching the port twice. That `cancel` handling is the whole point of the
  * branch: believing a refusal there is what left the component reporting `"refused"` for a dialog
  * that had already closed. {@link supportsClosedBy} detects the capability,
- * {@link escapeCloseStrategy} turns it into a plan, {@link bindEscapeClose} registers it and
- * {@link platformCloseHandler} is the fallback's reaction.
+ * {@link escapeCloseStrategy} turns it into a plan, {@link bindEscapeClose} registers the listeners
+ * and {@link platformCloseHandler} is the fallback's reaction.
  *
  * Component-initiated closes are unaffected and stay refusable everywhere: a refused header control
  * or backdrop click keeps the dialog open on every platform, because nothing has closed it yet. Two
@@ -314,10 +319,32 @@ export function Modal(
     // all follow from this call and nothing else. A dialog already in the modal state — a second
     // render while open — is left alone rather than re-entered.
     //
+    // Let the browser honour autofocus and decide which fields can actually receive focus.
+    const show = () => {
+      dialog.showModal()
+      if (!dialog.querySelector(":scope > header > button:focus")) return
+      const fields = dialog.querySelectorAll<HTMLElement>(
+        ":scope > div :is(input, select, textarea, [contenteditable]):not(:disabled, [readonly])",
+      )
+      for (const field of fields) {
+        if (
+          field.tabIndex < 0 ||
+          field.closest("dialog") !== dialog ||
+          field.closest("[hidden], [inert], [aria-hidden=true]")
+        ) continue
+        if (field.matches("input:is([type=button], [type=submit], [type=reset], [type=image])")) {
+          continue
+        }
+        if (field.hasAttribute("contenteditable") && !field.isContentEditable) continue
+        field.focus()
+        if (document.activeElement === field) break
+      }
+    }
+
     // The trigger focus comes back to: captured before `showModal()` moves focus into the dialog.
     if (!dialog.matches(":modal")) {
       restoresFocus.current = document.activeElement as FocusableElement | null
-      dialog.showModal()
+      show()
     }
 
     // Scroll lock. Locking the page removes its scrollbar, which *widens* the layout — measured at a
@@ -342,15 +369,19 @@ export function Modal(
     // platform close out of the picture so the refusal is ours to honour. `close()` still works, which
     // is what `requestClose` calls once the port accepts. But the attribute is honoured by Chrome/Edge
     // 134+ and Firefox 141+ and by no shipping WebKit, so it cannot be the whole mechanism: on a
-    // platform that ignores it, Escape closes the dialog regardless of the port. `escapeCloseStrategy`
-    // picks the listener for each world, `bindEscapeClose` registers exactly one of them, and
-    // `platformCloseHandler` is what the fallback does about a close it cannot stop.
+    // platform that ignores it, uncancelled Escape closes the dialog regardless of the port while a
+    // `defaultPrevented` Escape never fires `cancel`. `escapeCloseStrategy` picks the listeners for
+    // each world, `bindEscapeClose` registers them, and `platformCloseHandler` is what the fallback
+    // does about a close it cannot stop.
     const escapeStrategy = escapeCloseStrategy(
       supportsClosedBy(globalThis.HTMLDialogElement?.prototype),
     )
 
     // Where `closedby` is honoured, this listener *is* the Escape behaviour. Nothing has closed the
     // dialog yet, so the port can refuse and the refusal holds: `requestClose` leaves the dialog open.
+    // Where `closedby` is ignored (`escapeStrategy.listensForCancel`), `onlyPrevented` limits this
+    // listener to `defaultPrevented` Escape events that were not stopped (which never fire `cancel`,
+    // such as a closed `Combobox` or `TagInput`); uncancelled Escape stays with `onCancel` below.
     // An Escape pressed in a dialog nested inside this one (a `ConfirmDialog`, another `Modal`, a
     // `Lightbox`) bubbles here after closing that one, so only a target whose nearest dialog is
     // this one counts, and a single Escape never closes both. An Escape an input method uses to
@@ -359,14 +390,21 @@ export function Modal(
       // The dialog may already be closing down a path that did not refresh this render, which is what
       // the second argument rules out.
       const ownDialog = (event.target as Element | null)?.closest("dialog") === dialog
-      if (!isDismissKey(event, dialog.open || dialog.matches(":modal"), ownDialog)) return
+      if (
+        !isDismissKey(
+          event,
+          dialog.open || dialog.matches(":modal"),
+          ownDialog,
+          escapeStrategy.listensForCancel,
+        )
+      ) return
       requestClose(dialog)
     }
 
-    // Where it is ignored, the platform owns Escape: `cancel` fires with the close already under way
-    // and uncancellable, so the port is told rather than asked. An accepted close settles the
-    // component's own state closed, and the lifecycle cleanup then runs as for any other close:
-    // scroll lock released, focus restored.
+    // Where it is ignored, the platform owns uncancelled Escape: `cancel` fires with the close
+    // already under way and uncancellable, so the port is told rather than asked. An accepted close
+    // settles the component's own state closed, and the lifecycle cleanup then runs as for any other
+    // close: scroll lock released, focus restored.
     //
     // A refused close keeps the dialog, whoever owns `open`: the platform's close cannot be stopped,
     // but it can be undone. `close` fires as a task after `cancel`, and `showModal()` on the closed
@@ -375,7 +413,7 @@ export function Modal(
     let disposed = false
     const reshow = () => {
       if (disposed || !dialog.isConnected || dialog.open) return
-      dialog.showModal()
+      show()
     }
     const onCancel = platformCloseHandler({
       refusalHolds: escapeStrategy.refusalHolds,
@@ -472,7 +510,7 @@ export function Modal(
             role="none"
             class="flex items-start justify-between gap-4 border-b border-subtle px-6 py-4"
           >
-            <h2 id={headingId} class="text-lg font-semibold">{title}</h2>
+            <h2 id={headingId} class="min-w-0 wrap-anywhere text-lg font-semibold">{title}</h2>
             {cancelLabel
               ? (
                 // A plain `<button>` with `Button`'s icon classes, joined: `Button` merges through

@@ -25,7 +25,7 @@ import { translate } from "./i18n.ts"
 
 export { AccountTag }
 
-/** The signed-in person {@link AccountMenu} names and draws. */
+/** Signed-in person displayed by {@link AccountMenu}: `name`, optional `email`, and `avatarUrl`. */
 export interface AccountMenuUser {
   /** Visible on the wide trigger, and the avatar trigger's accessible name, via `Avatar`. */
   name: string
@@ -87,7 +87,10 @@ export interface AccountMenuItem {
  */
 export type AccountMenuLanguage = Omit<LanguageDialogProps, "open" | "onClose">
 
-/** The theme preferences {@link AccountMenu} offers; `"system"` follows the device. */
+/**
+ * Theme preference offered by {@link AccountMenu}: `"system"` (follows the device), `"light"`, or
+ * `"dark"`.
+ */
 export type AccountMenuTheme = "system" | "light" | "dark"
 
 /** Every string {@link AccountMenu} prints that is not data the caller supplied. */

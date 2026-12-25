@@ -550,7 +550,12 @@ export function FileInput(
           ))}
         </ul>
       )}
-      <p id={rejectionId} role="status" aria-live="polite" class={fieldErrorClass}>
+      <p
+        id={rejectionId}
+        role="status"
+        aria-live="polite"
+        class={rejectionMessage.length > 0 ? fieldErrorClass : undefined}
+      >
         {rejectionMessage}
       </p>
       <FieldError id={errorId} message={message} />

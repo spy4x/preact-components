@@ -21,7 +21,10 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
  */
 export type ConflictKind = "version" | "gone" | "rejected"
 
-/** One conflict to show. */
+/**
+ * One conflict row rendered by {@link ConflictChooser}: `id`, `label`, `reason` (`ConflictKind`),
+ * optional custom `message`, and `canKeepMine`.
+ */
 export interface ConflictItem {
   /** Unique in the list; handed back to the callbacks. An outbox entry's `seq` fits. */
   id: string
@@ -77,7 +80,10 @@ export const DEFAULT_CONFLICT_CHOOSER_LABELS: ConflictChooserLabels = {
   failed: "Couldn't save your choice. Try again.",
 }
 
-/** The words a caller replaces: any of them, and per reason inside the records. */
+/**
+ * Partial label overrides for {@link ConflictChooser}, with per-`ConflictKind` merging for
+ * `explanation`, `keepMine`, and `useTheirs`.
+ */
 export interface ConflictChooserLabelOverrides {
   heading?: ConflictChooserLabels["heading"]
   explanation?: Partial<ConflictChooserLabels["explanation"]>
@@ -132,7 +138,10 @@ function mergeLabels(
   }
 }
 
-/** Whether an item offers "Keep mine": the item says, or its reason decides. */
+/**
+ * Whether a `ConflictItem` in {@link ConflictChooser} offers "Keep mine": `item.canKeepMine` when
+ * set, else `item.reason === "version"`.
+ */
 export function offersKeepMine(item: ConflictItem): boolean {
   return item.canKeepMine ?? item.reason === "version"
 }

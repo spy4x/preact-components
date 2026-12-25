@@ -37,6 +37,7 @@ import {
   entryIdle,
   focusRing,
   hasCount,
+  isEmptySlot,
   MoreDots,
   placeTip,
   RailVariantContext,
@@ -56,7 +57,10 @@ export { RailCell, type RailCellProps } from "./rail-parts.tsx"
  */
 export const railFocusRing: string = focusRing
 
-/** {@link RailProps.variant}: icon cells with tooltips, or cells with a label under the icon. */
+/**
+ * {@link RailProps.variant}: `"icons"` (48 px icon cells with tooltips) or `"labels"` (80 px
+ * cells with a label under the icon).
+ */
 export type RailVariant = "icons" | "labels"
 
 /**
@@ -65,7 +69,10 @@ export type RailVariant = "icons" | "labels"
  */
 export type RailCurrent = "page" | "true"
 
-/** One destination in {@link RailProps.items}, or the {@link RailProps.primary} action. */
+/**
+ * One `Rail` destination or primary action: `key`, `label`, optional `href` (renders a link;
+ * else a button), `Icon`, `counter`, `ariaLabel`, `attributes`, `sheetOnly`, and `keyshortcuts`.
+ */
 export interface RailItem {
   /** Stable identity: compared with {@link RailProps.currentKey} and handed to the ports. */
   key: string
@@ -121,8 +128,8 @@ export interface RailItem {
 }
 
 /**
- * Where a caller slot is being drawn: the desktop column, or the phone sheet. Each slot is called
- * once per place, because one element can only be mounted once.
+ * Where a `Rail` caller slot is drawn: `"rail"` (desktop column) or `"sheet"` (phone modal
+ * sheet). Each slot is called once per place, because one element can only be mounted once.
  */
 export type RailPlace = "rail" | "sheet"
 
@@ -140,7 +147,10 @@ export interface RailMoreTab {
   counter?: number
 }
 
-/** Every string `Rail` prints that is not data the caller supplied. */
+/**
+ * Optional `Rail` copy overrides: `nav`, `sidebar`, `more`, `moreDialog`, `close`,
+ * `skipToContent`, `counter`, and `kbd`.
+ */
 export interface RailLabels {
   /** `aria-label` of the column's and the tab bar's `<nav>`. Defaults to `"Main navigation"`. */
   nav?: string
@@ -243,10 +253,13 @@ export interface RailProps {
   class?: string
 }
 
-/** The tab bar's slot count, the sheet's slot included. */
+/** Maximum slot count in `Rail`'s phone tab bar (`5`), including the sheet trigger slot. */
 export const TAB_BAR_SLOTS = 5
 
-/** What {@link tabBarSlots} decides for the phone bar. */
+/**
+ * Result of {@link tabBarSlots} for `Rail`'s phone tab bar: visible `tabs` (primary action
+ * centred) and overflow `more` items.
+ */
 export interface TabBarSplit {
   /** Entries drawn as tabs, in order, the primary action among them in the centre. */
   tabs: RailItem[]
@@ -255,7 +268,9 @@ export interface TabBarSplit {
 }
 
 /**
- * Split the entries between the phone tab bar and its sheet.
+ * Split `Rail` entries into visible phone `tabs` and overflow `more` items within
+ * {@link TAB_BAR_SLOTS} (5), reserving the last slot when `reserveMore` is true or entries exceed
+ * the limit.
  *
  * Every entry is a tab when the items plus the primary action number {@link TAB_BAR_SLOTS} or
  * fewer and `reserveMore` is off; then there is no sheet slot. Otherwise the last slot opens the
@@ -340,15 +355,6 @@ export function RailEntry(props: RailEntryProps): JSX.Element {
   )
 }
 
-/**
- * Whether a slot's render left nothing to draw: `null`, `undefined`, a boolean, an empty string,
- * or a list of those. A component that renders `null` is not detected, since that needs a render.
- */
-function isEmptySlot(node: ComponentChildren): boolean {
-  if (node === null || node === undefined || typeof node === "boolean" || node === "") return true
-  return Array.isArray(node) && node.every((child) => isEmptySlot(child))
-}
-
 /** The attribute that hides the column's tooltips after Escape, until the next hover or focus. */
 const TIPS_HIDDEN = "data-tips-hidden"
 
@@ -364,8 +370,9 @@ const tabSlot =
   "flex-1 max-w-2/5 first:nth-last-2:max-w-1/2 last:nth-2:max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
 
 /**
- * The frame: a skip link, the desktop column from `md` up, the page in `<main>`, the phone tab bar
- * below `md`, and the sheet.
+ * Apps draw `AppShell`; this is its building block (personal sites draw it directly with
+ * `variant="labels"`): a skip link, desktop rail column from `md` up, `<main>` page, phone tab bar
+ * below `md`, and modal sheet.
  *
  * **The column has three zones** inside an `<aside>` named by `labels.sidebar`: `top`, then the
  * primary action and the items in the `<nav>`, then `bottom`. Only the `<nav>` scrolls, on its own,

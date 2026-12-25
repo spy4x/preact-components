@@ -663,7 +663,8 @@ export const chartsDemos = {
         name: "colors",
         type: "readonly string[]",
         default: "the shared chart palette",
-        description: "The series colours, in draw order.",
+        description:
+          "The series colours, in draw order. The first defaults to the app accent unless you set `--color-chart-1`.",
       },
       {
         name: "axisColor / gridColor / textColor / surfaceColor",
@@ -749,7 +750,12 @@ export const chartsDemos = {
       "One key figure with its label and caption, in five tones that say what the number is for, or with a change line that alone takes the tone.",
     wide: true,
     props: [
-      { name: "label", type: "string", description: "What the number counts." },
+      {
+        name: "label",
+        type: "string",
+        description:
+          "What the number counts, in sentence case. Shows up to two lines like a `WidgetCard` title.",
+      },
       { name: "value", type: "string | number", description: "The number, in tabular figures." },
       {
         name: "tone",

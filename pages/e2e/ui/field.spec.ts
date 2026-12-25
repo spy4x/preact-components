@@ -1,5 +1,9 @@
 import { AxeBuilder } from "@axe-core/playwright"
+import { Buffer } from "node:buffer"
 import type { Locator, Page } from "playwright-core"
+import { CONTRAST_HELPERS } from "../../checks/harness.ts"
+import { REPAINTED_DANGER } from "../../checks/ui/shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** One required control of the Field card's order form, and how a spec fills it. */
@@ -177,6 +181,85 @@ function requiredFieldSpecs(): Spec[] {
 }
 
 export const specs: readonly Spec[] = [
+  {
+    name: "Field: error messages follow --color-danger and reach 4.5:1 in light, dark and ink",
+    pageId: "ui",
+    run: async (page, operation) => {
+      await page.locator("#guide-email").fill("not-an-address")
+      await page.locator("#guide-email-error").filter({ hasText: /\S/ }).waitFor()
+      const edit = page.locator('#demo-InlineEdit [data-e2e="inline-edit-fail"]')
+      await edit.getByRole("button").press("Enter")
+      await edit.locator("input").fill("Contrast")
+      await edit.locator("input").press("Enter")
+      await edit.getByRole("alert").filter({ hasText: /\S/ }).waitFor()
+      await page.mouse.move(0, 0)
+      await axeCleanIn(page, "#demo-Field")
+      // An empty rejection region carries no error class, so refuse a file before measuring it.
+      await page.locator("#guide-file-input").setInputFiles({
+        name: "notes.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("notes"),
+      })
+      await page.locator("#guide-file-input-rejection").filter({ hasText: /\S/ }).waitFor()
+
+      // One style change per browser round trip. The runner closes this isolated context
+      // even if a palette fails, so no subsequent check inherits the repaint or invalid email.
+      for (const palette of ["light", "dark", "ink", "repainted dark", "repainted light"]) {
+        operation(`measuring ${palette} error messages`)
+        const repaint = palette.startsWith("repainted")
+        await page.evaluate(`(async () => {
+          ${CONTRAST_HELPERS}
+          const root = document.documentElement
+          root.classList.toggle("dark", ${!palette.endsWith("light")})
+          if (${palette === "ink"}) root.setAttribute("data-theme", "ink")
+          else root.removeAttribute("data-theme")
+          if (${repaint}) root.style.setProperty("--color-danger", "${REPAINTED_DANGER}")
+
+          const messages = [
+            "#guide-email-error",
+            "#guide-toggle-error-error",
+            // FileInput's rejection region carries the same classes as its error paragraph.
+            "#guide-file-input-rejection",
+            '#demo-InlineEdit [data-e2e="inline-edit-fail"] [role="alert"]',
+          ].map((selector) => {
+            const element = document.querySelector(selector)
+            if (!element) throw new Error("Missing error message " + selector)
+            return element
+          })
+          await Promise.all(messages.flatMap((element) =>
+            element.getAnimations().map((animation) => animation.finished.catch(() => {}))
+          ))
+          const token = (name) => {
+            const probe = document.createElement("div")
+            probe.style.backgroundColor = "var(" + name + ")"
+            document.body.append(probe)
+            const color = paint(getComputedStyle(probe).backgroundColor)
+            probe.remove()
+            return color
+          }
+          const danger = ${repaint ? `paint("${REPAINTED_DANGER}")` : 'token("--color-danger")'}
+          const surfaces = ["--color-canvas", "--color-surface"]
+          if (${palette === "ink"}) surfaces.push("--color-surface-rail", "--color-surface-active")
+          for (const element of messages) {
+            const color = getComputedStyle(element).color
+            const text = paint(color)
+            const label = "${palette} " + (element.id || "InlineEdit") + " " + color
+            if (!text.every((channel, i) => channel === danger[i])) {
+              throw new Error(label + " does not follow --color-danger")
+            }
+            if (${repaint}) continue
+            const ratios = [seenRatio(element), ...surfaces.map((name) => ratio(text, token(name)))]
+            if (!(Math.min(...ratios) >= 4.5)) {
+              throw new Error(label + " below 4.5:1 against backdrop/" + surfaces.join("/") +
+                ": " + ratios.join("/"))
+            }
+          }
+        })()`)
+      }
+      await edit.locator("input").press("Escape")
+      await edit.getByRole("button").waitFor()
+    },
+  },
   {
     name: "Field: a required field's control is required to the browser, and no other is",
     pageId: "ui",

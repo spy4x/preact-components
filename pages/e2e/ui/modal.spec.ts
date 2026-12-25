@@ -287,7 +287,221 @@ const nestedConfirmFocusSpec: Spec = {
   },
 }
 
+/**
+ * At 320 px, a 60-letter word without spaces in a `Modal` title stays inside the dialog box and
+ * does not push Close outside, in both LTR and RTL.
+ */
+const longTitleWrapSpec: Spec = {
+  name: "Modal at 320 px: a 60-letter title word stays inside the dialog with Close in LTR and RTL",
+  pageId: "ui",
+  run: async (page: Page) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    const word = "M".repeat(60)
+    for (const dir of ["ltr", "rtl"] as const) {
+      if (dir === "rtl") {
+        const url = new URL(page.url())
+        url.searchParams.set("dir", "rtl")
+        await page.goto(url.href)
+        await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+        await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+      }
+      await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+      await dialog.waitFor()
+      await dialog.locator("h2").evaluate((heading, text) => {
+        heading.textContent = text
+      }, word)
+      const fit = await dialog.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        const heading = element.querySelector("h2")!
+        const hRect = heading.getBoundingClientRect()
+        const close = element.querySelector<HTMLButtonElement>("header button")!
+        const cRect = close.getBoundingClientRect()
+        return {
+          dialogOverflow: element.scrollWidth > element.clientWidth + 0.5,
+          headingOverflow: heading.scrollWidth > heading.clientWidth + 0.5,
+          headingOutside: hRect.left < box.left - 0.5 || hRect.right > box.right + 0.5,
+          closeOutside: cRect.left < box.left - 0.5 || cRect.right > box.right + 0.5 ||
+            cRect.top < box.top - 0.5 || cRect.bottom > box.bottom + 0.5,
+        }
+      })
+      if (fit.dialogOverflow || fit.headingOverflow || fit.headingOutside || fit.closeOutside) {
+        throw new Error(`Modal title overflow at 320 px ${dir}: ${JSON.stringify(fit)}`)
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click()
+      await dialog.waitFor({ state: "detached" })
+    }
+  },
+}
+
+/**
+ * https://github.com/spy4x/preact-components/issues/2111: where `closedby` is ignored (Safari), a
+ * closed `Combobox` or `TagInput` calls `preventDefault()` without `stopPropagation()` on Escape so
+ * Safari does not clear the input, which stops the platform's `cancel` event. Chromium stands in
+ * for that engine by removing `closedBy` from `HTMLDialogElement.prototype` before opening the
+ * dialog and removing `closedby` from the open element.
+ */
+function escapeWithoutClosedBySpecs(): Spec[] {
+  return popupFields
+    .filter((field) => field.name === "Combobox" || field.name === "TagInput")
+    .map((field) => ({
+      name: `${field.name} inside a Modal without closedby: the first Escape closes only its ` +
+        `${field.popup} and its hint, the second closes the dialog`,
+      pageId: "ui",
+      run: async (page: Page) => {
+        const hidden = await page.evaluate(() => {
+          const proto = HTMLDialogElement.prototype
+          const descriptor = Object.getOwnPropertyDescriptor(proto, "closedBy")
+          if (descriptor === undefined) return false
+          Object.assign(globalThis, { e2eClosedBy: descriptor })
+          delete (proto as Partial<HTMLDialogElement>).closedBy
+          return !("closedBy" in proto)
+        })
+        if (!hidden) throw new Error("HTMLDialogElement.prototype has no closedBy to take away")
+        try {
+          const dialog = await openFormDialog(page)
+          await dialog.evaluate((element) => {
+            const probe = { cancelCount: 0, escapePrevented: null as boolean | null }
+            Object.assign(globalThis, { e2eEscapeProbe: probe })
+            element.removeAttribute("closedby")
+            element.addEventListener("cancel", () => {
+              probe.cancelCount++
+            })
+            element.addEventListener("keydown", (event) => {
+              if (event instanceof KeyboardEvent && event.key === "Escape") {
+                probe.escapePrevented = event.defaultPrevented
+              }
+            })
+          })
+
+          const control = field.control(dialog)
+          await field.open(control)
+          await control.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+          const hint = field.hint!(dialog)
+          await hintSurface(hint, true).waitFor()
+
+          await page.keyboard.press("Escape")
+          await control.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+          await hintSurface(hint, false).waitFor({ state: "attached" })
+          await expectStillOpen(dialog, `the first Escape, closing the ${field.popup},`)
+
+          await page.keyboard.press("Escape")
+          const seen = await page.evaluate(async () => {
+            const probe = (globalThis as {
+              e2eEscapeProbe?: { cancelCount: number; escapePrevented: boolean | null }
+            }).e2eEscapeProbe
+            for (let k = 0; k < 2; k++) {
+              await new Promise((resolve) => requestAnimationFrame(resolve))
+            }
+            return {
+              open: document.querySelector(`dialog[data-e2e="guide-modal-form"]`)
+                ?.matches(":modal") ?? false,
+              cancelCount: probe?.cancelCount ?? -1,
+              escapePrevented: probe?.escapePrevented ?? null,
+            }
+          })
+          if (seen.escapePrevented !== true || seen.cancelCount !== 0) {
+            throw new Error(
+              `expected a defaultPrevented Escape with no cancel event, got ${
+                JSON.stringify(seen)
+              }`,
+            )
+          }
+          if (seen.open) {
+            throw new Error(`the second Escape from a closed ${field.name} left the Modal open`)
+          }
+          await dialog.waitFor({ state: "detached" })
+        } finally {
+          await page.evaluate(() => {
+            const stored = globalThis as {
+              e2eClosedBy?: PropertyDescriptor
+              e2eEscapeProbe?: unknown
+            }
+            if (stored.e2eClosedBy) {
+              Object.defineProperty(HTMLDialogElement.prototype, "closedBy", stored.e2eClosedBy)
+              delete stored.e2eClosedBy
+            }
+            delete stored.e2eEscapeProbe
+          })
+        }
+      },
+    }))
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name: "Modal opens with focus on City and its list closed",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      const city = dialog.getByRole("combobox", { name: "City" })
+      if (!await city.evaluate((field) => field.matches(":focus"))) {
+        throw new Error("City did not receive focus when the form opened")
+      }
+      if (await city.getAttribute("aria-expanded") !== "false") {
+        throw new Error("Focusing City opened its list")
+      }
+      await page.keyboard.type("Pa")
+      if (await city.inputValue() !== "Pa") throw new Error("City missed the first keystrokes")
+    },
+  },
+  {
+    name: "Modal opens with focus past unavailable fields and respects autofocus on reopen",
+    pageId: "ui",
+    run: async (page) => {
+      // Supply fields before the browser chooses focus, without adding test controls to the guide.
+      await page.evaluate(() => {
+        const show = HTMLDialogElement.prototype.showModal
+        let reopen = false
+        HTMLDialogElement.prototype.showModal = function () {
+          const city = this.querySelector("input[role=combobox]")
+          if (!city) throw new Error("No City field in the form")
+          if (reopen) {
+            city.insertAdjacentHTML(
+              "afterend",
+              `<textarea autofocus aria-label="Notes"></textarea>`,
+            )
+          } else {
+            city.insertAdjacentHTML(
+              "beforebegin",
+              `<input hidden><input type="hidden"><input disabled><input readonly><div inert><input></div>
+               <div class="sr-only" aria-hidden="true"><input type="text" tabindex="-1"></div>
+               <div aria-hidden="true"><input type="text"></div>
+               <input type="text" tabindex="-1"><dialog open><input></dialog>
+               <input type="button"><input type="submit"><input type="reset"><input type="image" alt="Go">
+               <div contenteditable="false" tabindex="0"></div>`,
+            )
+          }
+          reopen = true
+          show.call(this)
+        }
+      })
+      const dialog = await openFormDialog(page)
+      const city = dialog.getByRole("combobox", { name: "City" })
+      if (!await city.evaluate((field) => field.matches(":focus"))) {
+        throw new Error("An unavailable field took focus before City")
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click()
+      await dialog.waitFor({ state: "detached" })
+      await openFormDialog(page)
+      if (!await dialog.locator("textarea").evaluate((field) => field.matches(":focus"))) {
+        throw new Error("The later field with autofocus lost focus to City")
+      }
+    },
+  },
+  {
+    name: "Modal opens with focus on Close when it has no fields",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+      await dialog.waitFor()
+      const close = dialog.getByRole("button", { name: "Close", exact: true })
+      if (!await close.evaluate((button) => button.matches(":focus"))) {
+        throw new Error("Close did not receive focus when the fieldless dialog opened")
+      }
+    },
+  },
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
@@ -295,4 +509,6 @@ export const specs: readonly Spec[] = [
   desktopCloseSpec,
   nestedDialogSpec,
   nestedConfirmFocusSpec,
+  longTitleWrapSpec,
+  ...escapeWithoutClosedBySpecs(),
 ]
