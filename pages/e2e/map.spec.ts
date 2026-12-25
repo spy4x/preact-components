@@ -54,6 +54,10 @@ export const specs: readonly Spec[] = [
       const card = page.locator("#demo-LeafletMap")
       const pin = card.locator(`[data-marker-id="warehouse"]`)
       await pin.and(page.locator(`[aria-label="Paris warehouse, off"]`)).waitFor()
+      const initialTitle = await pin.getAttribute("title")
+      if (initialTitle !== "Paris warehouse, off") {
+        throw new Error(`expected initial pin title "Paris warehouse, off", got "${initialTitle}"`)
+      }
       await pin.focus()
       const before = await pin.elementHandle()
       // A click event alone: a real click would move focus to the button.
@@ -64,11 +68,15 @@ export const specs: readonly Spec[] = [
         focused: element === document.activeElement,
         active: document.activeElement?.getAttribute("data-marker-id") ?? "(none)",
         status: element.firstElementChild?.className ?? "",
+        title: element.getAttribute("title"),
       }), before)
       if (!state.same) throw new Error("the warehouse pin was replaced by a new element")
       if (!state.focused) throw new Error(`focus moved to ${state.active}`)
       if (state.status !== "status-on") throw new Error(`the pin is coloured "${state.status}"`)
-      return `same element, focused, ${state.status}`
+      if (state.title !== "Paris warehouse, on") {
+        throw new Error(`expected updated pin title "Paris warehouse, on", got "${state.title}"`)
+      }
+      return `same element, focused, ${state.status}, title "${state.title}"`
     },
   },
   {
@@ -78,9 +86,54 @@ export const specs: readonly Spec[] = [
       const card = page.locator("#demo-LeafletMap")
       const names = ["London depot, on", "Paris warehouse, off", "Berlin outpost, status unknown"]
       for (const name of names) {
-        await card.getByRole("button", { name, exact: true }).waitFor()
+        const pin = card.getByRole("button", { name, exact: true })
+        await pin.waitFor()
+        const title = await pin.getAttribute("title")
+        if (title !== name) {
+          throw new Error(`pin "${name}" has title "${title}"`)
+        }
       }
       return names.join(" | ")
+    },
+  },
+  {
+    name:
+      "LeafletMap: each MarkerList row shows its status visibly in words and passes axe (light)",
+    pageId: "map",
+    expectedConsoleError: (message) => abortedResource(message, TILE),
+    run: async (page) => {
+      // Clipped offscreen Leaflet tiles extend past map-box's bounds over the list, so abort them
+      // before axe runs, matching the attribution and zoom specs in this file.
+      await page.route(TILE, (route) => route.abort())
+      await page.reload()
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      await page.locator("#demo-LeafletMap .leaflet-container").waitFor()
+      const visible = await checkVisibleListStatuses(page, "#demo-LeafletMap", [
+        ", on",
+        ", off",
+        ", status unknown",
+      ])
+      const axe = await axeCleanIn(page, `#demo-LeafletMap [data-e2e="map-marker-list"]`)
+      return `${visible}; axe ${axe}`
+    },
+  },
+  {
+    name: "LeafletMap: each MarkerList row shows its status visibly in words and passes axe (dark)",
+    pageId: "map",
+    colorScheme: "dark",
+    expectedConsoleError: (message) => abortedResource(message, TILE),
+    run: async (page) => {
+      await page.route(TILE, (route) => route.abort())
+      await page.reload()
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      await page.locator("#demo-LeafletMap .leaflet-container").waitFor()
+      const visible = await checkVisibleListStatuses(page, "#demo-LeafletMap", [
+        ", on",
+        ", off",
+        ", status unknown",
+      ])
+      const axe = await axeCleanIn(page, `#demo-LeafletMap [data-e2e="map-marker-list"]`)
+      return `${visible}; axe ${axe}`
     },
   },
   {
@@ -429,6 +482,44 @@ function checkTileCoverage(
     }
     return { width: rect.width, height: rect.height, loadedCount: tiles.length, missing }
   }, scope)
+}
+
+/** Assert every marker list row renders its status word visibly (not `sr-only` or clipped). */
+async function checkVisibleListStatuses(
+  page: Page,
+  scope: string,
+  expected: readonly string[],
+): Promise<string> {
+  const list = page.locator(`${scope} [data-e2e="map-marker-list"] ul`)
+  await list.waitFor()
+  const rows = await list.locator("li").evaluateAll((items) =>
+    items.map((item) => {
+      const srOnly = item.querySelector(".sr-only")
+      const status = item.querySelector("span.text-muted")
+      if (srOnly) return { text: srOnly.textContent ?? "", srOnly: true, visible: false }
+      if (!status) return { text: "", srOnly: false, visible: false }
+      const rect = status.getBoundingClientRect()
+      const style = getComputedStyle(status)
+      const visible = rect.width > 1 && rect.height > 1 && style.clipPath === "none" &&
+        style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0"
+      return { text: status.textContent ?? "", srOnly: false, visible }
+    })
+  )
+  const srOnlyRows = rows.filter((row) => row.srOnly)
+  if (srOnlyRows.length > 0) {
+    throw new Error(
+      `status text is still sr-only: ${srOnlyRows.map((row) => row.text).join(" | ")}`,
+    )
+  }
+  const hiddenRows = rows.filter((row) => !row.visible)
+  if (hiddenRows.length > 0) {
+    throw new Error(`status text is not visibly rendered: ${JSON.stringify(rows)}`)
+  }
+  const texts = rows.map((row) => row.text)
+  if (JSON.stringify(texts) !== JSON.stringify(expected)) {
+    throw new Error(`expected visible statuses ${expected.join(" | ")}, got ${texts.join(" | ")}`)
+  }
+  return texts.join(" | ")
 }
 
 /**
