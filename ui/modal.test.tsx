@@ -95,6 +95,13 @@ describe("Modal", () => {
     expect(html).toContain(`<h2 id="${referenced}"`)
   })
 
+  it("lets a long unbroken title shrink and wrap inside the header", () => {
+    const html = render(<Modal open title={"A".repeat(60)}>body</Modal>)
+    const heading = /<h2 [^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
+
+    expect(heading).toEqual(expect.arrayContaining(["min-w-0", "wrap-anywhere"]))
+  })
+
   it("leaves exactly one element carrying the referenced id", () => {
     const html = render(<Modal open title="Delete invoice?">body</Modal>)
     const referenced = html.match(/aria-labelledby="([^"]+)"/)?.[1] as string

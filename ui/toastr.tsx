@@ -534,11 +534,11 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
       )}
     >
       <div class="flex justify-between gap-4">
-        <div class="flex gap-2 text-sm">
+        <div class="flex min-w-0 gap-2 text-sm">
           <ToastGlyph variant={variant} />
           <div class="min-w-0">
-            {toast.title ? <p class="font-semibold">{toast.title}</p> : null}
-            <p>{toast.body}</p>
+            {toast.title ? <p class="font-semibold wrap-anywhere">{toast.title}</p> : null}
+            <p class="wrap-anywhere">{toast.body}</p>
             {action === undefined ? null : (
               // Named by its text alone — no `aria-label`, no `title` — so the toast's announcement
               // carries the label once, and the name a screen reader gives on focus is the same

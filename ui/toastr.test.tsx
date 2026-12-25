@@ -392,8 +392,25 @@ describe("Toastr", () => {
     )
 
     const toast = html.match(/<div role="alert"[\s\S]*$/)?.[0] ?? ""
-    expect(toast).toContain('<p class="font-semibold">Upload failed</p>')
+    expect(toast).toContain('<p class="font-semibold wrap-anywhere">Upload failed</p>')
     expect(toast.indexOf("Upload failed")).toBeLessThan(toast.indexOf("the file is too big"))
+  })
+
+  it("lets long unbroken title and body words shrink and wrap inside the toast", () => {
+    const html = render(
+      <Toastr
+        toasts={[{ id: 1, title: "T".repeat(60), body: "B".repeat(60) }]}
+        onDismiss={() => {}}
+      />,
+    )
+    const content = /<div class="flex justify-between gap-4"><div class="([^"]*)"/.exec(html)?.[1]
+      .split(" ") ?? []
+    const titleClasses = /<p class="([^"]*)">T{60}<\/p>/.exec(html)?.[1].split(" ") ?? []
+    const bodyClasses = /<p class="([^"]*)">B{60}<\/p>/.exec(html)?.[1].split(" ") ?? []
+
+    expect(content).toContain("min-w-0")
+    expect(titleClasses).toContain("wrap-anywhere")
+    expect(bodyClasses).toContain("wrap-anywhere")
   })
 
   it("renders no heading for a toast without a title, or with an empty one", () => {
@@ -570,8 +587,8 @@ describe("Toastr wired to createToastStore", () => {
       <Toastr toasts={store.list.value} onDismiss={store.remove} />,
     )
 
-    expect(html).toContain('<p class="font-semibold">Success</p>')
-    expect(html).toContain('<p class="font-semibold">Could not save the draft</p>')
+    expect(html).toContain('<p class="font-semibold wrap-anywhere">Success</p>')
+    expect(html).toContain('<p class="font-semibold wrap-anywhere">Could not save the draft</p>')
   })
 
   it("takes the store's remove as its dismiss port, with no wrapper", () => {
