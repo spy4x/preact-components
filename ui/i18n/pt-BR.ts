@@ -140,6 +140,7 @@ export default {
   "CurrencyField.label": "Moeda",
   "CurrencyField.option": "{name} ({code})",
   "CurrencyField.placeholder": "Código, nome ou símbolo",
+  "CurrencyField.recent": "Recentes",
   "CurrencyField.required": "Selecione uma moeda",
   "DataTable.empty": "Nenhuma linha para mostrar",
   "DateRangePicker.apply": "Aplicar",

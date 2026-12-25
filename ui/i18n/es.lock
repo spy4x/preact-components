@@ -117,6 +117,7 @@ CurrencyField.empty	dccf4a813b9a39e8
 CurrencyField.label	3ac1a9ec4fa7a9fa
 CurrencyField.option	4e77984ccffff99d
 CurrencyField.placeholder	92eae0af7ace0d4d
+CurrencyField.recent	690dbe9dc0993c42
 CurrencyField.required	fc3e3a368687a0bf
 DataTable.empty	4bd4050d415316cd
 DateRangePicker.apply	31e392d1c0378bec

@@ -1294,12 +1294,19 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
           )
           if (!section.group) return drawn
           const headingId = `${id}-group-${sectionIndex}`
+          const hasTopDivider = sectionIndex > 0
+          const hasBottomDivider = sections[sectionIndex + 1] !== undefined &&
+            !sections[sectionIndex + 1].group
           return (
             // `role="none"` keeps the `<li>` out of the tree, so the listbox owns the group.
             <li
               key={`group-${section.group.id}`}
               role="none"
-              class={sectionIndex > 0 ? "border-t border-subtle" : undefined}
+              class={join(
+                hasTopDivider && "border-t",
+                hasBottomDivider && "border-b",
+                (hasTopDivider || hasBottomDivider) && "border-subtle",
+              ) || undefined}
             >
               <ul
                 role="group"
