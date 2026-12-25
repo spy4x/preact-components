@@ -15,6 +15,7 @@ export default {
   "CrudEditor.addTitle": "إضافة {entity}",
   "CrudEditor.archiveLabel": "في الأرشيف",
   "CrudEditor.cancelLabel": "إلغاء",
+  "CrudEditor.changedElsewhereLabel": "تم تعديل هذا السجل في مكان آخر. احتفظنا بتعديلاتك.",
   "CrudEditor.editTitle": "تعديل {entity}",
   "CrudEditor.notFoundLabel": "تعذّر العثور على {entity}",
   "CrudEditor.saveErrorLabel": "تعذّر الحفظ",
