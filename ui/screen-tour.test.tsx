@@ -193,7 +193,7 @@ describe("ScreenTour", () => {
 
   it("draws the plain frame with no bar and no address", () => {
     const html = render(<ScreenTour steps={steps} frame="plain" browserUrl="app.example.com" />)
-    expect(html).toMatch(/<div class="[^"]*rounded-xl[^"]*bg-surface[^"]*"><div class="grid"><img /)
+    expect(html).toMatch(/<div class="[^"]*rounded-xl[^"]*bg-surface[^"]*"><div class="grid"><svg /)
     expect(html).not.toContain("app.example.com")
   })
 

@@ -882,7 +882,10 @@ function CoinCombobox({ lockable = false }: { lockable?: boolean }) {
       {lockable && (
         <Checkbox
           checked={disabled.value}
-          onChange={(event) => disabled.value = event.currentTarget.checked}
+          onChange={(event) => {
+            disabled.value = event.currentTarget.checked
+            if (disabled.value) query.value = ""
+          }}
         >
           Disable the field
         </Checkbox>

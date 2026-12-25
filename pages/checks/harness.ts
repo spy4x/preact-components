@@ -1490,10 +1490,19 @@ export async function inFreshFrame(
  *
  * @param devtools The connected session.
  * @param frame A page expression for the frame element.
- * @returns Whether the overview hydrated within 15 seconds; when it did not, a failed check says so.
+ * @returns Whether the document parsed and the overview hydrated, each within 15 scaled seconds.
  */
-export async function frameOverviewHydrates(devtools: Devtools, frame: string): Promise<boolean> {
-  const ready = await poll(
+export async function frameOverviewHydrates(devtools: PageReader, frame: string): Promise<boolean> {
+  // The initial about:blank is already complete. Give the server-rendered catalogue time to
+  // parse before starting the clock for the guide to hydrate and switch to the overview.
+  const parsed = await poll(
+    () =>
+      devtools.evaluate<boolean>(
+        `((doc) => !!doc && doc.URL !== "about:blank" && doc.readyState !== "loading")(${frame}?.contentDocument)`,
+      ),
+    15_000,
+  )
+  const ready = parsed && await poll(
     () =>
       devtools.evaluate<boolean>(
         `${frame}?.contentDocument?.documentElement.dataset.hydrated === "true" &&
@@ -1505,7 +1514,7 @@ export async function frameOverviewHydrates(devtools: Devtools, frame: string): 
     check(
       "the guide's overview, loaded fresh in a frame, hydrates",
       false,
-      `not within ${Math.round(scaleTimeout(15_000) / 1000)}s`,
+      `${parsed ? "hydration" : "document load"} not within ${scaleTimeout(15_000) / 1000}s`,
     )
     return false
   }
@@ -1515,6 +1524,19 @@ export async function frameOverviewHydrates(devtools: Devtools, frame: string): 
   // the list before the caller reads it.
   await hold(1_000)
   return true
+}
+
+/** Navigate to the startup page and wait for the island to hydrate. */
+export async function navigateAndHydrate(devtools: Devtools, url: string): Promise<boolean> {
+  // Chrome can fire the load event before answering Page.navigate.
+  await Promise.all([
+    devtools.next("Page.loadEventFired"),
+    devtools.send("Page.navigate", { url }),
+  ])
+  return await poll(
+    () => devtools.evaluate<boolean>("document.documentElement.dataset.hydrated === 'true'"),
+    10_000,
+  )
 }
 
 /**
@@ -1594,7 +1616,7 @@ export interface ScriptReport {
  * @param markers Strings only the library's code carries; a script holding any of them matches.
  */
 export async function readFrameScripts(
-  devtools: Devtools,
+  devtools: PageReader,
   frame: string,
   markers: readonly string[],
 ): Promise<ScriptReport> {

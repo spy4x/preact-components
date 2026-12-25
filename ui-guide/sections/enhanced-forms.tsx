@@ -710,6 +710,9 @@ function SubscribeFormDemo() {
 /** Cloudflare's public test site key: the check always passes, and the widget is visible. */
 const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA"
 
+/** Global callback name demonstrated by the server-rendered Turnstile field. */
+const TURNSTILE_FIELD_CALLBACK = "guideTurnstileFieldCallback"
+
 /**
  * Two widgets, light and dark, with no site key until the visitor asks for one: the guide page
  * makes no request to Cloudflare on load, so its own checks never depend on a third party. The
@@ -722,6 +725,15 @@ function TurnstileDemo() {
   const refused = useSignal(false)
   const spanish = useSignal(false)
   const fieldKey = useSignal("")
+  const fieldToken = useSignal(false)
+  useEffect(() => {
+    Reflect.set(globalThis, TURNSTILE_FIELD_CALLBACK, (token: string) => {
+      fieldToken.value = token.length > 0
+    })
+    return () => {
+      Reflect.deleteProperty(globalThis, TURNSTILE_FIELD_CALLBACK)
+    }
+  }, [])
   return (
     <Stack gap="md" class="max-w-md" data-e2e="turnstile-demo">
       <DemoNote>
@@ -789,7 +801,12 @@ function TurnstileDemo() {
       >
         Draw the server-rendered field
       </Button>
-      <div data-e2e="turnstile-field">{turnstileField(fieldKey.value)}</div>
+      <div data-e2e="turnstile-field">
+        {turnstileField(fieldKey.value, { callback: TURNSTILE_FIELD_CALLBACK })}
+      </div>
+      <Count e2e="turnstile-field-token">
+        field token: {fieldToken.value ? "received" : "none"}
+      </Count>
     </Stack>
   )
 }
@@ -807,7 +824,7 @@ const turnstileCard = {
       name: "onToken",
       type: "(token: string | null) => void",
       description:
-        "Gets the token on success, and `null` on expiry, error, reset or a failed load.",
+        "Gets the token on success, and `null` on expiry, error, reset or a failed load. `turnstileField` takes `callback`, the name of a global function Cloudflare calls with the token (`data-callback`).",
     },
     {
       name: "resetKey",
@@ -858,6 +875,7 @@ const turnstileCard = {
 // A server-rendered page: one per page. The message shows if the script is blocked.
 {turnstileField(siteKey, {
   action: "subscribe",
+  callback: "onTurnstileToken",
   label: t("Turnstile.label"),
   loadError: t("Turnstile.loadError"),
 })}`,

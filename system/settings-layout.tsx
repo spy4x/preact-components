@@ -16,7 +16,10 @@ import { useEffect, useId, useRef } from "preact/hooks"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 
-/** One entry of {@link SettingsLayoutProps.sections}: a sub-page of the settings. */
+/**
+ * One sub-page entry in {@link SettingsLayoutProps.sections}: `id`, `label`, `href`, optional
+ * `description`, `tone` (`"danger"`), and mobile `value`.
+ */
 export interface SettingsSection {
   /** Stable key, matched against {@link SettingsLayoutProps.current}. */
   id: string
@@ -35,7 +38,9 @@ export interface SettingsSection {
   value?: string
 }
 
-/** Every string {@link SettingsLayout} prints that is not data the caller supplied. */
+/**
+ * Optional {@link SettingsLayout} copy overrides: `nav` landmark label and mobile `back` link text.
+ */
 export interface SettingsLayoutLabels {
   /** The `<nav>` name. Defaults to the title. */
   nav?: string

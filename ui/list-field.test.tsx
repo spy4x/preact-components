@@ -35,6 +35,11 @@ describe("ListField", () => {
     expect(html).toContain("1 of 5")
   })
 
+  it("makes the add button 44 px tall on a phone and 36 px from sm up", () => {
+    const html = render(<ListField id="p" label="Points" value={[]} onChange={noop} />)
+    expect(html).toMatch(/<button [^>]*class="[^"]*\bmin-h-11 sm:min-h-9\b[^>]*>.*Add item/)
+  })
+
   it("hides the add button once the list holds max lines", () => {
     const html = render(
       <ListField id="p" label="Points" value={["a", "b"]} onChange={noop} max={2} />,

@@ -1,9 +1,10 @@
 /** Playwright specs for `map/`, on the guide's map page. */
-import { AxeBuilder } from "@axe-core/playwright"
 import mapDe from "@spy4x/preact-map/i18n/de"
 import type { Page } from "playwright-core"
 import { MAP_PAGE_MARKERS } from "../src/map-page/page.tsx"
-import type { Spec } from "./runner.ts"
+import { axeCleanIn } from "./axe-clean.ts"
+import { abortedResource, type Spec } from "./runner.ts"
+import { contrast, paintedRgb } from "./ui/shared.ts"
 
 const TILE = /map-demo\/tile\.png/
 const ATTRIBUTION = `#demo-LeafletMap [data-e2e="map-attribution"]`
@@ -15,6 +16,7 @@ export const specs: readonly Spec[] = [
       "has loaded",
     pageId: "map",
     colorScheme: "dark",
+    expectedConsoleError: (message) => abortedResource(message, TILE),
     run: async (page) => {
       // The runner's page already drew its tiles; load it again with every tile request refused,
       // which is also what a reader sees when the tile server is down.
@@ -32,8 +34,7 @@ export const specs: readonly Spec[] = [
         return true
       })
 
-      const { passes, violations, incomplete } = await new AxeBuilder({ page })
-        .include(ATTRIBUTION).withRules(["color-contrast"]).analyze()
+      const axe = await axeCleanIn(page, ATTRIBUTION)
 
       const state = await page.evaluate(() => ({
         dark: document.documentElement.classList.contains("dark"),
@@ -41,18 +42,7 @@ export const specs: readonly Spec[] = [
       }))
       if (!state.dark) throw new Error("the page is drawn light, not dark")
       if (state.loaded > 0) throw new Error(`${state.loaded} tiles loaded; none should have`)
-
-      const said = (results: typeof passes) =>
-        results.flatMap(({ nodes }) => nodes).map((node) =>
-          [...node.any, ...node.all, ...node.none].map((check) => check.message).join(" ")
-        ).join(" ")
-      // Neither a failure nor "cannot tell": axe has to measure the pair and pass it.
-      if (violations.length > 0) throw new Error(said(violations))
-      if (incomplete.length > 0) throw new Error(`axe could not decide: ${said(incomplete)}`)
-      if (passes.length !== 1 || passes[0].nodes.length !== 1) {
-        throw new Error("axe did not check the attribution")
-      }
-      return said(passes)
+      return axe
     },
   },
   // #855: the status in words, and pins that survive a marker update.
@@ -134,7 +124,10 @@ export const specs: readonly Spec[] = [
   {
     name: "LeafletMap: the Leaflet zoom buttons take their names from the translator",
     pageId: "map",
+    expectedConsoleError: (message) => abortedResource(message, TILE),
     run: async (page) => {
+      // As for attribution, axe cannot blend Leaflet's plus-lighter tiles behind the opaque buttons.
+      await page.route(TILE, (route) => route.abort())
       await page.goto(new URL("map-demo/?lang=de", page.url()).href)
       await page.locator(`html[data-hydrated="true"]`).waitFor()
       const zoom = page.locator(`[data-e2e="map-box"] .leaflet-control-zoom`)
@@ -157,14 +150,44 @@ export const specs: readonly Spec[] = [
       ) {
         throw new Error(`zoom button titles read ${JSON.stringify(titles)}`)
       }
-      const { violations, passes } = await new AxeBuilder({ page })
-        .include(".leaflet-control-zoom").analyze()
-      if (violations.length > 0) {
-        throw new Error(
-          violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join("; "),
-        )
+      // Axe filters out "+" as punctuation and treats "−" as non-text. Measure both original
+      // glyphs, then give axe a letter in each span so it checks both buttons' contrast too.
+      const icon = ':scope > span[aria-hidden="true"]'
+      const plus = zoomIn.locator(icon)
+      const minus = zoomOut.locator(icon)
+      for (const [glyph, expected] of [[plus, "+"], [minus, "−"]] as const) {
+        await glyph.waitFor()
+        const [ink, surface] = await glyph.evaluate((span, expected) => {
+          const button = span.parentElement
+          if (!button || span.textContent !== expected) throw new Error(`expected zoom ${expected}`)
+          const style = getComputedStyle(span)
+          const control = getComputedStyle(button)
+          if (
+            style.opacity !== "1" || control.opacity !== "1" ||
+            style.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+            style.backgroundImage !== "none" || control.backgroundImage !== "none"
+          ) throw new Error(`cannot isolate zoom ${expected} against its button`)
+          return [style.color, control.backgroundColor]
+        }, expected)
+        const [foreground, background] = await paintedRgb(page, [[ink], [surface]])
+        const ratio = contrast(foreground, background)
+        if (foreground[3] !== 255 || background[3] !== 255 || !(ratio >= 3)) {
+          throw new Error(
+            `zoom ${expected} needs opaque colours and 3:1 contrast, got ${ink} on ${surface} (${ratio}:1)`,
+          )
+        }
       }
-      return `${titles.join(" / ")}; axe ${passes.length} rules`
+      try {
+        await plus.evaluate((span) => span.textContent = "A")
+        await minus.evaluate((span) => span.textContent = "A")
+        const axe = await axeCleanIn(page, ".leaflet-control-zoom")
+        return `${titles.join(" / ")}; axe ${axe}`
+      } finally {
+        await Promise.all([
+          plus.evaluate((span) => span.textContent = "+"),
+          minus.evaluate((span) => span.textContent = "−"),
+        ])
+      }
     },
   },
 ]

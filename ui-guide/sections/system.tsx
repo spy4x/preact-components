@@ -323,7 +323,7 @@ const QUIET_MESSAGE = "A newer catalogue build is ready"
  * button then runs a whole install cycle through `watchForUpdate`, which is what puts the message
  * *into* the region that was already there, rather than putting a region carrying a message into
  * the page. That difference is the whole reason the component is shaped this way, and it is not
- * visible: the region is an empty, unstyled element, and what proves the message arrived as a
+ * visible: the region is an empty element, and what proves the message arrived as a
  * change to it is `pages/checks/system.ts`, which parks a reference to the element and a
  * `MutationObserver` on it before pressing the button.
  *
@@ -350,7 +350,8 @@ function SwUpdaterQuietDemo() {
         <p class={NOTE}>
           Mounted now with nothing waiting, it renders an empty live region. The first button makes
           an update ready inside that same element; the second fires that update's events again,
-          which leaves a dismissed bar dismissed.
+          which leaves a dismissed bar dismissed. Dismiss returns focus to the control you came
+          from, or to the live region if that control can no longer take focus.
         </p>
         <Cluster>
           <Button

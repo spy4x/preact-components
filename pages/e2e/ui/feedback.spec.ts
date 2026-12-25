@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { contrast, paintedRgb } from "./shared.ts"
+import { contrast, paintedRgb, skipTransientCatalogue } from "./shared.ts"
 
 /** The bubble's horizontal edges and the viewport's width, for a `Tooltip` inside `selector`. */
 function bubbleEdges(page: Page, selector: string) {
@@ -9,6 +9,76 @@ function bubbleEdges(page: Page, selector: string) {
     const box = bubble.getBoundingClientRect()
     return { left: box.left, right: box.right, width: document.documentElement.clientWidth }
   })
+}
+
+/**
+ * Checks that `style-src 'self'` allows `Progress` fill widths either before hydration (scripts
+ * off, measuring the prerendered catalogue) or after hydration (scripts on, skipping the transient
+ * all-pages layout).
+ */
+function progressCspSpec(javaScriptEnabled: boolean): Spec {
+  const phase = javaScriptEnabled ? "after hydration" : "before hydration"
+  return {
+    name: `Progress: style-src 'self' allows the fill widths ${phase}`,
+    pageId: "ui",
+    run: async (page, operation) => {
+      const browser = page.context().browser()
+      if (!browser) throw new Error("the page has no browser")
+      operation(`opening a context with scripts ${javaScriptEnabled}`)
+      const context = await browser.newContext({ javaScriptEnabled })
+      try {
+        const demo = await context.newPage()
+        await demo.addInitScript(() => {
+          document.addEventListener("securitypolicyviolation", ({ target }) => {
+            if (
+              target instanceof Element && target.closest("#demo-Progress [role=progressbar]")
+            ) {
+              document.documentElement.dataset.blockedProgress = "true"
+            }
+          })
+        })
+        await demo.route(page.url().split("#")[0], async (route) => {
+          const response = await route.fetch()
+          await route.fulfill({
+            response,
+            headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+          })
+        })
+        operation("loading the CSP page")
+        const response = javaScriptEnabled
+          ? await skipTransientCatalogue(demo, () => demo.goto(page.url()))
+          : await demo.goto(page.url())
+        if (response?.headers()["content-security-policy"] !== "style-src 'self'") {
+          throw new Error("missing style policy on the guide")
+        }
+        if (javaScriptEnabled) {
+          operation("waiting for hydration")
+          await demo.locator('html[data-hydrated="true"]').waitFor()
+          operation("waiting for the guide page effects")
+          await demo.locator('html[data-shown-page="ui"]').waitFor({ state: "attached" })
+        }
+        operation("measuring Progress widths")
+        const tracks = demo.locator("#demo-Progress [role=progressbar][aria-valuenow]")
+        const widths = await tracks.evaluateAll((bars) =>
+          bars.map((bar) => {
+            const fill = bar.firstElementChild
+            if (!fill) throw new Error("missing determinate fill")
+            return Math.round(
+              100 * fill.getBoundingClientRect().width / bar.getBoundingClientRect().width,
+            )
+          })
+        )
+        if (widths.join() !== "68,68,68,68,100,30") {
+          throw new Error(`Progress widths with scripts ${javaScriptEnabled}: ${widths}`)
+        }
+        if (await demo.locator("html[data-blocked-progress]").count()) {
+          throw new Error("a Progress style violated the policy")
+        }
+      } finally {
+        await context.close()
+      }
+    },
+  }
 }
 
 /**
@@ -99,6 +169,8 @@ function feedbackComponentSpecs(): Spec[] {
         }
       },
     },
+    progressCspSpec(false),
+    progressCspSpec(true),
     {
       name: "Progress: a bar with ariaLabel and no caption passes axe's aria-progressbar-name",
       pageId: "ui",
