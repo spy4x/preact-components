@@ -243,7 +243,7 @@ export default {
   "IconPicker.aliases.film": "cine, películas, entretenimiento, streaming, televisión",
   "IconPicker.aliases.flame": "calefacción, gas, caldera, fuego",
   "IconPicker.aliases.fuel": "gasolina, nafta, combustible, diésel, gasolinera",
-  "IconPicker.aliases.gamepad-2": "juegos, videojuegos, consola, aficiones",
+  "IconPicker.aliases.gamepad-2": "juegos, videojuegos, consola, aficiones, mando, control",
   "IconPicker.aliases.gift": "regalos, cumpleaños",
   "IconPicker.aliases.graduation-cap": "educación, colegio, universidad, curso, matrícula, libros",
   "IconPicker.aliases.hand-coins": "préstamo, deuda, prestar, intereses",

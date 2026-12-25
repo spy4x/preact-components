@@ -283,7 +283,7 @@ export default {
   "IconPicker.aliases.shirt": "ملابس, أزياء, أحذية",
   "IconPicker.aliases.shopping-bag": "تسوق, مشتريات, متجر, مول",
   "IconPicker.aliases.shopping-cart": "بقالة, سوبرماركت, مواد غذائية, مشتريات البيت",
-  "IconPicker.aliases.smartphone": "جوال, هاتف محمول, فاتورة الهاتف, بيانات",
+  "IconPicker.aliases.smartphone": "جوال, هاتف محمول, فاتورة الهاتف, بيانات, موبايل",
   "IconPicker.aliases.sprout": "حديقة, نباتات, نمو",
   "IconPicker.aliases.tag": "تخفيض, خصم, عرض, وسوم",
   "IconPicker.aliases.trending-up": "استثمارات, أسهم, عوائد, بورصة",
