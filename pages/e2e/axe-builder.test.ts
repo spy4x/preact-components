@@ -24,7 +24,6 @@ const LEGACY: Readonly<Record<string, number>> = {
   "ui/language-picker.spec.ts": 1,
   "ui/lightbox.spec.ts": 1,
   "ui/notice.spec.ts": 1,
-  "ui/shared.ts": 2,
   "ui/site-search.spec.ts": 1,
   "ui/tabs-and-table.spec.ts": 1,
   "ui/tabs.spec.ts": 1,
