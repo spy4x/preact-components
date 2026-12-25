@@ -1257,9 +1257,9 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   the region stays empty then so the explanation is heard once. `usePushSubscription` returns
   `PushSettingsState` (no `reset`), so an app that signs out should create one store with
   `createPushSubscription(() => ({ ... }))` (function options so `userId` stays current), call
-  `push.start()`, pass its signals and actions to `PushSettings`, and call `await push.reset()`
-  before ending the session so the subscription is removed and cleared for the next person on that
-  device.
+  `push.start()` and `push.refresh()` whenever the signed-in user changes (for example in an
+  `effect`), pass its signals and actions to `PushSettings`, and call `await push.reset()` before
+  ending the session so the subscription is removed and cleared for the next person on that device.
   The block has no frame of its own: pass `class="pc-card p-4"` for a card.
   `DEFAULT_PUSH_SETTINGS_LABELS` holds its English words.
 - The update banner is `SWUpdater`, above; there is no second one.

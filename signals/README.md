@@ -562,15 +562,17 @@ hears what went wrong.
   sync or action, calls `remove` and unsubscribes even when `remove` fails, and clears the store
   and stored owner id. `usePushSubscription` returns `PushSettingsState` (no `reset`), so an app
   that signs out creates one store with `createPushSubscription(() => ({ ... }))` (function options
-  so `userId` stays current), calls `push.start()`, passes its signals and actions to
-  `PushSettings`, and calls `await push.reset()` before ending the session. Pass `userId` (the
-  signed-in person's id, or `null` when signed out or while the profile loads — `undefined` turns
-  owner scoping off) so a subscription recorded for another person is reported `off` and never saved
-  for the new one. An existing browser subscription with no recorded owner shows `off` until the
-  person turns notifications on again or signs out with `reset()`. `storage` (defaults to
-  `localStorage`, `null` for memory only) and `storageKey` (defaults to `"push-subscription-owner"`)
-  control where that owner id is stored across reloads; readable storage is the source of truth
-  across tabs, with in-memory fallback only when storage is `null`, unavailable, or throws.
+  so `userId` stays current), calls `push.start()` and re-reads with `push.refresh()` whenever the
+  signed-in user changes (for example in an `effect`, so a profile that loads after startup still
+  reads and repairs the subscription), passes its signals and actions to `PushSettings`, and calls
+  `await push.reset()` before ending the session. Pass `userId` (the signed-in person's id, or
+  `null` when signed out or while the profile loads — `undefined` turns owner scoping off) so a
+  subscription recorded for another person is reported `off` and never saved for the new one. An
+  existing browser subscription with no recorded owner shows `off` until the person turns
+  notifications on again or signs out with `reset()`. `storage` (defaults to `localStorage`, `null`
+  for memory only) and `storageKey` (defaults to `"push-subscription-owner"`) control where that
+  owner id is stored across reloads; readable storage is the source of truth across tabs, with
+  in-memory fallback only when storage is `null`, unavailable, or throws.
 - The permission is read again each time the page becomes visible, so a change made in the
   browser's settings shows when the person comes back. The browser drops the subscription itself
   then, and the store calls `remove` for the endpoint it last saved. That call, like the one after
@@ -598,8 +600,13 @@ export const push = createPushSubscription(() => ({
   remove: (endpoint) => server.removePushSubscription(endpoint),
   sendTest: () => server.sendTestPush(),
 }))
-// Once, when the app starts, so every page load repairs a lost subscription.
+// Start once, and re-read whenever the signed-in user changes so a profile that loads after
+// startup still repairs a lost subscription and reports `on`.
 push.start()
+effect(() => {
+  void currentUser.value?.id
+  void push.refresh()
+})
 
 async function signOut() {
   await push.reset()
