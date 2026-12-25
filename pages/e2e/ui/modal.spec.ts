@@ -325,6 +325,7 @@ export const specs: readonly Spec[] = [
               "beforebegin",
               `<input hidden><input type="hidden"><input disabled><input readonly><div inert><input></div>
                <div class="sr-only" aria-hidden="true"><input type="text" tabindex="-1"></div>
+               <div aria-hidden="true"><input type="text"></div>
                <input type="text" tabindex="-1"><dialog open><input></dialog>
                <input type="button"><input type="submit"><input type="reset"><input type="image" alt="Go">
                <div contenteditable="false" tabindex="0"></div>`,

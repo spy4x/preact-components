@@ -327,7 +327,7 @@ export function Modal(
         if (
           field.tabIndex < 0 ||
           field.closest("dialog") !== dialog ||
-          field.closest(`[hidden], [inert], [aria-hidden="true"]`)
+          field.closest("[hidden], [inert], [aria-hidden=true]")
         ) continue
         if (field.matches("input:is([type=button], [type=submit], [type=reset], [type=image])")) {
           continue
