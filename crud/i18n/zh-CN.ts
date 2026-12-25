@@ -15,6 +15,7 @@ export default {
   "CrudEditor.addTitle": "添加{entity}",
   "CrudEditor.archiveLabel": "已归档",
   "CrudEditor.cancelLabel": "取消",
+  "CrudEditor.changedElsewhereLabel": "这条记录已在别处修改。你的编辑已保留。",
   "CrudEditor.editTitle": "编辑{entity}",
   "CrudEditor.notFoundLabel": "找不到这个{entity}",
   "CrudEditor.saveErrorLabel": "保存失败",

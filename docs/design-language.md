@@ -184,9 +184,9 @@ Tailwind's `duration-150` and `ease-out` express all of this; there are no motio
   muted. An app draws with the token classes (`bg-surface`, `text-muted`, `border-subtle`), never
   with a fixed `gray-*`, `white` or `black` (the theme README, "Replacing fixed colours", lists the
   swaps).
-- **Status colours** are the library's danger, warning, success and info tokens in every app. They
-  are never the brand hue, and the brand hue is never one of them, except info blue (see "Clear of
-  the status hues" under the hue rules).
+- **Status colours** are the library's danger, warning, success and info tokens in every app. Status
+  colours and the brand hue stay apart, except info blue, which a brand may share (see "Clear of the
+  status hues" under the hue rules).
 - **The accent is for the one primary action and for "current".** One accent-filled button per
   view. Links, headings, icons and borders are not accent-coloured by default; a link is
   foreground text with an underline on hover.
