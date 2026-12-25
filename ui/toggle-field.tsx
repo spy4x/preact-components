@@ -1,5 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
+import { FieldError } from "./field-error.tsx"
 import { type ToggleChangeProps, ToggleSwitch } from "./toggle-switch.tsx"
 
 /**
@@ -75,9 +76,8 @@ interface ToggleFieldBaseProps {
 export type ToggleFieldProps = ToggleFieldBaseProps & ToggleChangeProps
 
 const labelText = "pc-label items-center gap-3"
-// The message classes are `Field`'s, character for character: a description on a switch row must not
+// The hint class is `Field`'s, character for character: a description on a switch row must not
 // look different from a hint on an input row.
-const errorText = "mt-2 text-sm text-danger"
 const hintText = "mt-2 text-sm text-muted"
 
 /**
@@ -151,7 +151,7 @@ export function ToggleField({
           aria-describedby={describedBy}
         />
       </div>
-      {message !== undefined && <p id={errorId} class={errorText} aria-live="polite">{message}</p>}
+      <FieldError id={errorId} message={message} />
       {hintId !== undefined && (
         <p id={hintId} class={hintText}>{description as ComponentChildren}</p>
       )}

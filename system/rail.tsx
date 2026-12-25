@@ -37,6 +37,7 @@ import {
   entryIdle,
   focusRing,
   hasCount,
+  isEmptySlot,
   MoreDots,
   placeTip,
   RailVariantContext,
@@ -352,15 +353,6 @@ export function RailEntry(props: RailEntryProps): JSX.Element {
       kbdLabels={props.kbdLabels}
     />
   )
-}
-
-/**
- * Whether a slot's render left nothing to draw: `null`, `undefined`, a boolean, an empty string,
- * or a list of those. A component that renders `null` is not detected, since that needs a render.
- */
-function isEmptySlot(node: ComponentChildren): boolean {
-  if (node === null || node === undefined || typeof node === "boolean" || node === "") return true
-  return Array.isArray(node) && node.every((child) => isEmptySlot(child))
 }
 
 /** The attribute that hides the column's tooltips after Escape, until the next hover or focus. */

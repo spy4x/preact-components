@@ -1,4 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright"
+import { Buffer } from "node:buffer"
 import type { Locator, Page } from "playwright-core"
 import { CONTRAST_HELPERS } from "../../checks/harness.ts"
 import { REPAINTED_DANGER } from "../../checks/ui/shared.ts"
@@ -193,6 +194,13 @@ export const specs: readonly Spec[] = [
       await edit.getByRole("alert").filter({ hasText: /\S/ }).waitFor()
       await page.mouse.move(0, 0)
       await axeCleanIn(page, "#demo-Field")
+      // An empty rejection region carries no error class, so refuse a file before measuring it.
+      await page.locator("#guide-file-input").setInputFiles({
+        name: "notes.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("notes"),
+      })
+      await page.locator("#guide-file-input-rejection").filter({ hasText: /\S/ }).waitFor()
 
       // One style change per browser round trip. The runner closes this isolated context
       // even if a palette fails, so no subsequent check inherits the repaint or invalid email.
