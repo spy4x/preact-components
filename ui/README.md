@@ -3304,8 +3304,10 @@ fire unless a binding sets `inDialogs`. They fire again once focus leaves the st
 the page, and Go to closes the step.
 
 A target that is off-screen is scrolled into view at once. If the page is still running a smooth
-scroll of its own at that moment, that scroll can win and leave the target off-screen; the step then
-shows as a sheet until the target is back on screen, and never points at the wrong control.
+scroll when the step opens, it re-checks when that glide ends and scrolls the target back into
+view if it is off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do
+four idle frames, so scrolling away afterwards still leaves the step as a sheet and never points at
+the wrong control.
 
 ## Billing
 
