@@ -216,7 +216,8 @@ const dropZoneDisabled = "cursor-not-allowed opacity-50"
  * bumps a counter signal to force the repaint the new URL needs). The same effect revokes a preview
  * the instant its file is no longer in the list, and an unmount effect revokes every preview still
  * outstanding — both are what `URL.revokeObjectURL` is for, and both are counted by mutation in
- * this component's `pages/checks/ui.ts` proof, since neither can be seen in a render-to-string test.
+ * this component's `pages/checks/ui/file-input.ts` proof, since neither can be seen in a
+ * render-to-string test.
  * A preview the browser cannot decode gives way to an image icon. Previews exist only in the
  * browser, so no server-rendered one can fail before hydration.
  *
@@ -252,9 +253,10 @@ const dropZoneDisabled = "cursor-not-allowed opacity-50"
  * no list, so every choice reaches `onFiles` alone, and the input is emptied after each one.
  *
  * **Pre-hydration and reset.** On mount, any files already on the native input (chosen before
- * hydration) go through the same checks, sync and callbacks as a normal choice; in zone mode, an
- * enclosing form's `reset` event clears the list, cancels any pending refusal announcement and
- * calls `onFiles([])` when the list was non-empty.
+ * hydration) go through the same checks and callbacks as a normal choice — zone mode syncs
+ * `input.files`, while button mode empties `input.value` instead; in zone mode, an enclosing form's
+ * `reset` event clears the list, cancels any pending refusal announcement and calls `onFiles([])`
+ * when the list was non-empty.
  *
  * `document`, `File`, `DataTransfer` and `URL` are only touched inside effects and event handlers,
  * so the component still server-renders with an empty file list and an empty live region.
