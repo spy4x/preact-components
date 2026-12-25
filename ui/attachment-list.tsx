@@ -430,13 +430,13 @@ function Row(
       tabIndex={-1}
       data-e2e="attachment-row"
       data-status={item.status}
-      class="flex min-h-14 items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus sm:px-6"
+      class="flex min-h-14 items-center gap-3 px-4 py-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus sm:px-6"
     >
       {label !== undefined
         ? (
           <button
             type="button"
-            class="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+            class="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
             aria-label={label}
             aria-describedby={item.error === undefined ? metaId : `${metaId} ${metaId}-error`}
             onClick={onPress}
