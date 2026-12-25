@@ -178,7 +178,8 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const card = page.locator("#demo-CrudEditor")
-      const form = card.locator(`[data-e2e="add-demo"] form`)
+      const demo = card.locator(`[data-e2e="add-demo"]`)
+      const form = demo.locator("form")
       const name = form.getByLabel("Name", { exact: true })
       const model = card.locator(`[data-e2e="model"]`)
       const hold = card.locator(`[data-e2e="hold-create"]`)
@@ -197,7 +198,7 @@ export const specs: readonly Spec[] = [
       await model.filter({
         hasText: `onCreated received: #100 "Night shift" (draft: "Night shift v2")`,
       }).waitFor()
-      await card.getByRole("heading", { name: "Edit a team", level: 4 }).waitFor()
+      await demo.getByRole("heading", { name: "Edit a team", level: 4 }).waitFor()
       await waitForValue(page, name, "Night shift v2")
       await page.evaluate(() =>
         new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
