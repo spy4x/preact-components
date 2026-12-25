@@ -79,8 +79,7 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // (#1970).
   // Each row's matched runs drawn as marks, and a line naming a corrected query: 66.6 KB (#1237).
   // A text mode's notice drawn under the field and said again on each empty Enter: 68.2 KB (#2091).
-  // `Toastr` adding `min-w-0` and `wrap-anywhere` so long words stay inside the toast: 69,031 B (#2426).
-  "island-command-palette.tsx": 70_000,
+  "island-command-palette.tsx": 69_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
