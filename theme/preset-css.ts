@@ -432,7 +432,7 @@ export const PRESET_CSS: string = `/*
 
 /* A secondary button's edge, at 3:1 or more against the page and a card in every palette. */
 @utility border-button {
-  border-color: var(--color-border-button, oklch(0.551 0.027 264.364));
+  border-color: var(--color-border-button, oklch(0.64 0.025 264.364));
 }
 
 @utility decoration-control {
