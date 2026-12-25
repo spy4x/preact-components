@@ -120,7 +120,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Kbd` (`kbd`): `keys` (`"mod+k"`, `"g t"`) or `children`, `apple?`, `labels?`
 - `InlineEdit` (`inline-edit`): `value`, `onSave(value, opened)` (may return a promise; `opened` is the value when the field opened), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
 - `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; Move menu, touch or mouse drag, and keyboard moves
-- `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, instructions, announcements)
+- `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, Move menu, instructions, announcements)
 - `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `videoErrorLabel?`, `openFileLabel?`, `counterLabel?`, `controls?`, `caption?`, `renderHeaderActions?`
 - `Link` (`link`): `href`, `navigate?` (router port), `class`, native anchor attrs — a real `<a>`; a plain click goes through `navigate`
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `multiline?` (each line a textarea that grows as it wraps), `labels?` — Enter adds a line, Backspace in an empty one removes it
@@ -177,7 +177,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ShortcutsDialog` (`shortcuts-dialog`): `open`, `onClose`, `shortcuts`, `title?`, `closeLabel?`, `defaultGroup?`, `apple?`, `kbdLabels?`
 - `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `searchPage?` (the search page's address up to `q=`, default `/search?q=`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `searchPage` until hydration; `openSiteSearch(query?)` opens it from elsewhere on the page through the `SITE_SEARCH_OPEN_EVENT` it dispatches
 - `Slider` (`slider`): `label`, `value`, `min?`, `max?`, `step?`, `onInput?(value)`, `format?`, `valueText?` (`aria-valuetext`), `marks?` (at most two `{ value, label }`), `hint?`, `disabled?`, `id?`, `name?` — a native `<input type="range">`
-- `SortableList` (`sortable-list`): `items` (`{ id }[]`), `renderItem`, `itemLabel`, `onMove(from, to)`, `labels?`, `class?` — controlled; drag a handle (touch or mouse) or use the keyboard
+- `SortableList` (`sortable-list`): `items` (`{ id }[]`), `renderItem`, `itemLabel`, `onMove(from, to)`, `labels?`, `class?` — controlled; drag a handle (touch or mouse), use its Move menu, or use the keyboard
 - `Stack` (`layout`): `gap?` (default `md`), `as?`, `class?` — a column
 - `StatusMark` (`status-mark`): `status` (a project's `ready`/`in-use`/`beta`/`wip`/`paused`/`archived`/`known-issue`/`outcome`/`live`/`offline`, or a job's `running`/`done`/`parked`/`blocked`/`waiting`/`failed`/`out-of-time`/`out-of-budget`/`out-of-turns`/`stopped`/`queued`/`claimed`; `running` pulses, and holds still under reduced motion), `label?` — a sibling of `Badge`, which has no shape
 - `Steps` (`steps`): `items` of `{ title, text? }`, `headingLevel?` (`3` or `4`, `3` default), `orientation?` (`"horizontal"` from `lg` up), `class?` — an `<ol>` numbered by a CSS counter
@@ -3025,9 +3025,9 @@ Helpers:
 ## SortableList
 
 A vertical list whose items a reader reorders by dragging a handle, on a touch screen or with a
-mouse, or from the keyboard. It is controlled: `items` in, one `onMove(from, to)` out, and the list
-never reorders the caller's data. `from` is the item's index before the move and `to` its index
-after it.
+mouse, through each row's Move menu, or from the keyboard. It is controlled: `items` in, one
+`onMove(from, to)` out, and the list never reorders the caller's data. `from` is the item's index
+before the move and `to` its index after it.
 
 ```tsx
 <SortableList
@@ -3048,6 +3048,9 @@ after it.
   near the top or bottom of the scrolling area (the nearest scrolling ancestor, or the page) the
   area scrolls. Escape, or a touch the browser cancels, puts the item back. A long press on a
   handle opens no browser menu.
+- **Move menu**: lists with two or more items show an always-visible Move menu (`Move up` and
+  `Move down`, with boundary moves disabled) for single-pointer reordering without dragging. Focus
+  stays on the row's Move trigger after a reorder or Escape.
 - **Keyboard**: each handle is a button and a tab stop. Space or Enter picks the item up, the arrow
   keys move it, Space or Enter drops it, and Escape puts it back. Moving focus away while holding
   an item, with Tab or a click elsewhere, also puts it back. Focus stays on the handle after a
@@ -3058,8 +3061,8 @@ after it.
   the item.
 - **Announcements**: a polite live region says when an item is picked up, each new position, the
   drop and a cancel. Each handle is named `Reorder <item>` and is a 44 px target. `labels`
-  overrides any of these strings; `itemLabel` names an item in them and is required, because only
-  the caller knows what an item is called.
+  overrides any of these strings (including `moveMenu`, `moveUp` and `moveDown`); `itemLabel` names
+  an item in them and is required, because only the caller knows what an item is called.
 - `renderItem` draws the body beside the handle, so it may hold its own buttons and links.
 - A held item is put back when the caller changes the list's order or membership mid-move.
 

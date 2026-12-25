@@ -161,6 +161,44 @@ describe("LayoutCustomiser", () => {
     expect(markup).not.toContain('aria-label="Reorder Notes"')
   })
 
+  it("forwards Move menu overrides from sortableListLabels to the inner list", () => {
+    const markup = render(
+      <LayoutCustomiser
+        open
+        onClose={() => {}}
+        title="Customise overview"
+        items={items}
+        onChange={() => {}}
+        sortableListLabels={{
+          moveMenu: (item) => `${item} bewegen`,
+          moveUp: "Nach oben",
+          moveDown: "Nach unten",
+        }}
+      />,
+    )
+    expect(markup).toContain('aria-label="Notes bewegen"')
+    expect(markup).toContain(">Nach oben<")
+    expect(markup).toContain(">Nach unten<")
+  })
+
+  it("stacks the Hidden badge below the title on narrow screens and inline from sm", () => {
+    const markup = html()
+    const hiddenRow = markup.match(
+      /<div class="([^"]*)"><span class="([^"]*)">Notes over time<\/span><span class="[^"]*">Hidden<\/span><\/div>/,
+    )
+    expect(hiddenRow).not.toBeNull()
+    const wrapperClass = hiddenRow?.[1] ?? ""
+    const titleClass = hiddenRow?.[2] ?? ""
+    expect(wrapperClass).toContain("flex-col")
+    expect(wrapperClass).toContain("items-start")
+    expect(wrapperClass).toContain("sm:flex-row")
+    expect(wrapperClass).toContain("sm:items-center")
+    expect(titleClass).toContain("w-full")
+    expect(titleClass).toContain("sm:w-auto")
+    expect(titleClass).toContain("sm:flex-1")
+    expect(titleClass).toContain("text-muted")
+  })
+
   it("shows a failed save as an alert under the list, and nothing when there is none", () => {
     expect(html("We could not save your layout.")).toContain(
       '<p role="alert" class="text-sm text-danger">We could not save your layout.</p>',

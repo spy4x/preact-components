@@ -223,7 +223,7 @@ LanguageDialog	component	@spy4x/preact-ui	A `Modal` holding the `LanguagePicker`
 LanguageDialogLabels	type	@spy4x/preact-ui	Every string `LanguageDialog` shows besides the picker's own.
 LanguagePicker	component	@spy4x/preact-ui	The language picker: every language by its own name, as a listbox (`mode="list"`) or as links (`mode="links"`).
 LanguagePickerLabels	type	@spy4x/preact-ui	Every string `LanguagePicker` shows that is not a language's own name.
-LayoutCustomiser	component	@spy4x/preact-ui	A dialog that reorders and hides the parts of a page: a `SortableList` (drag a handle, or use the keyboard) with a switch per row.
+LayoutCustomiser	component	@spy4x/preact-ui	A dialog that reorders and hides the parts of a page: a `SortableList` (drag a handle, use its Move menu, or use the keyboard) with a switch per row.
 LayoutCustomiserItem	type	@spy4x/preact-ui	One row of the `LayoutCustomiser`: an entry and the name the person knows it by.
 LayoutCustomiserLabels	type	@spy4x/preact-ui	The words of a `LayoutCustomiser`.
 LayoutElement	type	@spy4x/preact-ui	The block elements a layout component may render as.
@@ -371,7 +371,7 @@ SliderMark	type	@spy4x/preact-ui	One labelled point under a `Slider`'s track, su
 SortDirection	type	@spy4x/preact-ui	Which way a sorted list runs: ascending or descending.
 SortableBox	type	@spy4x/preact-ui	One row's place inside the list, measured when an item is picked up.
 SortableItem	type	@spy4x/preact-ui	The one field the list reads off an item.
-SortableList	component	@spy4x/preact-ui	A list whose items are reordered by dragging a handle, by touch or mouse, or from the keyboard.
+SortableList	component	@spy4x/preact-ui	A list whose items are reordered by dragging a handle, by touch or mouse, through its Move menu, or from the keyboard.
 SortableListLabels	type	@spy4x/preact-ui	Every string the list shows to assistive technology.
 SortablePlace	type	@spy4x/preact-ui	Where an item is, as the announcements describe it.
 SpinnerSize	type	@spy4x/preact-ui	Rendered size of a `LoadingSpinner`.

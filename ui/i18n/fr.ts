@@ -575,7 +575,10 @@ export default {
   "SortableList.dropped": "Élément {item} déposé en position {position} sur {total}.",
   "SortableList.handle": "Réorganiser {item}",
   "SortableList.instructions":
-    "Appuyez sur Espace ou Enter pour saisir l’élément. Déplacez-le avec les flèches, déposez-le avec Espace ou Enter, et appuyez sur Esc pour annuler.",
+    "Appuyez sur Espace ou Enter pour saisir l’élément. Déplacez-le avec les flèches, déposez-le avec Espace ou Enter, et appuyez sur Esc pour annuler. Vous pouvez aussi utiliser son menu Déplacer.",
+  "SortableList.moveDown": "Déplacer vers le bas",
+  "SortableList.moveMenu": "Déplacer {item}",
+  "SortableList.moveUp": "Déplacer vers le haut",
   "SortableList.moved": "Élément {item} déplacé en position {position} sur {total}.",
   "SortableList.pickedUp": "Élément {item} saisi, position {position} sur {total}.",
   "StatusMark.archived": "Archivé",

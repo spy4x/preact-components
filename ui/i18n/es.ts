@@ -575,7 +575,10 @@ export default {
   "SortableList.dropped": "Has soltado {item} en la posición {position} de {total}.",
   "SortableList.handle": "Reordenar {item}",
   "SortableList.instructions":
-    "Presiona Espacio o Enter para tomar el elemento. Muévelo con las flechas, suéltalo con Espacio o Enter y presiona Esc para cancelar.",
+    "Presiona Espacio o Enter para tomar el elemento. Muévelo con las flechas, suéltalo con Espacio o Enter y presiona Esc para cancelar. También puedes usar su menú Mover.",
+  "SortableList.moveDown": "Bajar",
+  "SortableList.moveMenu": "Mover {item}",
+  "SortableList.moveUp": "Subir",
   "SortableList.moved": "Has movido {item} a la posición {position} de {total}.",
   "SortableList.pickedUp": "Has tomado {item}, en la posición {position} de {total}.",
   "StatusMark.archived": "Archivado",

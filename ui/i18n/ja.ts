@@ -540,7 +540,10 @@ export default {
   "SortableList.dropped": "{item}を{total}件中{position}番目に置きました。",
   "SortableList.handle": "{item}を並べ替え",
   "SortableList.instructions":
-    "スペースキーかEnterキーで項目を持ち上げます。矢印キーで動かし、スペースキーかEnterキーで置き、Escキーでキャンセルします。",
+    "スペースキーかEnterキーで項目を持ち上げます。矢印キーで動かし、スペースキーかEnterキーで置き、Escキーでキャンセルします。項目の移動メニューも使えます。",
+  "SortableList.moveDown": "下へ移動",
+  "SortableList.moveMenu": "{item}を移動",
+  "SortableList.moveUp": "上へ移動",
   "SortableList.moved": "{item}を{total}件中{position}番目に移動しました。",
   "SortableList.pickedUp": "{item}を持ち上げました。{total}件中{position}番目です。",
   "StatusMark.archived": "アーカイブ済み",
