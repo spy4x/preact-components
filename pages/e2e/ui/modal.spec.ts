@@ -426,6 +426,79 @@ const fullHeightScrollLockSpec: Spec = {
 }
 
 export const specs: readonly Spec[] = [
+  {
+    name: "Modal opens with focus on City and its list closed",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      const city = dialog.getByRole("combobox", { name: "City" })
+      if (!await city.evaluate((field) => field.matches(":focus"))) {
+        throw new Error("City did not receive focus when the form opened")
+      }
+      if (await city.getAttribute("aria-expanded") !== "false") {
+        throw new Error("Focusing City opened its list")
+      }
+      await page.keyboard.type("Pa")
+      if (await city.inputValue() !== "Pa") throw new Error("City missed the first keystrokes")
+    },
+  },
+  {
+    name: "Modal opens with focus past unavailable fields and respects autofocus on reopen",
+    pageId: "ui",
+    run: async (page) => {
+      // Supply fields before the browser chooses focus, without adding test controls to the guide.
+      await page.evaluate(() => {
+        const show = HTMLDialogElement.prototype.showModal
+        let reopen = false
+        HTMLDialogElement.prototype.showModal = function () {
+          const city = this.querySelector("input[role=combobox]")
+          if (!city) throw new Error("No City field in the form")
+          if (reopen) {
+            city.insertAdjacentHTML(
+              "afterend",
+              `<textarea autofocus aria-label="Notes"></textarea>`,
+            )
+          } else {
+            city.insertAdjacentHTML(
+              "beforebegin",
+              `<input hidden><input type="hidden"><input disabled><input readonly><div inert><input></div>
+               <div class="sr-only" aria-hidden="true"><input type="text" tabindex="-1"></div>
+               <div aria-hidden="true"><input type="text"></div>
+               <input type="text" tabindex="-1"><dialog open><input></dialog>
+               <input type="button"><input type="submit"><input type="reset"><input type="image" alt="Go">
+               <div contenteditable="false" tabindex="0"></div>`,
+            )
+          }
+          reopen = true
+          show.call(this)
+        }
+      })
+      const dialog = await openFormDialog(page)
+      const city = dialog.getByRole("combobox", { name: "City" })
+      if (!await city.evaluate((field) => field.matches(":focus"))) {
+        throw new Error("An unavailable field took focus before City")
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click()
+      await dialog.waitFor({ state: "detached" })
+      await openFormDialog(page)
+      if (!await dialog.locator("textarea").evaluate((field) => field.matches(":focus"))) {
+        throw new Error("The later field with autofocus lost focus to City")
+      }
+    },
+  },
+  {
+    name: "Modal opens with focus on Close when it has no fields",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+      await dialog.waitFor()
+      const close = dialog.getByRole("button", { name: "Close", exact: true })
+      if (!await close.evaluate((button) => button.matches(":focus"))) {
+        throw new Error("Close did not receive focus when the fieldless dialog opened")
+      }
+    },
+  },
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
