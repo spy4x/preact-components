@@ -392,16 +392,28 @@ function CrudEditorDemo() {
   const switchToCreated = useSignal(false)
   const createdId = useSignal<string | number | null>(null)
   const unmounted = useSignal(false)
+  const creating = useSignal(false)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
+    op: {
+      ...store.op,
+      create: computed(() =>
+        creating.value ? { inProgress: true, result: null, error: null } : store.op.create.value
+      ),
+    },
     create: (data) => {
       const answer = () =>
         refusing.value
           ? Promise.resolve({ error: { message: "the server refused the row" }, result: null })
           : store.create(data)
-      return holdingCreate.value
-        ? new Promise((resolve) => heldCreates.push(() => resolve(answer())))
-        : answer()
+      if (!holdingCreate.value) return answer()
+      creating.value = true
+      return new Promise((resolve) =>
+        heldCreates.push(() => {
+          creating.value = false
+          resolve(answer())
+        })
+      )
     },
   }), [])
   const modeProps = editing.value
@@ -411,7 +423,7 @@ function CrudEditorDemo() {
     : { mode: "add" } as const
 
   return (
-    <Stack>
+    <Stack data-e2e="add-demo">
       <Cluster>
         <Button
           variant="outline"

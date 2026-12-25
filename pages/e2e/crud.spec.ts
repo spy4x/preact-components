@@ -146,7 +146,7 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const card = page.locator("#demo-CrudEditor")
-      const form = card.locator("form").first()
+      const form = card.locator(`[data-e2e="add-demo"] form`)
       const name = form.getByLabel("Name", { exact: true })
       const model = card.locator(`[data-e2e="model"]`)
       const hold = card.locator(`[data-e2e="hold-create"]`)
@@ -178,7 +178,7 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const card = page.locator("#demo-CrudEditor")
-      const form = card.locator("form").first()
+      const form = card.locator(`[data-e2e="add-demo"] form`)
       const name = form.getByLabel("Name", { exact: true })
       const model = card.locator(`[data-e2e="model"]`)
       const hold = card.locator(`[data-e2e="hold-create"]`)
