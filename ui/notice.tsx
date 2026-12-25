@@ -52,10 +52,10 @@ export interface NoticeProps
    */
   keepRegion?: boolean
   /**
-   * Draws a close button in the top-right corner and calls this when it is pressed. The caller hides
-   * the notice (and remembers that it did, when it should stay hidden) and moves focus on, for
-   * example with `useFocusAfterRemoval`; the component keeps no state of its own. Omitted, no close
-   * button is drawn.
+   * Draws a close button in the top corner at the inline end and calls this when it is pressed. The
+   * caller hides the notice (and remembers that it did, when it should stay hidden) and moves focus
+   * on, for example with `useFocusAfterRemoval`; the component keeps no state of its own. Omitted,
+   * no close button is drawn.
    */
   onDismiss?: () => void
   /** The close button's accessible name. Defaults to `"Dismiss"`. */
@@ -151,7 +151,8 @@ export function Notice(
   )
   const hasBody = !isEmpty(children)
   const hasAction = !isEmpty(action)
-  const empty = !title && !hasBody && !hasAction
+  const hasText = Boolean(title) || hasBody
+  const empty = !hasText && !hasAction
   const role = urgent ? "alert" : live ? "status" : undefined
   if (empty && (!keepRegion || !role)) return null
 
@@ -170,25 +171,38 @@ export function Notice(
     >
       {empty ? null : (
         <>
-          {
-            // The glyph and the text travel together. Below `sm` the root is a column, so the
-            // action sits under them; from `sm` up it is a row with the action at its end, and the
-            // group is centred on it: a one-line body lines up with the middle of a taller action,
-            // while a body taller than the action sets the row's height, so the action stays at the
-            // top.
-          }
-          <div class="flex min-w-0 flex-1 items-start gap-3 sm:self-center">
-            <Glyph tone={tone} />
-            <div class="min-w-0 flex-1">
-              {title && <p class="font-medium">{title}</p>}
-              {hasBody && <div class={title ? "mt-1" : undefined}>{children}</div>}
-            </div>
-          </div>
-          {
-            // `ps-8` is the 20 px glyph plus the 12 px gap, so on a phone the action's start edge
-            // meets the text's.
-          }
-          {hasAction && <div class="shrink-0 ps-8 sm:ps-0">{action}</div>}
+          {hasText
+            ? (
+              <>
+                {
+                  // With text, the glyph and the text travel together. Below `sm` the root is a
+                  // column, so the action sits under them; from `sm` up it is a row with the action
+                  // at its end, and the group is centred on it: a one-line body lines up with the
+                  // middle of a taller action, while a body taller than the action sets the row's
+                  // height, so the action stays at the top.
+                }
+                <div class="flex min-w-0 flex-1 items-start gap-3 sm:self-center">
+                  <Glyph tone={tone} />
+                  <div class="min-w-0 flex-1">
+                    {title && <p class="font-medium">{title}</p>}
+                    {hasBody && <div class={title ? "mt-1" : undefined}>{children}</div>}
+                  </div>
+                </div>
+                {
+                  // `ps-8` is the 20 px glyph plus the 12 px gap, so on a phone the action's start
+                  // edge meets the text's.
+                }
+                {hasAction && <div class="shrink-0 ps-8 sm:ps-0">{action}</div>}
+              </>
+            )
+            : (
+              // Action-only notice: keep the glyph and action on one centred row with no empty text
+              // block and no `ps-8` stacking offset.
+              <div class="flex min-w-0 flex-1 items-center gap-3">
+                <Glyph tone={tone} />
+                <div class="min-w-0">{action}</div>
+              </div>
+            )}
           {
             // Pinned to the top end corner rather than placed in the row, so it stays on the first
             // line when a phone stacks the action under the text. `TOUCH_TARGET` makes it 44 px on

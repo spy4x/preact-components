@@ -1733,7 +1733,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         name: "onDismiss",
         type: "() => void",
         description:
-          "Draws a close button in the top-right corner and calls this when it is pressed. The caller hides the notice.",
+          "Draws a close button in the top corner at the inline end and calls this when it is pressed. The caller hides the notice.",
       },
       {
         name: "dismissLabel",

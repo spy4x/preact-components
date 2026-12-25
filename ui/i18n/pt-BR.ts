@@ -254,7 +254,7 @@ export default {
   "IconPicker.aliases.piggy-bank": "poupança, economias, reserva de emergência, meta",
   "IconPicker.aliases.pill": "farmácia, remédios, vitaminas",
   "IconPicker.aliases.plane": "viagem, voo, férias, aeroporto",
-  "IconPicker.aliases.receipt": "contas, despesas, compra, pagamento, nota fiscal",
+  "IconPicker.aliases.receipt": "contas, despesas, compra, pagamento, nota fiscal, nota, notas",
   "IconPicker.aliases.repeat": "assinaturas, pagamentos recorrentes, renovação",
   "IconPicker.aliases.scissors":
     "cabeleireiro, corte de cabelo, barbearia, beleza, cuidados pessoais",

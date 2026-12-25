@@ -137,6 +137,44 @@ function comboboxGroupSpecs(): Spec[] {
         }
       },
     },
+    {
+      name: "Combobox: the Create row has no top border in dark mode with or without matches",
+      pageId: "ui",
+      colorScheme: "dark",
+      run: async (page) => {
+        for (
+          const { query, expectMatches } of [
+            { query: "Eat", expectMatches: true },
+            { query: "Gym", expectMatches: false },
+          ]
+        ) {
+          await open(page)
+          await field(page).fill(query)
+          const create = list(page).getByRole("option", { name: `Create “${query}”`, exact: true })
+          await create.waitFor()
+          const count = await list(page).getByRole("option").count()
+          if (expectMatches ? count <= 1 : count !== 1) {
+            throw new Error(
+              `expected ${expectMatches ? "> 1" : "1"} options for "${query}", got ${count}`,
+            )
+          }
+          const borders = await create.evaluate((element) => ({
+            top: getComputedStyle(element).borderTopWidth,
+            prevBottom: element.previousElementSibling
+              ? getComputedStyle(element.previousElementSibling).borderBottomWidth
+              : "0px",
+          }))
+          if (borders.top !== "0px" || borders.prevBottom !== "0px") {
+            throw new Error(
+              `expected Create “${query}” borderTopWidth "0px" and previous borderBottomWidth "0px", got ${
+                JSON.stringify(borders)
+              }`,
+            )
+          }
+          await field(page).press("Escape")
+        }
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name:
         `Combobox: axe finds no violation on the open grouped list with its Create row, at 390 and 1440 px, ${colorScheme}`,
