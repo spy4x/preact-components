@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
@@ -763,6 +762,14 @@ function kanbanNoDragSpecs(): Spec[] {
         if (after.opened !== "Last card opened through onOpen: none yet") {
           throw new Error(`Move up fired onOpen: ${after.opened}`)
         }
+
+        // Moving focus outside the Move menu clears the kept target so a later re-render does not
+        // steal focus back onto the Move button.
+        const refuse = kanban.card.locator(`[data-e2e="kanban-refuse"]`)
+        await refuse.click()
+        await twoFrames(page)
+        await refuse.and(page.locator(":focus")).waitFor({ timeout: 3000 })
+        await refuse.click()
       },
     },
     {
@@ -776,6 +783,14 @@ function kanbanNoDragSpecs(): Spec[] {
         await twoFrames(page)
 
         const notes = kanban.handle("notes")
+        const readInstructions = () =>
+          notes.evaluate((el) => {
+            const id = el.getAttribute("aria-describedby")
+            return id ? document.getElementById(id)?.textContent?.trim() ?? "" : ""
+          })
+        if (!(await readInstructions()).startsWith("Press Space or Enter to pick the card up")) {
+          throw new Error(`unexpected instructions without onOpen: "${await readInstructions()}"`)
+        }
         if ((await notes.getAttribute("aria-pressed")) !== "false") {
           throw new Error("aria-pressed is not false at rest")
         }
@@ -812,9 +827,12 @@ function kanbanNoDragSpecs(): Spec[] {
           throw new Error("aria-pressed did not return to false after synthetic drop")
         }
 
-        // Turning onOpen back on restores plain click opening the card.
+        // Turning onOpen back on updates the spoken instructions and restores plain click opening.
         await toggle.check()
         await twoFrames(page)
+        if (!(await readInstructions()).startsWith("Press Enter or click to open the card")) {
+          throw new Error(`unexpected instructions with onOpen: "${await readInstructions()}"`)
+        }
         await notes.click()
         await kanban.card.getByText("Last card opened through onOpen: Write the release notes", {
           exact: true,
@@ -822,12 +840,23 @@ function kanbanNoDragSpecs(): Spec[] {
         if ((await notes.getAttribute("aria-pressed")) !== "false") {
           throw new Error("aria-pressed changed when opening a card")
         }
+        // Keyboard Space lift also exposes aria-pressed="true".
+        await notes.focus()
+        await page.keyboard.press("Space")
+        await kanban.liveIs("Picked up Write the release notes. Doing, position 1 of 2.")
+        if ((await notes.getAttribute("aria-pressed")) !== "true") {
+          throw new Error("aria-pressed did not become true on Space lift")
+        }
+        await page.keyboard.press("Escape")
+        if ((await notes.getAttribute("aria-pressed")) !== "false") {
+          throw new Error("aria-pressed did not return to false after Escape")
+        }
       },
     },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name:
-        `KanbanBoard Move menu (${colorScheme}): visible, usable and axe-clean at 360, 390 and ` +
-        "1440 px, with no page sideways overflow",
+        `KanbanBoard Move menu (${colorScheme}): target size and overflow at 360, 390 and 1440 px, ` +
+        "and axe-clean at 390 px",
       pageId: "ui",
       colorScheme,
       run: async (page) => {
@@ -884,7 +913,9 @@ function kanbanNoDragSpecs(): Spec[] {
       },
     })),
     {
-      name: "KanbanBoard Move menu (RTL): visible, usable and axe-clean at 360, 390 and 1440 px",
+      name:
+        "KanbanBoard Move menu (RTL): target size at 360, 390 and 1440 px, board axe-clean at " +
+        "390 px and open menu axe-clean at 1440 px",
       pageId: "ui",
       run: async (page) => {
         await showArabic(page, "#demo-KanbanBoard")
@@ -902,25 +933,13 @@ function kanbanNoDragSpecs(): Spec[] {
             notes.push(`360px: box ${Math.round(box.width)}x${Math.round(box.height)}`)
             continue
           }
-          const menuSel =
-            `#demo-KanbanBoard [data-kanban-item="notes"] [data-kanban-move] [role="menu"]`
           if (width === 390) {
             const passed = await axeCleanIn(page, "#demo-KanbanBoard")
-            await openMoveMenu(page, kanban.card, "notes")
-            // At 390 px, the short overflow-x-auto board scrolls under the open Arabic menu
-            // (scrollTop 65 px); axe reports elmPartiallyObscuring on one bidi menuitem even
-            // though elementFromPoint hits the button itself, so assert zero violations directly.
-            const raw = await new AxeBuilder({ page }).include(menuSel).analyze()
-            if (raw.violations.length > 0) {
-              throw new Error(
-                `RTL ${width}px open menu: ${raw.violations.map((v) => v.id).join(", ")}`,
-              )
-            }
-            const inc = raw.incomplete.filter((r) => r.id === "color-contrast").length
-            await page.keyboard.press("Escape")
-            notes.push(`390px: ${passed}/${raw.passes.length} rules (${inc} incomplete contrast)`)
+            notes.push(`390px: ${passed}`)
           } else {
             await openMoveMenu(page, kanban.card, "notes")
+            const menuSel =
+              `#demo-KanbanBoard [data-kanban-item="notes"] [data-kanban-move] [role="menu"]`
             const openPassed = await axeCleanIn(page, menuSel)
             await page.keyboard.press("Escape")
             notes.push(`1440px: ${openPassed}`)

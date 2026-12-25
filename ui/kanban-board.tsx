@@ -408,6 +408,11 @@ export function KanbanBoard<Item extends KanbanItem>(
 
   /** The board's own scrolling list of columns. */
   const boardOf = () => (rootRef.current?.firstElementChild as HTMLElement | null) ?? null
+  /** A card's outer `<li>` surface, for measuring the floating drag copy's exact box. */
+  const itemOf = (itemId: string) =>
+    rootRef.current?.querySelector<HTMLElement>(
+      `[data-kanban-item="${CSS.escape(itemId)}"]`,
+    ) ?? null
   /** A card's movable handle element, wherever the board shows it. */
   const handleOf = (itemId: string) =>
     rootRef.current?.querySelector<HTMLElement>(
@@ -437,7 +442,10 @@ export function KanbanBoard<Item extends KanbanItem>(
     const pendingId = pendingMoveFocusRef.current
     const root = rootRef.current
     if (pendingId === null) return
-    if (focusTargetRef.current !== "move" || !focus.isKept(pendingId) || root === null) {
+    if (
+      focusTargetRef.current !== "move" || !focus.isKept(pendingId) || !byId.has(pendingId) ||
+      root === null
+    ) {
       pendingMoveFocusRef.current = null
       return
     }
@@ -487,9 +495,12 @@ export function KanbanBoard<Item extends KanbanItem>(
     })
   }
 
-  /** Focus leaving a card's Move menu button forgets the kept Move target. */
-  const onMoveBlur = (itemId: string) => {
+  /** Focus leaving a card's Move menu wrapper forgets the kept Move target. */
+  const onMoveFocusOut = (event: FocusEvent, itemId: string) => {
     if (focusTargetRef.current !== "move" || !focus.isKept(itemId)) return
+    const current = event.currentTarget
+    const next = event.relatedTarget
+    if (current instanceof Node && next instanceof Node && current.contains(next)) return
     focus.blurred(itemId, () => {})
   }
 
@@ -625,10 +636,13 @@ export function KanbanBoard<Item extends KanbanItem>(
   const drag = usePointerDrag({
     start: (itemId, x, y) => {
       const slot = slotOf(lists, itemId)
+      const itemEl = itemOf(itemId)
       const card = handleOf(itemId)
-      if (slot === undefined || card === null || lifted.value !== null) return false
+      if (slot === undefined || itemEl === null || card === null || lifted.value !== null) {
+        return false
+      }
       focusTargetRef.current = "handle"
-      const box = card.getBoundingClientRect()
+      const box = itemEl.getBoundingClientRect()
       focus.forget()
       // A touch never focuses the card it drags; the drop keeps focus on it.
       card.focus({ preventScroll: true })
@@ -760,7 +774,7 @@ export function KanbanBoard<Item extends KanbanItem>(
                   <span
                     data-kanban-move=""
                     class="shrink-0 sm:p-1"
-                    onBlur={() => onMoveBlur(item.id)}
+                    onFocusOut={(event) => onMoveFocusOut(event, item.id)}
                   >
                     <Dropdown
                       trigger={<IconEllipsisVertical class="size-5" aria-hidden="true" />}
