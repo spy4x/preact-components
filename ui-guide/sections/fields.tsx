@@ -842,8 +842,9 @@ const coinNote = (option: { code: string }) =>
 /**
  * Two rename fields: one whose save takes a moment and succeeds, one whose save always fails, so
  * the busy state and the kept text of a rejected save can both be seen. The first one's buttons
- * remove it from the page, lock it, or change its value from outside — the ways an open field can
- * be interrupted or go stale while someone edits it.
+ * remove it from the page, lock it, change its value from outside, or pad its value with spaces —
+ * the ways an open field can be interrupted or go stale while someone edits it. The second one's
+ * button changes its value from outside so retries keep using the first opening value.
  */
 function InlineEditDemo() {
   const list = useSignal("Groceries")
@@ -919,6 +920,15 @@ function InlineEditDemo() {
         >
           Change externally
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="inline-edit-pad"
+          onClick={() => list.value = " Groceries "}
+        >
+          Pad value
+        </Button>
       </Cluster>
       <div data-e2e="inline-edit-fail">
         <InlineEdit
@@ -932,6 +942,9 @@ function InlineEditDemo() {
           }}
         />
       </div>
+      <p class="text-xs text-muted" data-e2e="inline-edit-fail-value">
+        value: {offline.value}
+      </p>
       {failAttempts.value > 0 && (
         <p class="text-xs text-muted" data-e2e="inline-edit-fail-opened">
           opened as: {failOpened.value}, attempts: {failAttempts.value}
@@ -940,6 +953,17 @@ function InlineEditDemo() {
       <p class="text-xs text-muted">
         The second field's save always fails.
       </p>
+      <Cluster gap="sm">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="inline-edit-fail-external"
+          onClick={() => offline.value = offline.value === "Moved" ? "Archive" : "Moved"}
+        >
+          Change offline value
+        </Button>
+      </Cluster>
     </Stack>
   )
 }
