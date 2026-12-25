@@ -2,7 +2,6 @@ import { axeCleanIn, axeCleanPassesIn } from "../axe-clean.ts"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { hold } from "../../checks/harness.ts"
-import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * The remote `CommandPalette` on its card, opened, once its answer for the empty query is listed.
