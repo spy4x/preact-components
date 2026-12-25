@@ -366,9 +366,13 @@ export default {
   "KanbanBoard.cancelled": "{item} ist zurück in {column}, Position {position} von {total}.",
   "KanbanBoard.dropped": "{item} in {column} abgelegt, Position {position} von {total}.",
   "KanbanBoard.instructions":
-    "Drücke die Leertaste oder Enter, um die Karte aufzunehmen. Verschiebe sie mit den Pfeiltasten, lege sie mit der Leertaste oder Enter ab, oder setze sie mit Escape zurück.",
+    "Drücke die Leertaste oder Enter, um die Karte aufzunehmen, die Pfeiltasten, um sie zu verschieben, die Leertaste oder Enter, um sie abzulegen, und Escape, um sie zurückzusetzen. Du kannst auch ihr Verschieben-Menü nutzen.",
   "KanbanBoard.instructionsWithOpen":
-    "Drücke Enter, um die Karte zu öffnen, oder die Leertaste, um sie aufzunehmen. Verschiebe sie mit den Pfeiltasten, lege sie mit der Leertaste ab, oder setze sie mit Escape zurück.",
+    "Drücke Enter oder klicke, um die Karte zu öffnen, oder drücke die Leertaste, um sie aufzunehmen. Verschiebe sie mit den Pfeiltasten, lege sie mit der Leertaste ab und setze sie mit Escape zurück. Du kannst auch ihr Verschieben-Menü nutzen.",
+  "KanbanBoard.moveDown": "Nach unten",
+  "KanbanBoard.moveMenu": "{item} verschieben",
+  "KanbanBoard.moveTo": "In {column} verschieben",
+  "KanbanBoard.moveUp": "Nach oben",
   "KanbanBoard.moved": "{item}: {column}, Position {position} von {total}.",
   "KanbanBoard.pickedUp": "{item} aufgenommen. {column}, Position {position} von {total}.",
   "KanbanBoard.roleDescription": "verschiebbare Karte",

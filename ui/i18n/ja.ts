@@ -350,9 +350,13 @@ export default {
   "KanbanBoard.cancelled": "{item}を{column}の{total}件中{position}番目に戻しました。",
   "KanbanBoard.dropped": "{item}を{column}の{total}件中{position}番目に置きました。",
   "KanbanBoard.instructions":
-    "スペースキーかEnterキーでカードを持ち上げます。矢印キーで動かし、スペースキーかEnterキーで置き、Escキーで元に戻します。",
+    "スペースキーかEnterキーでカードを持ち上げ、矢印キーで動かし、スペースキーかEnterキーで置き、Escキーで元に戻します。カードの移動メニューも使えます。",
   "KanbanBoard.instructionsWithOpen":
-    "Enterキーでカードを開き、スペースキーで持ち上げます。矢印キーで動かし、スペースキーで置き、Escキーで元に戻します。",
+    "Enterキーかクリックでカードを開き、スペースキーで持ち上げます。矢印キーで動かし、スペースキーで置き、Escキーで元に戻します。カードの移動メニューも使えます。",
+  "KanbanBoard.moveDown": "下へ移動",
+  "KanbanBoard.moveMenu": "{item}を移動",
+  "KanbanBoard.moveTo": "{column}へ移動",
+  "KanbanBoard.moveUp": "上へ移動",
   "KanbanBoard.moved": "{item}：{column}、{total}件中{position}番目です。",
   "KanbanBoard.pickedUp": "{item}を持ち上げました。{column}、{total}件中{position}番目です。",
   "KanbanBoard.roleDescription": "移動できるカード",

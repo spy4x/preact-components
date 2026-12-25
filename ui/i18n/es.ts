@@ -381,9 +381,13 @@ export default {
   "KanbanBoard.cancelled": "{item} ha vuelto a {column}, en la posición {position} de {total}.",
   "KanbanBoard.dropped": "Has soltado {item} en {column}, en la posición {position} de {total}.",
   "KanbanBoard.instructions":
-    "Presiona Espacio o Enter para tomar la tarjeta. Muévela con las flechas, suéltala con Espacio o Enter y presiona Esc para devolverla a su sitio.",
+    "Presiona Espacio o Enter para tomar la tarjeta, las flechas para moverla, Espacio o Enter para soltarla y Esc para devolverla a su sitio. También puedes usar su menú Mover.",
   "KanbanBoard.instructionsWithOpen":
-    "Presiona Enter para abrir la tarjeta o Espacio para tomarla. Muévela con las flechas, suéltala con Espacio y presiona Esc para devolverla a su sitio.",
+    "Presiona Enter o haz clic para abrir la tarjeta, o Espacio para tomarla. Muévela con las flechas, suéltala con Espacio y presiona Esc para devolverla a su sitio. También puedes usar su menú Mover.",
+  "KanbanBoard.moveDown": "Bajar",
+  "KanbanBoard.moveMenu": "Mover {item}",
+  "KanbanBoard.moveTo": "Mover a {column}",
+  "KanbanBoard.moveUp": "Subir",
   "KanbanBoard.moved": "{item}: {column}, posición {position} de {total}.",
   "KanbanBoard.pickedUp": "Has tomado {item}. {column}, posición {position} de {total}.",
   "KanbanBoard.roleDescription": "tarjeta movible",
