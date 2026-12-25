@@ -111,23 +111,29 @@ import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
-/** Which screen {@link AuthForm} draws. */
+/** Active screen of {@link AuthForm}: `"sign-in"` or `"sign-up"`. */
 export type AuthMode = "sign-in" | "sign-up"
 
-/** Which step of a mode {@link AuthForm} draws. */
+/** Active step within an {@link AuthForm} mode: `"credentials"` or `"one-time-code"`. */
 export type AuthStep = "credentials" | "one-time-code"
 
-/** What a credentials submit hands back. */
+/**
+ * Payload passed to {@link AuthForm}'s `onSignIn` and `onSignUp` callbacks: raw
+ * `{ login, password }` strings from `FormData`.
+ */
 export interface AuthCredentials {
   login: string
   password: string
 }
 
-/** Which field one {@link AuthFormError} names, when it names one. */
+/**
+ * Input field targeted by an {@link AuthFormError}: `"login"`, `"password"`, or `"code"`.
+ */
 export type AuthFormErrorField = "login" | "password" | "code"
 
 /**
- * One error {@link AuthForm} shows.
+ * Structured error shown by {@link AuthForm}: `message` (announced in `role="alert"`) and optional
+ * `field` to bind under that input.
  *
  * `field` is optional on purpose: most auth errors — a wrong password, a network the app could not
  * reach, a locked account — are not more about one field than the other, so `AuthForm` also accepts
@@ -142,7 +148,10 @@ export interface AuthFormError {
   field?: AuthFormErrorField
 }
 
-/** Copy {@link AuthForm} renders. Override per key through the `labels` prop. */
+/**
+ * Copy overrides for {@link AuthForm}: field labels (`login`, `password`, `code`, `codeHint`),
+ * password toggles, submit/mode-switch buttons, and `busy`.
+ */
 export interface AuthFormLabels {
   /** Label of the login/username field. */
   login: string
@@ -201,7 +210,9 @@ export interface AuthFormNames {
 
 const defaultNames: AuthFormNames = { login: "login", password: "password", code: "code" }
 
-/** The page of each mode, for {@link AuthFormProps.modeHrefs}. */
+/**
+ * Target URLs for {@link AuthForm}'s mode-switch link: `"sign-in"` and `"sign-up"` hrefs.
+ */
 export interface AuthFormModeHrefs {
   /** The sign-in page; the switch links here from sign-up. */
   "sign-in": string

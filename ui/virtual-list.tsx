@@ -122,7 +122,11 @@ export function VirtualList<T extends VirtualListItem>(
             onFocusIn={() => focused.value = item.key}
             onFocusOut={(event) => {
               // A render before focusin would unmount the next offscreen Tab stop.
-              if (!root.current?.contains(event.relatedTarget as Node | null)) {
+              // Switching tabs sends a focusout too, and the target stays `activeElement`.
+              if (
+                event.target !== document.activeElement &&
+                !root.current?.contains(event.relatedTarget as Node | null)
+              ) {
                 focused.value = undefined
               }
             }}

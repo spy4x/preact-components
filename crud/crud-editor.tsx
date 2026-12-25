@@ -780,13 +780,17 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
                   </Checkbox>
                 )}
 
-                <a href={cancelHref} class="btn btn-link ms-auto">{words.cancelLabel}</a>
+                <a
+                  href={cancelHref}
+                  class={cn("btn btn-link ms-auto", editable && "w-full sm:w-auto")}
+                >
+                  {words.cancelLabel}
+                </a>
                 {editable && (
-                  // Busy the way `Button` is (`aria-busy`, `aria-disabled`, a press ignored), so it
-                  // stays focusable; `Button` itself would change the `btn btn-primary` look.
+                  // Keep focus on Save while busy and ignore repeated presses.
                   <button
                     type="submit"
-                    class="btn btn-primary"
+                    class="btn btn-primary w-full sm:w-auto dark:bg-primary-fill dark:text-primary-fill-foreground dark:hover:bg-primary-fill-hover"
                     aria-describedby={formIssueId}
                     aria-busy={saving || undefined}
                     aria-disabled={saving || undefined}

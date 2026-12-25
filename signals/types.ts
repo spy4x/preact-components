@@ -38,21 +38,20 @@ export enum RemoteEvent {
 }
 
 /**
- * Kind of a toast, selecting its colour and glyph. Matches `ToastVariant` in `@spy4x/preact-ui`.
+ * Toast severity (`"success"`, `"error"`, `"info"`, or `"warning"`), matching `ToastVariant` used
+ * by `Toastr` in `@spy4x/preact-ui`.
  */
 export type ToastVariant = "success" | "error" | "info" | "warning"
 
 /**
- * What identifies one toast: the type `ToastStore.remove` takes. Matches `ToastId` in
- * `@spy4x/preact-ui`, which is the type `Toastr`'s `onDismiss` is called with, so the store's
- * `remove` is that port as it stands. The store's own ids are strings; a number is compared as its
- * string form.
+ * Toast identifier accepted by `ToastStore.remove` and passed to `Toastr`'s `onDismiss` in
+ * `@spy4x/preact-ui`. The store's own ids are strings; a number is compared as its string form.
  */
 export type ToastId = string | number
 
 /**
- * A button on a toast, such as "Undo" after a delete. Matches `ToastAction` in `@spy4x/preact-ui`,
- * which renders it.
+ * Action button attached to a toast (such as "Undo"), matching `ToastAction` rendered by `Toastr`
+ * in `@spy4x/preact-ui`.
  */
 export interface ToastAction {
   /** The button's visible text, which is also its accessible name. */
@@ -69,7 +68,7 @@ export interface ToastAction {
   dataE2E?: string
 }
 
-/** Notification content the store hands to its toast port. */
+/** Toast payload passed to {@link ToastStore} or {@link ToastPort} methods and displayed by `Toastr` in `@spy4x/preact-ui`. */
 export interface ToastMessage {
   /**
    * Caller-supplied id. Reusing one replaces that toast in place — appending would leave two entries
@@ -104,10 +103,8 @@ export interface ToastMessage {
 }
 
 /**
- * Notification port.
- *
- * `buildModelStore` reports through this instead of importing a toast store, so
- * the caller decides where notifications go. {@link createToastStore} satisfies it.
+ * Minimal toast-sender port (`success` and `error`) for stores like `buildModelStore`, satisfied by
+ * {@link createToastStore} whose list renders in `Toastr` from `@spy4x/preact-ui`.
  */
 export interface ToastPort {
   success(toast: ToastMessage): void

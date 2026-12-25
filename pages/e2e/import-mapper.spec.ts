@@ -2,6 +2,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "./runner.ts"
 import { axeCleanIn } from "./axe-clean.ts"
+import { holdTimer } from "./ui/shared.ts"
 
 const CARD = "#demo-ImportMapper"
 
@@ -100,6 +101,7 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       const status = page.locator(`${CARD} [data-e2e="import-mapper-status"]`)
+      const release = await holdTimer(page, 1500)
       await page.locator("#guide-import-setting-decimal").selectOption(".")
       await page.locator(`${CARD} [aria-busy="true"]`).waitFor()
       await status.filter({ hasText: "Reading the file again…" }).waitFor()
@@ -107,6 +109,7 @@ export const specs: readonly Spec[] = [
       if (await page.locator(`${CARD} select:disabled`).count()) {
         throw new Error("a select is disabled while the file is read again")
       }
+      await release()
       await status.filter({ hasText: "Preview updated." }).waitFor()
       await page.locator(`${CARD} [aria-busy="true"]`).waitFor({ state: "detached" })
       const bars = await page.locator(`${CARD} tbody .animate-pulse`).count()

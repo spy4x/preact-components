@@ -97,6 +97,7 @@ function confirmDialogSecondActionSpecs(): Spec[] {
           throw new Error(`footer order: ${order.join(" | ")}`)
         }
 
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
         await dialog.getByRole("button", { name: "Stop now" }).click()
         const stopping = dialog.locator('[data-e2e="confirm-dialog-secondary"]')
         await stopping.and(page.locator('[aria-busy="true"]')).waitFor()
@@ -113,6 +114,7 @@ function confirmDialogSecondActionSpecs(): Spec[] {
         if (!state.open || !state.cancel || !state.confirm || state.confirmBusy !== null) {
           throw new Error(`while Stop now is busy: ${JSON.stringify(state)}`)
         }
+        await page.clock.runFor(2_000)
         await dialog.waitFor({ state: "detached", timeout: 5_000 })
         await page.locator("#demo-ConfirmDialog")
           .getByText("Outcome: stopped at once", { exact: true }).waitFor()

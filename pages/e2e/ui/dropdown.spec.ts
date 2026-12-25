@@ -137,6 +137,80 @@ async function openScrollingTagsSheet(page: Page) {
   return { ...bar, size, tabStops }
 }
 
+/** Check the room at Enter, before focusing an item can scroll the previous placement into view. */
+const autoDirectionSpec: Spec = {
+  name: "Dropdown opens up near the bottom and reopens down near the top with Enter",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 1280, height: 493 })
+    const selector = `#demo-Dropdown [role="menu"][aria-label="Bulk actions"]`
+    const menu = page.locator(selector)
+    const trigger = menu.locator("..").locator("button[aria-haspopup]")
+    await page.evaluate(async () => {
+      // Let the menu's own revealBelow finish synchronously if focus scrolls the page.
+      document.documentElement.style.scrollBehavior = "auto"
+      await document.fonts.ready
+    })
+    await trigger.evaluate((button) => button.focus({ preventScroll: true }))
+
+    for (const up of [true, false]) {
+      const before = await trigger.evaluate(async (button, up) => {
+        const viewport = document.documentElement.clientHeight
+        let box = button.getBoundingClientRect()
+        const offset = up ? box.bottom - viewport + 16 : box.top - 120
+        globalThis.scrollBy({ top: offset, behavior: "instant" })
+        // Check the actual trigger, including focus restored by Escape on the second pass.
+        for (let frame = 0; frame < 2; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+          box = button.getBoundingClientRect()
+          const gap = up ? viewport - box.bottom : box.top
+          if (!button.matches(":focus") || Math.abs(gap - (up ? 16 : 120)) > 1) {
+            throw new Error(
+              `Expected focus and ${up ? "16px below" : "120px above"}, got ` +
+                `focus ${button.matches(":focus")}, gap ${gap}px in ${viewport}px`,
+            )
+          }
+        }
+        return { above: box.top, below: viewport - box.bottom }
+      }, up)
+      await page.keyboard.press("Enter")
+      await menu.locator('[role="menuitem"]:focus').waitFor()
+      const after = await menu.evaluate((panel) => {
+        const button = panel.parentElement?.querySelector("button[aria-haspopup]")
+        if (!button) throw new Error("The open menu lost its trigger")
+        const trigger = button.getBoundingClientRect()
+        const { top, bottom, height } = panel.getBoundingClientRect()
+        return {
+          expanded: button.getAttribute("aria-expanded"),
+          triggerTop: trigger.top,
+          triggerBottom: trigger.bottom,
+          top,
+          bottom,
+          height,
+          viewport: document.documentElement.clientHeight,
+        }
+      })
+      const needed = after.height + 8
+      const below = after.viewport - after.triggerBottom
+      const room = up
+        ? before.below < needed && before.above >= needed && below < needed
+        : before.below >= needed && below >= needed
+      const placed = up ? after.bottom <= after.triggerTop : after.top >= after.triggerBottom
+      if (
+        !room || !placed || after.expanded !== "true" || after.height <= 0 ||
+        after.top < 0 || after.bottom > after.viewport
+      ) {
+        throw new Error(
+          `Expected menu to open ${up ? "up" : "down"}: ${JSON.stringify({ before, after })}`,
+        )
+      }
+      await axeCleanIn(page, selector)
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+    }
+  },
+}
+
 /**
  * Dropdown in a short window: a menu that fits neither below nor above its trigger, with more room
  * above, opens down and scrolls the page to show itself instead of running off the top of the
@@ -752,11 +826,59 @@ export const specs: readonly Spec[] = [
   ...openFocusSpecs(),
   ...busySpecs(),
   rowHeightSpec,
+  autoDirectionSpec,
   opensDownSpec,
   flipsUpSpec,
   fitsPhoneSpec,
   ...dangerItemContrastSpecs(),
   ...itemFocusRingSpecs(),
+  ...[true, false].map((open): Spec => ({
+    name: open
+      ? "Dropdown opened before hydration focuses its first item until Escape returns focus to " +
+        "the trigger and leaves a named vertical menu with its items out of the tab order"
+      : "Dropdown trigger focused before hydration keeps focus as a menu button",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Dropdown")
+      const summary = 'summary[aria-label="Row actions"]'
+      let acted = false
+      await beforeAndAfterHydration(page, async () => {
+        if (acted) return
+        acted = true
+        if (open) {
+          await card.locator(summary).click()
+          await card.locator(`details[open] > ${summary} + div`).waitFor()
+        } else {
+          await card.locator(summary).focus()
+          await card.locator(`${summary}:focus`).waitFor()
+        }
+      })
+
+      const trigger = 'button[aria-haspopup="menu"][aria-label="Row actions"]'
+      const collapsed = card.locator(`${trigger}[aria-expanded="false"]:focus`)
+      if (!open) return await collapsed.waitFor()
+
+      const panel = `#demo-Dropdown ${trigger} + div[role="menu"][aria-label="Row actions"]`
+      await card.locator(`${trigger}[aria-expanded="true"]`).waitFor()
+      await page.locator(panel).locator("a, button").first().and(
+        page.locator('[role="menuitem"]:focus'),
+      ).waitFor()
+      await axeCleanIn(page, panel)
+      await page.keyboard.press("Escape")
+      await collapsed.waitFor()
+      const menu = page.locator(`${panel}[aria-orientation="vertical"]`)
+      await menu.waitFor({ state: "attached" })
+      await menu.waitFor({ state: "hidden" })
+      const items = menu.locator("a, button")
+      const total = await items.count()
+      const correct = await items.and(page.locator('[role="menuitem"][tabindex="-1"]')).count()
+      if (total !== 3 || correct !== total) {
+        throw new Error(
+          `${correct} of ${total} items are menuitems out of the tab order, expected 3`,
+        )
+      }
+    },
+  })),
   {
     name: "DropdownItem newTab: the link is a menu item that opens in a new tab, is announced " +
       "as doing so, and the menu passes axe",

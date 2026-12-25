@@ -111,6 +111,22 @@ function expectHitArea(edges: HitEdges, height: number): string {
   return `${height} px box hits at both edges, track ${edges.track} px, hit area ${edges.hitArea}`
 }
 
+/**
+ * What a form holding the switch's row would post as `archived`. The guide renders the row outside
+ * a form, so a clone of it goes into a fresh detached `<form>` and a real `FormData` reads it.
+ */
+async function postedArchived(
+  control: ReturnType<Page["locator"]>,
+): Promise<FormDataEntryValue | null> {
+  return await control.evaluate((element) => {
+    const row = element.parentElement
+    if (!row) throw new Error("the switch has no parent row")
+    const form = document.createElement("form")
+    form.append(row.cloneNode(true))
+    return new FormData(form).get("archived")
+  })
+}
+
 export const specs: readonly Spec[] = [
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name:
@@ -239,6 +255,22 @@ export const specs: readonly Spec[] = [
         throw new Error(`off knob ${knobs.offKnob}, foreground ${knobs.foreground}`)
       }
       return `off knob ${knobs.offKnob}, the foreground colour`
+    },
+  },
+  {
+    // The repo has no DOM library for unit tests, so only a browser can build a real `FormData`.
+    name: "ToggleSwitch: a named switch posts nothing while off and on once switched on",
+    pageId: "ui",
+    run: async (page) => {
+      const archived = (checked: boolean) =>
+        page.locator("#demo-ToggleSwitch").getByRole("switch", { name: "Show archived", checked })
+      const off = await postedArchived(archived(false))
+      if (off !== null) throw new Error(`off, the switch posts ${JSON.stringify(off)}`)
+      await archived(false).click()
+      await archived(true).waitFor({ timeout: 2000 })
+      const on = await postedArchived(archived(true))
+      if (on !== "on") throw new Error(`on, the switch posts ${JSON.stringify(on)}`)
+      return `off posts null, on posts "on"`
     },
   },
 ]

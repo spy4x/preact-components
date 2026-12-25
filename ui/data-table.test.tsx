@@ -1,7 +1,8 @@
+import { assertThrows } from "@std/assert"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { SortRule } from "@spy4x/platform/universal/sort"
-import type { ComponentChild, VNode } from "preact"
+import { type ComponentChild, options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import {
   DataTable,
@@ -37,6 +38,80 @@ const sevenInvoices: Invoice[] = "ABCDEFG".split("").map((letter) => ({
 }))
 
 function noop(): void {}
+
+Deno.test("windowing builds cells only for the initial ordered slice and preserves paging", () => {
+  const data = Array.from({ length: 1000 }, (_, id) => ({ id }))
+  const calls: number[] = []
+  const table = (rows: typeof data, windowing?: { rowHeight: number }, page?: number) => {
+    calls.length = 0
+    return render(
+      <DataTable
+        caption="Invoices"
+        rows={rows}
+        columns={[{
+          key: "id",
+          header: "Id",
+          render: (row) => {
+            calls.push(row.id)
+            return row.id
+          },
+        }]}
+        sort={[{ key: "id", direction: "desc" }]}
+        onSortChange={noop}
+        rowKey={(row) => row.id}
+        paging={page ? { page, pageSize: 3, onChange: noop } : undefined}
+        windowing={windowing}
+      />,
+    )
+  }
+  const windowing = { rowHeight: 64 }
+  table(data)
+  expect(calls.length).toBe(1000)
+  table(data, undefined, 2)
+  expect(calls).toEqual([996, 995, 994])
+  expect(table([], windowing)).toContain("No rows to show")
+  table(data.slice(0, 3), windowing)
+  expect(calls).toEqual([2, 1, 0])
+  const html = table(data, windowing)
+  expect(calls.length).toBe(12)
+  expect(calls).toEqual(Array.from({ length: 12 }, (_, i) => 999 - i))
+  expect(html).toContain('aria-rowcount="1001"')
+  expect(html).toContain('aria-rowindex="13"')
+  expect(html).toContain('data-row-key="988"')
+  table(data, windowing, 2)
+  expect(calls).toEqual([996, 995, 994])
+  for (const rowHeight of [0, -1, Infinity, NaN]) {
+    assertThrows(() => table(data, { rowHeight }), TypeError, "rowHeight")
+  }
+})
+
+Deno.test("a windowed row's key never matches the key of a gap between rows", () => {
+  const keys: unknown[] = []
+  const previous = options.vnode
+  options.vnode = (vnode) => {
+    previous?.(vnode)
+    const props = vnode.props as Record<string, unknown>
+    if (vnode.type === "tr" && ("data-key" in props || "aria-hidden" in props)) keys.push(vnode.key)
+  }
+  try {
+    render(
+      <DataTable
+        caption="Invoices"
+        rows={["end", "gap:end", ...Array.from({ length: 98 }, (_, i) => i)]}
+        columns={[{ id: "id", header: "Id", render: (row) => row }]}
+        sort={[]}
+        onSortChange={noop}
+        rowKey={(row) => row}
+        windowing={{ rowHeight: 64 }}
+      />,
+    )
+  } finally {
+    options.vnode = previous
+  }
+  expect(keys.length).toBe(13)
+  expect(new Set(keys).size).toBe(13)
+  expect(keys).not.toContain(undefined)
+})
 
 /**
  * Every value a vnode carries that might hold more tree: not just `children`, but `DataTable`'s
@@ -88,13 +163,15 @@ function pressHeader(tree: ComponentChild, label: string): void {
   onClick()
 }
 
-/**
- * Call a function component directly rather than through JSX, so its render actually runs.
- * `<DataTable {...props} />` alone only builds the vnode that *names* `DataTable`; nothing walks
- * inside it until a renderer calls it, and the tests here read the tree without one.
- */
+/** Capture the component's vnode tree with Preact's hook context active. */
 function evaluate<P>(component: (props: P) => ComponentChild, props: P): ComponentChild {
-  return component(props)
+  let tree: ComponentChild
+  function Capture() {
+    tree = component(props)
+    return null
+  }
+  render(<Capture />)
+  return tree
 }
 
 describe("DataTable", () => {
@@ -552,6 +629,28 @@ describe("DataTable", () => {
     expect(html).not.toContain("No rows to show")
     expect(html).not.toContain("<table")
   })
+
+  for (const pageSize of [0, -1, 1.5, NaN, Infinity]) {
+    for (const mode of ["client", "server"] as const) {
+      it(`rejects pageSize ${pageSize} in ${mode} mode even with no rows`, () => {
+        const paging = { page: 1, pageSize, onChange: noop }
+        for (const invoices of [rows, []]) {
+          const props = {
+            columns,
+            rows: invoices,
+            rowKey: (row: Invoice) => row.id,
+            sort: [],
+            onSortChange: noop,
+            caption: "Invoices",
+          }
+          const table = mode === "server"
+            ? <DataTable {...props} mode="server" paging={{ ...paging, total: invoices.length }} />
+            : <DataTable {...props} paging={paging} />
+          assertThrows(() => render(table), TypeError, "pageSize")
+        }
+      })
+    }
+  }
 
   it("renders no pager at all when paging is omitted", () => {
     const html = render(

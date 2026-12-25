@@ -491,7 +491,7 @@ export const chartsDemos = {
   },
   DependencyGraph: {
     summary:
-      "Boxes joined by curved arrows, laid out by what comes first in the page's reading direction, mirrored on a right-to-left page, drawn complete on the server; hovering or focusing a step keeps its chain and dims the rest, with CSS alone.",
+      "The server draws boxes joined by curved arrows in the page's reading direction. A shaded edge shows where to scroll for more steps. Hovering or focusing a step highlights its chain and dims the rest with CSS alone.",
     wide: true,
     props: [
       {

@@ -11,6 +11,7 @@ import {
   hasQuestion,
   labelOr,
 } from "./confirm-dialog.tsx"
+import { ENGLISH, I18nContext } from "./i18n.tsx"
 
 /** A panel with both ports wired and both verbs named, which is how a caller should write one. */
 function dialog(overrides: Partial<Parameters<typeof ConfirmDialog>[0]> = {}) {
@@ -134,13 +135,65 @@ describe("ConfirmDialog", () => {
     expect(render(dialog({ closeLabel: "  " }))).toContain('aria-label="Close"')
   })
 
-  it("leaves the header dismiss control out when a footer button has its name", () => {
-    for (const overrides of [{ cancelLabel: "Close" }, { confirmLabel: "Close" }]) {
+  it("omits the cross when a footer name matches regardless of case or surrounding spaces", () => {
+    for (
+      const overrides of [
+        { cancelLabel: "Close" },
+        { cancelLabel: "close" },
+        { cancelLabel: " CLOSE ", closeLabel: " " },
+        { confirmLabel: "Close" },
+        { confirmLabel: "close" },
+        { cancelLabel: " ", closeLabel: "CANCEL" },
+      ]
+    ) {
       const html = render(dialog(overrides))
 
       expect(html).not.toContain("aria-label=")
       expect(html.match(/<button/g)?.length).toBe(2)
     }
+  })
+
+  it("keeps the cross for distinct words and accents without changing the labels", () => {
+    const html = render(dialog({ cancelLabel: "Close account", confirmLabel: "Closé" }))
+
+    expect(html).toContain('aria-label="Close"')
+    expect(html).toContain("Close account")
+    expect(html).toContain("Closé")
+  })
+
+  it("ignores surrounding spaces in translated names", () => {
+    const translator = {
+      ...ENGLISH,
+      t: (key: string) => key === "ConfirmDialog.closeLabel" ? " Close " : key,
+    }
+    const html = render(
+      <I18nContext.Provider value={translator}>
+        {dialog({ cancelLabel: "Close" })}
+      </I18nContext.Provider>,
+    )
+
+    expect(html).not.toContain("aria-label=")
+  })
+
+  it("uses Turkish casing for the dotless i", () => {
+    const html = render(
+      <I18nContext.Provider value={{ ...ENGLISH, language: "tr" }}>
+        {dialog({ closeLabel: "ÇIK", cancelLabel: "Çık" })}
+      </I18nContext.Provider>,
+    )
+
+    expect(html).not.toContain("aria-label=")
+    expect(html).toContain("Çık")
+  })
+
+  it("still compares names when the translator has an invalid language tag", () => {
+    const html = render(
+      <I18nContext.Provider value={{ ...ENGLISH, language: "en_US" }}>
+        {dialog({ cancelLabel: "close" })}
+      </I18nContext.Provider>,
+    )
+
+    expect(html).not.toContain("aria-label=")
   })
 
   it("names the verb on the confirming button rather than an OK default", () => {
@@ -342,6 +395,7 @@ describe("ConfirmDialog's second action", () => {
 
     expect(footer.match(/<button/g)?.length).toBe(2)
     expect(html).not.toContain("confirm-dialog-secondary")
+    expect(html).toContain('aria-label="Close"')
   })
 
   it("marks the second button busy and disables confirm and cancel when it is the busy one", () => {
@@ -377,7 +431,7 @@ describe("ConfirmDialog's second action", () => {
   })
 
   it("leaves the header dismiss control out when the second button has its name", () => {
-    const html = render(threeWay({}, { label: "Close" }))
+    const html = render(threeWay({}, { label: " CLOSE " }))
 
     expect(html).not.toContain("aria-label=")
     expect(html.match(/<button/g)?.length).toBe(3)
