@@ -460,12 +460,26 @@ who put one version away was never told about any version after it.
 
 **Each waiting worker is reported once.** `watchForUpdate(registration, { hasController, onUpdate })`
 is the function underneath the bar, exported so a host that owns its registration logic can use it
-alone: it calls `onUpdate` for a worker already waiting, and for one that reaches `installed` while
-a worker controls the page, and stays silent on a first install. It reports a given worker at most
-once, whatever order its events arrive in, asks only the worker whose `statechange` fired for its
-state, and takes its listener off a worker a later `updatefound` superseded. That is what keeps a
+alone. It covers all three cases: a worker already `waiting` at registration time, a worker already
+`installing` when the watch starts (whether it still waits for `statechange` or has already reached
+`installed`), and an `updatefound` arriving while the page is open. For a worker already
+`installing` or found through `updatefound`, it calls `onUpdate` only when a worker controls the
+page, so a first install stays silent. It reports a given worker at most once,
+whatever order its events arrive in, asks only the worker whose `statechange` fired for its state,
+and takes its listener off a worker a later `updatefound` superseded. That is what keeps a
 dismissal meaning something: a second report of the same worker would bring back the bar the
 visitor put away for it. It returns a function that removes every listener it added.
+
+**Returning to an open page checks for an update.** After registration resolves, `startUpdates`
+(and therefore `SWUpdater`) listens for `visibilitychange` when a visibility port is available
+(`globalThis.document` by default; `null` disables it) and the registration exposes `update()`.
+The check clock starts when registration resolves, because `register()` just checked. When the page
+becomes `"visible"` and at least `checkIntervalMs` (default `DEFAULT_UPDATE_CHECK_INTERVAL_MS`, 5
+minutes) has elapsed since the last check, it records the timestamp and calls
+`registration.update()`. Becoming `"hidden"` does nothing and does not advance the clock. Rejected
+promises (such as being offline) and synchronous throws are ignored and never reach `onError`. The
+returned stop function (called on unmount) removes the `visibilitychange` listener and ignores
+subsequent events; calling it twice is harmless.
 
 ## The `AuthForm` contract
 
@@ -1351,6 +1365,10 @@ component's subpath.
   `tabBarSlots(items, primary?, reserveMore?)` splits the entries between the bar and the sheet.
 - `serviceWorkerContainer(host)` returns `host.serviceWorker`, by default from
   `globalThis.navigator`, or `undefined` where there is none, such as on the server.
+- `startUpdates(container, options)` registers the worker, watches it with `watchForUpdate`, and
+  calls `registration.update()` when the page becomes visible again after `checkIntervalMs`
+  (default `DEFAULT_UPDATE_CHECK_INTERVAL_MS`, 5 minutes), ignoring failures and removing all
+  listeners on stop.
 - `skipWaiting(registration, message)` posts `message` (by default `DEFAULT_UPDATE_MESSAGE`,
   `{ action: "skipWaiting" }`) to the registration's waiting worker, and returns `false` when no
   worker is waiting. `reloadOnControllerChange(container, reload)` calls `reload` once a new worker

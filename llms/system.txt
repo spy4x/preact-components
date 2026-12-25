@@ -37,6 +37,7 @@ DEFAULT_SAVED_COPY_NOTICE_LABELS	constant	@spy4x/preact-system	The English words
 DEFAULT_SW_UPDATER_LABELS	constant	@spy4x/preact-system	The English words `SWUpdater` shows when the caller passes none.
 DEFAULT_SYNC_STATUS_LABELS	constant	@spy4x/preact-system	The English words `SyncStatus` shows when the caller passes none.
 DEFAULT_UNSENT_CHANGES_DIALOG_LABELS	constant	@spy4x/preact-system	The English words `UnsentChangesDialog` shows when the caller passes none.
+DEFAULT_UPDATE_CHECK_INTERVAL_MS	constant	@spy4x/preact-system	Default minimum interval (5 minutes) between visibility-triggered update checks.
 DEFAULT_UPDATE_MESSAGE	constant	@spy4x/preact-system	Default message (`{ action: "skipWaiting" }`) posted by `skipWaiting` and `SWUpdater` to tell a waiting service worker to take over.
 HeadStore	type	@spy4x/preact-system	Head state returned by `createHeadStore`: reactive `head` signal, merging `setHead(patch)`, and `resetHead()` back to initial defaults.
 HeadTag	type	@spy4x/preact-system	Serialisable `<head>` element descriptor returned by `seoHeadTags` for `SEOHead`: `tag`, `attrs`, optional `text`, and `key`.
@@ -65,7 +66,7 @@ RailShellLabels	type	@spy4x/preact-system	Every string `RailShell` prints that i
 RailShellMoreTab	type	@spy4x/preact-system	Type alias of `RailMoreTab` for `RailShellProps.moreTab`.
 RailShellSidebarPlace	type	@spy4x/preact-system	Where a `RailShell` sidebar slot is drawn: `"rail"` (desktop column) or `"overlay"` (phone sheet).
 RailVariant	type	@spy4x/preact-system	`RailProps.variant`: `"icons"` (48 px icon cells with tooltips) or `"labels"` (80 px cells with a label under the icon).
-RegistrationLike	type	@spy4x/preact-system	Minimal `ServiceWorkerRegistration` port for `SWUpdater`, `watchForUpdate`, and `skipWaiting`: `installing`, `waiting`, and listener methods.
+RegistrationLike	type	@spy4x/preact-system	Minimal `ServiceWorkerRegistration` port for `SWUpdater`, `watchForUpdate`, `startUpdates`, and `skipWaiting`: `installing`, `waiting`, listener methods, and optional `update()`.
 RouteAnnouncerOptions	type	@spy4x/preact-system	Options for `useRouteAnnouncer`: current `path`, optional `title`, `main` container ref, and `keepPageFocus`.
 SEOHead	component	@spy4x/preact-system	Render the `seoHeadTags(head)` descriptor list (meta, canonical, hreflang, Open Graph, Twitter Card, JSON-LD) as JSX.
 SWUpdater	component	@spy4x/preact-system	Register the service worker and offer a reload when a new version is waiting.
@@ -100,7 +101,8 @@ TabBarSplit	type	@spy4x/preact-system	Result of `tabBarSlots` for `Rail`'s phone
 UnsentChangesDialog	component	@spy4x/preact-system	The dialog to show when a person signs out with changes that have not reached the server.
 UnsentChangesDialogLabels	type	@spy4x/preact-system	Copy overrides for `UnsentChangesDialog`: titles, body/conflict copy, status lines, progress formatter, and action button labels.
 UnsentChangesState	type	@spy4x/preact-system	State shown by `UnsentChangesDialog`: `"ask"`, `"sending"`, `"offline"`, or `"retrying"`.
-UpdateStart	type	@spy4x/preact-system	Options for `startUpdates`: `scriptUrl`, `scope`, `onRegistered`, `onUpdate`, and `onError`.
+UpdateStart	type	@spy4x/preact-system	Options for `startUpdates`: `scriptUrl`, `scope`, `visibility`, `checkIntervalMs`, `now`, `onRegistered`, `onUpdate`, and `onError`.
+UpdateVisibility	type	@spy4x/preact-system	Page-visibility port exposing `visibilityState` and `visibilitychange` listeners, satisfied by `document`.
 UpdateWatcher	type	@spy4x/preact-system	Callbacks for `watchForUpdate`: `hasController()` (skips first installs) and `onUpdate()`.
 WorkerLike	type	@spy4x/preact-system	Minimal `ServiceWorker` port used by `watchForUpdate` and `skipWaiting`: `state`, `postMessage`, and listener methods.
 createHeadStore	helper	@spy4x/preact-system	Create a per-request (or app-level) `HeadStore` from default `PageHead` fields, returning `{ head, setHead, resetHead }`.
@@ -115,7 +117,7 @@ seoHeadJsonLd	helper	@spy4x/preact-system	Build the JSON-LD `@graph` for a page:
 seoHeadTags	helper	@spy4x/preact-system	The full `<head>` tag set for a page, in document order.
 serviceWorkerContainer	helper	@spy4x/preact-system	The service-worker container of a host, or `undefined` when there is none.
 skipWaiting	helper	@spy4x/preact-system	Post `message` (default `DEFAULT_UPDATE_MESSAGE`) to `registration.waiting` so it takes over; returns `false` if none waits.
-startUpdates	helper	@spy4x/preact-system	Register the service worker and watch that registration for an update.
+startUpdates	helper	@spy4x/preact-system	Register the service worker, watch that registration for an update, and re-check on return.
 stateInitText	helper	@spy4x/preact-system	Serialise `data` for embedding inside `StateInit`'s `<script type="application/json">`.
 syncState	helper	@spy4x/preact-system	Resolve `SyncStatus`'s `SyncState` by urgency: `"offline"`, `"failed"`, `"syncing"`, `"waiting"`, or `"synced"`.
 tabBarSlots	helper	@spy4x/preact-system	Split `Rail` entries into visible phone `tabs` and overflow `more` items within `TAB_BAR_SLOTS` (5), reserving the last slot when `reserveMore` is true or entries exceed the limit.
