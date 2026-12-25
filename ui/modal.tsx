@@ -542,7 +542,7 @@ export function Modal(
       // `w-[calc(100%-2rem)]` keeps a 16 px gutter on each side of a phone screen, and still does
       // when a caller widens the cap with `max-w-2xl!`.
       class={join(
-        "m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border bg-surface pc-focus-offset-surface p-0 text-foreground shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-xs open:flex open:flex-col",
+        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-lg border bg-surface pc-focus-offset-surface p-0 text-foreground shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-xs open:flex open:flex-col dark:[color-scheme:dark]",
         tone === "danger" ? "border-red-300 dark:border-red-800" : "border-subtle",
         className,
       )}
@@ -557,7 +557,7 @@ export function Modal(
           // `landmark-banner-is-top-level`). A dialog's title row and button row are no landmarks.
           <header
             role="none"
-            class="flex items-start justify-between gap-4 border-b border-subtle px-6 py-4"
+            class="flex shrink-0 items-start justify-between gap-4 border-b border-subtle px-6 py-4"
           >
             <h2 id={headingId} class="min-w-0 wrap-anywhere text-lg font-semibold">{title}</h2>
             {cancelLabel
@@ -582,10 +582,15 @@ export function Modal(
           </header>
         )
         : null}
-      <div class="px-6 py-4">{children}</div>
+      <div class="min-h-0 flex-auto overflow-y-auto overscroll-contain scroll-py-4 px-6 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
+        {children}
+      </div>
       {footer
         ? (
-          <footer role="none" class={join(DIALOG_ACTIONS, "border-t border-subtle px-6 py-4")}>
+          <footer
+            role="none"
+            class={join(DIALOG_ACTIONS, "shrink-0 border-t border-subtle px-6 py-4")}
+          >
             {footer}
           </footer>
         )
