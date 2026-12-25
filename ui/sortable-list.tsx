@@ -529,6 +529,7 @@ export function SortableList<Item extends SortableItem>(
                     triggerLabel={moveMenuLabel}
                     menuLabel={moveMenuLabel}
                     horizontal="end"
+                    vertical={index === items.length - 1 ? "up" : "auto"}
                   >
                     <DropdownItem
                       disabled={index === 0}

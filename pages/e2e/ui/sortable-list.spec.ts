@@ -137,7 +137,7 @@ function sortableListSpecs(): Spec[] {
         await page.keyboard.press("Escape")
         await moveButton(card, "post").and(page.locator(":focus")).waitFor()
 
-        // Moving via the Move menu while another item is keyboard-held leaves nothing held.
+        // Opening another row's Move menu blurs and cancels a keyboard-held item before reordering.
         const heldHandle = card.locator(`[data-sortable-item="bins"] [data-sortable-handle]`)
         await heldHandle.press("Space")
         await live.filter({ hasText: "Picked up Take the bins out" }).waitFor()

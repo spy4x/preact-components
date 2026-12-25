@@ -292,6 +292,37 @@ const dashboardSpecs: Spec[] = [
             `dialog[data-e2e="layout-customiser"] [data-sortable-item="count"] [data-sortable-move] [role="menu"]`,
           )
           await page.keyboard.press("Escape")
+          // Last row's Move menu opens upward so it does not scroll or clip the modal body.
+          const lastTrigger = dialog.locator(
+            `[data-sortable-item="trend"] [data-sortable-move] button[aria-haspopup="menu"]`,
+          )
+          await lastTrigger.click()
+          const lastMenu = dialog.locator(
+            `[data-sortable-item="trend"] [data-sortable-move] [role="menu"]`,
+          )
+          await lastMenu.waitFor()
+          const lastCheck = await dialog.evaluate((el) => {
+            const body = el.querySelector<HTMLElement>(`[role="group"]`)?.parentElement
+              ?.parentElement
+            const menuEl = el.querySelector<HTMLElement>(
+              `[data-sortable-item="trend"] [data-sortable-move] [role="menu"]`,
+            )
+            const bodyRect = body?.getBoundingClientRect()
+            const menuRect = menuEl?.getBoundingClientRect()
+            return {
+              scrollTop: body?.scrollTop ?? -1,
+              clipsTop: bodyRect && menuRect ? menuRect.top < bodyRect.top : true,
+              clipsBottom: bodyRect && menuRect ? menuRect.bottom > bodyRect.bottom : true,
+            }
+          })
+          if (lastCheck.scrollTop !== 0 || lastCheck.clipsTop || lastCheck.clipsBottom) {
+            throw new Error(
+              `${colorScheme} 390px last-row menu scrolled or clipped: ${
+                JSON.stringify(lastCheck)
+              }`,
+            )
+          }
+          await page.keyboard.press("Escape")
           notes.push(`390px: ${closed}/${open}`)
         } else {
           notes.push(`360px: ${Math.round(box.width)}x${Math.round(box.height)}`)
