@@ -12,9 +12,80 @@ function rootTag(html: string): string {
 describe("Notice", () => {
   it("renders nothing without a title, a body or an action", () => {
     expect(render(<Notice />)).toBe("")
+    expect(render(<Notice keepRegion={false} />)).toBe("")
     const empty = ""
     expect(render(<Notice tone="warning">{empty}</Notice>)).toBe("")
     expect(render(<Notice>{null}</Notice>)).toBe("")
+  })
+
+  it("keeps an empty polite live region when keepRegion is set", () => {
+    const emptyValues = [undefined, null, false, "", [], [[], null, false]]
+    for (const value of emptyValues) {
+      expect(render(<Notice keepRegion>{value}</Notice>)).toBe(
+        '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>',
+      )
+      expect(render(<Notice keepRegion action={value} />)).toBe(
+        '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>',
+      )
+    }
+  })
+
+  it("keeps an empty assertive alert region when keepRegion and urgent are set", () => {
+    for (const live of [true, false]) {
+      expect(render(<Notice keepRegion urgent live={live} />)).toBe(
+        '<div role="alert" aria-live="assertive" aria-atomic="true" class="sr-only"></div>',
+      )
+    }
+  })
+
+  it("renders nothing when empty with keepRegion and live={false} unless urgent", () => {
+    expect(render(<Notice keepRegion live={false} />)).toBe("")
+    expect(render(<Notice keepRegion live={false} urgent={false} />)).toBe("")
+  })
+
+  it("renders only sr-only with no glyph, action or close button while empty", () => {
+    const html = render(
+      <Notice keepRegion tone="warning" class="mb-4" onDismiss={() => {}} />,
+    )
+
+    expect(html).toBe(
+      '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>',
+    )
+    expect(html).not.toContain("<svg")
+    expect(html).not.toContain("<button")
+  })
+
+  it("passes caller attributes and keeps its own live attributes in both states", () => {
+    const attrs = {
+      role: "note",
+      "aria-live": "off",
+      "aria-atomic": "false",
+    } as Record<string, string>
+
+    for (const body of [null, "Saved"]) {
+      const root = rootTag(
+        render(
+          <Notice
+            keepRegion
+            id="notice"
+            data-e2e="late-notice"
+            data-kind="save"
+            {...attrs}
+          >
+            {body}
+          </Notice>,
+        ),
+      )
+      expect(root).toContain('id="notice"')
+      expect(root).toContain('data-e2e="late-notice"')
+      expect(root).toContain('data-kind="save"')
+      expect(root).toContain('role="status"')
+      expect(root).toContain('aria-live="polite"')
+      expect(root).toContain('aria-atomic="true"')
+      expect(root).not.toContain('role="note"')
+      expect(root).not.toContain('aria-live="off"')
+      expect(root).not.toContain('aria-atomic="false"')
+    }
   })
 
   it("renders nothing for a body that is an empty list", () => {
@@ -38,24 +109,43 @@ describe("Notice", () => {
   })
 
   it("announces itself politely as a status by default", () => {
-    const html = render(<Notice title="Trial ends soon" />)
+    const root = rootTag(render(<Notice title="Trial ends soon" />))
 
-    expect(rootTag(html)).toContain('role="status"')
-    expect(html).not.toContain('role="alert"')
+    expect(root).toContain('role="status"')
+    expect(root).toContain('aria-live="polite"')
+    expect(root).toContain('aria-atomic="true"')
+    expect(root).not.toContain('role="alert"')
   })
 
   it("renders no live region when it is not live, unless urgent", () => {
-    expect(rootTag(render(<Notice live={false} title="Public demo" />))).not.toContain("role=")
-    expect(rootTag(render(<Notice live={false} urgent title="Payment failed" />))).toContain(
-      'role="alert"',
-    )
+    const attrs = {
+      role: "note",
+      "aria-live": "off",
+      "aria-atomic": "false",
+    } as Record<string, string>
+    const notLive = rootTag(render(<Notice live={false} title="Public demo" />))
+    expect(notLive).not.toContain("role=")
+    expect(notLive).not.toContain("aria-live=")
+    expect(notLive).not.toContain("aria-atomic=")
+
+    const notLiveSpread = rootTag(render(<Notice live={false} title="Public demo" {...attrs} />))
+    expect(notLiveSpread).not.toContain("role=")
+    expect(notLiveSpread).not.toContain("aria-live=")
+    expect(notLiveSpread).not.toContain("aria-atomic=")
+
+    const urgentRoot = rootTag(render(<Notice live={false} urgent title="Payment failed" />))
+    expect(urgentRoot).toContain('role="alert"')
+    expect(urgentRoot).toContain('aria-live="assertive"')
+    expect(urgentRoot).toContain('aria-atomic="true"')
   })
 
   it("announces itself as an alert only when urgent", () => {
-    const html = render(<Notice urgent title="Payment failed" />)
+    const root = rootTag(render(<Notice urgent title="Payment failed" />))
 
-    expect(rootTag(html)).toContain('role="alert"')
-    expect(html).not.toContain('role="status"')
+    expect(root).toContain('role="alert"')
+    expect(root).toContain('aria-live="assertive"')
+    expect(root).toContain('aria-atomic="true"')
+    expect(root).not.toContain('role="status"')
   })
 
   it("draws each tone with its own theme token, never a fixed palette colour", () => {
