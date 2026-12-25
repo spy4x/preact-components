@@ -434,6 +434,7 @@ export const CLASSES: readonly string[] = [
   "underline",
   "underline-offset-4",
   "uppercase",
+  "visible",
   "w-18",
   "w-20",
   "w-22",

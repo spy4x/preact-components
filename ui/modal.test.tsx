@@ -298,6 +298,14 @@ describe("Modal", () => {
   it("starts closed when only a default is given, so a closed modal renders no dialog", () => {
     expect(render(<Modal defaultOpen={false} title="Delete">body</Modal>)).toBe("")
   })
+
+  it("keeps the body as a direct child without an unconditional tabindex", () => {
+    const html = render(<Modal open title="Delete" footer={<span>actions</span>}>body</Modal>)
+    const bodyMatch = /<\/header><div([^>]*)>body<\/div><footer/.exec(html)
+
+    expect(bodyMatch).not.toBeNull()
+    expect(bodyMatch?.[1] ?? "").not.toContain("tabindex=")
+  })
 })
 
 describe("Modal's backdrop policy", () => {
