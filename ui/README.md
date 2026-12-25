@@ -2747,8 +2747,8 @@ field is open cancels the edit the way Escape does, unless a save is already run
 Escape pressed while an input method is still composing a word do not save or cancel.
 
 `inlineEditCommit(draft, value)` is the save rule on its own: the trimmed draft, or `null` when it
-is empty or matches the opening value `value`, in which case the field closes without calling
-`onSave`.
+is empty or matches the opening value `value` once trimmed, in which case the field closes without
+calling `onSave`.
 
 ## QuickAdd
 
