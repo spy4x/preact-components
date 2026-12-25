@@ -2021,10 +2021,8 @@ function RailShellDemo() {
             Route link clicks through <code>navigateLink</code>
           </label>
           <p>
-            Theme: <strong data-e2e="rail-shell-demo-theme">{theme.value}</strong>
-          </p>
-          <p class="text-muted">
-            For a workspace switcher in the top slot, see the AppShell card.
+            Theme: <strong data-e2e="rail-shell-demo-theme">{theme.value}</strong> —{" "}
+            <span class="text-muted">for a workspace switcher, see the AppShell card.</span>
           </p>
           <Button
             variant="outline"
