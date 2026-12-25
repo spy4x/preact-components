@@ -378,8 +378,6 @@ export function TagInput({
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  /** Set while focus is moved back after a removal, so that focus does not open the list. */
-  const quietFocus = useRef(false)
   /** Always points at the latest `commitDraft` for the capture-phase form `submit` listener. */
   const commitDraftRef = useRef<() => void>(() => {})
   /** True while a pointer button is pressed so blur defers committing until after `click`. */
@@ -533,14 +531,12 @@ export function TagInput({
     syncValidity(next.length, draft.value)
     announce(removedMessage(tag))
     if (inputRef.current && document.activeElement !== inputRef.current) {
-      quietFocus.current = true
       inputRef.current.focus()
-      quietFocus.current = false
     }
   }
 
   const open = () => {
-    if (quietFocus.current || disabled) return
+    if (disabled) return
     isOpen.value = true
   }
 
@@ -585,13 +581,18 @@ export function TagInput({
           invalid ? "border-danger" : "border-control",
           disabled && "opacity-50",
         )}
-        // A press on the field's empty space or on a chip's text puts the caret in the text field,
-        // as a click inside a plain input would.
+        // A press on the field's empty space or on a chip's text puts the caret in the text field
+        // and opens the suggestions, as a click inside a plain input would; a chip's remove button
+        // leaves them closed.
         onMouseDown={(event) => {
           const target = event.target as Element
           if (target === inputRef.current || target.closest("button") !== null) return
           event.preventDefault()
           inputRef.current?.focus()
+        }}
+        onClick={(event) => {
+          if ((event.target as Element).closest("button") !== null) return
+          open()
         }}
       >
         {value.length > 0 && (
@@ -649,11 +650,10 @@ export function TagInput({
               onTyped(text)
             }
           }}
-          onFocus={() => {
-            clearPendingBlurCommit()
-            open()
-          }}
-          onClick={open}
+          // Focus alone opens nothing, whatever moved it (matching `Combobox`): Tab, a removal
+          // returning focus, or a form's code focusing an invalid field after a refused save. A
+          // click, typing, or an arrow key opens the list.
+          onFocus={clearPendingBlurCommit}
           onKeyDown={handleKeyDown}
           onBlur={(event) => {
             const related = event.relatedTarget as Node | null

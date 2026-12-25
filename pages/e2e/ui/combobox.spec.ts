@@ -536,6 +536,17 @@ function clearTargetSpecs(): Spec[] {
         const clear = wrapper.getByRole("button")
         const chevron = wrapper.locator("svg[aria-hidden='true']").last()
 
+        const assertChevronOpens = async (widthLabel: string) => {
+          await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+          const chevronBox = await chevron.boundingBox()
+          if (!chevronBox) throw new Error(`${dir} ${widthLabel}: chevron has no box`)
+          await page.mouse.click(
+            chevronBox.x + chevronBox.width / 2,
+            chevronBox.y + chevronBox.height / 2,
+          )
+          await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        }
+
         await page.setViewportSize({ width: 1440, height: 900 })
         await field.scrollIntoViewIfNeeded()
         const desktopBox = await clear.boundingBox()
@@ -543,6 +554,9 @@ function clearTargetSpecs(): Spec[] {
           throw new Error(`${dir} 1440 px: clear button is ${JSON.stringify(desktopBox)}`)
         }
         await assertTrailingControls(field, clear, chevron, rtl, `${dir} 1440 px selected`)
+        await assertChevronOpens("1440 px")
+        await field.press("Escape")
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
 
         for (const width of [390, 360]) {
           await page.setViewportSize({ width, height: 844 })
@@ -572,14 +586,7 @@ function clearTargetSpecs(): Spec[] {
         await assertTrailingControls(field, clear, chevron, rtl, `${dir} 390 px long query`)
 
         await field.press("Escape")
-        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
-        const chevronBox = await chevron.boundingBox()
-        if (!chevronBox) throw new Error(`${dir} 390 px: chevron has no box`)
-        await page.mouse.click(
-          chevronBox.x + chevronBox.width / 2,
-          chevronBox.y + chevronBox.height / 2,
-        )
-        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        await assertChevronOpens("390 px")
 
         await clear.click()
         await clear.waitFor({ state: "detached" })

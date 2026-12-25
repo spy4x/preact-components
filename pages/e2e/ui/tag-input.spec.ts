@@ -1,3 +1,4 @@
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 export const specs: readonly Spec[] = [
@@ -322,6 +323,150 @@ export const specs: readonly Spec[] = [
 
       await input.fill("")
       await input.blur()
+    },
+  },
+  {
+    name:
+      "TagInput: focus alone keeps suggestions closed, while clicks, typing, and ArrowDown open them (#1664)",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-TagInput")
+      const input = card.locator("#guide-tag-input")
+      const wrapper = input.locator("..")
+      const listbox = card.locator("#guide-tag-input-listbox")
+      const tags = card.locator(`[data-e2e="controlled-value"]`)
+      const removeWork = wrapper.getByRole("button", { name: "Remove tag work", exact: true })
+      const twoFrames = () =>
+        page.evaluate(() =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          )
+        )
+      const expectClosed = async (when: string) => {
+        await twoFrames()
+        const expanded = await input.getAttribute("aria-expanded")
+        if (expanded !== "false") {
+          throw new Error(`${when}: expected aria-expanded="false", got "${expanded}"`)
+        }
+        if (await listbox.isVisible()) {
+          throw new Error(`${when}: expected suggestion list to stay hidden`)
+        }
+      }
+      const expectOpen = async (when: string) => {
+        await input.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        if (!await listbox.isVisible()) {
+          throw new Error(`${when}: expected suggestion list to be visible`)
+        }
+      }
+
+      try {
+        await tags.getByText("tags: work", { exact: true }).waitFor()
+        await input.blur()
+
+        // Programmatic focus leaves suggestions closed.
+        await input.focus()
+        await expectClosed("programmatic focus")
+
+        // Tabbing into the field leaves suggestions closed.
+        await removeWork.focus()
+        await page.keyboard.press("Tab")
+        const focusedId = await page.evaluate(() => document.activeElement?.id ?? "")
+        if (focusedId !== "guide-tag-input") {
+          throw new Error(`Tab from chip remove button focused "${focusedId}"`)
+        }
+        await expectClosed("Tab focus")
+
+        // Clicking the input opens suggestions; Escape closes them.
+        await input.click()
+        await expectOpen("input click")
+        await input.press("Escape")
+        await expectClosed("Escape after input click")
+
+        // Clicking wrapper empty space (outside input and button) opens suggestions.
+        await wrapper.scrollIntoViewIfNeeded()
+        const box = await wrapper.boundingBox()
+        if (box === null) throw new Error("TagInput wrapper has no bounding box")
+        const clickX = box.x + box.width / 2
+        const clickY = box.y + 3
+        const hitWrapper = await page.evaluate(
+          ([x, y]) => {
+            const inputEl = document.querySelector("#guide-tag-input")
+            return document.elementFromPoint(x, y) === inputEl?.parentElement
+          },
+          [clickX, clickY] as const,
+        )
+        if (!hitWrapper) {
+          throw new Error(`point (${clickX}, ${clickY}) did not hit the TagInput wrapper directly`)
+        }
+        await page.mouse.click(clickX, clickY)
+        await expectOpen("wrapper empty-space click")
+        await input.press("Escape")
+        await expectClosed("Escape after wrapper click")
+
+        // Clicking a chip's text opens suggestions.
+        await wrapper.locator("li > span", { hasText: "work" }).click()
+        await expectOpen("chip text click")
+        await input.press("Escape")
+        await expectClosed("Escape after chip text click")
+
+        // Clicking a chip's remove button while unfocused returns focus without opening suggestions.
+        await input.blur()
+        await removeWork.click()
+        await tags.getByText("tags: (none)", { exact: true }).waitFor()
+        const afterRemoveFocus = await page.evaluate(() => document.activeElement?.id ?? "")
+        if (afterRemoveFocus !== "guide-tag-input") {
+          throw new Error(`removing a tag left focus on "${afterRemoveFocus}"`)
+        }
+        await expectClosed("after chip removal")
+
+        // Typing into the focused, closed field opens suggestions.
+        await input.pressSequentially("h")
+        await expectOpen("typing while closed")
+        await input.press("Escape")
+        await expectClosed("Escape after typing")
+        const afterEscape = await input.inputValue()
+        if (afterEscape !== "") {
+          throw new Error(`Escape with list open left "${afterEscape}" in the field`)
+        }
+
+        // ArrowDown while closed opens suggestions.
+        await input.press("ArrowDown")
+        await expectOpen("ArrowDown while closed")
+        await input.press("Escape")
+        await expectClosed("Escape after ArrowDown")
+
+        // Disabled wrapper click keeps suggestions closed.
+        const disabledInput = card.locator("#guide-tag-input-disabled")
+        const disabledWrapper = disabledInput.locator("..")
+        await disabledWrapper.scrollIntoViewIfNeeded()
+        const disabledBox = await disabledWrapper.boundingBox()
+        if (disabledBox === null) throw new Error("disabled TagInput wrapper has no bounding box")
+        await page.mouse.click(disabledBox.x + disabledBox.width / 2, disabledBox.y + 3)
+        await twoFrames()
+        const disabledExpanded = await disabledInput.getAttribute("aria-expanded")
+        if (disabledExpanded !== "false") {
+          throw new Error(
+            `disabled wrapper click set aria-expanded="${disabledExpanded}" instead of "false"`,
+          )
+        }
+        if (await disabledWrapper.locator("xpath=..").getByRole("listbox").isVisible()) {
+          throw new Error("disabled wrapper click showed the suggestion list")
+        }
+
+        return await axeCleanIn(page, "#demo-TagInput")
+      } finally {
+        if (await input.inputValue() !== "") {
+          await input.fill("")
+        }
+        if (await removeWork.count() === 0) {
+          await input.fill("work")
+          await input.press("Enter")
+        }
+        if (await input.getAttribute("aria-expanded") === "true") {
+          await input.press("Escape")
+        }
+        await input.blur()
+      }
     },
   },
 ]
