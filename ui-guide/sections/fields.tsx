@@ -617,11 +617,14 @@ function RadioDemo() {
  * changes `value` from outside the field, unrelated to typing, so a browser check can prove the
  * shown text re-syncs to an external change while the field is not focused. "Disable the field"
  * lets a browser check prove a disabled field posts no amount. The BTC field passes
- * its own `tooLargeMessage`, so a browser check can tell it from the English default.
+ * its own `tooLargeMessage`, so a browser check can tell it from the English default. The
+ * "Use 2 decimals" / "Use 8 decimals" button changes the BTC field's `decimals` from outside, so
+ * a browser check can prove an unfocused field reformats immediately when `decimals` changes.
  */
 function MoneyInputDemo() {
   const amount = useSignal<number | null>(1999)
   const coins = useSignal<number | null>(1)
+  const btcDecimals = useSignal(8)
   const yen = useSignal<number | null>(null)
   const submits = useSignal(0)
   const lastSubmitted = useSignal("")
@@ -677,20 +680,32 @@ function MoneyInputDemo() {
           </Cluster>
         </Stack>
       </form>
-      <Field
-        id="guide-money-btc"
-        label="Balance (BTC, 8 decimals)"
-        hint="Type 100000000 to see the caller's own too-large message."
-        class="max-w-xs"
-      >
-        <MoneyInput
-          value={coins.value}
-          currency="BTC"
-          decimals={8}
-          tooLargeMessage="No balance is that large"
-          onChange={(value) => coins.value = value}
-        />
-      </Field>
+      <Stack gap="sm" class="max-w-xs">
+        <Field
+          id="guide-money-btc"
+          label={`Balance (BTC, ${btcDecimals.value} decimals)`}
+          hint="Type 100000000 to see the caller's own too-large message."
+        >
+          <MoneyInput
+            value={coins.value}
+            currency="BTC"
+            decimals={btcDecimals.value}
+            tooLargeMessage="No balance is that large"
+            onChange={(value) => coins.value = value}
+          />
+        </Field>
+        <Cluster gap="sm">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-e2e="money-btc-decimals-toggle"
+            onClick={() => btcDecimals.value = btcDecimals.value === 8 ? 2 : 8}
+          >
+            {btcDecimals.value === 8 ? "Use 2 decimals" : "Use 8 decimals"}
+          </Button>
+        </Cluster>
+      </Stack>
       <Field
         id="guide-money-jpy"
         label="Price (JPY, whole amounts)"

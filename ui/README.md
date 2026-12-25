@@ -2079,7 +2079,7 @@ An amount past `Number.MAX_SAFE_INTEGER` in the smallest unit is refused with "T
 large", even when `max` would refuse it too; `tooLargeMessage` replaces it.
 
 `MoneyInput` keeps the typed text as local, purely visual state — the same allowance `Input`'s own
-draft state has — synced from `value`/`currency`/`locale` only while the field is not focused, so a
+draft state has — synced from `value`/`currency`/`locale`/`decimals` only while the field is not focused, so a
 value the caller pushes in from outside is reflected but a keystroke never races a stale render.
 Text that does not parse (a letter, a second decimal mark, more fraction digits than the currency
 allows) or a parsed amount outside `min`/`max` leaves `value` exactly where it was and shows a
