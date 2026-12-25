@@ -376,8 +376,18 @@ export const specs: Spec[] = [
       const deltaY = await page.evaluate(() =>
         document.documentElement.scrollHeight - innerHeight >= scrollY + 1500 ? 1500 : -1500
       )
+      const settled = page.evaluate(() =>
+        new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("wheel scroll did not end")), 10_000)
+          document.addEventListener("scrollend", () => {
+            clearTimeout(timer)
+            resolve()
+          }, { once: true, capture: true })
+        })
+      )
       await page.mouse.wheel(0, deltaY)
-      await step.and(page.locator(`[data-coachmark-mode="sheet"]`)).waitFor()
+      await settled
+      await twoFrames(page)
       await hold(250)
       const state = await page.evaluate(() => {
         const surface = document.querySelector("#demo-Tour [data-coachmark-mode]")!
