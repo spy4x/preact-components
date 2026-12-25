@@ -61,6 +61,9 @@ function stepKey(key: string, rtl: boolean): string | undefined {
  *
  * Controlled: the caller owns `value` and changes it in `onChange`. Use `RadioChips` instead for a
  * choice that must work without JavaScript, and `Tabs` to switch panels.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function SegmentedControl<V extends string = string>(
   { options, value, onChange, ariaLabel, class: className }: SegmentedControlProps<V>,

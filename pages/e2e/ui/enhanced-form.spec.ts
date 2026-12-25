@@ -5,6 +5,7 @@ import type { Spec } from "../runner.ts"
 import { focusTrail, holdTimer } from "./shared.ts"
 
 const DEMO = `[data-e2e="required-enhanced-form"]`
+const RETRY_DEMO = `[data-e2e="retry-form"]`
 
 /** The `EnhancedForm` card's required-fields demo, and each control in it. */
 function requiredDemo(page: Page) {
@@ -256,6 +257,30 @@ export const specs: Spec[] = [
       await form.terms.evaluate((node) => (node as HTMLInputElement).checked = true)
       await form.submit.click()
       await form.submits.getByText("submits: 1", { exact: true }).waitFor()
+    },
+  },
+  {
+    name:
+      "EnhancedForm: with a failed slot and the caller's status, Try again brings the field back holding what was typed, with focus on it",
+    pageId: "ui",
+    run: async (page) => {
+      const demo = page.locator(RETRY_DEMO)
+      const note = demo.locator("#guide-retry-form-note")
+      await note.fill("Call the bank")
+      await demo.getByRole("button", { name: "Save", exact: true }).click()
+      await demo.locator("p:not([role=status])", { hasText: "Your note was not saved." }).waitFor()
+      await demo.getByRole("status").filter({ hasText: "Your note was not saved." }).waitFor({
+        state: "attached",
+      })
+      const retry = demo.getByRole("button", { name: "Try again", exact: true })
+      await retry.and(page.locator(":focus")).waitFor()
+      await axeCleanIn(page, RETRY_DEMO)
+      await retry.click()
+      await note.and(page.locator(":focus")).waitFor()
+      const value = await note.inputValue()
+      if (value !== "Call the bank") {
+        throw new Error(`after "Try again" the note holds "${value}", not "Call the bank"`)
+      }
     },
   },
 ]
