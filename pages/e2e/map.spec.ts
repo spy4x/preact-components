@@ -190,7 +190,244 @@ export const specs: readonly Spec[] = [
       }
     },
   },
+  {
+    name: "LeafletMap: a map created in a hidden container fills its box when revealed",
+    pageId: "map",
+    run: async (page) => {
+      const mapDemoUrl = new URL("map-demo/", page.url()).href
+      await page.addInitScript(() => {
+        const sheet = new CSSStyleSheet()
+        sheet.replaceSync("#root { display: none !important }")
+        document.adoptedStyleSheets.push(sheet)
+        ;(globalThis as { __mapHideSheet?: CSSStyleSheet }).__mapHideSheet = sheet
+      })
+      await page.goto(mapDemoUrl)
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      const container = page.locator(`[data-e2e="map-box"] .leaflet-container`)
+      await container.waitFor({ state: "attached" })
+      const hiddenSize = await container.evaluate((el) => ({
+        width: el.clientWidth,
+        height: el.clientHeight,
+      }))
+      if (hiddenSize.width !== 0 || hiddenSize.height !== 0) {
+        throw new Error(
+          `expected hidden map container to be 0x0, got ${hiddenSize.width}x${hiddenSize.height}`,
+        )
+      }
+      await waitFrames(page, 3)
+
+      // Reveal the container and give ResizeObserver multiple rendering cycles to re-measure.
+      await page.evaluate(() => {
+        ;(globalThis as { __mapHideSheet?: CSSStyleSheet }).__mapHideSheet?.replaceSync("")
+      })
+      await page.waitForFunction(() => {
+        const el = document.querySelector(`[data-e2e="map-box"] .leaflet-container`)
+        return el !== null && el.clientWidth > 500 && el.clientHeight >= 300
+      })
+      await waitFrames(page, 3)
+      await waitForPresentTiles(page, `[data-e2e="map-box"]`)
+
+      const coverage = await checkTileCoverage(page, `[data-e2e="map-box"]`)
+      if (coverage.missing.length > 0) {
+        throw new Error(
+          `revealed ${Math.round(coverage.width)}x${Math.round(coverage.height)} map has ` +
+            `${coverage.loadedCount} loaded tile(s) missing points: ` +
+            coverage.missing.slice(0, 6).join(", "),
+        )
+      }
+      return `${Math.round(coverage.width)}x${Math.round(coverage.height)}, ` +
+        `${coverage.loadedCount} loaded tile(s)`
+    },
+  },
+  {
+    name: "LeafletMap: widening a visible map box draws tiles across the newly exposed width",
+    pageId: "map",
+    run: async (page) => {
+      const mapDemoUrl = new URL("map-demo/", page.url()).href
+      await page.addInitScript(() => {
+        const sheet = new CSSStyleSheet()
+        sheet.replaceSync("main { max-width: none !important; width: 192px !important }")
+        document.adoptedStyleSheets.push(sheet)
+        ;(globalThis as { __mapSizeSheet?: CSSStyleSheet }).__mapSizeSheet = sheet
+      })
+      await page.goto(mapDemoUrl)
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      await page.locator(`[data-e2e="map-box"] .leaflet-container`).waitFor()
+      await page.waitForFunction(() => {
+        const el = document.querySelector(`[data-e2e="map-box"] .leaflet-container`)
+        return el !== null && el.clientWidth > 100 && el.clientWidth < 250
+      })
+      await page.locator(`[data-e2e="map-box"] img.leaflet-tile-loaded`).first().waitFor()
+      await waitForPresentTiles(page, `[data-e2e="map-box"]`)
+
+      const narrow = await checkTileCoverage(page, `[data-e2e="map-box"]`)
+      if (narrow.missing.length > 0) {
+        throw new Error(
+          `initial narrow ${Math.round(narrow.width)}x${Math.round(narrow.height)} map missing: ` +
+            narrow.missing.slice(0, 6).join(", "),
+        )
+      }
+
+      // Widen past two extra 256px tile columns so old tiles cannot cover the right edge.
+      await page.evaluate(() => {
+        ;(globalThis as { __mapSizeSheet?: CSSStyleSheet }).__mapSizeSheet?.replaceSync(
+          "main { max-width: none !important; width: 960px !important }",
+        )
+      })
+      await page.waitForFunction(() => {
+        const el = document.querySelector(`[data-e2e="map-box"] .leaflet-container`)
+        return el !== null && el.clientWidth > 850
+      })
+      await waitFrames(page, 3)
+      await waitForPresentTiles(page, `[data-e2e="map-box"]`)
+
+      const wide = await checkTileCoverage(page, `[data-e2e="map-box"]`)
+      if (wide.missing.length > 0) {
+        throw new Error(
+          `widened ${Math.round(wide.width)}x${Math.round(wide.height)} map has ` +
+            `${wide.loadedCount} loaded tile(s) missing points: ` +
+            wide.missing.slice(0, 6).join(", "),
+        )
+      }
+      return `${Math.round(narrow.width)}px (${narrow.loadedCount} tiles) -> ` +
+        `${Math.round(wide.width)}px (${wide.loadedCount} tiles)`
+    },
+  },
+  {
+    name: "LeafletMap: unmounting the map disconnects its ResizeObserver",
+    pageId: "map",
+    run: async (page) => {
+      await page.addInitScript(() => {
+        const Native = globalThis.ResizeObserver
+        const tracked: Array<{ observed: Set<Element>; disconnected: boolean }> = []
+        ;(globalThis as { __trackedObservers?: typeof tracked }).__trackedObservers = tracked
+        globalThis.ResizeObserver = class extends Native {
+          #entry: { observed: Set<Element>; disconnected: boolean }
+          constructor(callback: ResizeObserverCallback) {
+            super(callback)
+            this.#entry = { observed: new Set(), disconnected: false }
+            tracked.push(this.#entry)
+          }
+          override observe(target: Element, options?: ResizeObserverOptions) {
+            this.#entry.observed.add(target)
+            super.observe(target, options)
+          }
+          override unobserve(target: Element) {
+            this.#entry.observed.delete(target)
+            super.unobserve(target)
+          }
+          override disconnect() {
+            this.#entry.disconnected = true
+            super.disconnect()
+          }
+        }
+      })
+      await page.reload()
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      await page.locator(`html[data-shown-page="map"]`).waitFor({ state: "attached" })
+      const container = page.locator("#demo-LeafletMap .leaflet-container")
+      await container.waitFor()
+      await waitFrames(page, 2)
+
+      const mountedObservers = await page.evaluate(() => {
+        const el = document.querySelector("#demo-LeafletMap .leaflet-container")
+        const tracked = (globalThis as {
+          __trackedObservers?: Array<{ observed: Set<Element>; disconnected: boolean }>
+        }).__trackedObservers ?? []
+        const active = tracked.filter((entry) => el !== null && entry.observed.has(el))
+        ;(globalThis as { __mapContainerObservers?: typeof active }).__mapContainerObservers =
+          active
+        return {
+          total: active.length,
+          disconnected: active.filter((entry) => entry.disconnected).length,
+        }
+      })
+      if (mountedObservers.total === 0) {
+        throw new Error("no ResizeObserver observed the map container")
+      }
+      if (mountedObservers.disconnected > 0) {
+        throw new Error(
+          `${mountedObservers.disconnected} observer(s) disconnected before unmount`,
+        )
+      }
+
+      await page.evaluate(() => {
+        location.hash = "#/icons"
+      })
+      await page.locator(`html[data-shown-page="icons"]`).waitFor({ state: "attached" })
+      await container.waitFor({ state: "detached" })
+
+      const afterUnmount = await page.evaluate(() => {
+        const active = (globalThis as {
+          __mapContainerObservers?: Array<{ observed: Set<Element>; disconnected: boolean }>
+        }).__mapContainerObservers ?? []
+        return {
+          total: active.length,
+          stillActive: active.filter((entry) => !entry.disconnected && entry.observed.size > 0)
+            .length,
+        }
+      })
+      if (afterUnmount.stillActive > 0) {
+        throw new Error(
+          `${afterUnmount.stillActive} of ${afterUnmount.total} observer(s) stayed active after unmount`,
+        )
+      }
+      return `${afterUnmount.total} observer(s) disconnected on unmount`
+    },
+  },
 ]
+
+/** Wait for `count` animation frames so ResizeObserver callbacks and layout settle without sleeps. */
+function waitFrames(page: Page, count: number): Promise<void> {
+  return page.evaluate(async (n) => {
+    for (let i = 0; i < n; i++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+  }, count)
+}
+
+/** Wait until every tile image currently in `scope` has finished loading cleanly (no-op if none). */
+async function waitForPresentTiles(page: Page, scope: string): Promise<void> {
+  await page.waitForFunction((selector) => {
+    const tiles = [...document.querySelectorAll<HTMLImageElement>(`${selector} img.leaflet-tile`)]
+    return tiles.every((tile) => tile.complete && tile.naturalWidth > 0)
+  }, scope)
+}
+
+/** Sample an 8×4 interior grid of `.leaflet-container` and report any point not covered by a loaded tile. */
+function checkTileCoverage(
+  page: Page,
+  scope: string,
+): Promise<{ width: number; height: number; loadedCount: number; missing: string[] }> {
+  return page.evaluate((selector) => {
+    const container = document.querySelector(`${selector} .leaflet-container`)
+    if (!container) throw new Error("missing .leaflet-container")
+    const rect = container.getBoundingClientRect()
+    const tiles = [
+      ...container.querySelectorAll<HTMLImageElement>("img.leaflet-tile-loaded"),
+    ].filter((tile) => tile.complete && tile.naturalWidth > 0)
+    const tileRects = tiles.map((tile) => tile.getBoundingClientRect())
+    const missing: string[] = []
+    if (rect.width <= 0 || rect.height <= 0) {
+      return { width: rect.width, height: rect.height, loadedCount: tiles.length, missing: ["0x0"] }
+    }
+    const cols = 8
+    const rows = 4
+    for (let r = 0; r < rows; r++) {
+      const y = rect.top + 1 + ((rect.height - 2) * r) / (rows - 1)
+      for (let c = 0; c < cols; c++) {
+        const x = rect.left + 1 + ((rect.width - 2) * c) / (cols - 1)
+        const covered = tileRects.some((t) =>
+          x >= t.left - 1 && x <= t.right + 1 && y >= t.top - 1 && y <= t.bottom + 1
+        )
+        if (!covered) {
+          missing.push(`(${Math.round(x - rect.left)},${Math.round(y - rect.top)})`)
+        }
+      }
+    }
+    return { width: rect.width, height: rect.height, loadedCount: tiles.length, missing }
+  }, scope)
+}
 
 /**
  * The rows of the marker list under `scope` as the accessibility tree reads them, so a row, or the
