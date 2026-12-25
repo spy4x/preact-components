@@ -332,4 +332,59 @@ export const specs: readonly Spec[] = [
       return await axeCleanIn(page, `#demo-MoneyInput`)
     },
   },
+  {
+    name:
+      "MoneyInput: changing decimals on an unfocused field reformats immediately and clears errors",
+    pageId: "ui",
+    run: async (page) => {
+      const coin = page.locator("#demo-MoneyInput #guide-money-btc")
+      const toggle = page.locator(`[data-e2e="money-btc-decimals-toggle"]`)
+      const status = page.locator("#guide-money-btc-status")
+      const initial = await coin.inputValue()
+      if (!/^0[.,]00000001$/.test(initial)) {
+        throw new Error(`expected initial BTC value with 8 decimals, got "${initial}"`)
+      }
+      const decimal = initial[1]
+      const settle = () =>
+        page.evaluate(() =>
+          new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+        )
+
+      await toggle.click()
+      await toggle.filter({ hasText: "Use 8 decimals" }).waitFor()
+      await settle()
+      const twoDecimals = await coin.inputValue()
+      if (twoDecimals !== `0${decimal}01`) {
+        throw new Error(
+          `after changing decimals to 2 the field reads "${twoDecimals}", wanted "0${decimal}01"`,
+        )
+      }
+
+      await toggle.click()
+      await toggle.filter({ hasText: "Use 2 decimals" }).waitFor()
+      await settle()
+      const eightDecimals = await coin.inputValue()
+      if (eightDecimals !== `0${decimal}00000001`) {
+        throw new Error(
+          `after changing decimals to 8 the field reads "${eightDecimals}", ` +
+            `wanted "0${decimal}00000001"`,
+        )
+      }
+
+      await coin.fill(`0${decimal}000000001`)
+      await status.filter({ hasText: "BTC takes up to 8 decimal places" }).waitFor()
+      await toggle.click()
+      await toggle.filter({ hasText: "Use 8 decimals" }).waitFor()
+      await settle()
+      const cleared = await coin.inputValue()
+      const statusText = (await status.textContent())?.trim() ?? ""
+      if (cleared !== `0${decimal}01` || statusText !== "") {
+        throw new Error(
+          `expected decimals change to clear error and show "0${decimal}01", ` +
+            `got "${cleared}" with status "${statusText}"`,
+        )
+      }
+      return await axeCleanIn(page, `#demo-MoneyInput`)
+    },
+  },
 ]

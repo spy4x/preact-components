@@ -330,9 +330,9 @@ function currencyName(currency: string, language: string): string | undefined {
  * input disabled after mount too, so it posts nothing, the same as a native disabled input.
  *
  * A local `draft` signal holds the edited text — the same "purely visual" local state `Input`'s own
- * house rule allows — and is only resynced from `value`/`currency`/`locale` while the field is not
- * focused, so a value the caller pushes in from outside (a reset, a currency switch) is reflected,
- * but a keystroke never races a render carrying the previous `value`.
+ * house rule allows — and is only resynced from `value`/`currency`/`locale`/`decimals` while the
+ * field is not focused, so a value the caller pushes in from outside (a reset, a currency switch)
+ * is reflected, but a keystroke never races a render carrying the previous `value`.
  */
 export function MoneyInput(
   {
@@ -384,7 +384,7 @@ export function MoneyInput(
   const draft = useSignal(editableText(value, currency, locale, decimals))
   const message = useSignal<string | undefined>(undefined)
   const focused = useRef(false)
-  const synced = useRef({ value, currency, locale })
+  const synced = useRef({ value, currency, locale, decimals })
   const mounted = useSignal(false)
 
   useEffect(() => () => clearTimeout(focusTimer.current), [])
@@ -425,19 +425,19 @@ export function MoneyInput(
     inputRef.current?.setCustomValidity(edit.message ?? "")
     if ("value" in edit) {
       const resolved = edit.value as number | null
-      synced.current = { value: resolved, currency, locale }
+      synced.current = { value: resolved, currency, locale, decimals }
       if (resolved !== value) onChange(resolved)
     } else {
-      synced.current = { value, currency, locale }
+      synced.current = { value, currency, locale, decimals }
     }
     mounted.value = true
   }, [])
 
-  // An amount, currency or locale changed from outside re-formats the text, unless the visitor is
-  // editing it. In a layout effect, not the render body: writing a signal during render re-renders
-  // forever, and a plain effect would paint the old text for one frame. It skips the mount,
-  // which the hydration effect above settles: the amount that one resolved from pre-hydration text
-  // reaches `value` only on the caller's next render.
+  // An amount, currency, locale or decimals changed from outside re-formats the text, unless the
+  // visitor is editing it. In a layout effect, not the render body: writing a signal during render
+  // re-renders forever, and a plain effect would paint the old text for one frame. It skips the
+  // mount, which the hydration effect above settles: the amount that one resolved from
+  // pre-hydration text reaches `value` only on the caller's next render.
   const resyncs = useRef(false)
   useLayoutEffect(() => {
     if (!resyncs.current) {
@@ -446,10 +446,15 @@ export function MoneyInput(
     }
     const last = synced.current
     if (focused.current) return
-    if (last.value === value && last.currency === currency && last.locale === locale) return
+    if (
+      last.value === value &&
+      last.currency === currency &&
+      last.locale === locale &&
+      last.decimals === decimals
+    ) return
     draft.value = editableText(value, currency, locale, decimals)
     message.value = undefined
-    synced.current = { value, currency, locale }
+    synced.current = { value, currency, locale, decimals }
   }, [value, currency, locale, decimals])
 
   function handleInput(event: JSX.TargetedEvent<HTMLInputElement>) {
@@ -479,7 +484,7 @@ export function MoneyInput(
     // was refused (or fell outside min/max), and blur must not discard it — see the class doc.
     if (message.value === undefined) {
       draft.value = editableText(value, currency, locale, decimals)
-      synced.current = { value, currency, locale }
+      synced.current = { value, currency, locale, decimals }
     }
   }
 
