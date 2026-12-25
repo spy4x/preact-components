@@ -581,7 +581,8 @@ export function AppShell(props: AppShellProps): JSX.Element {
                         onChange={() => account.onThemeChange?.(value)}
                         data-e2e={`app-shell-theme-${value}`}
                       />
-                      {label}
+                      {/* Painted above the transparent radio so axe reads its contrast; clicks still hit the input. */}
+                      <span class="pointer-events-none relative">{label}</span>
                     </label>
                   )
                 })}
