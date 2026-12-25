@@ -2,8 +2,15 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { CATEGORY_ICONS } from "@spy4x/preact-icons/registry"
+import { render as mountRender } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
+import ar from "./i18n/ar.ts"
+import de from "./i18n/de.ts"
 import en from "./i18n/en.ts"
+import es from "./i18n/es.ts"
+import ja from "./i18n/ja.ts"
+import ptBR from "./i18n/pt-BR.ts"
 import ru from "./i18n/ru.ts"
 import { I18nContext } from "./i18n.tsx"
 import { IconPicker } from "./icon-picker.tsx"
@@ -146,4 +153,160 @@ describe("IconPicker", () => {
       `<p id="${describedBy}" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">Pick an icon</p>`,
     )
   })
+
+  it("finds icons by the added German, Japanese, Spanish, Brazilian Portuguese and Arabic aliases", () => {
+    const cases = [
+      { language: "de", catalog: de, query: "Smartphone", icon: "smartphone" },
+      { language: "ja", catalog: ja, query: "サブスクリプション", icon: "repeat" },
+      { language: "es", catalog: es, query: "mando", icon: "gamepad-2" },
+      { language: "es", catalog: es, query: "control", icon: "gamepad-2" },
+      { language: "pt-BR", catalog: ptBR, query: "nota", icon: "receipt" },
+      { language: "pt-BR", catalog: ptBR, query: "notas", icon: "receipt" },
+      { language: "ar", catalog: ar, query: "موبايل", icon: "smartphone" },
+    ] as const
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = new StubDocument()
+    const host = doc.createElement("div")
+    doc.body.appendChild(host)
+    Object.assign(globalThis, { document: doc })
+    try {
+      const missing: string[] = []
+      for (const { language, catalog, query, icon } of cases) {
+        const translator = createTranslator({
+          language,
+          catalogs: [{ source: en, translation: catalog }],
+        })
+        act(() => {
+          mountRender(
+            <I18nContext.Provider value={translator}>
+              <IconPicker value={null} onChange={noop} />
+            </I18nContext.Provider>,
+            host as unknown as Element,
+          )
+        })
+        const search = host.findAllByAttr("data-e2e", "icon-picker-search")[0]
+        if (!search) throw new Error(`search input not mounted for ${language}`)
+        act(() => {
+          search.value = query
+          search.dispatchEvent(new Event("input"))
+        })
+        const matched = host.findAllByAttr("data-e2e", "icon-picker-tile")
+          .map((tile) => tile.value || tile.getAttribute("value"))
+        if (!matched.includes(icon) || matched.length > 6) {
+          missing.push(`${language} "${query}" -> [${matched.join(", ")}] (expected ${icon})`)
+        }
+        act(() => mountRender(null, host as unknown as Element))
+      }
+      expect(missing).toEqual([])
+    } finally {
+      act(() => mountRender(null, host as unknown as Element))
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
+    }
+  })
 })
+
+class StubNode extends EventTarget {
+  nodeType: number
+  tagName: string
+  localName: string
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  value = ""
+  checked = false
+  disabled = false
+  oninput = null
+  onchange = null
+  onkeydown = null
+  onclick = null
+
+  constructor(private doc: StubDocument, tag: string, nodeType = 1) {
+    super()
+    this.nodeType = nodeType
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const index = this.parentNode.childNodes.indexOf(this)
+    return index >= 0 ? this.parentNode.childNodes[index + 1] ?? null : null
+  }
+  get textContent(): string {
+    if (this.nodeType === 3) return this.data
+    return this.childNodes.map((child) => child.textContent).join("")
+  }
+  set textContent(value: string) {
+    this.childNodes = value ? [new StubNode(this.doc, "#text", 3)] : []
+    if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  get className(): string {
+    return this.attrs.get("class") ?? ""
+  }
+  set className(value: string) {
+    this.attrs.set("class", value)
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  findAllByAttr(name: string, value: string, found: StubNode[] = []): StubNode[] {
+    for (const child of this.childNodes) {
+      if (child.getAttribute(name) === value) found.push(child)
+      child.findAllByAttr(name, value, found)
+    }
+    return found
+  }
+  getRootNode() {
+    return this.doc
+  }
+}
+
+class StubDocument extends EventTarget {
+  body: StubNode
+  constructor() {
+    super()
+    this.body = new StubNode(this, "body")
+  }
+  createElement(tag: string): StubNode {
+    return new StubNode(this, tag)
+  }
+  createElementNS(_ns: string, tag: string): StubNode {
+    return new StubNode(this, tag)
+  }
+  createTextNode(text: string): StubNode {
+    const node = new StubNode(this, "#text", 3)
+    node.data = text
+    node.nodeValue = text
+    return node
+  }
+}

@@ -552,7 +552,8 @@ function installCycle(controlled: boolean, onUpdate: () => void): void {
 }
 
 /**
- * `watchForUpdate` driven through both races, with no browser and no service worker.
+ * `watchForUpdate` driven through its waiting and install paths, with no browser and no service
+ * worker.
  *
  * The demo's whole point is that this is *not* a mock of the component: it is the exact function
  * `SWUpdater` calls in its effect, given the same inputs a browser would give it, so the branch
@@ -3592,9 +3593,10 @@ useEffect(() => {
       },
       {
         name: "horizontal",
-        type: `"left" | "right"`,
-        default: `"left"`,
-        description: "Which edge of the trigger the menu lines up with.",
+        type: `"start" | "end" | "left" | "right"`,
+        default: `"start"`,
+        description:
+          'Which edge of the trigger the menu lines up with in the page\'s reading direction, so the menu mirrors in right-to-left pages. `"left"` and `"right"` are deprecated aliases of `"start"` and `"end"`, kept through this major.',
       },
       {
         name: "tag",

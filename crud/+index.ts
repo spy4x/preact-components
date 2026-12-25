@@ -36,6 +36,8 @@ export {
   type EditorState,
   editorState,
   type EditorStateInput,
+  reconcileRemoteRow,
+  type ReconcileResult,
   routeSaveOutcome,
   submitEditor,
   toggleArchiveState,

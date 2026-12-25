@@ -1016,9 +1016,9 @@ export function buildModelStore<
   }
 
   const all = computed(() => {
-    const rows = state.value.list
+    const list = rows.value
     // A sorted copy: sorting in place reordered the stored array and so defeated the signal.
-    return sort ? [...rows].sort(sort) : rows
+    return sort ? [...list].sort(sort) : list
   })
 
   const context: ModelStoreContext<F> = {

@@ -16,6 +16,8 @@ export default {
   "CrudEditor.addTitle": "{entity} hinzufügen",
   "CrudEditor.archiveLabel": "Archiviert",
   "CrudEditor.cancelLabel": "Abbrechen",
+  "CrudEditor.changedElsewhereLabel":
+    "Dieser Eintrag wurde an anderer Stelle geändert. Deine Änderungen bleiben erhalten.",
   "CrudEditor.editTitle": "{entity} bearbeiten",
   "CrudEditor.notFoundLabel": "{entity} nicht gefunden",
   "CrudEditor.saveErrorLabel": "Speichern fehlgeschlagen",

@@ -35,6 +35,7 @@ function comboboxAndFormGapSpecs(): Spec[] {
         }
       },
     },
+    ...lateCreateSpecs(),
     {
       name: "Combobox: Tab skips a disabled field and disabling a search restores the selection",
       pageId: "ui",
@@ -250,6 +251,188 @@ function comboboxAndFormGapSpecs(): Spec[] {
         return `${gap} px`
       },
     })),
+  ]
+}
+
+/**
+ * Waits two animation frames so a promise continuation and any render it triggers have settled.
+ */
+async function flushFrames(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  )
+}
+
+/**
+ * Picking an item, clearing or typing while `onCreate` is pending cancels it so a late resolve or
+ * reject cannot override the field, and a second create started after typing still applies.
+ */
+function lateCreateSpecs(): Spec[] {
+  const category = (page: Page) => {
+    const card = page.locator("#demo-Combobox")
+    const field = card.locator("#guide-combobox-category")
+    const list = card.locator("#guide-combobox-category-listbox")
+    return {
+      card,
+      field,
+      list,
+      clear: field.locator("xpath=..").getByRole("button", { name: "Clear selection" }),
+      fail: card.getByRole("checkbox", { name: "Make the next create fail" }),
+      note: card.locator(`[data-e2e="controlled-value"]`, { hasText: /^category: / }),
+    }
+  }
+  const waitSettle = async (
+    list: Locator,
+    note: Locator,
+    fail: Locator,
+    name: string,
+    shouldFail: boolean,
+  ) => {
+    if (shouldFail) await fail.and(fail.page().locator(":not(:checked)")).waitFor()
+    else await note.filter({ hasText: `created: ${name}` }).waitFor()
+    await flushFrames(list.page())
+    if (await list.locator('[role="option"][aria-busy="true"]').count() !== 0) {
+      throw new Error(`Create for ${name} stayed busy after settling`)
+    }
+  }
+  return [
+    {
+      name: "Combobox: picking an item during Create ignores a late success or failure",
+      pageId: "ui",
+      run: async (page) => {
+        const { field, list, fail, note } = category(page)
+        for (
+          const { name, match, shouldFail } of [
+            { name: "Gi", match: "Gifts", shouldFail: false },
+            { name: "Ch", match: "Charity", shouldFail: true },
+          ]
+        ) {
+          if (shouldFail) await fail.check()
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await list.locator('[role="option"]', { hasText: `Create “${name}”` }).click()
+          await list.locator('[role="option"][aria-busy="true"]').waitFor()
+          await list.locator('[role="option"]', { hasText: match }).click()
+          await note.filter({ hasText: new RegExp(`^category: ${match}\\b`) }).waitFor()
+          await finish()
+          await waitSettle(list, note, fail, name, shouldFail)
+          const expected = `${match} (Other)`
+          if (await field.inputValue() !== expected || await field.getAttribute("aria-invalid")) {
+            throw new Error(
+              `Late Create for ${name} overrode picked "${expected}" with "${await field
+                .inputValue()}"`,
+            )
+          }
+          const text = (await note.textContent())?.trim() ?? ""
+          if (!text.startsWith(`category: ${match}`)) {
+            throw new Error(`Late Create for ${name} changed note to "${text}"`)
+          }
+        }
+      },
+    },
+    {
+      name: "Combobox: clearing during Create ignores a late success or failure",
+      pageId: "ui",
+      run: async (page) => {
+        const { field, list, clear, fail, note } = category(page)
+        for (
+          const { name, shouldFail } of [
+            { name: "Gym", shouldFail: false },
+            { name: "Travel", shouldFail: true },
+          ]
+        ) {
+          if (shouldFail) await fail.check()
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await field.press("Enter")
+          await list.locator('[role="option"][aria-busy="true"]').waitFor()
+          await clear.click()
+          await clear.waitFor({ state: "detached" })
+          await note.filter({ hasText: /^category: \(none\)/ }).waitFor()
+          await finish()
+          await waitSettle(list, note, fail, name, shouldFail)
+          if (await field.inputValue() !== "" || await field.getAttribute("aria-invalid")) {
+            throw new Error(
+              `Late Create for ${name} overrode clear with "${await field.inputValue()}"`,
+            )
+          }
+          const text = (await note.textContent())?.trim() ?? ""
+          if (!text.startsWith("category: (none)")) {
+            throw new Error(`Late Create for ${name} changed note to "${text}"`)
+          }
+        }
+      },
+    },
+    {
+      name:
+        "Combobox: typing during Create ignores a late success or failure, and a second Create wins",
+      pageId: "ui",
+      run: async (page) => {
+        const { field, list, fail, note } = category(page)
+        const selected = (await note.textContent())?.trim() ?? ""
+        for (
+          const { name, typed, shouldFail } of [
+            { name: "Pilates", typed: "Yoga", shouldFail: false },
+            { name: "Boxing", typed: "Swimming", shouldFail: true },
+          ]
+        ) {
+          if (shouldFail) {
+            await field.press("Escape")
+            await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+            await fail.check()
+          }
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await field.press("Enter")
+          await list.locator('[role="option"][aria-busy="true"]').waitFor()
+          await field.fill(typed)
+          await finish()
+          await waitSettle(list, note, fail, name, shouldFail)
+          if (await field.inputValue() !== typed || await field.getAttribute("aria-invalid")) {
+            throw new Error(
+              `Late Create for ${name} overrode typing "${typed}" with "${await field
+                .inputValue()}"`,
+            )
+          }
+          const text = (await note.textContent())?.trim() ?? ""
+          if (!text.startsWith(selected)) {
+            throw new Error(`Late Create for ${name} changed note to "${text}"`)
+          }
+        }
+
+        // Queue two 800 ms timers so the first create resolves while the second is still pending.
+        type Queued = typeof globalThis & { e2eTimerQueue?: Array<() => void> }
+        await page.evaluate(() => {
+          const queue: Array<() => void> = []
+          const realSet = globalThis.setTimeout
+          ;(globalThis as Queued).e2eTimerQueue = queue
+          globalThis.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) => {
+            if (ms !== 800 || typeof handler !== "function") return realSet(handler, ms, ...rest)
+            queue.push(() => handler(...rest))
+            if (queue.length >= 2) globalThis.setTimeout = realSet
+            return 0
+          }) as typeof globalThis.setTimeout
+        })
+        await field.fill("Rowing")
+        await field.press("Enter")
+        await page.waitForFunction(() => ((globalThis as Queued).e2eTimerQueue?.length ?? 0) >= 1)
+        await field.fill("Cycling")
+        await field.press("Enter")
+        await page.waitForFunction(() => ((globalThis as Queued).e2eTimerQueue?.length ?? 0) >= 2)
+        await page.evaluate(() => (globalThis as Queued).e2eTimerQueue?.[0]())
+        await note.filter({ hasText: "created: Rowing" }).waitFor()
+        await flushFrames(page)
+        if (await field.inputValue() !== "Cycling") {
+          throw new Error(`First create replaced "Cycling" with "${await field.inputValue()}"`)
+        }
+        await page.evaluate(() => {
+          const fire = (globalThis as Queued).e2eTimerQueue?.[1]
+          delete (globalThis as Queued).e2eTimerQueue
+          fire?.()
+        })
+        await note.filter({ hasText: /^category: Cycling, created: Cycling$/ }).waitFor()
+      },
+    },
   ]
 }
 

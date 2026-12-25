@@ -15,6 +15,8 @@ AttachmentList.remove	e6a3c4a1250a6ad3
 AttachmentList.removeItem	c3812fc4acb861d5
 AttachmentList.retry	942087cc2d41e013
 AttachmentList.retryFile	f7b639b88e742ee8
+AttachmentList.uploadFailed	c1e15352a360fa43
+AttachmentList.uploaded	64dd6fa0b208b1c1
 AttachmentList.uploading	7a0aebc02cbe9f6e
 AttachmentList.uploadingUnknown	8b898ca34ce71371
 AttachmentList.waiting	cf7ca0c9fd5d6f38
@@ -120,6 +122,9 @@ CurrencyField.placeholder	92eae0af7ace0d4d
 CurrencyField.recent	690dbe9dc0993c42
 CurrencyField.required	fc3e3a368687a0bf
 DataTable.empty	4bd4050d415316cd
+DataTable.noResults	a43619f321175f57
+DataTable.pageRowCount	381073bdba0c8995
+DataTable.rowCount	6185f26ddcb1b276
 DateRangePicker.apply	31e392d1c0378bec
 DateRangePicker.cancel	19766ed6ccb2f4a3
 DateRangePicker.earlierOccurrence	a48aee0eb09d0682
@@ -311,8 +316,12 @@ InlineEdit.savingLabel	23e39291d6135814
 KanbanBoard.board	4816cbfd74aa8297
 KanbanBoard.cancelled	94919f641d17c4de
 KanbanBoard.dropped	9c2013485a5a3852
-KanbanBoard.instructions	1d415da3bd52ac8d
-KanbanBoard.instructionsWithOpen	8853c5bbc1b4be10
+KanbanBoard.instructions	de92231206bc9545
+KanbanBoard.instructionsWithOpen	e5d6bb151afe1ecf
+KanbanBoard.moveDown	40bb50da160cdc21
+KanbanBoard.moveMenu	cf7aa1590caeaccc
+KanbanBoard.moveTo	e95aac3bf3d1e802
+KanbanBoard.moveUp	c66feb5eb8f217c7
 KanbanBoard.moved	d626a66dc4414215
 KanbanBoard.pickedUp	073f7bb2bf6b60d6
 KanbanBoard.roleDescription	fee0e2ef602726e7

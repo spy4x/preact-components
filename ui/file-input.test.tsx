@@ -187,6 +187,24 @@ describe("FileInput", () => {
     expect(html).toContain("opacity-50")
   })
 
+  it("marks the drop zone aria-disabled when disabled", () => {
+    const html = render(<FileInput id="attachments" disabled />)
+    const zone = html.match(/<div[^>]*data-e2e="file-input-zone"[^>]*>/)?.[0]
+
+    expect(zone).toContain('aria-disabled="true"')
+    expect(html).toMatch(/<input[^>]*\sdisabled(\s|>|=)/)
+  })
+
+  it("omits aria-disabled from the drop zone when enabled", () => {
+    for (const disabled of [undefined, false]) {
+      const html = render(<FileInput id="attachments" disabled={disabled} />)
+      const zone = html.match(/<div[^>]*data-e2e="file-input-zone"[^>]*>/)?.[0]
+
+      expect(zone).toBeDefined()
+      expect(zone).not.toContain("aria-disabled")
+    }
+  })
+
   it("renders an always-present, initially empty live region with no class for refusals", () => {
     const html = render(<FileInput id="attachments" />)
 

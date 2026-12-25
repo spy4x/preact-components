@@ -16,6 +16,8 @@ export default {
   "CrudEditor.addTitle": "Adicionar {entity}",
   "CrudEditor.archiveLabel": "Arquivado",
   "CrudEditor.cancelLabel": "Cancelar",
+  "CrudEditor.changedElsewhereLabel":
+    "Este registro foi alterado em outro lugar. Suas edições foram mantidas.",
   "CrudEditor.editTitle": "Editar {entity}",
   "CrudEditor.notFoundLabel": "Não foi possível encontrar {entity}",
   "CrudEditor.saveErrorLabel": "Não foi possível salvar",

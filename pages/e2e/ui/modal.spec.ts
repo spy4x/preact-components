@@ -916,20 +916,22 @@ export const specs: readonly Spec[] = [
         }, media.html)
         const loaded = await dialog.locator(media.tag).evaluate(async (el) => {
           const element = el as HTMLMediaElement
-          if (element.readyState >= 1) {
-            return { readyState: element.readyState, duration: element.duration }
+          if (element.readyState < 1) {
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error("timed out loading metadata")), 5000)
+              element.addEventListener("loadedmetadata", () => {
+                clearTimeout(timer)
+                resolve()
+              }, { once: true })
+              element.addEventListener("error", () => {
+                clearTimeout(timer)
+                reject(new Error(`media error ${element.error?.code ?? "unknown"}`))
+              }, { once: true })
+            })
           }
-          await new Promise<void>((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error("timed out loading metadata")), 5000)
-            element.addEventListener("loadedmetadata", () => {
-              clearTimeout(timer)
-              resolve()
-            }, { once: true })
-            element.addEventListener("error", () => {
-              clearTimeout(timer)
-              reject(new Error(`media error ${element.error?.code ?? "unknown"}`))
-            }, { once: true })
-          })
+          // Let Chromium's ResizeObserver lay out built-in media controls and clear their initial
+          // inline `display: none`, or Tab skips straight past them (#2477).
+          for (let k = 0; k < 2; k++) await new Promise((resolve) => requestAnimationFrame(resolve))
           return { readyState: element.readyState, duration: element.duration }
         })
         if (loaded.readyState < 1 || !Number.isFinite(loaded.duration) || loaded.duration <= 0) {
@@ -1009,4 +1011,165 @@ export const specs: readonly Spec[] = [
       await leadingDialog.waitFor({ state: "detached" })
     },
   },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `Modal at 375x500: tall body scrolls alone while header and footer stay in view (${colorScheme})`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: 375, height: 500 })
+      if (colorScheme === "dark") {
+        await page.locator("html.dark").waitFor({ state: "attached" })
+      }
+      for (const dir of ["ltr", "rtl"] as const) {
+        if (dir === "rtl") {
+          const url = new URL(page.url())
+          url.searchParams.set("dir", "rtl")
+          await page.goto(url.href)
+          await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+          await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+          if (colorScheme === "dark") {
+            await page.locator("html.dark").waitFor({ state: "attached" })
+          }
+        }
+        await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+        const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+        await dialog.waitFor()
+
+        const shortCheck = await dialog.evaluate((el) => {
+          const body = el.querySelector<HTMLElement>(":scope > div")!
+          return {
+            bodyOverflow: body.scrollHeight > body.clientHeight + 0.5,
+            dialogOverflow: el.scrollHeight > el.clientHeight + 0.5,
+            colorScheme: getComputedStyle(el).colorScheme,
+          }
+        })
+        if (shortCheck.bodyOverflow || shortCheck.dialogOverflow) {
+          throw new Error(
+            `short Modal overflowed at 375x500 (${colorScheme}, ${dir}): ` +
+              JSON.stringify(shortCheck),
+          )
+        }
+        if (colorScheme === "dark" && shortCheck.colorScheme !== "dark") {
+          throw new Error(
+            `Modal colorScheme in dark mode (${dir}) was "${shortCheck.colorScheme}", wanted "dark"`,
+          )
+        }
+        await axeCleanIn(page, `dialog[data-e2e="guide-modal"]`)
+
+        const before = await dialog.evaluate((el) => {
+          const body = el.querySelector<HTMLElement>(":scope > div")!
+          for (let i = 1; i <= 20; i++) {
+            const p = document.createElement("p")
+            p.textContent =
+              `Paragraph ${i}: long scrolling content inside the modal body so it exceeds a short phone screen.`
+            body.append(p)
+          }
+          const header = el.querySelector<HTMLElement>(":scope > header")!
+          const footer = el.querySelector<HTMLElement>(":scope > footer")!
+          const box = (node: Element) => {
+            const r = node.getBoundingClientRect()
+            return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
+          }
+          const buttons = [...footer.querySelectorAll("button")].map((button) => {
+            const r = button.getBoundingClientRect()
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            return {
+              label: button.textContent?.trim() ?? button.tagName,
+              top: r.top,
+              bottom: r.bottom,
+              hitInside: hit !== null && button.contains(hit),
+            }
+          })
+          return {
+            dialog: box(el),
+            header: box(header),
+            footer: box(footer),
+            buttons,
+            bodyScrollHeight: body.scrollHeight,
+            bodyClientHeight: body.clientHeight,
+          }
+        })
+
+        const context = `375x500 (${colorScheme}, ${dir})`
+        if (
+          Math.abs(before.dialog.top - 16) > 1 || Math.abs(before.dialog.bottom - 484) > 1
+        ) {
+          throw new Error(
+            `dialog rect ${before.dialog.top}…${before.dialog.bottom} did not fill the 16…484 viewport cap at ${context}`,
+          )
+        }
+        if (before.header.top < 16 - 0.5 || before.header.bottom > 484 + 0.5) {
+          throw new Error(
+            `header rect ${before.header.top}…${before.header.bottom} fell outside 16…484 at ${context}`,
+          )
+        }
+        if (before.footer.top < 16 - 0.5 || before.footer.bottom > 484 + 0.5) {
+          throw new Error(
+            `footer rect ${before.footer.top}…${before.footer.bottom} fell outside 16…484 at ${context}`,
+          )
+        }
+        for (const button of before.buttons) {
+          if (
+            button.top < before.footer.top - 0.5 || button.bottom > before.footer.bottom + 0.5 ||
+            button.top < 16 - 0.5 || button.bottom > 484 + 0.5 || !button.hitInside
+          ) {
+            throw new Error(
+              `footer button "${button.label}" is not wholly visible without scrolling at ${context}: ` +
+                JSON.stringify(button),
+            )
+          }
+        }
+        if (before.bodyScrollHeight <= before.bodyClientHeight) {
+          throw new Error(
+            `tall Modal body did not overflow (${before.bodyScrollHeight} <= ${before.bodyClientHeight}) at ${context}`,
+          )
+        }
+
+        const after = await dialog.evaluate((el) => {
+          const body = el.querySelector<HTMLElement>(":scope > div")!
+          const header = el.querySelector<HTMLElement>(":scope > header")!
+          const footer = el.querySelector<HTMLElement>(":scope > footer")!
+          body.scrollTop = body.scrollHeight
+          return {
+            bodyScrollTop: body.scrollTop,
+            dialogScrollTop: el.scrollTop,
+            headerTop: header.getBoundingClientRect().top,
+            footerTop: footer.getBoundingClientRect().top,
+          }
+        })
+        if (after.bodyScrollTop <= 0) {
+          throw new Error(
+            `tall Modal body did not scroll (scrollTop=${after.bodyScrollTop}) at ${context}`,
+          )
+        }
+        if (after.dialogScrollTop !== 0) {
+          throw new Error(`dialog scrolled (scrollTop=${after.dialogScrollTop}) at ${context}`)
+        }
+        if (
+          Math.abs(after.headerTop - before.header.top) > 0.5 ||
+          Math.abs(after.footerTop - before.footer.top) > 0.5
+        ) {
+          throw new Error(
+            `header/footer moved on body scroll at ${context}: ` +
+              JSON.stringify({
+                beforeHeaderTop: before.header.top,
+                beforeFooterTop: before.footer.top,
+                after,
+              }),
+          )
+        }
+        // Scan header and footer separately while scrolled: axe leaves paragraphs clipped across
+        // an `overflow-y-auto` edge as `incomplete` for `color-contrast`, while the whole short
+        // dialog was scanned above.
+        await axeCleanIn(page, [
+          `dialog[data-e2e="guide-modal"] > header`,
+          `dialog[data-e2e="guide-modal"] > footer`,
+        ])
+
+        await dialog.getByRole("button", { name: "Close", exact: true }).click()
+        await dialog.waitFor({ state: "detached" })
+      }
+    },
+  })),
 ]

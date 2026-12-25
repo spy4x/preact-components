@@ -279,12 +279,12 @@ describe("TagInput", () => {
     expect(html).toContain('aria-invalid="true"')
     // The field joins its classes without merging, so the calm border must not ride along.
     expect(fieldClass(html)).toContain("border-danger")
-    expect(fieldClass(html)).not.toContain("border-control")
+    expect(fieldClass(html)).not.toContain("border-strong")
   })
 
-  it("draws the calm border on a valid field", () => {
+  it("draws the strong border on a valid field", () => {
     const html = render(<TagInput ariaLabel="Tags" value={[]} onChange={() => {}} />)
-    expect(fieldClass(html)).toContain("border-control")
+    expect(fieldClass(html)).toContain("border-strong")
     expect(fieldClass(html)).not.toContain("border-danger")
   })
 

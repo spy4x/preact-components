@@ -124,6 +124,13 @@ describe("RankedBars", () => {
     }
   })
 
+  it("isolates the table stacking context so row hit areas stay inside it", () => {
+    const html = render(<RankedBars data={sources} columns={columns} />)
+    const table = html.match(/<table [^>]*>/)?.[0] ?? ""
+
+    expect(table).toMatch(/\bclass="[^"]*\bisolate\b[^"]*"/)
+  })
+
   it("draws no link for an unsafe href, falling back to onSelect when the row has one", () => {
     const html = render(
       <RankedBars

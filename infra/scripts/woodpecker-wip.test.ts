@@ -11,7 +11,7 @@ interface When {
 
 interface Workflow {
   when: When[]
-  steps: Record<string, { when?: When | When[] }>
+  steps: Record<string, { when?: When | When[]; depends_on?: string[] }>
 }
 
 const read = async (name: string) =>
@@ -86,10 +86,26 @@ Deno.test("the browser steps run on the nightly cron alone: GitHub runs them on 
   }
 })
 
-Deno.test("the first shard pair waits for verify-ui and verify-rest", () => {
-  for (const name of ["verify-e2e-1", "verify-e2e-2"]) {
-    expect(full.steps[name]).toMatchObject({
-      depends_on: ["verify-ui", "verify-rest"],
-    })
+Deno.test("nightly browser steps run one at a time in sequence", () => {
+  const expected: Record<string, string[]> = {
+    "pages-build": ["check"],
+    "verify-ui": ["pages-build"],
+    "verify-rest": ["verify-ui"],
+    "verify-e2e-1": ["verify-rest"],
+    "verify-e2e-2": ["verify-e2e-1"],
+    "verify-e2e-3": ["verify-e2e-2"],
+    "verify-e2e-4": ["verify-e2e-3"],
+    "verify-e2e-5": ["verify-e2e-4"],
+    "verify-e2e-6": ["verify-e2e-5"],
+    "verify-e2e-7": ["verify-e2e-6"],
+    "verify-e2e-8": ["verify-e2e-7"],
+    "notify-nightly": ["publish-dry", "verify-e2e-8", "audit"],
   }
+  const actual = Object.fromEntries(
+    Object.keys(expected).map((name) => [name, full.steps[name]?.depends_on]),
+  )
+  expect(
+    actual,
+    "In woodpecker.yml, chain nightly browser steps sequentially and alert after verify-e2e-8",
+  ).toEqual(expected)
 })

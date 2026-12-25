@@ -119,9 +119,12 @@ describe("KanbanBoard", () => {
     const opening = board({ onOpen: () => {} })
 
     expect(opening).toContain(
-      'class="sr-only">Press Enter to open the card, or Space to pick it up.',
+      'class="sr-only">Press Enter or click to open the card, or Space to pick it up. Use the arrow keys to move it, Space to drop it, and Escape to put it back. You can also use its Move menu.',
     )
-    expect(board()).not.toContain("Press Enter to open the card")
+    expect(board()).toContain(
+      'class="sr-only">Press Space or Enter to pick the card up, arrow keys to move it, Space or Enter to drop it, and Escape to put it back. You can also use its Move menu.',
+    )
+    expect(board()).not.toContain("Press Enter or click to open the card")
   })
 
   it("renders column headings at the level asked for", () => {
@@ -138,6 +141,110 @@ describe("KanbanBoard", () => {
 
   it("never renders a drop indicator before a drag starts", () => {
     expect(board()).not.toContain("data-kanban-indicator")
+  })
+
+  it("renders a Move menu sibling inside each card li and sets aria-pressed false at rest", () => {
+    const html = board()
+    const items = [
+      ...html.matchAll(/<li data-kanban-item="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g),
+    ]
+    expect(items.length).toBe(3)
+    for (const [, , inner] of items) {
+      const handleEnd = inner.indexOf("</div>")
+      const moveStart = inner.indexOf("data-kanban-move")
+      expect(handleEnd).toBeGreaterThan(-1)
+      expect(moveStart).toBeGreaterThan(handleEnd)
+      const handleTag = inner.match(/<div data-kanban-handle[^>]*>/)?.[0] ?? ""
+      expect(handleTag).toContain('aria-pressed="false"')
+    }
+  })
+
+  it("populates Move menu items with disabled ends, divider, and other columns", () => {
+    const html = board()
+    const itemHtml = (id: string) => {
+      const start = html.indexOf(`data-kanban-item="${id}"`)
+      const end = html.indexOf("</li>", start)
+      return html.slice(start, end)
+    }
+    const buttonsOf = (markup: string) =>
+      [...markup.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, body]) => ({
+        disabled: /\sdisabled(?:\s|=|$)/.test(attrs),
+        label: body.replace(/<[^>]+>/g, ""),
+      }))
+    const alpha = itemHtml("a")
+    expect(alpha).toContain('aria-label="Move Alpha"')
+    expect(buttonsOf(alpha)).toEqual([
+      { disabled: true, label: "Move up" },
+      { disabled: false, label: "Move down" },
+      { disabled: false, label: "Move to Doing" },
+      { disabled: false, label: "Move to Done" },
+    ])
+    expect(alpha).toContain("<hr ")
+
+    const gamma = itemHtml("c")
+    expect(buttonsOf(gamma)).toEqual([
+      { disabled: false, label: "Move up" },
+      { disabled: true, label: "Move down" },
+      { disabled: false, label: "Move to Doing" },
+      { disabled: false, label: "Move to Done" },
+    ])
+
+    const beta = itemHtml("b")
+    expect(buttonsOf(beta)).toEqual([
+      { disabled: false, label: "Move to To do" },
+      { disabled: false, label: "Move to Done" },
+    ])
+    expect(beta).not.toContain("<hr ")
+  })
+
+  it("shows only Move up and Move down on a single-column board with multiple cards", () => {
+    const html = board({
+      columns: [{ id: "todo", title: "To do" }],
+      items: [
+        { id: "a", column: "todo", title: "Alpha" },
+        { id: "c", column: "todo", title: "Gamma" },
+      ],
+    })
+    expect(html).toContain("Move up")
+    expect(html).toContain("Move down")
+    expect(html).not.toContain("<hr ")
+    expect(html).not.toContain("Move to ")
+  })
+
+  it("omits the Move menu and instructions reference on a single-column single-card board without onOpen", () => {
+    const html = board({
+      columns: [{ id: "todo", title: "To do" }],
+      items: [{ id: "a", column: "todo", title: "Alpha" }],
+    })
+    expect(html).not.toContain("data-kanban-move")
+    const handleTag = html.match(/<div data-kanban-handle[^>]*>/)?.[0] ?? ""
+    expect(handleTag).not.toContain("aria-describedby")
+
+    const withOpen = board({
+      columns: [{ id: "todo", title: "To do" }],
+      items: [{ id: "a", column: "todo", title: "Alpha" }],
+      onOpen: () => {},
+    })
+    expect(withOpen).not.toContain("data-kanban-move")
+    expect(withOpen.match(/<div data-kanban-handle[^>]*>/)?.[0] ?? "").toContain(
+      "aria-describedby",
+    )
+  })
+
+  it("overrides Move menu labels through labels prop", () => {
+    const html = board({
+      labels: {
+        moveMenu: (item) => `Verschiebe ${item}`,
+        moveUp: "Nach oben",
+        moveDown: "Nach unten",
+        moveTo: (column) => `Nach ${column}`,
+      },
+    })
+    expect(html).toContain('aria-label="Verschiebe Alpha"')
+    expect(html).toContain("Nach oben")
+    expect(html).toContain("Nach unten")
+    expect(html).toContain("Nach Doing")
+    expect(html).toContain("Nach Done")
   })
 })
 

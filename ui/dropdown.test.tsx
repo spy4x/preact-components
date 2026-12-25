@@ -446,10 +446,11 @@ describe("DropdownItem", () => {
     expect(attrOf(on, /<button[^>]*>/, "role")).toBe("menuitemcheckbox")
     expect(attrOf(on, /<button[^>]*>/, "aria-checked")).toBe("true")
     expect(on).toMatch(/<span aria-hidden="true" class="[^"]*\bbg-selected\b[^"]*"><svg/)
+    expect(on).not.toContain("border-strong")
     expect(attrOf(off, /<button[^>]*>/, "role")).toBe("menuitemcheckbox")
     expect(attrOf(off, /<button[^>]*>/, "aria-checked")).toBe("false")
     expect(off).toMatch(
-      /<span aria-hidden="true" class="[^"]*\bborder-control\b[^"]*"><\/span>Plans/,
+      /<span aria-hidden="true" class="[^"]*\bborder-strong\b[^"]*"><\/span>Plans/,
     )
   })
 

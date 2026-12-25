@@ -1,5 +1,5 @@
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
 
 /**
  * `LookTile`, `StoryTile`, `LookGrid`, `SwatchChips` and `OrderBar`: the storefront patterns. The
@@ -309,7 +309,11 @@ function storefrontSpecs(): Spec[] {
           await page.setViewportSize({ width, height: 900 })
           await page.locator(cards[0]).waitFor()
           await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-          return await axePasses(page, cards)
+          // OrderBar sticks to the bottom on a phone; scrolled into view, axe reads its surface
+          // cleanly instead of colliding with cards far above it.
+          const first = await axeCleanIn(page, cards.slice(0, -1))
+          await page.locator("#demo-OrderBar").scrollIntoViewIfNeeded()
+          return `${first}; ${await axeCleanIn(page, "#demo-OrderBar")}`
         },
       }))
     ),
