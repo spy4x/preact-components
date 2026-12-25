@@ -348,7 +348,7 @@ const fullHeightScrollLockSpec: Spec = {
           `wheel while Modal open moved scrollY from ${scrollBefore} to ${scrollAfterWheel}`,
         )
       }
-      await page.keyboard.press("Escape")
+      await dialog.getByRole("button", { name: "Close" }).click()
       await dialog.waitFor({ state: "detached" })
       const scrollAfterClose = await page.evaluate(async () => {
         for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
@@ -403,7 +403,7 @@ const fullHeightScrollLockSpec: Spec = {
           `wheel on body scroller moved scrollTop from ${bodyBefore} to ${bodyAfterWheel}`,
         )
       }
-      await page.keyboard.press("Escape")
+      await dialog.getByRole("button", { name: "Close" }).click()
       await dialog.waitFor({ state: "detached" })
       const bodyAfterClose = await page.evaluate(async () => {
         for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
