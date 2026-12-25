@@ -3593,9 +3593,10 @@ useEffect(() => {
       },
       {
         name: "horizontal",
-        type: `"left" | "right"`,
-        default: `"left"`,
-        description: "Which edge of the trigger the menu lines up with.",
+        type: `"start" | "end" | "left" | "right"`,
+        default: `"start"`,
+        description:
+          'Which edge of the trigger the menu lines up with in the page\'s reading direction, so the menu mirrors in right-to-left pages. `"left"` and `"right"` are deprecated aliases of `"start"` and `"end"`, kept through this major.',
       },
       {
         name: "tag",

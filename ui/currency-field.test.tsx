@@ -344,4 +344,19 @@ describe("CurrencyField", () => {
     expect(input).toMatch(/ value /)
     expect(input).not.toContain('value="')
   })
+
+  it("omits the clear button and narrows end padding when showClearButton is false", () => {
+    const html = render(
+      <CurrencyField
+        value="EUR"
+        onChange={() => {}}
+        options={OPTIONS}
+        showClearButton={false}
+      />,
+    )
+    const input = html.match(/<input[^>]*class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    expect(html).not.toContain('aria-label="Clear currency"')
+    expect(input).toContain("pe-8")
+    expect(input).not.toContain("pe-16")
+  })
 })

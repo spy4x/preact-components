@@ -43,9 +43,9 @@ Which package imports which sibling, read from the files it publishes
 - `ui-guide` imports `charts`, `cn`, `crud`, `icons`, `map`, `signals`, `system`, `theme` and `ui`.
 
 JSR resolves a package's own dependencies, so installing `ui` also resolves `cn`, `icons` and
-`theme` — none needs adding by hand. `charts`, `crud`, `signals`, `system`, `theme`, `ui` and
-`ui-guide` also import helpers from `spy4x/ts-libs` (`@spy4x/platform`, `@spy4x/time`,
-`@spy4x/validation`, `@spy4x/search`), which JSR resolves the same way.
+`theme` — none needs adding by hand. `charts`, `crud`, `server`, `signals`, `system`, `theme`, `ui`
+and `ui-guide` also import helpers from `spy4x/ts-libs` (`@spy4x/platform`, `@spy4x/time`,
+`@spy4x/validation`, `@spy4x/search`, `@spy4x/server`), which JSR resolves the same way.
 
 For the compiled Tailwind stylesheet — the tokens and design-system classes every component here
 renders against — see [`theme/README.md`](../theme/README.md): JSR cannot export a CSS file

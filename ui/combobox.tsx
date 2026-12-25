@@ -1188,7 +1188,8 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
           ref={inputRef}
           id={id}
           class={join(
-            "pc-input font-normal tracking-normal pe-16 disabled:cursor-not-allowed",
+            "pc-input font-normal tracking-normal disabled:cursor-not-allowed",
+            showClearButton ? "pe-16" : "pe-8",
             showStart && "ps-8",
             props.inputClass,
           )}
@@ -1343,14 +1344,11 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
             aria-disabled={creating || undefined}
             aria-busy={creating || undefined}
             data-active={active === createIndex || undefined}
-            class={join(
-              listboxOptionClass({
-                active: active === createIndex,
-                selected: false,
-                disabled: creating,
-              }),
-              rows.length > 0 ? "border-t border-subtle" : undefined,
-            )}
+            class={listboxOptionClass({
+              active: active === createIndex,
+              selected: false,
+              disabled: creating,
+            })}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void create()}
           >
