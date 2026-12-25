@@ -802,8 +802,15 @@ function hostLoadFactor(): number {
  * with the load. A wait for something to happen uses a locator wait or {@link poll} instead.
  */
 export function hold(ms: number): Promise<void> {
-  const total = scaleTimeout(ms) * hostLoadFactor()
-  return new Promise((resolve) => setTimeout(resolve, total))
+  return new Promise((resolve) => setTimeout(resolve, holdMs(ms)))
+}
+
+/**
+ * The milliseconds {@link hold} would wait for `ms` now, for a "nothing happens" wait that runs in
+ * the page: interpolate it into the `evaluate` source, as in `setTimeout(done, ${holdMs(50)})`.
+ */
+export function holdMs(ms: number): number {
+  return scaleTimeout(ms) * hostLoadFactor()
 }
 
 /**
@@ -1483,10 +1490,19 @@ export async function inFreshFrame(
  *
  * @param devtools The connected session.
  * @param frame A page expression for the frame element.
- * @returns Whether the overview hydrated within 15 seconds; when it did not, a failed check says so.
+ * @returns Whether the document parsed and the overview hydrated, each within 15 scaled seconds.
  */
-export async function frameOverviewHydrates(devtools: Devtools, frame: string): Promise<boolean> {
-  const ready = await poll(
+export async function frameOverviewHydrates(devtools: PageReader, frame: string): Promise<boolean> {
+  // The initial about:blank is already complete. Give the server-rendered catalogue time to
+  // parse before starting the clock for the guide to hydrate and switch to the overview.
+  const parsed = await poll(
+    () =>
+      devtools.evaluate<boolean>(
+        `((doc) => !!doc && doc.URL !== "about:blank" && doc.readyState !== "loading")(${frame}?.contentDocument)`,
+      ),
+    15_000,
+  )
+  const ready = parsed && await poll(
     () =>
       devtools.evaluate<boolean>(
         `${frame}?.contentDocument?.documentElement.dataset.hydrated === "true" &&
@@ -1498,16 +1514,29 @@ export async function frameOverviewHydrates(devtools: Devtools, frame: string): 
     check(
       "the guide's overview, loaded fresh in a frame, hydrates",
       false,
-      `not within ${Math.round(scaleTimeout(15_000) / 1000)}s`,
+      `${parsed ? "hydration" : "document load"} not within ${scaleTimeout(15_000) / 1000}s`,
     )
     return false
   }
-  // A fixed wait on purpose: the callers prove that a script is NOT fetched, and there is no event
+  // A hold on purpose: the callers prove that a script is NOT fetched, and there is no event
   // for a load that never starts. Nothing on the overview should start one after hydration; this
-  // gives anything that would a second (scaled by `timeoutScale`) to show up in the list before the
-  // caller reads it.
-  await new Promise((resolve) => setTimeout(resolve, scaleTimeout(1_000)))
+  // gives anything that would a second (scaled by `timeoutScale` and the host's load) to show up in
+  // the list before the caller reads it.
+  await hold(1_000)
   return true
+}
+
+/** Navigate to the startup page and wait for the island to hydrate. */
+export async function navigateAndHydrate(devtools: Devtools, url: string): Promise<boolean> {
+  // Chrome can fire the load event before answering Page.navigate.
+  await Promise.all([
+    devtools.next("Page.loadEventFired"),
+    devtools.send("Page.navigate", { url }),
+  ])
+  return await poll(
+    () => devtools.evaluate<boolean>("document.documentElement.dataset.hydrated === 'true'"),
+    10_000,
+  )
 }
 
 /**
@@ -1587,7 +1616,7 @@ export interface ScriptReport {
  * @param markers Strings only the library's code carries; a script holding any of them matches.
  */
 export async function readFrameScripts(
-  devtools: Devtools,
+  devtools: PageReader,
   frame: string,
   markers: readonly string[],
 ): Promise<ScriptReport> {
@@ -1605,20 +1634,20 @@ export async function readFrameScripts(
   })()`)
 }
 
-/** Wait for Chromium's port file, which appears once the debugging server is up. */
+/**
+ * Wait for Chromium's port file, which appears once the debugging server is up.
+ *
+ * @param timeoutMs How long to wait, scaled by {@link timeoutScale} as every {@link poll} is.
+ */
 export async function debuggingPort(profile: string, timeoutMs = 20_000): Promise<number> {
   const portFile = join(profile, "DevToolsActivePort")
-  const deadline = Date.now() + timeoutMs
-
-  while (Date.now() < deadline) {
-    try {
-      const [port] = (await Deno.readTextFile(portFile)).split("\n")
-      if (port) return Number(port)
-    } catch {
-      // Not written yet.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
+  let port = ""
+  // A read that throws is a file not written yet; `poll` retries it.
+  await poll(async () => {
+    port = (await Deno.readTextFile(portFile)).split("\n")[0]
+    return port !== ""
+  }, timeoutMs)
+  if (port) return Number(port)
 
   throw new Error(`Chromium never wrote ${portFile}`)
 }
@@ -1627,37 +1656,40 @@ export async function debuggingPort(profile: string, timeoutMs = 20_000): Promis
  * Open a DevTools session against a fresh tab.
  *
  * @param port Debugging port Chromium bound.
- * @param timeoutMs How long to wait for a DevTools target before giving up.
+ * @param timeoutMs How long to wait for a DevTools target before giving up, scaled by
+ *                  {@link timeoutScale} as every {@link poll} is.
  * @returns A client for that tab.
  */
 export async function connect(port: number, timeoutMs = 10_000): Promise<Devtools> {
   const endpoint = `http://127.0.0.1:${port}`
-  const deadline = Date.now() + timeoutMs
+  const deadline = Date.now() + scaleTimeout(timeoutMs)
+  let devtools: Devtools | undefined
 
-  while (Date.now() < deadline) {
+  await poll(async () => {
     try {
       // A debugging endpoint that accepts the TCP connection but never answers the HTTP request
       // hung this call forever before `AbortSignal.timeout` was added here — found in review, with a
-      // fake browser that writes the port file and never answers. The `while` loop's own deadline
-      // check above never got a turn: it only runs *between* iterations, and this was the one `await`
-      // that never returned. Bounding this specific request is what lets the loop keep its promise.
+      // fake browser that writes the port file and never answers. The poll's own deadline check
+      // never got a turn: it only runs *between* attempts, and this was the one `await` that never
+      // returned. Bounding this specific request is what lets the poll keep its promise.
       const response = await fetch(`${endpoint}/json/new?about:blank`, {
         method: "PUT",
         signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
       })
       const target = await response.json() as { webSocketDebuggerUrl?: string }
-      if (target.webSocketDebuggerUrl) {
-        return await Devtools.connect(
-          target.webSocketDebuggerUrl,
-          Math.max(deadline - Date.now(), 1),
-        )
-      }
+      if (!target.webSocketDebuggerUrl) return false
+      devtools = await Devtools.connect(
+        target.webSocketDebuggerUrl,
+        Math.max(deadline - Date.now(), 1),
+      )
+      return true
     } catch {
       // The browser is still starting, or this attempt's request timed out — either way, retry
-      // until the deadline above.
+      // until the deadline above. Caught here, not in `poll`, so a closed socket retries too.
+      return false
     }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
+  }, timeoutMs)
+  if (devtools) return devtools
 
   throw new Error(`no DevTools target on ${endpoint}`)
 }
@@ -1677,7 +1709,7 @@ interface ProtocolEvent {
 export class Devtools {
   /**
    * How long a single `send` waits for its reply before rejecting, unless the caller asks for a
-   * different budget. `verify.ts`'s browser phase has a watchdog (#466) that stops it after 90
+   * different budget. `verify.ts`'s browser phase has a watchdog (#466) that stops it after 150
    * seconds with no finished check and after 30 minutes in all, but the watchdog can only stop the
    * run, not end a call: a single request the browser never answers (the process died mid-call, or
    * wedged) would otherwise leave its `await` pending until the watchdog fired, and the report

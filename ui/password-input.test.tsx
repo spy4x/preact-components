@@ -15,10 +15,10 @@ function toggleTag(html: string): string {
 }
 
 describe("PasswordInput", () => {
-  it("starts hidden: a password input and an unpressed toggle named Show password", () => {
+  it("starts hidden: a password input and a toggle named Show password, with no pressed state", () => {
     const html = render(<PasswordInput name="password" />)
     expect(inputTag(html)).toContain('type="password"')
-    expect(toggleTag(html)).toContain('aria-pressed="false"')
+    expect(toggleTag(html)).not.toContain("aria-pressed")
     expect(toggleTag(html)).toContain('aria-label="Show password"')
   })
 

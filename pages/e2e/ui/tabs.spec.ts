@@ -353,9 +353,49 @@ function resizeSpecs(): Spec[] {
   }))
 }
 
+/**
+ * Alt+Right is the browser's Forward, so the tablist leaves it alone: the selection stays and the
+ * key press is not prevented. A plain Right afterwards moves one tab, so the Alt press was seen
+ * and ignored rather than lost.
+ */
+const altArrowSpec: Spec = {
+  name: "Tabs: Alt+ArrowRight on a focused tab keeps the selection and is not prevented, so the " +
+    "browser's Forward still works; a plain ArrowRight then selects the next tab (#1926)",
+  pageId: "ui",
+  run: async (page) => {
+    const row = page.locator("#demo-Tabs").getByRole("tablist", { name: "Report views" })
+    const tabs = row.getByRole("tab")
+    const selected = page.locator(`[aria-selected="true"]`)
+    await tabs.first().focus()
+    await tabs.first().and(selected).waitFor()
+    // Records what reached the window, then cancels it, so an unprevented Alt+Right cannot
+    // navigate the page away in the middle of the spec.
+    await page.evaluate(() => {
+      const seen: boolean[] = []
+      Object.assign(globalThis, { altArrowSeen: seen })
+      addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowRight" || !event.altKey) return
+        seen.push(event.defaultPrevented)
+        event.preventDefault()
+      })
+    })
+    await page.keyboard.press("Alt+ArrowRight")
+    const seen = await page.evaluate(() =>
+      (globalThis as unknown as { altArrowSeen: boolean[] }).altArrowSeen
+    )
+    if (JSON.stringify(seen) !== "[false]") {
+      throw new Error(`Alt+ArrowRight reached the window prevented: ${JSON.stringify(seen)}`)
+    }
+    await page.keyboard.press("ArrowRight")
+    await tabs.nth(1).and(selected).waitFor()
+    return "Alt+ArrowRight passed through; ArrowRight moved to the second tab"
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...ringSpecs(),
   ...fadeSpecs(),
   ...revealSpecs(),
   ...resizeSpecs(),
+  altArrowSpec,
 ]

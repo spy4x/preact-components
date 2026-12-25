@@ -1,6 +1,7 @@
-import type { Locator } from "playwright-core"
+import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration, holdTimer } from "./shared.ts"
 
 /**
  * A controlled `Combobox` keeps its query when it closes (#874), and every `EnhancedForm` demo keeps
@@ -8,6 +9,78 @@ import { axeCleanIn } from "../axe-clean.ts"
  */
 function comboboxAndFormGapSpecs(): Spec[] {
   return [
+    {
+      name: "Combobox: disabling during Create ignores a late success or failure",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-Combobox")
+        const field = card.locator("#guide-combobox-category")
+        const toggle = card.getByRole("checkbox", { name: "Disable category" })
+        const fail = card.getByRole("checkbox", { name: "Make the next create fail" })
+        const selected = await field.inputValue()
+        for (const name of ["Gym", "Travel"]) {
+          if (name === "Travel") await fail.check()
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await field.press("Enter")
+          await card.locator('[role="option"][aria-busy="true"]').waitFor()
+          await toggle.check()
+          await field.and(page.locator(":disabled")).waitFor()
+          await toggle.uncheck()
+          await field.and(page.locator(":enabled")).waitFor()
+          await finish()
+          if (await field.inputValue() !== selected || await field.getAttribute("aria-invalid")) {
+            throw new Error(`The canceled Create for ${name} changed the field`)
+          }
+        }
+      },
+    },
+    {
+      name: "Combobox: Tab skips a disabled field and disabling a search restores the selection",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-Combobox")
+        const toggle = card.getByRole("checkbox", { name: "Disable the field" })
+        const field = card.getByRole("combobox", { name: "Settlement coin" })
+        const example = "div:has(> div > div > #guide-combobox-disabled)"
+        const note = card.locator(`${example} [data-e2e="controlled-value"]`)
+        const icon = field.locator("xpath=..").locator(":scope > span[aria-hidden=true]")
+        await field.and(page.locator(":disabled")).waitFor()
+        await icon.waitFor()
+        const clear = card.locator("#guide-combobox-coin").locator("xpath=..").getByRole("button")
+        await clear.press("Tab")
+        await toggle.and(page.locator(":focus")).waitFor()
+        await toggle.press("Space")
+        await field.click({ position: { x: 16, y: 16 } })
+        await icon.waitFor({ state: "detached" })
+        await field.press("ArrowDown")
+        await field.press("Enter")
+        await icon.waitFor()
+        if (await field.inputValue() !== "ETH") throw new Error("ArrowDown did not pick ETH")
+        await field.fill("EUR")
+        await field.and(page.locator('[aria-expanded="true"]')).waitFor()
+        await note.filter({ hasText: /^selected ETH · query "EUR"$/ }).waitFor()
+        // A pointer press would dismiss the list before the disabled prop changes.
+        await toggle.evaluate((box) => (box as HTMLInputElement).click())
+        await field.and(page.locator(':disabled[aria-expanded="false"]')).waitFor()
+        await icon.waitFor()
+        if (
+          await field.inputValue() !== "ETH" || await field.getAttribute("aria-activedescendant")
+        ) {
+          throw new Error("Disabling left a search or active option in the field")
+        }
+        const locked = await note.textContent()
+        if (locked !== "selected ETH") throw new Error(`Disabled coin note read "${locked}"`)
+        const report = await axeCleanIn(page, example)
+        await toggle.press("Space")
+        await field.and(page.locator(':enabled[aria-expanded="false"]')).waitFor()
+        const unlocked = await note.textContent()
+        if (unlocked !== "selected ETH") throw new Error(`Re-enabled coin note read "${unlocked}"`)
+        await field.fill("SOL")
+        await note.filter({ hasText: /^selected ETH · query "SOL"$/ }).waitFor()
+        return report
+      },
+    },
     {
       name:
         "Combobox: blurring a controlled search field leaves its query alone and fetches nothing",
@@ -80,6 +153,7 @@ function comboboxAndFormGapSpecs(): Spec[] {
         if (typed !== "P") throw new Error(`after Escape and "P" the field reads "${typed}"`)
       },
     },
+    ...openingSpecs(),
     {
       name: "Combobox: the clear button leaves focus in the input, with the list closed",
       pageId: "ui",
@@ -140,6 +214,128 @@ function comboboxAndFormGapSpecs(): Spec[] {
 }
 
 /**
+ * Focus alone never opens a Combobox's list (#1184): a form that focuses an invalid field after a
+ * refused save must not cover the error with the list or empty the field. A click, typing or an
+ * arrow key is the request that opens it. The coin field starts with "BTC" selected.
+ */
+function openingSpecs(): Spec[] {
+  const coin = (page: Page) => page.locator("#guide-combobox-coin")
+  const closedWithBtc = async (field: Locator, how: string) => {
+    await field.and(field.page().locator(`[aria-expanded="false"]`)).waitFor()
+    const focused = await field.evaluate((element) => element === document.activeElement)
+    if (!focused) throw new Error(`${how} left focus off the field`)
+    const value = await field.inputValue()
+    if (value !== "BTC") throw new Error(`${how} left the field reading "${value}", not "BTC"`)
+    // `waitFor` passes on the state before any render; two frames give a pending render its turn.
+    await field.evaluate(() =>
+      new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    )
+    const expanded = await field.getAttribute("aria-expanded")
+    if (expanded !== "false") throw new Error(`${how} opened the list (aria-expanded ${expanded})`)
+  }
+  return [
+    {
+      name: "Combobox: focus from code leaves the list closed and the selection in the field",
+      pageId: "ui",
+      run: async (page) => {
+        const field = coin(page)
+        await field.focus()
+        await closedWithBtc(field, "focus from code")
+        return await axeCleanIn(page, `div:has(> div > #guide-combobox-coin)`)
+      },
+    },
+    {
+      name: "Combobox: tabbing into the field leaves the list closed and the selection in it",
+      pageId: "ui",
+      run: async (page) => {
+        const field = coin(page)
+        await field.focus()
+        await field.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await closedWithBtc(field, "Tab into the field")
+      },
+    },
+    {
+      name: "Combobox: a click opens the list, and a second click opens it again after Escape",
+      pageId: "ui",
+      run: async (page) => {
+        const field = coin(page)
+        await field.click()
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        await field.press("Escape")
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+        await field.click()
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+      },
+    },
+    {
+      name: "Combobox: typing after focus from code opens the list, filtered",
+      pageId: "ui",
+      run: async (page) => {
+        const field = coin(page)
+        await field.focus()
+        await field.press("E")
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        const options = page.locator("#guide-combobox-coin-listbox [role=option]")
+        await options.filter({ hasText: "BTC" }).waitFor({ state: "detached" })
+        const shown = await options.allTextContents()
+        if (shown.some((text) => !text.includes("E"))) {
+          throw new Error(`"E" left options that do not match it: ${shown.join(", ")}`)
+        }
+      },
+    },
+    {
+      name: "Combobox: ArrowDown after focus from code opens the list on its first option",
+      pageId: "ui",
+      run: async (page) => {
+        const field = coin(page)
+        await field.focus()
+        await field.press("ArrowDown")
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        const active = await field.getAttribute("aria-activedescendant")
+        if (active !== "guide-combobox-coin-option-0") {
+          throw new Error(`ArrowDown made "${active}" active, not the first option`)
+        }
+      },
+    },
+    {
+      // Opening drops the draft query, widening the list back to every item. The highlight used to
+      // be placed against the narrow list the query had left, so it landed on whichever row now
+      // sat at that index: pick far down, search for something else, leave, come back.
+      name: "Combobox: reopening highlights its selection, not a row the abandoned query chose",
+      pageId: "ui",
+      run: async (page) => {
+        const field = coin(page)
+        const options = page.locator("#guide-combobox-coin-listbox [role=option]")
+        await field.click()
+        const all = await options.count()
+        const chosen = (await options.last().textContent())?.trim() ?? ""
+        await options.last().click()
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+        if ((await field.inputValue()) !== chosen) throw new Error(`"${chosen}" was not chosen`)
+
+        await field.click()
+        await field.press("E")
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        const narrow = await options.count()
+        if (narrow === 0 || narrow >= all) throw new Error(`"E" left ${narrow} of ${all} rows`)
+        // Tab lands on the clear button, a leave: the list closes and the query stays abandoned.
+        await field.press("Tab")
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+
+        await field.click()
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        const reopened = await options.count()
+        if (reopened !== all) throw new Error(`reopening showed ${reopened} of ${all} rows`)
+        const active = await field.getAttribute("aria-activedescendant")
+        const text = active === null ? "" : (await page.locator(`#${active}`).textContent())?.trim()
+        if (text !== chosen) throw new Error(`reopening highlighted "${text}", not "${chosen}"`)
+      },
+    },
+  ]
+}
+
+/**
  * How many times the Combobox card's fetching field has called `onQueryChange`, read off the
  * `data-query-calls` attribute of its wrapper.
  *
@@ -153,6 +349,124 @@ async function countedCalls(card: Locator): Promise<number> {
   return calls
 }
 
+/**
+ * The keyboard never highlights or chooses an option the app marked disabled (#1913). The city
+ * card's list, with no query, is Paris, Tokyo, São Paulo, New York, Berlin and the disabled Lisbon.
+ */
+function disabledOptionSpecs(): Spec[] {
+  return [{
+    name: "Combobox: the keys skip a disabled option, and Enter never chooses it",
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-city")
+      const note = page.locator(
+        `div:has(> div > div > #guide-combobox-city) [data-e2e="controlled-value"]`,
+      )
+      const option = (index: number) => `guide-combobox-city-option-${index}`
+      const lisbon = page.locator(`#${option(5)}`)
+      const activeIs = (index: number) =>
+        field.and(page.locator(`[aria-activedescendant="${option(index)}"]`)).waitFor()
+
+      await field.click()
+      await lisbon.and(page.locator(`[aria-disabled="true"]`)).filter({ hasText: "Lisbon" })
+        .waitFor()
+      await field.press("Home")
+      await activeIs(0)
+      for (let index = 1; index <= 4; index++) {
+        await field.press("ArrowDown")
+        await activeIs(index)
+      }
+      await field.press("ArrowDown")
+      await activeIs(0)
+      await field.press("ArrowUp")
+      await activeIs(4)
+      await field.press("End")
+      await activeIs(4)
+
+      await field.press("Escape")
+      await field.pressSequentially("Lisbon")
+      await note.filter({ hasText: /^nothing selected · query "Lisbon"$/ }).waitFor()
+      await field.press("ArrowDown")
+      const active = await field.getAttribute("aria-activedescendant")
+      if (active !== null) {
+        throw new Error(`ArrowDown highlighted "${active}" in a disabled-only list`)
+      }
+      await field.press("Enter")
+      // Escape closes the list, so once it reads closed the Enter before it has rendered.
+      await field.press("Escape")
+      await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+      const chosen = (await note.textContent())?.trim()
+      if (chosen !== "nothing selected") throw new Error(`after Enter the card reads "${chosen}"`)
+      return await axeCleanIn(page, `div:has(> div > div > #guide-combobox-city)`)
+    },
+  }]
+}
+
+/**
+ * Text typed before the bundle hydrates is read from the field on mount: it filters the list and
+ * reaches `onQueryChange`, instead of being lost (#1953).
+ */
+function prehydrationTextSpecs(): Spec[] {
+  const card = `div:has(> div > div > #guide-combobox-city)`
+  return [true, false].map((focused) => ({
+    name: `Combobox: text typed before hydration is kept and ${
+      focused ? "filters the open list" : "stays as the query, with the list closed, once blurred"
+    }`,
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-city")
+      const note = page.locator(`${card} [data-e2e="controlled-value"]`)
+      let typed = false
+      await beforeAndAfterHydration(page, async () => {
+        if (typed) return
+        typed = true
+        await field.fill("Ber")
+        if (!focused) await field.evaluate((input) => (input as HTMLInputElement).blur())
+      })
+      // Two frames: the mount effect and the render it causes have run, so what follows is read, not
+      // waited for.
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const read = (await note.textContent())?.trim()
+      if (read !== `nothing selected · query "Ber"`) throw new Error(`the card reads "${read}"`)
+      const value = await field.inputValue()
+      if (value !== "Ber") throw new Error(`the field reads "${value}" after hydration`)
+      const expanded = await field.getAttribute("aria-expanded")
+      if (expanded !== String(focused)) throw new Error(`aria-expanded is ${expanded}`)
+      if (focused) {
+        const options = await page.locator(`[id^="guide-combobox-city-option-"]`).allTextContents()
+        if (options.length !== 1 || !options[0].includes("Berlin")) {
+          throw new Error(`the list shows ${JSON.stringify(options)}`)
+        }
+      }
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
+  ...disabledOptionSpecs(),
+  ...prehydrationTextSpecs(),
+  {
+    name: "Combobox: the clear button reached by Tab shows the house focus ring, not an outline",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-coin")
+      const clear = field.locator("xpath=..").getByRole("button", { name: "Clear selection" })
+      await field.click()
+      await field.press("Tab")
+      await clear.and(page.locator(":focus-visible")).waitFor()
+      const look = await clear.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { ring: style.boxShadow, outline: style.outlineStyle }
+      })
+      if (look.ring === "none") throw new Error(`the focused clear button shows no ring`)
+      if (look.outline !== "none") {
+        throw new Error(`the clear button shows a ${look.outline} outline`)
+      }
+      return look.ring
+    },
+  },
 ]

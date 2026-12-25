@@ -2,6 +2,12 @@ import { centreInView, check, type Devtools, poll, settledScroll } from "./harne
 import { PAGE_TITLE } from "../src/site.ts"
 
 /**
+ * Selector for the current section or card link inside the guide's own navigation, so a demo link
+ * carrying `aria-current="true"` elsewhere on the page cannot shadow it (#1768).
+ */
+const GUIDE_NAV_CURRENT = `nav[aria-label="Guide"] a[aria-current="true"]`
+
+/**
  * `pages/`'s own browser checks: the hash-routing grammar the host page's island wires up — the
  * canonical deep link, the legacy fragment, a section route, an unknown route keeping the page it
  * lands on — and the deep-link outline rule that depends on it.
@@ -24,7 +30,7 @@ export async function pagesChecks(devtools: Devtools): Promise<void> {
   const deepLinkShown = await poll(async () => {
     deepLink = await devtools.evaluate<typeof deepLink>(`(() => ({
       marked: document.querySelector("#demo-ToggleSwitch").hasAttribute("data-deep-link"),
-      current: document.querySelector('a[aria-current="true"]')?.textContent ?? "",
+      current: document.querySelector(${JSON.stringify(GUIDE_NAV_CURRENT)})?.textContent ?? "",
       title: document.title,
       scrolled: document.documentElement.scrollTop > 0,
     }))()`)
@@ -52,7 +58,7 @@ export async function pagesChecks(devtools: Devtools): Promise<void> {
   const routeState = () =>
     devtools.evaluate<{ marked: number; current: string; title: string; page: string }>(`({
       marked: document.querySelectorAll("[data-deep-link]").length,
-      current: document.querySelector('a[aria-current="true"]')?.textContent ?? "",
+      current: document.querySelector(${JSON.stringify(GUIDE_NAV_CURRENT)})?.textContent ?? "",
       title: document.title,
       page: document.querySelector("[data-guide-page]")?.dataset.guidePage ?? "",
     })`)

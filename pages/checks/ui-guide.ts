@@ -4,6 +4,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  holdMs,
   openGuidePage,
   poll,
   pressKey,
@@ -387,11 +388,12 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
       "browser, which finds on mount that the image already failed",
   },
   "demo-CrudEditor": {
-    selector: `[role="status"][aria-atomic="true"]`,
+    selector: `div[role="status"][aria-atomic="true"]`,
     parts: 3,
     reason: "validation runs in an effect, so the cross-field message in the live region above " +
       "Save exists only in the browser; the other two editors' regions stay empty in both, " +
-      "because their demo rows pass that validation",
+      "because their demo rows pass that validation. The `div` leaves out the list's result " +
+      "region, a `p` that is empty on both sides until a search",
   },
   "demo-CurrencyField": {
     selector: `[role="listbox"]`,
@@ -399,6 +401,12 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
     reason: "the demo names every currency with `Intl` where it runs, and the server's and the " +
       "browser's locale data name some differently: Deno's names KGS Kyrgystani Som, Chromium's " +
       "Kyrgyz Som",
+  },
+  "demo-HoverCard": {
+    selector: `[data-hover-card]`,
+    parts: 3,
+    reason: "HoverCard is served without its card, so the trigger works as a plain link until " +
+      "hydration; the browser mounts one closed card per name of the demo table",
   },
   "demo-LineChart": {
     selector: `[data-chart="line"] > [aria-hidden="true"] .inset-x-3`,
@@ -410,10 +418,11 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
   },
   "demo-LoopVideo": {
     selector: `[class~="group/loop"]`,
-    parts: 1,
+    parts: 2,
     reason: "LoopVideo draws its pause button, and the hint that repeats the button's name, only " +
-      "after hydration: the served card is the still alone. The card's unplayable loop fails at " +
-      "once in the browser and draws no button",
+      "after hydration: the served card is the still alone, so both playable loops, the button " +
+      "over the clip and the one below it, differ. The card's unplayable loop fails at once in " +
+      "the browser and draws no button",
   },
   "demo-LeafletMap": {
     selector: `[data-e2e="map-slot"]`,
@@ -999,8 +1008,8 @@ const CLIPPED_AT_PHONE_WIDTH: Record<string, string> = {}
 /**
  * How far past the page column the content showing runs, per card (`demo-<Name>`), per part of the
  * overview (`overview hero`, `overview app`, …) or `host extra` for the host's own content, in whole pixels. Content inside something that scrolls or clips on
- * its own is its container's business and is left out, as is anything 1px wide or less
- * (`sr-only`).
+ * its own is its container's business and is left out, as is the hidden body of a closed
+ * `<details>` and anything 1px wide or less (`sr-only`).
  */
 function clippedContent(devtools: Devtools): Promise<Record<string, number>> {
   return devtools.evaluate<Record<string, number>>(`(() => {
@@ -1009,8 +1018,13 @@ function clippedContent(devtools: Devtools): Promise<Record<string, number>> {
     )
     const edge = column.getBoundingClientRect()
     const contained = (element) => {
+      let child = element
       for (let node = element.parentElement; node && node !== column; node = node.parentElement) {
         if (getComputedStyle(node).overflowX !== "visible") return true
+        // A closed <details> draws only its <summary>; Chrome still lays the rest out, in the
+        // summary-sized box, so it would read as running past the column.
+        if (node.tagName === "DETAILS" && !node.open && child.tagName !== "SUMMARY") return true
+        child = node
       }
       return false
     }
@@ -1125,10 +1139,10 @@ async function reloadAtTopCheck(devtools: Devtools): Promise<void> {
   await settledScroll(devtools)
   const before = await devtools.evaluate<number>("scrollY")
   const hydrated = await reloadAndHydrate(devtools)
-  // A fixed wait on purpose: the check proves the page STAYS at its top, so it has to give a late
+  // A hold on purpose: the check proves the page STAYS at its top, so it has to give a late
   // restored scroll the time it would take to arrive; there is no condition to poll for a scroll
   // that must never come.
-  await devtools.evaluate(`new Promise((done) => setTimeout(done, 1200))`)
+  await devtools.evaluate(`new Promise((done) => setTimeout(done, ${holdMs(1_200)}))`)
   const after = await devtools.evaluate<number>("scrollY")
   check(
     "a page reloaded far down opens at its top, and stays there",
@@ -1384,7 +1398,7 @@ async function searchShortcutChecks(devtools: Devtools): Promise<void> {
   // A wrong open would move focus into the dialog; give it the frame it would take. A fixed wait on
   // purpose: the check proves the search does NOT open, which no poll can wait for.
   await devtools.evaluate(
-    `new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50)))`,
+    `new Promise((done) => requestAnimationFrame(() => setTimeout(done, ${holdMs(50)})))`,
   )
   const inField = await devtools.evaluate<{ value: string; focused: boolean }>(`(() => {
     const field = document.querySelector(${JSON.stringify(FIELD)})

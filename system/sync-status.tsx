@@ -10,17 +10,23 @@ import { useSignal } from "@preact/signals"
 import { cn } from "@spy4x/preact-cn"
 import { Button } from "@spy4x/preact-ui/button"
 import { StatusMark, type StatusMarkStatus } from "@spy4x/preact-ui/status-mark"
-import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
+import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 
-/** Which of the five states the line shows. */
+/**
+ * Status shown by {@link SyncStatus} and returned by {@link syncState}: `"offline"`, `"failed"`,
+ * `"syncing"`, `"waiting"`, or `"synced"`.
+ */
 export type SyncState = "offline" | "failed" | "syncing" | "waiting" | "synced"
 
-/** Every word {@link SyncStatus} shows. The counted ones are functions of the waiting count. */
+/**
+ * Copy overrides for {@link SyncStatus}: counted formatters for `offline`, `failed`, `syncing`, and
+ * `waiting`, plus `synced` and `retry`.
+ */
 export interface SyncStatusLabels {
   /** No network. Defaults to `"Offline"`, plus how many changes wait, when any do. */
   offline: (pending: number) => string
@@ -64,7 +70,8 @@ export interface SyncStateInput {
 }
 
 /**
- * The state to show, most urgent first: offline, then failed, then syncing, then waiting.
+ * Resolve `SyncStatus`'s {@link SyncState} by urgency: `"offline"`, `"failed"`, `"syncing"`,
+ * `"waiting"`, or `"synced"`.
  *
  * Offline wins over a failure because the failure is then almost always the network, and Retry
  * cannot help until it is back.

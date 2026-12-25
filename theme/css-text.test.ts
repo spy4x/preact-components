@@ -101,6 +101,8 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   // canvas; the fills below keep the steps the text tokens used to have.
   "--color-danger": "oklch(0.505 0.213 27.518)",
   "--color-danger-foreground": "oklch(0.971 0.013 17.38)",
+  // #758: danger text on a hovered or focused row.
+  "--color-danger-on-hover": "oklch(0.505 0.213 27.518)",
   "--color-warning": "oklch(0.553 0.195 38.402)",
   // #431: a dark label, because orange-50 read 3.37:1 on the orange-600 fill.
   "--color-warning-foreground": "oklch(0.13 0.028 261.692)",
@@ -135,8 +137,8 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   "--color-scrim-strong": `oklch(0 0 0 / 0.9)`,
   "--color-scrim-foreground": `oklch(1 0 0)`,
   "--color-border-strong": `oklch(0.64 0.025 264.364)`,
-  // spy4x/seed#172: a secondary button's edge, 3:1 against the page.
-  "--color-border-button": `oklch(0.551 0.027 264.364)`,
+  // A secondary or outline button's edge shares the strong border, clearing 3:1 in every palette.
+  "--color-border-button": `var(--color-border-strong)`,
   "--color-danger-fill": `oklch(0.577 0.245 27.325)`,
   "--color-danger-fill-hover": `oklch(0.505 0.213 27.518)`,
   "--color-danger-fill-foreground": `oklch(1 0 0)`,
@@ -169,6 +171,8 @@ const EXPECTED_DARK_TOKENS: Record<string, string> = {
   "--color-danger": "oklch(0.704 0.191 22.216)",
   // #695: a dark label on that colour as a fill, where red-50 read 2.65:1.
   "--color-danger-foreground": "oklch(0.258 0.092 26.042)",
+  // #758: red-300 on the gray-700 of a hovered row, where red-400 read 3.56:1.
+  "--color-danger-on-hover": "oklch(0.808 0.114 19.571)",
   "--color-warning": "oklch(0.75 0.183 55.934)",
   "--color-success": "oklch(0.792 0.209 151.711)",
   "--color-warning-fill": "oklch(0.646 0.222 41.116)",
@@ -237,5 +241,17 @@ describe("preset.css border-frame, after #978", () => {
     expect(rule.trim()).toBe(
       `border-color: var(--color-border-frame, var(--color-border-subtle, ${subtle}));`,
     )
+  })
+})
+
+describe("preset.css border-button", () => {
+  it("falls back to tokens.css's resolved light --color-border-button", () => {
+    const root = parseBlock(TOKENS_CSS, ":root")
+    const rule = PRESET_CSS.match(/@utility border-button \{([^}]*)\}/)?.[1] ?? ""
+    const token = root["--color-border-button"]
+    const match = token?.match(/^var\((--[^)]+)\)$/)
+    const value = match ? root[match[1]] : token
+
+    expect(rule.trim()).toBe(`border-color: var(--color-border-button, ${value});`)
   })
 })

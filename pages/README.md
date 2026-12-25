@@ -35,7 +35,7 @@ loads, so every demo can be checked mirrored, the way an Arabic page lays it out
 | `verify.ts`               | Asserts the artefact's shape, then drives the built page in headless Chromium                             |
 | `checks/`                 | One browser-check file per workspace package, plus the shared `Devtools`/`check` harness                  |
 | `e2e/`                    | Playwright specs, one `<package>.spec.ts` per package that has one, and `runner.ts`; new checks go here   |
-| `screenshots.ts`          | Writes the README's screenshots and the social preview to `docs/screenshots/` from the built site         |
+| `screenshots.ts`          | Writes the guide pictures in `docs/maintaining.md` and the social preview to `docs/screenshots/`          |
 | `serve.ts`                | Static server that mounts `dist/` at the deployed base (`deno task preview`)                              |
 | `src/app.tsx`             | The host page — the app shell this library deliberately does not ship                                     |
 | `src/accent-switch.tsx`   | The header's accent switch: writes `--color-primary`/`--color-accent` on `:root`, as an app would (#380)  |
@@ -118,8 +118,8 @@ without anyone listing it. An unknown name, an empty list, a list that names eve
 its own limits (see "How long a run may take"), repeats the static phase and the startup checks,
 and ends with its own `FILTERED:` line. All three green is a full run; one or two are not.
 
-CI runs `ui` and the nine blocks as one step each, and `e2e` as eight shards, two at a time
-(see "Shards of the e2e part" below). On a workstation, use the parts when other browser runs share
+CI runs `ui` and the nine blocks as one part each, and `e2e` as eight shards
+(see "Shards of the e2e part" below): all at once on a pull request, two at a time in the nightly. On a workstation, use the parts when other browser runs share
 the machine: run them one after another, or side by side in three terminals. One command is still
 fine on a quiet machine.
 
@@ -192,7 +192,9 @@ together run every spec exactly once. Each shard is a run of its own: its own br
 limits, the static phase and startup checks again, and a `SHARDED:` line after its `FILTERED:`
 line. A value that is not a shard, a shard passed to a run without the `e2e` block, and a shard
 with no spec are each a failed check. `pages/e2e/shard.test.ts`, part of `deno task check`, fails
-when `.woodpecker/woodpecker.yml` leaves a shard out, lists one twice, or runs `e2e` anywhere unsharded.
+when `.woodpecker/woodpecker.yml` leaves a shard out, lists one twice, or runs `e2e` anywhere
+unsharded, and `infra/scripts/browser-plan.test.ts` fails when the parts GitHub runs
+(`infra/scripts/browser-plan.ts`) differ from the nightly's.
 
 Why: as one step the `e2e` part took 506 to 732 seconds on a quiet agent and ran past its
 900-second ceiling whenever other pipelines shared the agent (pipelines 2696, 2797, 2807, 2819).
@@ -254,15 +256,42 @@ specs that many times, four at once as always, and records each run as its own c
 `--cpu-throttle` to repeat them under load. The last line says the run was filtered and repeated.
 A text that matches no spec, or `--grep` with `--only` or `--except`, is a failed check.
 
-This is also the repository's browser test path, and CI runs it. `.woodpecker/woodpecker.yml` runs
-`deno task check` and `deno task publish:dry` on every ready pull request into `main` and on every
-push to `main`. The build and `verify` run on ready pull requests (unless every changed file is
-Markdown) and on the nightly cron run, which pushes to ntfy when a step fails; a push to `main`
-skips them, because its pull request already ran them. They run in Playwright's image, which ships
-Chromium. `verify` runs there as ten steps: `ui`, eight shards of `e2e` and the other nine blocks
-(see "Running a full run in parts"). The Pages deploy waits for the push build, so a red check or a
-red publish dry-run blocks the publish; a red part of `verify` blocks the pull request's merge
-instead.
+This is also the repository's browser test path, and CI runs it. On a pull request into `main`,
+`.github/workflows/browser.yml` asks `infra/scripts/browser-plan.ts` which parts to run and
+reports them as the one check `browser`, which is green only when every part that had to run
+passed. Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno task check` and `deno task publish:dry`
+on every ready pull request and every push to `main`, and repeats the build and all ten parts on the
+nightly cron run, where a failed step sends an ntfy alert. A push to `main` runs no browser check
+because its pull request already did. Both run them in Playwright's image, which ships Chromium. The
+Pages deploy waits for the push build, so a red check or a red publish dry-run blocks the publish.
+
+The planner skips every browser job when a pull request only changes Markdown, top-level server
+TypeScript, `llms/*.txt`, unit tests, or package `deno.json` files that equal the base branch's
+copy except for their single `"version"` line (`infra/scripts/version-only.ts`). Any error or extra
+change in a `deno.json` runs all ten parts.
+
+PRs confined to discovered Playwright spec files (top-level or `pages/e2e/ui/*.spec.ts`, plus
+harmless files) skip both DevTools steps and run only those spec files in `1..8` shards sized to
+their share of all spec files. Changes to the runner or `pages/e2e/ui.spec.ts` run all ten parts.
+
+For component and guide-section PRs, both DevTools parts keep running in full and the `e2e` shards
+(`1..8`, sized to the affected spec files plus one slot for the smoke set) run only the specs the
+changed files can affect (`infra/scripts/affected-specs.ts`, `pages/e2e/select.ts`). Each shard
+prints the count and the reason, such as
+`e2e specs chosen: 155 of 1508: ui/windowed-table.tsx and 21 modules that import them, plus the smoke set`:
+
+| Changed file                                               | Specs that run                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A spec file (`pages/e2e/*.spec.ts` or `pages/e2e/ui/*`)    | Its own (no smoke set when only spec files and harmless files changed)                                                                                          |
+| A source file in `ui`, `charts`, `crud`, `map` or `system` | Those named after it or after a module that imports it, those of guide sections that render it, those that name one of their components, and `ui-guide.spec.ts` |
+| `ui-guide/sections/*.tsx`                                  | Those named after a component it imports, those that open its cards, `ui-guide.spec.ts` and `theme.spec.ts`                                                     |
+| `*.md`, `server/*.ts`, `llms/*.txt`, `*.test.ts(x)`        | None (all browser jobs are skipped when nothing else changed)                                                                                                   |
+| Package `deno.json` with only `"version"` changed          | None (all browser jobs are skipped when nothing else changed)                                                                                                   |
+| Anything else, a deleted file, or a source no spec covers  | All ten parts and every spec                                                                                                                                    |
+
+For narrowed component and section runs, the smoke set (`pages.spec.ts` and the first spec of each
+guide page) always runs with them, and unchanged specs fill an otherwise empty shard. Nightly and
+unsharded runs keep every spec, and `verify-ui` and `verify-rest` are never narrowed.
 
 ### How long a run may take
 
@@ -347,12 +376,13 @@ one, and then that check moves to a spec. Nothing is moved for its own sake.
   checks are recorded in spec order all the same (`e2e/ordered-pool.ts`). A spec shares the
   processor with up to three others.
 - **Waiting.** Use locators and let them wait: `locator.click()`, `locator.waitFor()`,
-  `locator.filter({ hasText })`. No sleeps and no polling loops. A wait to prove that nothing
-  happens uses `hold` from `checks/harness.ts`, which grows with `--cpu-throttle` and the host's
-  load, and `poll` from the same file replaces a loop; `e2e/no-sleeps.test.ts` fails on a fixed
-  sleep. The dependency is
-  `playwright-core`, which has no `expect`; a state is asserted by waiting for a locator that
-  matches only in that state, such as `toggle.and(page.locator('[aria-checked="true"]'))`.
+  `locator.filter({ hasText })`. No hand-written sleeps or polling loops. A wait to prove that
+  nothing happens uses `hold` from `checks/harness.ts`, which grows with `--cpu-throttle` and the
+  host's load, or `holdMs` for the same wait inside an `evaluate`; `poll` from the same file, or
+  `PAGE_UNTIL` inside an `evaluate`, replaces a loop. `no-sleeps.test.ts` fails on a fixed sleep
+  in `e2e/` and in `checks/`. The dependency is `playwright-core`, which has no `expect`; a state
+  is asserted by waiting for a locator that matches only in that state, such as
+  `toggle.and(page.locator('[aria-checked="true"]'))`.
 - **Accessibility.** `e2e/ui-guide.spec.ts` runs axe's default rule set on every guide page, in
   the light and the dark palette, once the page's late content is drawn (the Map's tiles). Each
   page and palette is two specs, the contrast rule and every other rule, because the whole scan of
@@ -374,8 +404,11 @@ one, and then that check moves to a spec. Nothing is moved for its own sake.
   stage's dotted background is taken off before the scan, so the text on it is measured. A
   further spec per page forces `:hover` on every hovered row and measures the contrast rule on
   the rows that repaint, in the light, dark and ink palettes. Nothing that opens (a dialog, a
-  menu, a toast) is scanned; for one component's markup, run
-  `new AxeBuilder({ page }).include(selector)` in that package's spec.
+  menu, a toast) is scanned; for one component's markup, call `axeCleanIn(page, selector)`
+  (`e2e/axe-clean.ts`) in that package's spec. It takes the dots off too, and fails when axe could
+  not decide or did not measure colour contrast there. `e2e/axe-builder.test.ts` fails on a new
+  direct `new AxeBuilder` call anywhere else; its `LEGACY` list holds the older ones until #1924
+  moves them.
 - **How they run.** As the last block of `verify`'s browser phase, named `e2e`, after the blocks
   under `checks/`. Playwright attaches to the Chromium `verify` already launched
   (`connectOverCDP`) and uses the same preview server, so there is no second browser, nothing is
@@ -584,10 +617,9 @@ is the number to trust, not one typed here.
 ## Deploy
 
 `.github/workflows/pages.yml` — a GitHub workflow, because Pages can only be deployed by one. It
-deploys and checks nothing: every check, the build and the parts of `verify` run in
-Woodpecker (`.woodpecker/woodpecker.yml`) on every ready pull request (only `check` while its title
-starts with `[WIP]`) and on the nightly cron run. A push to `main` runs `check` and the publish dry
-run only.
+deploys and checks nothing: a pull request's checks run in Woodpecker
+(`.woodpecker/woodpecker.yml`; only `check` while its title starts with `[WIP]`) and its build and
+`verify` parts in `browser.yml`. A push to `main` runs `check` and the publish dry run only.
 
 The workflow starts on a `status` event. When Woodpecker's push build of `main` ends, Woodpecker
 posts the commit status `ci/woodpecker/push/woodpecker`; only a `success` for a commit on `main`
@@ -615,7 +647,7 @@ they address component names, which are the library's public API.
 | Decision                                 | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Deno only, no Vite**                   | Vite would need a `package.json`, a `node_modules` tree and a second lockfile in CI, plus hand-written aliases for every `@spy4x/preact-*` member it cannot resolve, to bundle everything the workspace's npm dependencies pull in and compile whatever CSS the classes need — see the build's own module count and byte size, printed each run ("How a build works" above). `deno bundle --platform browser` and Tailwind's `compile()` API do it from the workspace's existing pins, through the import map the packages already use. `seed` and another app use Vite because they are apps with `node_modules`; this repo is not. The cost: `deno bundle` prints an experimental warning, and a swap to Vite/rolldown later means replacing one step of `build.ts`. |
-| **`@tailwindcss/oxide` as a direct pin** | `build.ts` scans for class names with the same Rust scanner the Tailwind CLI uses. `@tailwindcss/cli` was tried first and cannot run here: it resolves `@import "tailwindcss"` through Node's `node_modules` resolution, which a Deno workspace does not have. The oxide pin must stay at the `tailwindcss` version the root `deno.jsonc` pins — 4.1.12.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **`@tailwindcss/oxide` as a direct pin** | `build.ts` scans for class names with the same Rust scanner the Tailwind CLI uses. `@tailwindcss/cli` was tried first and cannot run here: it resolves `@import "tailwindcss"` through Node's `node_modules` resolution, which a Deno workspace does not have. The oxide pin must stay at the `tailwindcss` version the root `deno.jsonc` pins — 4.1.18.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | **No `@tailwindcss/forms`**              | `theme/README.md` documents it as optional — an app adds the plugin itself if it wants its glyphs — and the guide renders no bare form control: the icon filter is an explicitly-styled `<input>`, and `preset.css` styles the controls the demos do show. Adding it would mean `@plugin`, which needs the `node_modules` tree this build avoids. An app that wants it can still add it — nothing here is part of the library's CSS contract.                                                                                                                                                                                                                                                                                                                          |
 | **Theme inlined, not copied**            | The requirement is that the catalogue is styled, not that two raw files sit in `dist/`. `tokens.css` and `preset.css` are imported by `styles.css` and compiled _with_ the utilities the components use, which is the only form a browser can consume — a raw copy of `preset.css` alone would render the class names and none of Tailwind's utilities. `verify.ts` asserts the tokens and preset rules are in the emitted CSS, and the browser check reads computed styles off a real `Button`.                                                                                                                                                                                                                                                                       |
 | **Prerender, then hydrate**              | A client-only render would leave a blank page until the bundle ran, and would make the page's content invisible to anything that does not execute JavaScript. Prerender-plus-hydrate costs one `preact-render-to-string` pin, shared through the root import map at the same version every package's test suite already uses, and `verify.ts` asserts the island actually hydrated rather than merely loaded.                                                                                                                                                                                                                                                                                                                                                          |
@@ -687,7 +719,9 @@ as the numerator; and `--static`, which commits no package blocks at all, instea
   Enter and Space; SWUpdater registers and shows its bar; and the filter hook follows the address
   bar. DateRangePicker moves focus into its panel and hands it back to the trigger on every close
   driven from inside it, and leaves focus alone on the two driven from outside; Pagination keeps
-  its end controls, and its focus, when you page to either end. Tabs is still to come.
+  its end controls, and its focus, when you page to either end. Tabs, in `pages/e2e/ui/tabs.spec.ts`,
+  keeps a scrolling row's focus ring whole under Home and End and scrolls a selected tab clear of
+  the row's edges.
 
 ## Not here
 

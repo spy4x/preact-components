@@ -9,8 +9,10 @@ form per plural category of the language.
 ## The loop
 
 1. Change the English in `en.ts`, and the same English in the component's code: a component
-   without a provider shows the English written in its own code, and the guide's test holds the
-   two equal.
+   without a provider shows the English written in its own code. Two tests hold the two equal:
+   the guide's test for what its demos render, and `infra/scripts/english-defaults.test.ts` for
+   every default its scanner can read in the source. A default neither sees (a key built at run
+   time, a computed text that no demo renders) is yours to keep equal.
 2. Run `deno task test`. The catalog test (`ui/i18n/catalogs.test.ts`) lists every message that
    is missing, extra, empty, or out of date because its English changed, and every one whose
    placeholders, tags or plural forms differ from the English.
@@ -39,9 +41,9 @@ like a machine made it, so:
 5. A translation is done by an agent or person whose only task is that language, never as a side
    task of a code change. A change that adds or edits English leaves the other languages to that
    pass, in the same pull request, so the catalog test still passes.
-6. A second reader checks every new translation: the owner for Russian, and for the other
-   languages a separate agent that translates it back to English and compares the meaning with
-   the source.
+6. A separate agent checks every new translation, including Russian, by translating it back
+   to English and comparing the meaning with the source. Never ask the owner to translate
+   or review Russian.
 
 ## Glossary
 
@@ -121,8 +123,9 @@ words, a date or a person's name.
 ## Terms kept in English
 
 - Key names on the keyboard: Enter, Tab, Esc, Shift, Ctrl, Control, Alt, Option, Command, Meta,
-  Backspace, Delete. Translate Space and the arrows (`Kbd.space`, `Kbd.up`): those are words a
-  person reads, not the label printed on the key.
+  Backspace, Delete, Page Up, Page Down. A language whose keyboards print another name uses it
+  (German `Strg`, `Bild auf`, `Bild ab`). Translate Space, Menu and the arrows (`Kbd.space`,
+  `Kbd.up`): those are words a person reads, not the label printed on the key.
 - `HEX` in `ColorField.hexCode`, and colour codes such as `#59168b`.
 - Product, brand and file-format names.
 

@@ -9,6 +9,7 @@
 
 import type { ComponentChildren, JSX } from "preact"
 import { translate, useT } from "./i18n.tsx"
+import { SCROLL_FADE, useScrollFade } from "./scroll-fade.ts"
 
 /**
  * Which frame a `WindowFrame` or a `ScreenTour` draws around its content. `plain` is the rounded
@@ -60,40 +61,56 @@ const terminalFrame =
  * the top one is a little deeper and holds the speaker, so nothing covers the top of the screenshot,
  * where an app keeps its own bar. The screen's corners are the card radius, small enough that a
  * heading or a tab bar at the screenshot's edge stays whole even at 160 px wide; a phone-sized
- * radius cut the first letter off.
+ * radius cut the first letter off. The screen is at least 9:19: one grid cell holds an invisible 9:19
+ * box and the content, so taller content, such as a long screenshot at its own shape, makes the
+ * phone taller instead of being cut off. An aspect ratio on the phone itself would not: its
+ * `max-w-xs` caps its height through the ratio.
  */
-const phoneFrame = "relative mx-auto aspect-[9/19] w-full max-w-xs rounded-2xl border " +
+const phoneFrame = "relative mx-auto w-full max-w-xs rounded-2xl border " +
   "border-frame bg-scrim-strong p-1 pt-4 shadow-2xl"
+
+/**
+ * The terminal variant of {@link FrameChrome}: dark in every theme, with a named, focusable
+ * sideways scroller whose overflowing edges fade out once hydrated (`useScrollFade`). The focus
+ * ring sits on a wrapper outside the scroll mask so an active edge fade never erases it.
+ */
+function TerminalChrome(
+  { title, children }: { title?: string; children?: ComponentChildren },
+): JSX.Element {
+  const translator = useT()
+  const fadeRef = useScrollFade()
+  return (
+    <div class={terminalFrame}>
+      <div aria-hidden="true" class="flex items-center gap-4 border-b border-subtle px-4 py-3">
+        <Dots />
+        <span class="min-w-0 flex-1 truncate text-center text-xs text-muted">{title}</span>
+      </div>
+      <div class="rounded-b-xl has-[>[role=group]:focus-visible]:ring-2 has-[>[role=group]:focus-visible]:ring-inset has-[>[role=group]:focus-visible]:ring-focus">
+        {/* It may overflow sideways, so it is focusable and named for keyboard scrolling. */}
+        <div
+          ref={fadeRef}
+          role="group"
+          aria-label={title ?? translate(translator, "FrameChrome.terminal", "Terminal")}
+          tabIndex={0}
+          class={`overflow-x-auto p-4 font-mono text-sm whitespace-pre focus-visible:outline-hidden ${SCROLL_FADE}`}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /**
  * Draws the device around `children`. The chrome (the window buttons, the address bar, the speaker)
  * is decorative and hidden from assistive tech; the terminal's output is a named, focusable group
- * because it may scroll sideways.
+ * because it may scroll sideways, fading whichever edge hides content once hydrated.
  *
  * @param props The variant, the title and the content, see {@link FrameChromeProps}.
  * @returns The device's outer `<div>`.
  */
 export function FrameChrome({ variant, title, children }: FrameChromeProps): JSX.Element {
-  const translator = useT()
-  if (variant === "terminal") {
-    return (
-      <div class={terminalFrame}>
-        <div aria-hidden="true" class="flex items-center gap-4 border-b border-subtle px-4 py-3">
-          <Dots />
-          <span class="min-w-0 flex-1 truncate text-center text-xs text-muted">{title}</span>
-        </div>
-        {/* It may overflow sideways, so it is focusable and named for keyboard scrolling. */}
-        <div
-          role="group"
-          aria-label={title ?? translate(translator, "FrameChrome.terminal", "Terminal")}
-          tabIndex={0}
-          class="overflow-x-auto p-4 font-mono text-sm whitespace-pre focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
-        >
-          {children}
-        </div>
-      </div>
-    )
-  }
+  if (variant === "terminal") return <TerminalChrome title={title}>{children}</TerminalChrome>
   if (variant === "phone") {
     return (
       <div class={phoneFrame}>
@@ -101,7 +118,10 @@ export function FrameChrome({ variant, title, children }: FrameChromeProps): JSX
           aria-hidden="true"
           class="absolute start-1/2 top-2 h-1 w-10 -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 rounded-full bg-track"
         />
-        <div class="relative h-full overflow-hidden rounded-xl bg-surface">{children}</div>
+        <div class="relative grid grid-cols-1 overflow-hidden rounded-xl bg-surface">
+          <div aria-hidden="true" class="invisible aspect-[9/19] [grid-area:1/1]" />
+          <div class="[grid-area:1/1]">{children}</div>
+        </div>
       </div>
     )
   }

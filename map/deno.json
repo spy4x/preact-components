@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-map",
-  "version": "18.1.4",
+  "version": "19.5.2",
   "exports": {
     ".": "./+index.ts",
     "./i18n/ar": "./i18n/ar.ts",

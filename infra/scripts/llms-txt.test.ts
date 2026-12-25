@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
+  assertSummaries,
   buildEntries,
   declarationIndex,
   deprecatedSummary,
@@ -11,21 +12,35 @@ import {
   exportLines,
   firstSentence,
   generate,
-  HEADER,
   kindOf,
+  llmsDifferences,
+  missedSearches,
+  readLlmsDirectory,
   readmeSummary,
+  RECALL_SEARCHES,
+  summaryProblem,
 } from "./llms-txt.ts"
+import { commonVersion, header, joinLlms, publishedPackages, readLlms } from "./llms-join.ts"
 
-const ROOT = new URL("../../", import.meta.url)
 const COMMAND = "deno task llms"
 
-describe("llms.txt and llms-full.txt", () => {
-  it("match what the generator writes", async () => {
+describe("llms/<package>.txt, and the llms.txt and llms-full.txt joined from them", () => {
+  it("match what the generator writes, file by file", async () => {
+    const { files } = await generate()
+    const { stale, missing, extra } = llmsDifferences(files, await readLlmsDirectory())
+    const problems = [
+      ...stale.map((name) => `llms/${name} is out of date`),
+      ...missing.map((name) => `llms/${name} is missing`),
+      ...extra.map((name) => `llms/${name} belongs to no published package`),
+    ]
+    expect(problems, `run \`${COMMAND}\``).toEqual([])
+  })
+
+  it("join the committed files into what the generator joins", async () => {
     const generated = await generate()
-    const llms = await Deno.readTextFile(new URL("llms.txt", ROOT)).catch(() => "")
-    const full = await Deno.readTextFile(new URL("llms-full.txt", ROOT)).catch(() => "")
-    expect(llms === generated.llms, `llms.txt is out of date: run \`${COMMAND}\``).toBe(true)
-    expect(full === generated.full, `llms-full.txt is out of date: run \`${COMMAND}\``).toBe(true)
+    const read = await readLlms()
+    expect(read.llms === generated.llms, `llms.txt differs: run \`${COMMAND}\``).toBe(true)
+    expect(read.full === generated.full, `llms-full.txt differs: run \`${COMMAND}\``).toBe(true)
   })
 
   it("list an export as four tab-separated fields and keep the READMEs in the full file", async () => {
@@ -34,14 +49,31 @@ describe("llms.txt and llms-full.txt", () => {
     expect(full).toContain("## Components")
   })
 
-  it("start llms.txt with the header and give every other line exactly three tabs", async () => {
+  it("start llms.txt with the versioned header and deno doc command, and give every other line exactly three tabs", async () => {
+    const version = commonVersion(await publishedPackages())
+    const expectedHeader = header(version)
     const { llms } = await generate()
     const lines = llms.split("\n")
-    expect(lines.slice(0, HEADER.length)).toEqual(HEADER)
-    expect(HEADER.filter((line) => !line.startsWith("# ") || line.includes("\t"))).toEqual([])
+    expect(lines[0]).toMatch(
+      /^# preact-components \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?: the exports of the @spy4x\/preact-\* packages on JSR, one per line\.$/,
+    )
+    expect(lines).toContain(
+      `# Signature: NO_COLOR=1 deno doc --minimum-dependency-age=0 --filter <Name> jsr:@spy4x/<pkg>@${version}/<entry>`,
+    )
+    expect(lines.slice(0, expectedHeader.length)).toEqual(expectedHeader)
+    expect(expectedHeader.filter((line) => !line.startsWith("# ") || line.includes("\t"))).toEqual(
+      [],
+    )
     const exports = lines.slice(0, -1).filter((line) => !line.startsWith("#"))
     expect(exports.length).toBeGreaterThan(0)
     expect(exports.filter((line) => line.split("\t").length !== 4)).toEqual([])
+  })
+
+  it("matches representative recall searches against the generated and joined llms.txt", async () => {
+    const { llms } = await generate()
+    const read = await readLlms()
+    expect(missedSearches(llms, RECALL_SEARCHES)).toEqual([])
+    expect(missedSearches(read.llms, RECALL_SEARCHES)).toEqual([])
   })
 
   it("leave out the props of a listed component and keep the component", async () => {
@@ -401,5 +433,154 @@ describe("buildEntries", () => {
     expect(() => buildEntries(fixture(), surface("Missing"), "", "@spy4x/pkg", index())).toThrow(
       /exports `Missing`/,
     )
+  })
+})
+
+describe("llmsDifferences", () => {
+  it("names a file whose text differs, one that is not there and one no package writes", () => {
+    const expected = { "a.txt": "A\n", "b.txt": "B\n", "c.txt": "C\n" }
+    expect(llmsDifferences(expected, { "a.txt": "A\n", "b.txt": "old\n", "gone.txt": "G\n" }))
+      .toEqual({ stale: ["b.txt"], missing: ["c.txt"], extra: ["gone.txt"] })
+  })
+
+  it("finds nothing when the directory matches", () => {
+    expect(llmsDifferences({ "a.txt": "A\n" }, { "a.txt": "A\n" }))
+      .toEqual({ stale: [], missing: [], extra: [] })
+  })
+})
+
+describe("header", () => {
+  it("carries the version and deno doc command in comment lines without tabs", () => {
+    const lines = header("1.2.3")
+    expect(lines[0]).toBe(
+      "# preact-components 1.2.3: the exports of the @spy4x/preact-* packages on JSR, one per line.",
+    )
+    expect(lines).toContain(
+      "# Signature: NO_COLOR=1 deno doc --minimum-dependency-age=0 --filter <Name> jsr:@spy4x/<pkg>@1.2.3/<entry>",
+    )
+    expect(lines.filter((line) => !line.startsWith("# ") || line.includes("\t"))).toEqual([])
+  })
+
+  it("throws when version is empty or blank", () => {
+    expect(() => header("")).toThrow(/version/)
+    expect(() => header("   ")).toThrow(/version/)
+  })
+})
+
+describe("commonVersion", () => {
+  it("returns the single version shared by all packages", () => {
+    expect(commonVersion([{ id: "a", version: "1.2.3" }, { id: "b", version: "1.2.3" }]))
+      .toBe("1.2.3")
+  })
+
+  it("throws when empty, missing a version, or packages disagree", () => {
+    expect(() => commonVersion([])).toThrow(/no published packages/)
+    expect(() => commonVersion([{ id: "a" }])).toThrow(/a\/deno\.json declares no version/)
+    expect(() => commonVersion([{ id: "a", version: "  " }])).toThrow(
+      /a\/deno\.json declares no version/,
+    )
+    expect(() => commonVersion([{ id: "a", version: "1.2.3" }, { id: "b", version: "2.0.0" }]))
+      .toThrow(/a=1\.2\.3, b=2\.0\.0/)
+  })
+})
+
+describe("summaryProblem", () => {
+  it("rejects empty, whitespace-only, period-only and backtick-only summaries", () => {
+    for (const summary of ["", "   ", ".", "``."]) {
+      expect(summaryProblem(summary, "Badge")).toBe("empty summary")
+    }
+  })
+
+  it("rejects summaries that only repeat the name verbatim or split into words", () => {
+    expect(summaryProblem("Badge", "Badge")).toBe("summary only repeats the export name")
+    expect(summaryProblem("badge.", "Badge")).toBe("summary only repeats the export name")
+    expect(summaryProblem("`Badge`.", "Badge")).toBe("summary only repeats the export name")
+    expect(summaryProblem("DateRange.", "DateRange")).toBe("summary only repeats the export name")
+    expect(summaryProblem("Date range.", "DateRange")).toBe("summary only repeats the export name")
+    expect(summaryProblem("HTML element.", "HTMLElement")).toBe(
+      "summary only repeats the export name",
+    )
+  })
+
+  it("rejects summaries ending in e.g. or i.e.", () => {
+    for (const summary of ["An icon, e.g.", "Short form, i.e.", "e.g.", "An icon, E.G."]) {
+      expect(summaryProblem(summary, "Icon")).toBe(
+        "ends in an incomplete abbreviation (e.g. or i.e.)",
+      )
+    }
+  })
+
+  it("accepts valid summaries including mid-sentence e.g. and name-plus-explanation", () => {
+    expect(summaryProblem('Identifier of one page, e.g. `"ui"`.', "GuidePageId")).toBe(null)
+    expect(summaryProblem("Badge displays a short status label.", "Badge")).toBe(null)
+    expect(summaryProblem("Props of `Badge`.", "BadgeProps")).toBe(null)
+    expect(summaryProblem("A pie.", "Pie")).toBe(null)
+  })
+})
+
+describe("assertSummaries", () => {
+  it("passes when every entry has a valid summary", () => {
+    expect(() =>
+      assertSummaries(
+        [{ ...entry("Badge", "component", "function"), summary: "Displays a short status label." }],
+        "@spy4x/pkg",
+      )
+    ).not.toThrow()
+  })
+
+  it("throws one error listing every offending entry", () => {
+    const entries = [
+      { ...entry("Empty", "helper", "function"), summary: "" },
+      { ...entry("DateRange", "type", "interface"), summary: "Date range." },
+      { ...entry("Truncated", "helper", "function"), summary: "Formats a value, e.g." },
+      { ...entry("Good", "helper", "function"), summary: "Formats a date." },
+    ]
+    expect(() => assertSummaries(entries, "@spy4x/pkg")).toThrow(
+      new RegExp(
+        "@spy4x/pkg: Empty \\(empty summary\\)\\n" +
+          "@spy4x/pkg: DateRange \\(summary only repeats the export name\\)\\n" +
+          "@spy4x/pkg: Truncated \\(ends in an incomplete abbreviation \\(e\\.g\\. or i\\.e\\.\\)\\)",
+      ),
+    )
+  })
+})
+
+describe("missedSearches", () => {
+  const sample = [
+    "# archive icon on a comment line",
+    "DateRangePicker\tcomponent\t@spy4x/ui\tPicks a Date Picker range.",
+    "Other\tcomponent\t@spy4x/ui\tHas an empty state message.",
+    "IconArchive\tcomponent\t@spy4x/icons\tLucide outline archive glyph.",
+  ].join("\n")
+
+  it("matches case-insensitively on the named export line only", () => {
+    expect(missedSearches(sample, [["DATE PICKER", "DateRangePicker"]])).toEqual([])
+    expect(missedSearches(sample, [["empty state", "EmptyState"]])).toEqual([
+      ["empty state", "EmptyState"],
+    ])
+    expect(missedSearches(sample, [["archive icon", "IconArchive"]])).toEqual([
+      ["archive icon", "IconArchive"],
+    ])
+    expect(missedSearches(sample, [["missing", "DateRangePicker"]])).toEqual([
+      ["missing", "DateRangePicker"],
+    ])
+    expect(missedSearches("", [["date picker", "DateRangePicker"]])).toEqual([
+      ["date picker", "DateRangePicker"],
+    ])
+  })
+})
+
+describe("joinLlms", () => {
+  it("puts the header first and the packages' lines and READMEs in the order given", () => {
+    const { llms, full } = joinLlms([
+      { id: "b", name: "@spy4x/b", exports: "B\thelper\t@spy4x/b\tB.\n", readme: "# B\n" },
+      { id: "a", name: "@spy4x/a", exports: "A\thelper\t@spy4x/a\tA.\n", readme: "" },
+    ], "1.2.3")
+    expect(llms).toBe(
+      `${header("1.2.3").join("\n")}\nB\thelper\t@spy4x/b\tB.\nA\thelper\t@spy4x/a\tA.\n`,
+    )
+    expect(full.endsWith(
+      "<!-- @spy4x/b — b/README.md -->\n\n# B\n\n---\n\n<!-- @spy4x/a — a/README.md -->\n\n\n",
+    )).toBe(true)
   })
 })

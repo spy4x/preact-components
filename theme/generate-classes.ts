@@ -8,7 +8,7 @@
  *
  * An app that installs these packages from JSR cannot point Tailwind's file scanner at them. Deno
  * keeps JSR modules in its own cache, under hashed names, not in `node_modules`, and inside the
- * `denoland/deno:alpine-*` images the scanner reads none of those files at all (#323). So the
+ * `denoland/deno:alpine-*` images the scanner reads none of those files at all. So the
  * library scans its own sources here, once, and ships the result as a string an app hands to
  * `@source inline("…")` — no scan of the library happens in the app's build.
  *
@@ -37,7 +37,7 @@ import { memberConfig, readConfig, workspaceMembers } from "../infra/scripts/wor
 import { stylesheetLoader } from "./integration/load-stylesheet.ts"
 
 /** The Tailwind version the root import map pins; the stylesheets are resolved at it. */
-const TAILWIND_VERSION = "4.1.12"
+const TAILWIND_VERSION = "4.1.18"
 
 /** The repository root, as a directory URL. */
 const ROOT = new URL("../", import.meta.url)

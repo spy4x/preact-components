@@ -308,6 +308,8 @@ export function Tabs(
    * traversal keep working.
    */
   const handleKeyDown = (event: KeyboardEvent, index: number) => {
+    // Alt, Ctrl or Meta with an arrow is the browser's (Back, Forward) or the system's, not ours.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const rtl = isRightToLeft(event.currentTarget as Element)
     const next = nextTabIndex(event.key, index, tabs.length, flags, rtl)
     if (next === undefined) return

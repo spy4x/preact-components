@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
+import { type ComponentChildren, isValidElement, toChildArray, type VNode } from "preact"
 import {
   clampProgress,
   formatProgressPercent,
@@ -145,15 +146,20 @@ describe("Progress", () => {
     const html = render(<Progress ariaLabel="Saved" value={140} />)
 
     expect(html).toContain('aria-valuenow="100"')
+    expect(html).toContain('data-fill="100%"')
     expect(html).not.toContain('aria-valuenow="140"')
   })
 
   it("clamps a negative reading to zero", () => {
-    expect(render(<Progress ariaLabel="Saved" value={-5} />)).toContain('aria-valuenow="0"')
+    const html = render(<Progress ariaLabel="Saved" value={-5} />)
+    expect(html).toContain('aria-valuenow="0"')
+    expect(html).toContain('data-fill="0%"')
   })
 
-  it("renders the fill width in the server-rendered markup", () => {
-    expect(render(<Progress ariaLabel="Saved" value={42} />)).toContain("width:42%")
+  it("renders the fill width without an inline style blocked by strict CSP", () => {
+    const html = render(<Progress ariaLabel="Saved" value={42} />)
+    expect(html).not.toContain("style=")
+    expect(html).toContain('data-fill="42%"')
   })
 
   it("drops the fill's width animation under reduced motion", () => {
@@ -162,30 +168,60 @@ describe("Progress", () => {
     )
   })
 
+  it("updates each fill's fallback CSS width independently through its ref", () => {
+    function* elements(tree: ComponentChildren): Generator<VNode> {
+      for (const node of toChildArray(tree)) {
+        if (!isValidElement(node)) continue
+        yield node
+        yield* elements(node.props.children)
+      }
+    }
+
+    const first = { style: { width: "" } }
+    const second = { style: { width: "" } }
+    /** Run the named bar's fill ref against a stand-in for its DOM element. */
+    const update = (element: typeof first, value: number) => {
+      const bar = Progress({ ariaLabel: "Saved", value, max: 3 })
+      const track = elements(bar).find(({ props }) =>
+        "role" in props && props.role === "progressbar" &&
+        "aria-label" in props && props["aria-label"] === "Saved"
+      )
+      if (!track) throw new Error("Missing Saved progressbar")
+      const fill = elements(track.props.children).find(({ props }) => "data-fill" in props)
+      if (!fill) throw new Error("Missing progress fill")
+      if (typeof fill.ref !== "function") throw new Error("Missing fill ref")
+      fill.ref(element)
+    }
+    update(first, 1)
+    update(second, 3)
+    expect(first.style.width).toBe("33.3%")
+    expect(second.style.width).toBe("100%")
+    update(first, 0)
+    expect(first.style.width).toBe("0%")
+    expect(second.style.width).toBe("100%")
+    update(second, 2)
+    expect(first.style.width).toBe("0%")
+    expect(second.style.width).toBe("66.7%")
+  })
+
   it("renders a full-width fill at max", () => {
-    expect(render(<Progress ariaLabel="Saved" value={100} />)).toContain("width:100%")
+    expect(render(<Progress ariaLabel="Saved" value={100} />)).toContain('data-fill="100%"')
   })
 
-  it("omits aria-valuenow when the reading is unknown", () => {
-    const html = render(<Progress ariaLabel="Saved" value={Number.NaN} />)
-
-    expect(html).toContain('role="progressbar"')
-    expect(html).not.toContain("aria-valuenow")
-    expect(html).not.toContain("width:")
-  })
-
-  it("omits aria-valuenow when the reading is missing", () => {
-    const html = render(<Progress ariaLabel="Saved" />)
-
-    expect(html).not.toContain("aria-valuenow")
-    expect(html).not.toContain("width:")
+  it("omits aria-valuenow and the fill when the reading is unknown or missing", () => {
+    for (const value of [undefined, null, Number.NaN]) {
+      const html = render(<Progress ariaLabel="Saved" value={value} />)
+      expect(html).toContain('role="progressbar"')
+      expect(html).not.toContain("aria-valuenow")
+      expect(html).not.toContain("data-fill")
+    }
   })
 
   it("omits aria-valuenow and the fill when max is unmeasurable", () => {
     const html = render(<Progress ariaLabel="Saved" value={5} max={0} />)
 
     expect(html).not.toContain("aria-valuenow")
-    expect(html).not.toContain("width:")
+    expect(html).not.toContain("data-fill")
   })
 
   it("falls back to ARIA's implicit range when max is unmeasurable", () => {
@@ -328,7 +364,7 @@ describe("Progress", () => {
     const html = render(<Progress ariaLabel="Saved" value={999} max={1000} />)
 
     expect(html).toContain('aria-valuenow="999"')
-    expect(html).toContain("width:99.9%")
+    expect(html).toContain('data-fill="99.9%"')
     expect(html).toContain("99%")
     expect(html).not.toContain("100%")
   })
@@ -336,7 +372,8 @@ describe("Progress", () => {
   it("renders a paint-ready width instead of a float artefact", () => {
     const html = render(<Progress ariaLabel="Saved" value={1} max={3} />)
 
-    expect(html).toContain("width:33.3%")
+    expect(html).toContain('data-fill="33.3%"')
+    expect(html).toContain(">33%<")
     expect(html).not.toContain("33.300000000000004")
   })
 

@@ -20,7 +20,10 @@
 
 import type { DenoLintNode, DenoLintPlugin, DenoLintRuleContext } from "@spy4x/preact-theme/lint"
 
-/** Import sources a screen must not use by default: signals stores and the router. */
+/**
+ * Default packages forbidden in screens: `@preact/signals`, `@preact/signals-core`,
+ * `@spy4x/preact-signals`, and `wouter-preact`.
+ */
 export const DEFAULT_FORBIDDEN_PACKAGES: readonly string[] = [
   "@preact/signals",
   "@preact/signals-core",
@@ -28,7 +31,10 @@ export const DEFAULT_FORBIDDEN_PACKAGES: readonly string[] = [
   "wouter-preact",
 ]
 
-/** Globals a screen must not read by default: each fetches, routes or reads the page. */
+/**
+ * Default globals forbidden in screens: `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`,
+ * `window`, `document`, `location`, `history`, `navigator`, `localStorage`, and `sessionStorage`.
+ */
 export const DEFAULT_FORBIDDEN_GLOBALS: readonly string[] = [
   "fetch",
   "XMLHttpRequest",
@@ -43,7 +49,10 @@ export const DEFAULT_FORBIDDEN_GLOBALS: readonly string[] = [
   "sessionStorage",
 ]
 
-/** One export a module must not import by name, and why: {@link BoundaryOptions.forbiddenNames}. */
+/**
+ * Named-export ban for {@link BoundaryOptions.forbiddenNames}: exported `name`, package `from`, and
+ * `reason` explaining what to use instead.
+ */
 export interface ForbiddenName {
   /** The exported name, such as `"RailShell"`. */
   name: string
@@ -63,7 +72,10 @@ export const DEFAULT_FORBIDDEN_NAMES: readonly ForbiddenName[] = [
   { name: "Shell", from: "@spy4x/preact-system", reason: "draw AppShell instead." },
 ]
 
-/** What {@link boundaryPlugin} and {@link checkModule} forbid. Every list is optional. */
+/**
+ * Optional lists forbidden by {@link boundaryPlugin} and {@link checkModule}: `forbiddenPackages`,
+ * `appAliases`, `appDirectories`, `forbiddenGlobals`, and `forbiddenNames`.
+ */
 export interface BoundaryOptions {
   /**
    * Package names a screen must not import, with or without a `jsr:` or `npm:` prefix; a subpath
@@ -89,7 +101,10 @@ export interface BoundaryOptions {
   forbiddenNames?: readonly ForbiddenName[]
 }
 
-/** One place {@link checkModule} found a module breaking the boundary. */
+/**
+ * Violation returned by {@link checkModule}: human-readable `message` and source offset `range`
+ * (`[start, end]`).
+ */
 export interface BoundaryViolation {
   /** Why it is forbidden, ready to print. */
   message: string
