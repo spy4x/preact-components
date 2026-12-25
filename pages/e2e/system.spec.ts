@@ -1614,16 +1614,25 @@ export const specs: readonly Spec[] = [
         true,
         "the brand link in the overlay",
       )
+      await rail(page, "rail-shell-demo-top-overlay").and(
+        page.getByRole("link", { name: "Acme", exact: true }),
+      ).waitFor()
       await expectVisible(
         rail(page, "rail-shell-demo-account-menu-overlay"),
         true,
         "the account menu in the overlay",
       )
+      await rail(page, "rail-shell-demo-account-menu-overlay").and(
+        page.getByRole("button", { name: "Account: Uma Lee", exact: true }),
+      ).waitFor()
       await expectVisible(
         rail(page, "rail-shell-demo-notifications-overlay"),
         true,
         "notifications in the overlay",
       )
+      await rail(page, "rail-shell-demo-notifications-overlay").and(
+        page.getByRole("link", { name: "Notifications, 3 unread", exact: true }),
+      ).waitFor()
       const [top, list, bottom] = await Promise.all([
         rail(page, "rail-shell-overlay-top").boundingBox(),
         dialog.getByRole("link", { name: "Settings" }).boundingBox(),
@@ -1632,10 +1641,11 @@ export const specs: readonly Spec[] = [
       if (!top || !list || !bottom || !(top.y < list.y && list.y < bottom.y)) {
         throw new Error("the overlay is not top slot, overflow items, bottom slot in that order")
       }
+      const axe = await axeCleanIn(page, `${RAIL} [data-e2e="rail-shell-dialog"]`)
       await page.keyboard.press("Escape")
       await dialog.waitFor({ state: "hidden" })
       await more.and(page.locator(":focus")).waitFor()
-      return "slots shown in the overlay; focus back on the last tab"
+      return `slots shown and named in the overlay; focus back on the last tab; ${axe}`
     },
   },
   {

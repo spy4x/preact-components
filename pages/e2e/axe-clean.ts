@@ -71,9 +71,11 @@ export async function axeCleanPassesIn(
     content: `[class*="bg-[radial-gradient(var(--color-border-subtle)_1px"] ` +
       `{ background-image: none !important; }`,
   })
-  // When every selected element sits inside an opaque modal `<dialog>`, hide `body` during the
-  // scan so unrelated page cards behind the top-layer dialog cannot trigger axe-core's
-  // `elmPartiallyObscuring` across split text nodes.
+  // When every selected element sits inside an opaque modal `<dialog>`, hide unrelated elements
+  // during the scan so page cards behind the top-layer dialog cannot trigger axe-core's
+  // `elmPartiallyObscuring` across split text nodes. Keep ancestors of `dialog:modal` visible so
+  // axe-core still builds grids for scrolling wrappers (otherwise `getRectStack` throws on
+  // `undefined.getCellFromPoint`).
   const modalSurfaces = await page.evaluate((list) => {
     const matched = list.flatMap((sel) => [...document.querySelectorAll(sel)])
     if (matched.length === 0) return null
@@ -92,8 +94,8 @@ export async function axeCleanPassesIn(
     modalSurfaces.every(({ backgroundColor, opacity }) => isOpaqueSurface(backgroundColor, opacity))
   const modalStyle = isolateModal
     ? await page.addStyleTag({
-      content: "body { visibility: hidden !important; } " +
-        "dialog:modal { visibility: visible !important; }",
+      content: "body :not(dialog:modal):not(dialog:modal *):not(:has(dialog:modal)) " +
+        "{ visibility: hidden !important; }",
     })
     : null
   let builder = new AxeBuilder({ page }).options({
