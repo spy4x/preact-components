@@ -533,8 +533,8 @@ install.watch()
 `PushSettings` in `@spy4x/preact-system` takes: `status`, `busy`, `failed`, `sent`, `onEnable`,
 `onDisable` and, when `sendTest` is given, `onTest`. `createPushSubscription(options)` is the same
 store outside a component, with `status`, `busy`, `failed` and `sent` as signals and `refresh()`,
-`enable()`, `disable()`, `test()` and `start()`; no action ever rejects, and `onError` hears what
-went wrong.
+`enable()`, `disable()`, `reset()`, `test()` and `start()`; no action ever rejects, and `onError`
+hears what went wrong.
 
 - `status` is `checking` until the browser was read, then `unsupported`, `needs-install` (an
   iPhone or iPad in a browser tab, where push exists only in the home-screen app; told apart with
@@ -558,6 +558,12 @@ went wrong.
   time the page becomes visible.
 - **Turning off** calls `remove(endpoint)`, then unsubscribes. A failed `remove` leaves both in
   place. `remove` must succeed for a subscription that is already gone.
+- **Sign-out** calls `await push.reset()` before ending the session: it waits for any in-flight
+  sync or action, calls `remove` and unsubscribes even when `remove` fails, and clears the store
+  and stored owner id. Pass `userId` (the signed-in person's id, or `null` when signed out) so a
+  subscription recorded for another person is reported `off` and never saved for the new one;
+  `storage` (defaults to `localStorage`, `null` for memory only) and `storageKey` (defaults to
+  `"push-subscription-owner"`) control where that owner id is stored across reloads.
 - The permission is read again each time the page becomes visible, so a change made in the
   browser's settings shows when the person comes back. The browser drops the subscription itself
   then, and the store calls `remove` for the endpoint it last saved. That call, like the one after
@@ -578,9 +584,13 @@ went wrong.
 how it names the device, is the app's choice.
 
 ```tsx
-function NotificationSettings({ publicKey }: { publicKey: string | null | undefined }) {
+function NotificationSettings({ publicKey, userId }: {
+  publicKey: string | null | undefined
+  userId: string | null
+}) {
   const push = usePushSubscription({
     publicKey,
+    userId,
     save: (subscription) => server.savePushSubscription(subscription),
     remove: (endpoint) => server.removePushSubscription(endpoint),
     sendTest: () => server.sendTestPush(),

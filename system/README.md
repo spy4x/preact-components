@@ -1254,8 +1254,10 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   `role="status"` region announces "turned on", "turned off", a failure and a sent test, and
   nothing on page load. Turn on and Turn off are one button, so focus stays on it; when the
   button leaves because the browser blocked notifications, focus moves to the explanation, and
-  the region stays empty then so the explanation is heard once. The
-  block has no frame of its own: pass `class="pc-card p-4"` for a card.
+  the region stays empty then so the explanation is heard once. Pass `userId` to
+  `createPushSubscription` / `usePushSubscription` and call `await push.reset()` at sign-out before
+  ending the session so the subscription is removed and cleared for the next person on that device.
+  The block has no frame of its own: pass `class="pc-card p-4"` for a card.
   `DEFAULT_PUSH_SETTINGS_LABELS` holds its English words.
 - The update banner is `SWUpdater`, above; there is no second one.
 

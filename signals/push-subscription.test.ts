@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import {
   createPushSubscription,
   type PushAction,
@@ -184,6 +185,39 @@ function setup(
 
 /** Lets the promises a `visibilitychange` listener started settle. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/** An in-memory `KeyValueStore` simulating `localStorage` across page reloads. */
+function memoryStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial))
+  const store: KeyValueStore & { data: Map<string, string> } = {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, value)
+    },
+    removeItem: (key) => {
+      data.delete(key)
+    },
+  }
+  return store
+}
+
+/** A `KeyValueStore` whose every call throws, as blocked or full storage does. */
+function throwingStorage(): KeyValueStore {
+  return {
+    getItem: () => {
+      throw new Error("storage blocked")
+    },
+    setItem: () => {
+      throw new Error("storage full")
+    },
+    removeItem: () => {
+      throw new Error("storage blocked")
+    },
+  }
+}
+
+const OWNER_KEY = "push-subscription-owner"
 
 describe("createPushSubscription: reading the device", () => {
   it("reports checking and listens to nothing until it is asked to read", () => {
@@ -824,5 +858,531 @@ describe("createPushSubscription: coming back to the page", () => {
     await older
 
     expect(store.status.value).toBe("blocked")
+  })
+})
+
+describe("createPushSubscription: signing out with reset", () => {
+  it("removes from the server, unsubscribes, clears signals, and clears the stored owner", async () => {
+    const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+    const { store, browser, server } = setup(
+      { permission: "granted", subscribed: true },
+      { userId: "user-a", storage, sendTest: () => {} },
+    )
+    await store.refresh()
+    await store.test()
+    expect(store.status.value).toBe("on")
+    expect(store.sent.value).toBe(true)
+    expect(storage.getItem(OWNER_KEY)).toBe("user-a")
+    browser.calls.length = 0
+
+    await store.reset()
+
+    expect(browser.calls).toEqual([`remove ${ENDPOINT}`, "unsubscribe"])
+    expect(server.stored).toEqual([])
+    expect(browser.state.subscription).toBe(null)
+    expect(store.status.value).toBe("off")
+    expect(store.failed.value).toBe(null)
+    expect(store.sent.value).toBe(false)
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+  })
+
+  it("clears a previous action failure when reset finishes", async () => {
+    const storage = memoryStorage()
+    const { store, server } = setup(
+      { permission: "granted", subscribed: true },
+      { userId: "user-a", storage, sendTest: () => Promise.reject(new Error("boom")) },
+    )
+    await store.test()
+    expect(store.failed.value).toBe("test")
+    server.errors.length = 0
+
+    await store.reset()
+
+    expect(store.failed.value).toBe(null)
+    expect(store.status.value).toBe("off")
+  })
+
+  it("still unsubscribes and clears state when remove rejects", async () => {
+    const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+    const { store, browser, server } = setup(
+      { permission: "granted", subscribed: true },
+      { userId: "user-a", storage },
+    )
+    await store.refresh()
+    server.failRemove = true
+    browser.calls.length = 0
+
+    await store.reset()
+
+    expect(browser.calls).toEqual([`remove ${ENDPOINT}`, "unsubscribe"])
+    expect(browser.state.subscription).toBe(null)
+    expect(store.status.value).toBe("off")
+    expect(store.failed.value).toBe(null)
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+    expect(server.errors).toEqual([["remove refused", "refresh"]])
+  })
+
+  it("waits for an in-flight enable before removing and unsubscribing", async () => {
+    const storage = memoryStorage()
+    const browser = fakeBrowser({ permission: "granted" })
+    let releaseSave = () => {}
+    const server = fakeServer(browser.calls)
+    const store = createPushSubscription({
+      publicKey: PUBLIC_KEY,
+      userId: "user-a",
+      storage,
+      save: (subscription) => {
+        browser.calls.push("save")
+        server.stored.push(subscription)
+        return new Promise<void>((resolve) => {
+          releaseSave = resolve
+        })
+      },
+      remove: server.remove,
+      onError: server.onError,
+      ...browser.ports,
+    })
+
+    const enabling = store.enable()
+    await settle()
+    const resetting = store.reset()
+    await settle()
+    expect(browser.calls).toEqual(["subscribe userVisibleOnly=true", "save"])
+
+    releaseSave()
+    await Promise.all([enabling, resetting])
+
+    expect(browser.calls).toEqual([
+      "subscribe userVisibleOnly=true",
+      "save",
+      `remove ${ENDPOINT}`,
+      "unsubscribe",
+    ])
+    expect(browser.state.subscription).toBe(null)
+    expect(server.stored).toEqual([])
+    expect(store.status.value).toBe("off")
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+  })
+
+  it("waits for an in-flight refresh sync before removing and unsubscribing", async () => {
+    const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+    const browser = fakeBrowser({ permission: "granted", subscribed: true })
+    let releaseSave = () => {}
+    const server = fakeServer(browser.calls)
+    const store = createPushSubscription({
+      publicKey: PUBLIC_KEY,
+      userId: "user-a",
+      storage,
+      save: (subscription) => {
+        browser.calls.push("save")
+        server.stored.push(subscription)
+        return new Promise<void>((resolve) => {
+          releaseSave = resolve
+        })
+      },
+      remove: server.remove,
+      onError: server.onError,
+      ...browser.ports,
+    })
+
+    const reading = store.refresh()
+    await settle()
+    const resetting = store.reset()
+    await settle()
+    expect(browser.calls).toEqual(["save"])
+
+    releaseSave()
+    await Promise.all([reading, resetting])
+
+    expect(browser.calls).toEqual(["save", `remove ${ENDPOINT}`, "unsubscribe"])
+    expect(browser.state.subscription).toBe(null)
+    expect(server.stored).toEqual([])
+    expect(store.status.value).toBe("off")
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+  })
+
+  it("serializes concurrent resets and ignores actions while reset runs", async () => {
+    const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+    const { store, browser } = setup(
+      { permission: "granted", subscribed: true },
+      { userId: "user-a", storage, sendTest: () => {} },
+    )
+    let releaseUnsubscribe = () => {}
+    browser.state.unsubscribeGate = new Promise((resolve) => {
+      releaseUnsubscribe = resolve
+    })
+
+    const first = store.reset()
+    await settle()
+    const second = store.reset()
+    await store.enable()
+    await store.disable()
+    await store.test()
+    expect(browser.calls).toEqual([`remove ${ENDPOINT}`, "unsubscribe"])
+
+    releaseUnsubscribe()
+    await Promise.all([first, second])
+
+    expect(browser.calls).toEqual([`remove ${ENDPOINT}`, "unsubscribe"])
+    expect(store.status.value).toBe("off")
+    expect(store.busy.value).toBe(null)
+    expect(store.sent.value).toBe(false)
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+  })
+
+  it("clears state when there is no subscription, getRegistration rejects, or unsubscribe fails", async () => {
+    const none = setup({}, { storage: memoryStorage({ [OWNER_KEY]: "user-a" }) })
+    await none.store.reset()
+    expect(none.store.status.value).toBe("off")
+    expect(none.browser.calls).toEqual([])
+
+    const brokenRegStorage = memoryStorage({ [OWNER_KEY]: "user-a" })
+    const browser = fakeBrowser({ permission: "granted", subscribed: true })
+    const server = fakeServer(browser.calls)
+    const brokenReg = createPushSubscription({
+      publicKey: PUBLIC_KEY,
+      userId: "user-a",
+      storage: brokenRegStorage,
+      save: server.save,
+      remove: server.remove,
+      onError: server.onError,
+      ...browser.ports,
+    })
+    await brokenReg.refresh()
+    browser.calls.length = 0
+    browser.ports.serviceWorker.getRegistration = () => Promise.reject(new Error("no worker"))
+    await brokenReg.reset()
+    expect(brokenReg.status.value).toBe("off")
+    expect(brokenRegStorage.getItem(OWNER_KEY)).toBe(null)
+    expect(browser.calls).toEqual([`remove ${ENDPOINT}`])
+    expect(server.errors).toEqual([["no worker", "refresh"]])
+
+    for (const result of [false, "throw"] as const) {
+      const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+      const entry = setup(
+        { permission: "granted", subscribed: true },
+        { userId: "user-a", storage },
+      )
+      entry.browser.state.unsubscribeResult = result
+      await entry.store.reset()
+      expect(entry.store.status.value).toBe("off")
+      expect(entry.store.failed.value).toBe(null)
+      expect(storage.getItem(OWNER_KEY)).toBe(null)
+      expect(entry.server.errors).toEqual([
+        [
+          result === "throw"
+            ? "unsubscribe broke"
+            : "createPushSubscription: the browser kept the subscription",
+          "refresh",
+        ],
+      ])
+    }
+  })
+})
+
+describe("createPushSubscription: owner scoping with userId", () => {
+  it("reports on and repairs via save after reload for the same userId", async () => {
+    const storage = memoryStorage()
+    const browser = fakeBrowser({ permission: "granted" })
+    const server = fakeServer(browser.calls)
+    const first = createPushSubscription({
+      publicKey: PUBLIC_KEY,
+      userId: "user-a",
+      storage,
+      save: server.save,
+      remove: server.remove,
+      onError: server.onError,
+      ...browser.ports,
+    })
+    await first.enable()
+    expect(storage.getItem(OWNER_KEY)).toBe("user-a")
+
+    // Simulate reload: fresh store with empty server state and same storage/browser.
+    server.stored = []
+    browser.calls.length = 0
+    const reloaded = createPushSubscription({
+      publicKey: PUBLIC_KEY,
+      userId: "user-a",
+      storage,
+      save: server.save,
+      remove: server.remove,
+      onError: server.onError,
+      ...browser.ports,
+    })
+    await reloaded.refresh()
+
+    expect(reloaded.status.value).toBe("on")
+    expect(browser.calls).toEqual(["save"])
+    expect(server.stored.map((entry) => entry.endpoint)).toEqual([ENDPOINT])
+  })
+
+  it("reports off, skips save, and unsubscribes a leftover subscription belonging to another userId", async () => {
+    const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+    const { store, browser, server } = setup(
+      { permission: "granted", subscribed: true },
+      { userId: "user-b", storage },
+    )
+
+    await store.refresh()
+
+    expect(store.status.value).toBe("off")
+    expect(browser.calls).toEqual(["unsubscribe"])
+    expect(browser.state.subscription).toBe(null)
+    expect(server.stored).toEqual([])
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+  })
+
+  it("stays off and clears owner when unsubscribing another userId's leftover subscription fails", async () => {
+    const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+    const { store, browser, server } = setup(
+      { permission: "granted", subscribed: true },
+      { userId: "user-b", storage },
+    )
+    browser.state.unsubscribeResult = false
+
+    await store.refresh()
+
+    expect(store.status.value).toBe("off")
+    expect(browser.calls).toEqual(["unsubscribe"])
+    expect(server.stored).toEqual([])
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+    expect(server.errors).toEqual([
+      ["createPushSubscription: the browser kept the subscription", "refresh"],
+    ])
+  })
+
+  it("unsubscribes an unowned leftover subscription and subscribes fresh when user-b enables", async () => {
+    const storage = memoryStorage()
+    const { store, browser, server } = setup(
+      { permission: "granted", subscribed: true },
+      { userId: "user-b", storage },
+    )
+
+    await store.refresh()
+    expect(store.status.value).toBe("off")
+    expect(browser.calls).toEqual([])
+
+    await store.enable()
+
+    expect(browser.calls).toEqual(["unsubscribe", "subscribe userVisibleOnly=true", "save"])
+    expect(server.stored.map((entry) => entry.endpoint)).toEqual([ENDPOINT_2])
+    expect(storage.getItem(OWNER_KEY)).toBe("user-b")
+    expect(store.status.value).toBe("on")
+  })
+
+  it("fails without saving when enable cannot unsubscribe an unowned leftover subscription", async () => {
+    const storage = memoryStorage()
+    const { store, browser, server } = setup(
+      { permission: "granted", subscribed: true },
+      { userId: "user-b", storage },
+    )
+    browser.state.unsubscribeResult = false
+
+    await store.enable()
+
+    expect(store.status.value).toBe("off")
+    expect(store.failed.value).toBe("enable")
+    expect(browser.calls).not.toContain("save")
+    expect(server.stored).toEqual([])
+  })
+
+  it("reports off without calling save or remove when userId switches on the same store", async () => {
+    const storage = memoryStorage()
+    const browser = fakeBrowser({ permission: "granted" })
+    const server = fakeServer(browser.calls)
+    let userId: string | null = "user-a"
+    const store = createPushSubscription(() => ({
+      publicKey: PUBLIC_KEY,
+      userId,
+      storage,
+      save: server.save,
+      remove: server.remove,
+      onError: server.onError,
+      ...browser.ports,
+    }))
+
+    await store.enable()
+    expect(store.status.value).toBe("on")
+    browser.calls.length = 0
+
+    userId = "user-b"
+    await store.refresh()
+
+    expect(store.status.value).toBe("off")
+    expect(browser.calls).toEqual(["unsubscribe"])
+    expect(browser.state.subscription).toBe(null)
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+  })
+
+  it("does not call remove for the previous user's endpoint when signed out or blocked", async () => {
+    const storage = memoryStorage()
+    const browser = fakeBrowser({ permission: "granted" })
+    const server = fakeServer(browser.calls)
+    let userId: string | null = "user-a"
+    const store = createPushSubscription(() => ({
+      publicKey: PUBLIC_KEY,
+      userId,
+      storage,
+      save: server.save,
+      remove: server.remove,
+      onError: server.onError,
+      ...browser.ports,
+    }))
+
+    await store.enable()
+    browser.calls.length = 0
+    userId = null
+    await store.refresh()
+    expect(store.status.value).toBe("off")
+    expect(browser.calls).toEqual([])
+
+    userId = "user-a"
+    await store.refresh()
+    await store.enable()
+    browser.calls.length = 0
+    userId = "user-b"
+    browser.state.permission = "denied"
+    await store.refresh()
+    expect(store.status.value).toBe("blocked")
+    expect(browser.calls).toEqual([])
+  })
+
+  it("reports off on refresh and fails enable without prompting when userId is null or empty", async () => {
+    for (const userId of [null, ""] as const) {
+      const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+      const { store, browser, server } = setup(
+        { permission: "default", subscribed: true },
+        { userId, storage },
+      )
+
+      await store.refresh()
+      expect(store.status.value).toBe("off")
+      expect(browser.calls).toEqual([])
+      expect(server.stored).toEqual([])
+
+      await store.enable()
+      expect(store.failed.value).toBe("enable")
+      expect(store.status.value).toBe("off")
+      expect(browser.calls).toEqual([])
+    }
+  })
+
+  it("clears stored owner on disable and on failed save during enable", async () => {
+    const storage = memoryStorage()
+    const enabled = setup({ permission: "granted" }, { userId: "user-a", storage })
+    await enabled.store.enable()
+    expect(storage.getItem(OWNER_KEY)).toBe("user-a")
+    await enabled.store.disable()
+    expect(storage.getItem(OWNER_KEY)).toBe(null)
+
+    const failedSaveStorage = memoryStorage()
+    const failedSave = setup({ permission: "granted" }, {
+      userId: "user-a",
+      storage: failedSaveStorage,
+    })
+    failedSave.server.failSave = true
+    await failedSave.store.enable()
+    expect(failedSaveStorage.getItem(OWNER_KEY)).toBe(null)
+  })
+
+  it("uses custom storageKey, handles null or throwing storage, and handles a throwing localStorage getter", async () => {
+    const customStorage = memoryStorage()
+    const custom = setup(
+      { permission: "granted" },
+      { userId: "user-a", storage: customStorage, storageKey: "custom-push-owner" },
+    )
+    await custom.store.enable()
+    expect(customStorage.getItem("custom-push-owner")).toBe("user-a")
+
+    for (const storage of [null, throwingStorage()] as const) {
+      const browser = fakeBrowser({ permission: "granted" })
+      const server = fakeServer(browser.calls)
+      const samePage = createPushSubscription({
+        publicKey: PUBLIC_KEY,
+        userId: "user-a",
+        storage,
+        save: server.save,
+        remove: server.remove,
+        onError: server.onError,
+        ...browser.ports,
+      })
+      await samePage.enable()
+      expect(samePage.status.value).toBe("on")
+      browser.calls.length = 0
+      await samePage.refresh()
+      expect(samePage.status.value).toBe("on")
+
+      // Fresh load has no persisted owner, so it must not save the leftover subscription.
+      browser.calls.length = 0
+      server.stored = []
+      const freshLoad = createPushSubscription({
+        publicKey: PUBLIC_KEY,
+        userId: "user-a",
+        storage,
+        save: server.save,
+        remove: server.remove,
+        onError: server.onError,
+        ...browser.ports,
+      })
+      await freshLoad.refresh()
+      expect(freshLoad.status.value).toBe("off")
+      expect(browser.calls).toEqual([])
+      expect(server.stored).toEqual([])
+    }
+
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get: () => {
+        throw new Error("localStorage unavailable")
+      },
+    })
+    try {
+      const { store, browser } = setup({ permission: "granted", subscribed: true }, {
+        userId: "user-a",
+      })
+      await store.refresh()
+      expect(store.status.value).toBe("off")
+      expect(browser.calls).toEqual([])
+      await store.enable()
+      expect(store.status.value).toBe("on")
+    } finally {
+      if (original) Object.defineProperty(globalThis, "localStorage", original)
+    }
+  })
+
+  it("ignores an older refresh that ends after reset started", async () => {
+    const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+    const browser = fakeBrowser({ permission: "granted", subscribed: true })
+    const server = fakeServer(browser.calls)
+    const registration = await browser.ports.serviceWorker.getRegistration()
+    let releaseLookup = () => {}
+    let lookups = 0
+    const store = createPushSubscription({
+      publicKey: PUBLIC_KEY,
+      userId: "user-a",
+      storage,
+      save: server.save,
+      remove: server.remove,
+      onError: server.onError,
+      ...browser.ports,
+      serviceWorker: {
+        ready: browser.ports.serviceWorker.ready,
+        getRegistration: () =>
+          lookups++ === 0
+            ? new Promise((resolve) => {
+              releaseLookup = () => resolve(registration)
+            })
+            : Promise.resolve(registration),
+      },
+    })
+
+    const older = store.refresh()
+    await store.reset()
+    releaseLookup()
+    await older
+
+    expect(store.status.value).toBe("off")
+    expect(browser.calls).toEqual([`remove ${ENDPOINT}`, "unsubscribe"])
   })
 })
