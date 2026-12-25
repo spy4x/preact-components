@@ -2658,18 +2658,25 @@ const sampleConflicts: ConflictItem[] = [
 /**
  * `ConflictChooser` inline and in a dialog. A choice removes the item and logs which callback ran,
  * the way an app removes an entry once its outbox settled it. "Fail the next choice" makes the next
- * callback return a rejected promise, as a failed outbox write would; "Save the next choice slowly"
- * hands over a new list while the next choice saves, then removes the item. The last chooser starts with
- * nothing to resolve, as an app shows it before any conflict arrives.
+ * callback return a rejected promise, as a failed outbox write would; "Throw on the next choice"
+ * makes it throw synchronously; "Save the next choice slowly" hands over a new list while the next
+ * choice saves, then removes the item. The last chooser starts with nothing to resolve, as an app
+ * shows it before any conflict arrives.
  */
 function ConflictChooserDemo() {
   const conflicts = useSignal<ConflictItem[]>(sampleConflicts)
   const log = useSignal<string[]>([])
   const dialog = useSignal(false)
   const failNext = useSignal(false)
+  const throwNext = useSignal(false)
   const slowNext = useSignal(false)
   const settle = (choice: string) => (id: string) => {
     const item = conflicts.value.find((entry) => entry.id === id)
+    if (throwNext.value) {
+      throwNext.value = false
+      log.value = [...log.value, `threw: ${item?.label}`]
+      throw new Error("The demo threw synchronously")
+    }
     if (failNext.value) {
       failNext.value = false
       log.value = [...log.value, `failed: ${item?.label}`]
@@ -2730,6 +2737,15 @@ function ConflictChooserDemo() {
           onClick={() => (failNext.value = !failNext.value)}
         >
           Fail the next choice
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="conflict-throw-next"
+          aria-pressed={throwNext.value}
+          onClick={() => (throwNext.value = !throwNext.value)}
+        >
+          Throw on the next choice
         </Button>
         <Button
           variant="outline"
@@ -3049,31 +3065,61 @@ function InstallCase(
 /**
  * The card on a caller's own store instead of `createInstallPrompt`. Install either reports that
  * there was no dialog to open, ending the offer, or, with "Keep the offer when Install fails"
- * pressed, rejects while the offer stays, so the card invites a second try.
+ * pressed, rejects while the offer stays, so the card invites a second try. "Hold Install while
+ * Not now finishes" keeps Install pending while an async Not now resolves.
  */
 function InstallCallerCase() {
   const mode = useSignal<"prompt" | "unavailable">("prompt")
   const keep = useSignal(false)
+  const hold = useSignal(false)
+  const pendingInstall = useSignal<(() => void) | null>(null)
+  const dismissSettled = useSignal(false)
   const stateLine = useRef<HTMLParagraphElement>(null)
   const install = () => {
+    if (hold.value) {
+      dismissSettled.value = false
+      return new Promise<void>((resolve) => {
+        pendingInstall.value = () => {
+          pendingInstall.value = null
+          resolve()
+        }
+      })
+    }
     if (keep.value) return Promise.reject(new Error("The demo's dialog did not open"))
     mode.value = "unavailable"
     return Promise.resolve("unavailable")
+  }
+  const dismiss = () => {
+    if (!hold.value) {
+      mode.value = "unavailable"
+      return
+    }
+    dismissSettled.value = false
+    return new Promise<void>((resolve) => {
+      resolve()
+      // Let InstallPrompt's chained `.finally()` run before reporting that Not now finished.
+      setTimeout(() => (dismissSettled.value = true), 0)
+    })
   }
   return (
     <Stack gap="sm" data-e2e="install-caller">
       <InstallPrompt
         mode={mode.value}
         onInstall={install}
-        onDismiss={() => {
-          mode.value = "unavailable"
-        }}
+        onDismiss={dismiss}
         returnFocus={() => stateLine.current}
         labels={{ title: "Install this app from your own store" }}
       />
       <p ref={stateLine} tabIndex={-1} class="text-sm text-muted" data-e2e="install-mode">
         mode: {mode.value}
       </p>
+      {dismissSettled.value
+        ? (
+          <p class="text-sm text-muted" data-e2e="install-dismiss-settled">
+            Not now finished
+          </p>
+        )
+        : null}
       <Cluster gap="sm">
         <Button
           variant="outline"
@@ -3085,6 +3131,31 @@ function InstallCallerCase() {
         >
           Keep the offer when Install fails
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="install-hold"
+          class={PRESSED}
+          aria-pressed={hold.value}
+          onClick={() => {
+            hold.value = !hold.value
+            dismissSettled.value = false
+          }}
+        >
+          Hold Install while Not now finishes
+        </Button>
+        {pendingInstall.value
+          ? (
+            <Button
+              variant="outline"
+              size="sm"
+              data-e2e="install-finish"
+              onClick={() => pendingInstall.value?.()}
+            >
+              Finish Install
+            </Button>
+          )
+          : null}
         <Button
           variant="outline"
           size="sm"

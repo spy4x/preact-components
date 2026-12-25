@@ -1221,9 +1221,10 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   `headingLevel` to fit the dialog's own title. When a choice removes the item whose button had
   focus, focus moves to the next item, or to the heading once none is left. "All conflicts
   resolved" is said once: by that heading taking focus, or else by a polite live region. A
-  callback may return a promise: its item's buttons stay busy until it settles, and a rejection
-  shows `labels.failed` under the item and announces it after the item's label, so a second
-  item's failure is announced too, with nothing left uncaught. Focus follows the chosen item by its
+  callback may return a promise: its item's buttons stay busy until it settles, and a rejection or
+  synchronous throw shows `labels.failed` under each failed item (earlier failures stay visible)
+  and announces the latest one after its item's label, so a second item's failure is announced too,
+  with nothing left uncaught. Focus follows the chosen item by its
   `id`, so a parent that hands over a new `conflicts` array while the choice saves still gets the
   focus move once the item leaves.
   `DEFAULT_CONFLICT_CHOOSER_LABELS` holds its English words; `labels` replaces any of them, per
