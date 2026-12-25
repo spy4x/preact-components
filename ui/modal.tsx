@@ -138,6 +138,8 @@ export interface ModalProps {
 /**
  * Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the
  * top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
+ * If the browser focuses the header's close button, the first editable field in the body takes
+ * focus instead. A caller's `autofocus` takes precedence.
  *
  * **What covers it.** This repository has no DOM environment, and the behaviour a modal is mostly
  * made of — top-layer stacking, focus containment, Escape, `::backdrop` — is the *browser's*,
@@ -314,10 +316,32 @@ export function Modal(
     // all follow from this call and nothing else. A dialog already in the modal state — a second
     // render while open — is left alone rather than re-entered.
     //
+    // Let the browser honour autofocus and decide which fields can actually receive focus.
+    const show = () => {
+      dialog.showModal()
+      if (!dialog.querySelector(":scope > header > button:focus")) return
+      const fields = dialog.querySelectorAll<HTMLElement>(
+        ":scope > div :is(input, select, textarea, [contenteditable]):not(:disabled, [readonly])",
+      )
+      for (const field of fields) {
+        if (
+          field.tabIndex < 0 ||
+          field.closest("dialog") !== dialog ||
+          field.closest("[hidden], [inert], [aria-hidden=true]")
+        ) continue
+        if (field.matches("input:is([type=button], [type=submit], [type=reset], [type=image])")) {
+          continue
+        }
+        if (field.hasAttribute("contenteditable") && !field.isContentEditable) continue
+        field.focus()
+        if (document.activeElement === field) break
+      }
+    }
+
     // The trigger focus comes back to: captured before `showModal()` moves focus into the dialog.
     if (!dialog.matches(":modal")) {
       restoresFocus.current = document.activeElement as FocusableElement | null
-      dialog.showModal()
+      show()
     }
 
     // Scroll lock. Locking the page removes its scrollbar, which *widens* the layout — measured at a
@@ -375,7 +399,7 @@ export function Modal(
     let disposed = false
     const reshow = () => {
       if (disposed || !dialog.isConnected || dialog.open) return
-      dialog.showModal()
+      show()
     }
     const onCancel = platformCloseHandler({
       refusalHolds: escapeStrategy.refusalHolds,
