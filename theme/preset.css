@@ -92,7 +92,7 @@
  * Arabic type (#876, docs/design-language.md → "Type"). Arabic letters join, so any tracking pulls
  * a word apart: every `tracking-*` step reads 0 here, and so does the inherited letter-spacing.
  * Arabic's marks sit above and below the line, so each `text-*` size gets a line about a quarter
- * rem taller, and the body 1.75rem. Arabic has no italic: a slanted Arabic face is a synthetic
+ * rem taller, and the body 1.75. Arabic has no italic: a slanted Arabic face is a synthetic
  * oblique that reads as broken, so `em`, `i` and the `italic` class stay upright. The variables
  * apply because Tailwind's `tracking-*` and `text-*` read them where they are used.
  */
@@ -122,7 +122,7 @@
   }
 
   .theme-base:lang(ar) {
-    line-height: 1.75rem;
+    line-height: 1.75;
   }
 }
 

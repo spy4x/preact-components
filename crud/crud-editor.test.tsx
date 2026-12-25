@@ -11,6 +11,7 @@ import {
   type CrudSaveRouteInput,
   editorState,
   mergeCreatedDraft,
+  reconcileRemoteRow,
   routeSaveOutcome,
   submitEditor,
   toggleArchiveState,
@@ -589,5 +590,238 @@ describe("CrudEditor while saving", () => {
   it("disables the fields for a viewer who may not change the row, and for a rowless edit", () => {
     expect(editor({ canChange: () => false })).toContain("<fieldset disabled")
     expect(editor({ mode: "edit" })).toContain("<fieldset disabled")
+  })
+})
+
+describe("reconcileRemoteRow", () => {
+  interface DetailedRegion extends Region {
+    notes?: string
+    tags?: string[]
+    meta?: { owner: string; count: number }
+    score?: number
+  }
+
+  const detailed = (patch: Partial<DetailedRegion> = {}): DetailedRegion => ({
+    id: 3,
+    name: "North",
+    notes: "Initial",
+    tags: ["a"],
+    meta: { owner: "ops", count: 1 },
+    deletedAt: null,
+    ...patch,
+  })
+
+  it("adopts untouched remote fields while keeping edited fields with no conflict", () => {
+    const baseline = detailed()
+    const draft = detailed({ name: "North edited" })
+    const remote = detailed({ notes: "Updated elsewhere" })
+
+    const result = reconcileRemoteRow(baseline, draft, remote)
+
+    expect(result.changed).toBe(true)
+    expect(result.conflicts).toEqual([])
+    expect(result.value.name).toBe("North edited")
+    expect(result.value.notes).toBe("Updated elsewhere")
+  })
+
+  it("returns the draft reference unchanged when remote matches baseline, including cloned Dates", () => {
+    const stamped = "2026-03-01T10:00:00.000Z"
+    const baseline = detailed({ deletedAt: new Date(stamped) })
+    const draft = detailed({ name: "North edited", deletedAt: new Date(stamped) })
+    const remote = detailed({ deletedAt: new Date(stamped) })
+
+    const result = reconcileRemoteRow(baseline, draft, remote)
+
+    expect(result.changed).toBe(false)
+    expect(result.conflicts).toEqual([])
+    expect(result.value).toBe(draft)
+  })
+
+  it("adopts remote archive and un-archive changes when deletedAt is untouched, cloning the Date", () => {
+    const archivedAt = new Date("2026-03-01T10:00:00.000Z")
+    const archived = reconcileRemoteRow(
+      detailed({ deletedAt: null }),
+      detailed({ name: "North edited", deletedAt: null }),
+      detailed({ deletedAt: archivedAt }),
+    )
+
+    expect(archived.changed).toBe(true)
+    expect(archived.conflicts).toEqual([])
+    expect(archived.value.deletedAt).toEqual(archivedAt)
+    expect(archived.value.deletedAt).not.toBe(archivedAt)
+    expect(archived.value.name).toBe("North edited")
+
+    const restored = reconcileRemoteRow(
+      detailed({ deletedAt: archivedAt }),
+      detailed({ deletedAt: new Date(archivedAt.getTime()) }),
+      detailed({ deletedAt: null }),
+    )
+
+    expect(restored.changed).toBe(true)
+    expect(restored.conflicts).toEqual([])
+    expect(restored.value.deletedAt).toBeNull()
+  })
+
+  it("keeps the draft and reports a conflict when both sides change a field differently", () => {
+    const baseline = detailed()
+    const draft = detailed({ name: "Mine" })
+    const remote = detailed({ name: "Theirs" })
+
+    const result = reconcileRemoteRow(baseline, draft, remote)
+
+    expect(result.changed).toBe(false)
+    expect(result.conflicts).toEqual(["name"])
+    expect(result.value).toBe(draft)
+    expect(result.value.name).toBe("Mine")
+  })
+
+  it("reports a conflict when both sides change deletedAt to different values", () => {
+    const baseline = detailed({ deletedAt: null })
+    const draftTime = new Date("2026-03-01T10:00:00.000Z")
+    const remoteTime = new Date("2026-03-01T11:00:00.000Z")
+    const draft = detailed({ deletedAt: draftTime })
+    const remote = detailed({ deletedAt: remoteTime })
+
+    const result = reconcileRemoteRow(baseline, draft, remote)
+
+    expect(result.changed).toBe(false)
+    expect(result.conflicts).toEqual(["deletedAt"])
+    expect(result.value.deletedAt).toBe(draftTime)
+  })
+
+  it("reports no conflict when both sides change the same field to the same value", () => {
+    const baseline = detailed()
+    const draft = detailed({ name: "Same" })
+    const remote = detailed({ name: "Same" })
+
+    const result = reconcileRemoteRow(baseline, draft, remote)
+
+    expect(result.changed).toBe(false)
+    expect(result.conflicts).toEqual([])
+    expect(result.value).toBe(draft)
+  })
+
+  it("avoids re-conflicting or reverting across sequential remote updates when baseline advances", () => {
+    const b0 = detailed()
+    const draft0 = detailed({ name: "Mine" })
+    const r1 = detailed({ name: "Theirs", notes: "First" })
+    const first = reconcileRemoteRow(b0, draft0, r1)
+    expect(first.conflicts).toEqual(["name"])
+    expect(first.value.notes).toBe("First")
+
+    const r2 = detailed({ name: "Theirs", notes: "Second" })
+    const second = reconcileRemoteRow(structuredClone(r1), first.value, r2)
+    expect(second.conflicts).toEqual([])
+    expect(second.changed).toBe(true)
+    expect(second.value.name).toBe("Mine")
+    expect(second.value.notes).toBe("Second")
+  })
+
+  it("compares nested arrays and plain objects deeply and clones adopted values", () => {
+    const baseline = detailed({ tags: ["a"], meta: { owner: "ops", count: 1 } })
+    const draft = detailed({ tags: ["a"], meta: { owner: "ops", count: 1 } })
+    const sameRemote = detailed({ tags: ["a"], meta: { owner: "ops", count: 1 } })
+    expect(reconcileRemoteRow(baseline, draft, sameRemote).changed).toBe(false)
+
+    const remoteTags = ["a", "b"]
+    const remoteMeta = { owner: "eng", count: 2 }
+    const nextRemote = detailed({ tags: remoteTags, meta: remoteMeta })
+    const updated = reconcileRemoteRow(baseline, draft, nextRemote)
+
+    expect(updated.changed).toBe(true)
+    expect(updated.conflicts).toEqual([])
+    expect(updated.value.tags).toEqual(["a", "b"])
+    expect(updated.value.tags).not.toBe(remoteTags)
+    expect(updated.value.meta).toEqual({ owner: "eng", count: 2 })
+    expect(updated.value.meta).not.toBe(remoteMeta)
+  })
+
+  it("adopts added remote keys and drops untouched keys removed remotely", () => {
+    const baseline: DetailedRegion = { id: 3, name: "North", notes: "Old", deletedAt: null }
+    const draft: DetailedRegion = { id: 3, name: "North", notes: "Old", deletedAt: null }
+    const remote: DetailedRegion = { id: 3, name: "North", score: 5, deletedAt: null }
+
+    const result = reconcileRemoteRow(baseline, draft, remote)
+
+    expect(result.changed).toBe(true)
+    expect(result.conflicts).toEqual([])
+    expect(result.value.score).toBe(5)
+    expect("notes" in result.value).toBe(false)
+  })
+
+  it("treats NaN and invalid Dates as equal to themselves", () => {
+    const baseline = detailed({ score: NaN, deletedAt: new Date(NaN) })
+    const draft = detailed({ score: NaN, deletedAt: new Date(NaN) })
+    const remote = detailed({ score: NaN, deletedAt: new Date(NaN) })
+
+    const result = reconcileRemoteRow(baseline, draft, remote)
+
+    expect(result.changed).toBe(false)
+    expect(result.conflicts).toEqual([])
+    expect(result.value).toBe(draft)
+  })
+
+  it("keeps continued edits, reverted edits, and unticked archive when baseline advances to sent", () => {
+    const archivedAt = new Date("2026-03-01T10:00:00.000Z")
+    const sent = detailed({ name: "New", deletedAt: archivedAt })
+    const savedRow = detailed({ name: "New", deletedAt: new Date(archivedAt.getTime()) })
+
+    const continued = reconcileRemoteRow(
+      sent,
+      detailed({ name: "Newer", deletedAt: archivedAt }),
+      savedRow,
+    )
+    expect(continued.changed).toBe(false)
+    expect(continued.conflicts).toEqual([])
+    expect(continued.value.name).toBe("Newer")
+
+    const reverted = reconcileRemoteRow(
+      sent,
+      detailed({ name: "Old", deletedAt: archivedAt }),
+      savedRow,
+    )
+    expect(reverted.changed).toBe(false)
+    expect(reverted.conflicts).toEqual([])
+    expect(reverted.value.name).toBe("Old")
+
+    const unticked = reconcileRemoteRow(sent, detailed({ name: "New", deletedAt: null }), savedRow)
+    expect(unticked.changed).toBe(false)
+    expect(unticked.conflicts).toEqual([])
+    expect(unticked.value.deletedAt).toBeNull()
+  })
+})
+
+describe("CrudEditor remote changes", () => {
+  it("renders no conflict notice in add mode or when the edited row is absent", () => {
+    const added = render(
+      <CrudEditor
+        store={fakeStore().store}
+        mode="add"
+        blank={region()}
+        entity="Region"
+        cancelHref="/regions"
+        changedElsewhereLabel="Custom conflict wording"
+      >
+        {() => <input name="name" />}
+      </CrudEditor>,
+    )
+    const missing = render(
+      <CrudEditor
+        store={fakeStore().store}
+        mode="edit"
+        editId={99}
+        blank={region()}
+        entity="Region"
+        cancelHref="/regions"
+        changedElsewhereLabel="Custom conflict wording"
+      >
+        {() => <input name="name" />}
+      </CrudEditor>,
+    )
+
+    expect(added).not.toContain("Custom conflict wording")
+    expect(added).not.toContain("This record was changed elsewhere.")
+    expect(missing).not.toContain("Custom conflict wording")
+    expect(missing).not.toContain("This record was changed elsewhere.")
   })
 })

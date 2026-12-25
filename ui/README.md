@@ -59,7 +59,7 @@ table because the content has no columns to be one.
 
 Each line: the component, its subpath, then its ports and key props.
 
-- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`
+- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
 - `Avatar` (`avatar`): `name`, `src`, `alt`, `size`
 - `AvatarGroup` (`avatar`): `items`, `max`, `label`, `size` (a `role="group"`, not a list)
 - `Badge` (`badge`): `text` or `children`, `tone?` (deprecated `color`), `variant?` (deprecated `type`), `href?` (the whole pill becomes a link), `navigate?`, `data-*?` (on the `span` or the `<a>`)
@@ -83,7 +83,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
 - `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `recentLabel?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
-- `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
+- `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `announce?` (`true` default), `labels?` (`noResults`, `rowCount`, `pageRowCount`), `class?`
 - `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
 - `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `defaultNote?` (initial note or answer text, read on mount; non-empty opens the disclosure), `onNote?(text)` (called untrimmed on every edit, clearing included, and when pre-hydration text is picked up), `notice?` (or `(note) => notice`, redrawn as the note is typed), `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
@@ -137,7 +137,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `MoneyDisplay` (`money-display`): `amount` (smallest unit), `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `tone?` (`"plain"`, `"negative"`, `"signed"`), `colorNegative?` (deprecated), `class?`
 - `MoneyInput` (`money-input`): `value` (smallest unit or `null`), `onChange`, `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `min?`, `max?`, `name?`, `id?`, `invalidMessage?`, `tooLargeMessage?`, `rangeMessage?`, `decimalsMessage?`, `required?`, `autoFocus?`, `class?` (the bordered box)
 - `MoreMenu` (`page-header`): `label` (required: the trigger shows three dots), `children` (`DropdownItem`s), `dataE2E?`
-- `Notice` (`notice`): `tone?` (`info` default, `warning`, `success`, `danger`), `title?`, `children` (the body), `action?`, `urgent?` (`role="alert"`), `live?` (default `true`: `role="status"`; `false`: no role unless `urgent`), `data-*`; renders nothing when empty
+- `Notice` (`notice`): `tone?` (`info` default, `warning`, `success`, `danger`), `title?`, `children` (the body), `action?`, `urgent?` (`role="alert"`), `live?` (default `true`: `role="status"`; `false`: no role unless `urgent`), `keepRegion?` (default `false`: keeps an empty `sr-only` live region mounted while empty, unless `live` is `false` and not `urgent`), `onDismiss?`, `dismissLabel?`, `data-*`; renders nothing when empty unless `keepRegion` keeps a live region
 - `NumberStepper` (`number-stepper`): `value`, `onChange`, `max`, `min?` (default `0`), `step?` (default `1`), `largeStep?`, `zeroLabel?` (a word such as "Off" for `0`), `disabled?`, `locale?`, `label?` or `aria-labelledby?` (one is needed), `aria-describedby?`, `labels?`, `id?`, `class?` — "− 3 +" for a small whole number applied as it changes; a `role="spinbutton"` that owns the keys (arrows, PageUp and PageDown, Home, End, a digit)
 - `OnboardingChecklist` (`onboarding-checklist`): `steps` (`{ id, title, description?, done, action? }`; done comes from the app), `onDismiss?`, `title?`, `headingRef?`, `progressLabel?`, `dismissLabel?`, `finishLabel?`, `completeMessage?`, `actionVariant?` (`primary` default, `secondary`)
 - `OnDay` (`format`): `at` (a `Date`, epoch milliseconds or ISO string), `labels?` (`missing`, `title`), `class?` — the day in the `FormatContext` format, in a `<time datetime>`
@@ -681,7 +681,9 @@ own list.
 **Create.** With `onCreate`, a query that names no item adds a last row, `Create “Gym”` (`createLabel`),
 which is highlighted when nothing else matches, so Enter creates. `onCreate(query)` may return the
 new item, which is then chosen, or a promise of it: the row shows a spinner until it settles, and a
-failure shows `createErrorMessage` under the field and keeps the query.
+failure shows `createErrorMessage` under the field and keeps the query. Picking another item,
+clearing, typing or disabling the field while the promise is pending cancels it so a late answer
+never overrides the field, and a settled create calls the latest `onChange`.
 
 Enter and Escape pressed while an input method is still composing a word neither select an option
 nor close the list: the key belongs to the input method. The list is not filtered while the word is
@@ -1576,6 +1578,12 @@ unaffected.
 `<EmptyState title="No rows to show" />`. Drawing it in place of the scrolling table keeps its
 message whole on narrow screens and avoids a header-only table with no data cells.
 
+**Announcements.** Unless `announce={false}` is passed, a visually hidden polite status region stays
+mounted below the content and announces row-count, empty-result (`"No results"`) and multi-page
+updates (`"N rows, page P of M"`) after the initial render. Sorting alone does not announce a count
+change. Pass `labels` (`noResults`, `rowCount`, `pageRowCount`) to override the wording, or read
+the `DataTable.*` catalog keys. Pass `announce={false}` when a wrapper already announces changes.
+
 **`rowKey` is each row's identity.** `DataTable` hands it to `Table` as `bodyKeys`, so every
 `<tr>` is keyed by the row it shows rather than by its position: a sort or a page turn moves the
 row's DOM element, and whatever a cell holds — a ticked checkbox, a half-typed input, focus, a
@@ -2054,7 +2062,9 @@ round a typed amount that has more fraction digits than the currency allows; it 
 way `"1.005"` for a two-decimal currency is refused rather than guessed at as `100` or `101` cents. A
 grouping mark is accepted only where `Intl` itself would place one for that locale, or not at all —
 never stripped wherever it stands, which is what let `"12.50"` typed in a German field (where `.` is
-the grouping mark, not the decimal mark) silently become €1,250.00.
+the grouping mark, not the decimal mark) silently become €1,250.00. In space-grouped locales
+(`fr-FR`, `ru-RU`), ASCII space and no-break spaces (`\u00A0`, `\u202F`) are accepted at `Intl`
+group boundaries, while misplaced spaces such as `"1 2"` are refused.
 
 Both format in the person's region, not the interface language: without a `locale` prop they use
 `useFormat().locale`, the region format the app gives `FormatContext`, so an English interface in a
@@ -2075,7 +2085,7 @@ An amount past `Number.MAX_SAFE_INTEGER` in the smallest unit is refused with "T
 large", even when `max` would refuse it too; `tooLargeMessage` replaces it.
 
 `MoneyInput` keeps the typed text as local, purely visual state — the same allowance `Input`'s own
-draft state has — synced from `value`/`currency`/`locale` only while the field is not focused, so a
+draft state has — synced from `value`/`currency`/`locale`/`decimals` only while the field is not focused, so a
 value the caller pushes in from outside is reflected but a keystroke never races a stale render.
 Text that does not parse (a letter, a second decimal mark, more fraction digits than the currency
 allows) or a parsed amount outside `min`/`max` leaves `value` exactly where it was and shows a
@@ -2088,7 +2098,9 @@ numeric keyboard on a phone.
 While that message stands, the visible control's own `setCustomValidity` is set to it, so a real
 form submit is refused by the browser — the same way a missing `required` value is. The message
 shows under the field in the small red text of a `Field` error, and the browser's own bubble is
-held back so the two never overlap. The typed text and the message both stay exactly as they are when the
+held back so the two never overlap; because cancelling `invalid` also stops the browser from
+focusing the first invalid control, focus moves to the field (when it is the first invalid control
+in its form, or has no form) so its message is read again. The typed text and the message both stay exactly as they are when the
 field loses focus with a message standing: blur does not silently revert to the last committed
 amount and drop the message, which would otherwise let someone tab past a rejected entry and never
 learn it was thrown away. Blur only reformats the shown text, to `locale`'s canonical form, when the
@@ -2315,8 +2327,11 @@ control comes back. Every callback left out takes its control with it: a read-on
 `onDownload` alone. The list uploads, downloads and removes nothing; ask before a removal in the
 caller (`ConfirmDialog`), and pass `removingId` while it runs: when that row leaves `items`, focus
 moves to the next row's action (`useFocusAfterRemoval`), and after the last row to
-`focusAfterLast()`. An empty `items` renders nothing, so the caller draws its own empty state, such
-as a `FileInput` drop zone. Every word comes from the catalog (`AttachmentList.*`, the kind
+`focusAfterLast()`. An empty `items` draws no card or list, so the caller draws its own empty state,
+such as a `FileInput` drop zone, while keeping the visually hidden polite status region mounted.
+After the initial render it announces completed (`"{name} uploaded."`) and failed
+(`"{name}: {reason}"`) uploads, leaves the text alone during progress ticks, and clears a stale
+failure once retried or removed. Every word comes from the catalog (`AttachmentList.*`, the kind
 words `kindImage`, `kindPdf` and `kindFile`, and `uploading` with `uploadingUnknown` for no
 percentage); `labels` overrides any of them, and `ATTACHMENT_LIST_LABELS` holds the English. The
 lightbox's own words go in `lightboxLabels`.
@@ -2741,8 +2756,8 @@ field is open cancels the edit the way Escape does, unless a save is already run
 Escape pressed while an input method is still composing a word do not save or cancel.
 
 `inlineEditCommit(draft, value)` is the save rule on its own: the trimmed draft, or `null` when it
-is empty or matches the opening value `value`, in which case the field closes without calling
-`onSave`.
+is empty or matches the opening value `value` once trimmed, in which case the field closes without
+calling `onSave`.
 
 ## QuickAdd
 
@@ -2764,8 +2779,10 @@ text.
 
 `onAdd` may return a promise, such as the request that saves the item. Until it settles the form
 acts as if `busy`, so a second Enter adds nothing. Resolved, the field empties; rejected, the typed
-line stays and focus returns to the field, so a failed save can be tried again. The rejection is
-caught, so no unhandled rejection is raised; show the error message yourself.
+line stays so a failed save can be tried again. Either way, focus returns to the field only when it
+is still inside the form or was lost to the page body, leaving focus alone if the person moved to
+another control. The rejection is caught, so no unhandled rejection is raised; show the error
+message yourself.
 
 `zone` is the IANA time zone "tomorrow" and "3pm" are read in; it defaults to the device's own.
 `now` is the clock, for a test to fix. Every string is a prop with an English default: `label`
@@ -3200,7 +3217,8 @@ discarded. With two forms that share a `LeaveGuard`, that happens when the last 
 A guard that unmounts while `when` is still `true` drops the navigation instead.
 
 One page with two dirty forms that share a `LeaveGuard` still shows one dialog: the `UnsavedGuard`
-that became dirty first draws it, and "Leave" calls only that guard's `onDiscard`.
+that became dirty first draws it, and "Leave" calls every dirty guard's `onDiscard` before
+navigating.
 
 ## OnboardingChecklist
 
@@ -3295,8 +3313,10 @@ fire unless a binding sets `inDialogs`. They fire again once focus leaves the st
 the page, and Go to closes the step.
 
 A target that is off-screen is scrolled into view at once. If the page is still running a smooth
-scroll of its own at that moment, that scroll can win and leave the target off-screen; the step then
-shows as a sheet until the target is back on screen, and never points at the wrong control.
+scroll when the step opens, it re-checks when that glide ends and scrolls the target back into
+view if it is off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do
+four idle frames, so scrolling away afterwards still leaves the step as a sheet and never points at
+the wrong control.
 
 ## Billing
 
@@ -3392,6 +3412,10 @@ build on it.
 
 ### AttachmentList (`./attachment-list`)
 
+- `attachmentAnnouncement(previous, items, words)` builds the polite status message after a render
+  changes `items`: newly failed files (including newly added failed ones) and existing files that
+  finished and became `"ready"`, `""` when a failed file clears without another announcement, or
+  `null` to leave the existing text untouched across progress ticks.
 - `attachmentImages(items)` lists the files an `AttachmentList`'s lightbox shows, in order: the
   ready images with a `src`, each named by its file name. Use it to open the lightbox at the same
   position from a control of your own.
@@ -3498,6 +3522,13 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `dataAttributes(props)` picks the `data-*` keys out of an object, such as a component's props, so
   a component spreads a caller's analytics or test hooks onto its root and nothing else. `Badge`,
   `FeatureCard`, `PricingTable`, `SiteHeader` and `SiteFooter` use it.
+
+### DataTable (`./data-table`)
+
+- `dataTableAnnouncement(total, page, pageCount, words)` formats the polite status message for a
+  `DataTable` after its rows or page change: `words.noResults` when `total <= 0`,
+  `words.pageRowCount(total, page, pageCount)` when paged across multiple pages, else
+  `words.rowCount(total)`.
 
 ### DateRangePicker (`./date-range`)
 

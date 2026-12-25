@@ -480,6 +480,9 @@ export function FileInput(
       )}
       <div
         data-e2e="file-input-zone"
+        // A disabled drop zone is dimmed as a whole; this tells assistive technology, and a
+        // contrast scan, that its text is inactive and not merely faint.
+        aria-disabled={disabled ? "true" : undefined}
         class={cn(
           dropZoneBase,
           disabled ? dropZoneDisabled : dropZoneInteractive,

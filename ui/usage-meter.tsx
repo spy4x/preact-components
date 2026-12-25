@@ -107,7 +107,7 @@ export function usageReading(used: number, limit: number, warnAt = 80): UsageRea
 export interface UsageMeterProps {
   /** The amount spent so far, in the same unit as `limit` (a money amount's smallest unit, bytes). */
   used: number
-  /** The amount allowed. */
+  /** The amount allowed. A negative limit is treated as 0. */
   limit: number
   /** Turns an amount into the text people read: money, storage or seats. */
   format: (amount: number) => string
@@ -183,8 +183,9 @@ export function UsageMeter({
   const labelId = useId()
   const reading = usageReading(used, limit, warnAt)
   const { state } = reading
+  const max = Math.max(limit, 0)
   const usedText = format(used)
-  const limitText = format(limit)
+  const limitText = format(max)
   const percentText = reading.percent === null
     ? ""
     : new Intl.NumberFormat(locale ?? language, { style: "percent" }).format(reading.percent / 100)
@@ -208,7 +209,6 @@ export function UsageMeter({
     : state === "reached"
     ? words.valueTextReached(usedText, limitText)
     : words.valueTextOver(usedText, limitText, overText)
-  const max = Math.max(limit, 0)
   const position = marker ? markerPosition(marker.at, used, limit) : null
   // The first separator of three is the language's list comma; two items would get "und" or "y".
   // Arabic has no list without its "and".

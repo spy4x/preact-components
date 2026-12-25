@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 export const specs: readonly Spec[] = [
@@ -14,11 +14,7 @@ export const specs: readonly Spec[] = [
       const status = card.locator(`[data-e2e="error-summary-status"]`)
       await card.getByRole("region", { name: "2 problems in this post" }).waitFor()
       await status.filter({ hasText: /^2 problems$/ }).waitFor()
-      const { violations } = await new AxeBuilder({ page })
-        .include(`[data-e2e="error-summary"]`).analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
-      }
+      await axeCleanIn(page, `[data-e2e="error-summary"]`)
       await panel.getByRole("button", { name: "Line 5", exact: true }).click()
       await draft.and(page.locator(":focus")).waitFor()
       const first = await draft.evaluate((el: HTMLTextAreaElement) =>

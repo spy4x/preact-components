@@ -283,6 +283,54 @@ describe("createLeaveGuard", () => {
     guard.navigate(go("lists"))
     expect(ran).toEqual([])
   })
+
+  it("calls every dirty holder's onDiscard in hold order before the navigation, once, even if the first releases both", () => {
+    const { guard, asking, ran, go } = setup()
+    const first = {}
+    const second = {}
+    let releaseFirst: (saved?: boolean) => void = () => {}
+    let releaseSecond: (saved?: boolean) => void = () => {}
+    releaseFirst = asking.hold(first, () => {
+      ran.push("discard:first")
+      releaseFirst()
+      releaseSecond()
+    })
+    releaseSecond = asking.hold(second, () => {
+      ran.push("discard:second")
+    })
+    guard.navigate(go("lists"))
+    asking.take()?.()
+    expect(asking.take()).toBeNull()
+    expect(ran).toEqual(["discard:first", "discard:second", "lists"])
+  })
+
+  it("skips onDiscard for holders that were released clean or saved before leave", () => {
+    const { guard, asking, ran, go } = setup()
+    const cleaned = {}
+    const saved = {}
+    const kept = {}
+    const releaseCleaned = asking.hold(cleaned, () => ran.push("discard:cleaned"))
+    const releaseSaved = asking.hold(saved, () => ran.push("discard:saved"))
+    asking.hold(kept, () => ran.push("discard:kept"))
+    releaseCleaned()
+    guard.navigate(go("lists"))
+    releaseSaved(true)
+    asking.take()?.()
+    expect(ran).toEqual(["discard:kept", "lists"])
+  })
+
+  it("calls no onDiscard on stay or when the last dirty holder saves", () => {
+    const { guard, asking, ran, go } = setup()
+    const editor = {}
+    const release = asking.hold(editor, () => ran.push("discard:editor"))
+    guard.navigate(go("stay"))
+    asking.stay()
+    expect(asking.take()).toBeNull()
+    expect(ran).toEqual([])
+    guard.navigate(go("saved"))
+    release(true)
+    expect(ran).toEqual(["saved"])
+  })
 })
 
 describe("leavesPage", () => {

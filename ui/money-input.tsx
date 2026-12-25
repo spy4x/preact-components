@@ -330,9 +330,9 @@ function currencyName(currency: string, language: string): string | undefined {
  * input disabled after mount too, so it posts nothing, the same as a native disabled input.
  *
  * A local `draft` signal holds the edited text — the same "purely visual" local state `Input`'s own
- * house rule allows — and is only resynced from `value`/`currency`/`locale` while the field is not
- * focused, so a value the caller pushes in from outside (a reset, a currency switch) is reflected,
- * but a keystroke never races a render carrying the previous `value`.
+ * house rule allows — and is only resynced from `value`/`currency`/`locale`/`decimals` while the
+ * field is not focused, so a value the caller pushes in from outside (a reset, a currency switch)
+ * is reflected, but a keystroke never races a render carrying the previous `value`.
  */
 export function MoneyInput(
   {
@@ -380,11 +380,14 @@ export function MoneyInput(
   const currencyLabel = currencyName(currency, translator.language)
 
   const inputRef = useRef<HTMLInputElement>(null)
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const draft = useSignal(editableText(value, currency, locale, decimals))
   const message = useSignal<string | undefined>(undefined)
   const focused = useRef(false)
-  const synced = useRef({ value, currency, locale })
+  const synced = useRef({ value, currency, locale, decimals })
   const mounted = useSignal(false)
+
+  useEffect(() => () => clearTimeout(focusTimer.current), [])
 
   // Keeps the browser's own constraint validation in sync with `message`: while a message stands,
   // a real form submit through this control is refused, the same way a missing `required` value
@@ -422,19 +425,19 @@ export function MoneyInput(
     inputRef.current?.setCustomValidity(edit.message ?? "")
     if ("value" in edit) {
       const resolved = edit.value as number | null
-      synced.current = { value: resolved, currency, locale }
+      synced.current = { value: resolved, currency, locale, decimals }
       if (resolved !== value) onChange(resolved)
     } else {
-      synced.current = { value, currency, locale }
+      synced.current = { value, currency, locale, decimals }
     }
     mounted.value = true
   }, [])
 
-  // An amount, currency or locale changed from outside re-formats the text, unless the visitor is
-  // editing it. In a layout effect, not the render body: writing a signal during render re-renders
-  // forever, and a plain effect would paint the old text for one frame. It skips the mount,
-  // which the hydration effect above settles: the amount that one resolved from pre-hydration text
-  // reaches `value` only on the caller's next render.
+  // An amount, currency, locale or decimals changed from outside re-formats the text, unless the
+  // visitor is editing it. In a layout effect, not the render body: writing a signal during render
+  // re-renders forever, and a plain effect would paint the old text for one frame. It skips the
+  // mount, which the hydration effect above settles: the amount that one resolved from
+  // pre-hydration text reaches `value` only on the caller's next render.
   const resyncs = useRef(false)
   useLayoutEffect(() => {
     if (!resyncs.current) {
@@ -443,10 +446,15 @@ export function MoneyInput(
     }
     const last = synced.current
     if (focused.current) return
-    if (last.value === value && last.currency === currency && last.locale === locale) return
+    if (
+      last.value === value &&
+      last.currency === currency &&
+      last.locale === locale &&
+      last.decimals === decimals
+    ) return
     draft.value = editableText(value, currency, locale, decimals)
     message.value = undefined
-    synced.current = { value, currency, locale }
+    synced.current = { value, currency, locale, decimals }
   }, [value, currency, locale, decimals])
 
   function handleInput(event: JSX.TargetedEvent<HTMLInputElement>) {
@@ -476,7 +484,7 @@ export function MoneyInput(
     // was refused (or fell outside min/max), and blur must not discard it — see the class doc.
     if (message.value === undefined) {
       draft.value = editableText(value, currency, locale, decimals)
-      synced.current = { value, currency, locale }
+      synced.current = { value, currency, locale, decimals }
     }
   }
 
@@ -489,7 +497,7 @@ export function MoneyInput(
       <div
         class={cn(
           "flex h-12 w-full items-center gap-2 rounded-primary border bg-surface pe-3 focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-2 focus-within:ring-offset-focus",
-          invalid ? "border-danger" : "border-control",
+          invalid ? "border-danger" : "border-strong",
           disabled && "opacity-50",
           className,
         )}
@@ -512,10 +520,36 @@ export function MoneyInput(
           onFocus={handleFocus}
           onBlur={handleBlur}
           // The message under the field already says what is wrong; the browser's own bubble
-          // would only cover it. Submit stays refused. An empty `required` field has no message
-          // of its own, so the browser still says that one.
+          // would only cover it. Cancelling `invalid` also stops the browser from focusing the
+          // first invalid control, so focus this one when it is first (or outside a form) so its
+          // message is read again. Defer focus past the validation pass with a zero-delay timer
+          // so a later uncancelled invalid control does not steal it after `invalid` finishes. An
+          // empty `required` field has no message of its own, so the browser still says that one.
           onInvalid={(event) => {
-            if (message.value !== undefined) event.preventDefault()
+            if (message.value === undefined) return
+            event.preventDefault()
+            const input = event.currentTarget
+            const focus = () => {
+              clearTimeout(focusTimer.current)
+              focusTimer.current = setTimeout(() => {
+                focusTimer.current = undefined
+                if (inputRef.current?.isConnected) inputRef.current.focus()
+              }, 0)
+            }
+            const elements = input.form?.elements
+            if (!elements) {
+              focus()
+              return
+            }
+            // Skip wrappers like `<fieldset>`, which match `:invalid` in `querySelector` when a
+            // descendant is invalid but have `willValidate === false`.
+            for (const element of elements) {
+              const control = element as Partial<HTMLInputElement>
+              if (control.willValidate && !control.validity?.valid) {
+                if (element === input) focus()
+                return
+              }
+            }
           }}
         />
         <span

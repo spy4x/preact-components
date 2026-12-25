@@ -8,6 +8,7 @@
 
 export {
   ATTACHMENT_LIST_LABELS,
+  attachmentAnnouncement,
   attachmentImages,
   type AttachmentItem,
   AttachmentList,
@@ -135,6 +136,7 @@ export {
 } from "./combobox.tsx"
 export {
   DataTable,
+  dataTableAnnouncement,
   type DataTableBaseProps,
   type DataTableClientProps,
   type DataTableColumn,
@@ -142,6 +144,7 @@ export {
   type DataTableCursor,
   type DataTableDataColumn,
   type DataTableDisplayColumn,
+  type DataTableLabels,
   type DataTableMode,
   type DataTablePaging,
   type DataTablePagingBase,

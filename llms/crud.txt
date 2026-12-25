@@ -36,6 +36,7 @@ ListPage	type	@spy4x/preact-crud	One page of a list: its rows, its number and ho
 NumberField	component	@spy4x/preact-crud	One labelled numeric input.
 OperationResult	type	@spy4x/preact-crud	Either a value or an error — never both, never neither.
 OperationState	type	@spy4x/preact-crud	Status of one in-flight store operation.
+ReconcileResult	type	@spy4x/preact-crud	What `reconcileRemoteRow` returned after comparing a draft against a baseline and a remote row.
 SelectField	component	@spy4x/preact-crud	One labelled select, on `ui`'s `Select`.
 SelectOption	type	@spy4x/preact-crud	One option of a `Select`.
 SoftDeletable	type	@spy4x/preact-crud	A row carrying the soft-delete column the editor toggles.
@@ -53,6 +54,7 @@ isRestorable	helper	@spy4x/preact-crud	Whether a conflicting row is one that was
 listRows	helper	@spy4x/preact-crud	The rows a store-backed list renders: the status slice, filtered by the search term.
 mergeCreatedDraft	helper	@spy4x/preact-crud	Carry edits made while a create was in flight onto the row the server returned.
 pageOf	helper	@spy4x/preact-crud	Cut one page out of a list's rows.
+reconcileRemoteRow	helper	@spy4x/preact-crud	Merge a newer store row into an open form's draft using the last row loaded as the baseline.
 resultAnnouncement	helper	@spy4x/preact-crud	What a list's result region says once a search or a status change has happened.
 routeSaveOutcome	helper	@spy4x/preact-crud	Decide where a save's answer goes.
 rowsForStatus	helper	@spy4x/preact-crud	The status slice of a store's collection.

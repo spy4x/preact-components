@@ -131,6 +131,25 @@ describe("resolveMoneyInputEdit", () => {
     })
   })
 
+  it("accepts ASCII space, NBSP, and NNBSP at Intl group boundaries in space-grouped locales", () => {
+    for (const locale of ["fr-FR", "ru-RU"]) {
+      for (const space of [" ", "\u00A0", "\u202F"]) {
+        expect(resolveMoneyInputEdit(`1${space}234,56`, "EUR", locale, {}, INVALID)).toEqual({
+          value: 123456,
+          message: undefined,
+        })
+      }
+    }
+  })
+
+  it("refuses a misplaced space and leaves value unset", () => {
+    for (const locale of ["fr-FR", "de"]) {
+      const edit = resolveMoneyInputEdit("1 2", "EUR", locale, {}, INVALID)
+      expect(edit).toEqual({ message: INVALID })
+      expect("value" in edit).toBe(false)
+    }
+  })
+
   it("parses a negative amount", () => {
     expect(resolveMoneyInputEdit("-12.50", "USD", "en", {}, INVALID)).toEqual({
       value: -1250,
@@ -339,7 +358,7 @@ describe("MoneyInput", () => {
     const html = render(
       <MoneyInput value={1250} currency="USD" class="max-w-xs" onChange={() => {}} />,
     )
-    expect(html).toMatch(/<div class="[^"]*border-control[^"]*max-w-xs"><input/)
+    expect(html).toMatch(/<div class="[^"]*border-strong[^"]*max-w-xs"><input/)
   })
 
   it("shows the currency code and describes the input with the currency's name alone", () => {
@@ -408,7 +427,7 @@ describe("MoneyInput", () => {
       <MoneyInput value={1250} currency="USD" aria-invalid onChange={() => {}} />,
     )
     expect(html).toContain("border-danger")
-    expect(html).not.toContain("border-control")
+    expect(html).not.toContain("border-strong")
   })
 
   it("marks the field invalid when the caller passes aria-invalid as the string true", () => {
@@ -416,7 +435,7 @@ describe("MoneyInput", () => {
       <MoneyInput value={1250} currency="USD" aria-invalid="true" onChange={() => {}} />,
     )
     expect(html).toContain("border-danger")
-    expect(html).not.toContain("border-control")
+    expect(html).not.toContain("border-strong")
     expect(html).toContain('aria-invalid="true"')
   })
 

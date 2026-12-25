@@ -230,7 +230,15 @@ The harness is the six parts, once:
    rows needs no `key`. "Not found" waits until the store's `op.list` has settled, so a cold edit
    link shows no error while the list is still loading. While the row is on its way, the form is
    `aria-busy` and its fields give way to a `LoadingSkeleton` with one field bar per field row and no card of its own, shown after 300 ms; a row that is not
-   found leaves the fields disabled. Either way nothing typed into a blank form is lost.
+   found leaves the fields disabled. Either way nothing typed into a blank form is lost. While the
+   form stays open, later updates to that row in the store are merged against the last row loaded
+   (`reconcileRemoteRow`): untouched fields (including `deletedAt`, so a remote archive or restore
+   survives Save) adopt the newer value, and edited fields keep what was typed. When both sides
+   changed the same field to different values, a warning notice appears above Save (defaulting to
+   `"This record was changed elsewhere. Your edits were kept."`, overridden by
+   `changedElsewhereLabel`) and clears once a save on the same row succeeds without a newer
+   conflict arriving mid-save. Before calling `update`, Save reconciles against the store's latest
+   row too.
 2. **Validate on every change** with arktype, plus the caller's own checks through `validate`, which
    runs after the schema and may read signals — that is how a check against a not-yet-loaded
    collection fixes itself. A new `schema` or `validate` re-validates the form at once, without
@@ -280,24 +288,25 @@ The harness is the six parts, once:
    `timeAgo` and `formatTime` from `@spy4x/platform/universal/time`; import them from there.
    This package does not re-export them.
 
-| Prop             | Default                       | Notes                                                              |
-| ---------------- | ----------------------------- | ------------------------------------------------------------------ |
-| `blank`          | —                             | the add-mode row; the row type is inferred from it                 |
-| `schema`         | —                             | arktype schema validated on every change; omit if there is none    |
-| `entity`         | —                             | "Add **Region**", "Couldn't find this Region", dependency sentence |
-| `title`          | `Add/Edit <entity>`           | the `PageHeader` title; a non-string is drawn as its heading       |
-| `canChange`      | `true`                        | a port, because the library has no auth; `false` leaves Cancel     |
-| `archive`        | no toggle                     | `{}` turns the toggle on; `{ label, dependencies, blockedLabel }`  |
-| `onCreated`      | —                             | navigate where the created row belongs                             |
-| `validate`       | —                             | extra checks after the schema                                      |
-| `cancelHref`     | —                             | where Cancel points                                                |
-| `onSaveError`    | —                             | gets a save that failed after its row left the screen              |
-| `saveErrorLabel` | `"Couldn't save"`             | what a failed save is introduced with                              |
-| `saveLabel`      | `"Save"`                      | label of the Save button; `cancelLabel` is Cancel's                |
-| `notFoundLabel`  | `Couldn't find this <entity>` | shown when `editId` names a row the store does not hold            |
-| `headingLevel`   | `1`                           | level of the title's heading, for a page that has its `<h1>`       |
-| `notice`         | —                             | slot between the field grid and the footer                         |
-| `footerSlot`     | —                             | slot at the start of the footer                                    |
+| Prop                    | Default                                                      | Notes                                                              |
+| ----------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `blank`                 | —                                                            | the add-mode row; the row type is inferred from it                 |
+| `schema`                | —                                                            | arktype schema validated on every change; omit if there is none    |
+| `entity`                | —                                                            | "Add **Region**", "Couldn't find this Region", dependency sentence |
+| `title`                 | `Add/Edit <entity>`                                          | the `PageHeader` title; a non-string is drawn as its heading       |
+| `canChange`             | `true`                                                       | a port, because the library has no auth; `false` leaves Cancel     |
+| `archive`               | no toggle                                                    | `{}` turns the toggle on; `{ label, dependencies, blockedLabel }`  |
+| `onCreated`             | —                                                            | navigate where the created row belongs                             |
+| `validate`              | —                                                            | extra checks after the schema                                      |
+| `cancelHref`            | —                                                            | where Cancel points                                                |
+| `onSaveError`           | —                                                            | gets a save that failed after its row left the screen              |
+| `saveErrorLabel`        | `"Couldn't save"`                                            | what a failed save is introduced with                              |
+| `changedElsewhereLabel` | `"This record was changed elsewhere. Your edits were kept."` | notice shown when the same field changed locally and elsewhere     |
+| `saveLabel`             | `"Save"`                                                     | label of the Save button; `cancelLabel` is Cancel's                |
+| `notFoundLabel`         | `Couldn't find this <entity>`                                | shown when `editId` names a row the store does not hold            |
+| `headingLevel`          | `1`                                                          | level of the title's heading, for a page that has its `<h1>`       |
+| `notice`                | —                                                            | slot between the field grid and the footer                         |
+| `footerSlot`            | —                                                            | slot at the start of the footer                                    |
 
 ## Field rows
 

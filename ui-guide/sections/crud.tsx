@@ -645,6 +645,7 @@ function CrudEditorArchiveDemo() {
   const { store, rows, writes } = useMemo(() => makeTeamStore(), [])
   const readOnly = useSignal(false)
   const worded = useSignal(false)
+  const wordedConflict = useSignal(false)
   const missing = useSignal(false)
   const other = useSignal(false)
   const strict = useSignal(false)
@@ -689,6 +690,11 @@ function CrudEditorArchiveDemo() {
   }), [])
   const editId = missing.value ? 999 : other.value ? 2 : 1
   const held = rows.value.find((row) => row.id === editId)
+  const updateStoreRow = (patch: Partial<Team>) => {
+    rows.value = rows.value.map((row) =>
+      row.id === editId ? { ...structuredClone(row), ...patch } : row
+    )
+  }
 
   return (
     <Stack data-e2e="archive-demo">
@@ -701,6 +707,39 @@ function CrudEditorArchiveDemo() {
           onClick={() => worded.value = !worded.value}
         >
           Word the blocked archive as the app would
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={wordedConflict.value}
+          data-e2e="word-conflict"
+          onClick={() => wordedConflict.value = !wordedConflict.value}
+        >
+          Word the conflict notice as the app would
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="remote-notes"
+          onClick={() => updateStoreRow({ notes: "Updated by a colleague." })}
+        >
+          Update notes elsewhere
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="remote-name"
+          onClick={() => updateStoreRow({ name: "Renamed elsewhere" })}
+        >
+          Rename team elsewhere
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="remote-archive"
+          onClick={() => updateStoreRow({ deletedAt: new Date("2026-03-01T10:00:00.000Z") })}
+        >
+          Archive team elsewhere
         </Button>
         <Button
           variant="outline"
@@ -780,8 +819,11 @@ function CrudEditorArchiveDemo() {
       }
       <Stack gap="xs" class="text-xs text-muted" data-e2e="stored">
         <p>
-          team #{editId} in the store:{" "}
-          {held === undefined ? "none" : `"${held.name}", ${held.members} members`}
+          team #{editId} in the store: {held === undefined
+            ? "none"
+            : `"${held.name}", ${held.members} members, notes "${held.notes}", ${
+              held.deletedAt ? "archived" : "active"
+            }`}
         </p>
         <p>
           the update port logged:{" "}
@@ -801,11 +843,14 @@ function CrudEditorArchiveDemo() {
         cancelHref="#crud"
         saveLabel="Save the team"
         notFoundLabel={missing.value ? "That team is no longer here" : undefined}
+        changedElsewhereLabel={wordedConflict.value
+          ? "Another person edited this team. Your draft stays here."
+          : undefined}
         canChange={() => !readOnly.value}
         archive={{
           blockedLabel: worded.value ? "Move these out of the team first:" : undefined,
-          dependencies: () =>
-            childrenLoaded.value && childActive.value
+          dependencies: (row) =>
+            row.id === 1 && childrenLoaded.value && childActive.value
               ? [{ kind: "Teams", values: [{ title: "Support", url: "#crud" }] }]
               : [],
         }}
@@ -814,6 +859,7 @@ function CrudEditorArchiveDemo() {
           <>
             <TextField vm={vm} vl={vl} name="name" label="Name" />
             <NumberField vm={vm} vl={vl} name="members" label="Members" />
+            <TextField vm={vm} vl={vl} name="notes" label="Notes" />
           </>
         )}
       </CrudEditor>
@@ -1426,6 +1472,13 @@ export const crudDemos = {
         type: "string",
         default: `"Couldn't save"`,
         description: "What a failed save is introduced with, before the store's own message.",
+      },
+      {
+        name: "changedElsewhereLabel",
+        type: "string",
+        default: `"This record was changed elsewhere. Your edits were kept."`,
+        description:
+          "Warning shown above Save when both the open form and the store changed the same field to different values.",
       },
       {
         name: "onCreated",

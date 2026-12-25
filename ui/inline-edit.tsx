@@ -13,7 +13,8 @@ export interface InlineEditProps {
   value: string
   /**
    * Called with the trimmed new text and the value the field was opened with when an edit is
-   * saved. Never called for empty text or for text matching the value the field was opened with.
+   * saved. Never called for empty text or for text matching the value the field was opened with
+   * once trimmed.
    * Existing one-argument callbacks keep working. Return a promise to keep the field busy until it
    * settles; a rejection keeps the field open with the typed text and its first opening value, and
    * shows {@link errorMessage}.
@@ -45,7 +46,7 @@ export interface InlineEditProps {
 
 /**
  * What an edit saves: the trimmed draft, or `null` when there is nothing to save because the draft
- * is empty or matches the opening value.
+ * is empty or matches the opening value once trimmed.
  *
  * @param draft The text in the field.
  * @param value The value the field was opened with.
@@ -53,7 +54,7 @@ export interface InlineEditProps {
  */
 export function inlineEditCommit(draft: string, value: string): string | null {
   const next = draft.trim()
-  return next === "" || next === value ? null : next
+  return next === "" || next === value.trim() ? null : next
 }
 
 /** The English words of `InlineEdit`, each one a prop of its own. */
@@ -68,7 +69,8 @@ const INLINE_EDIT_LABELS: Required<Pick<InlineEditProps, "inputLabel" | "savingL
  *
  * Pressing the text opens the field with the whole value selected. Enter saves, and so does moving
  * focus away; Escape cancels and puts the old value back. An empty text, or text matching the value
- * the field was opened with, closes the field on the live `value` without calling `onSave`.
+ * the field was opened with once trimmed, closes the field on the live `value` without calling
+ * `onSave`.
  * Otherwise `onSave` receives the trimmed new text and that opening value as its second argument,
  * so an app can guard against a concurrent change; existing one-argument callbacks keep working.
  * When the field closes while it holds focus — Enter, Escape, a save that finishes while focus

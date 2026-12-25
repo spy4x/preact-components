@@ -38,6 +38,8 @@ export {
   editorState,
   type EditorStateInput,
   mergeCreatedDraft,
+  reconcileRemoteRow,
+  type ReconcileResult,
   routeSaveOutcome,
   submitEditor,
   toggleArchiveState,

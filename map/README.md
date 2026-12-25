@@ -66,9 +66,12 @@ because the size comes from that one class and nothing else touches it.
 
 Once Leaflet has loaded, the mount effect creates the map, its tile layer, its zoom control and an
 empty marker layer group, and two more effects keep it live: one calls `setView` when `center` or
-`zoom` change, the other brings the pins in line with `markers` when it changes. The map is torn down on
-unmount — the mount effect's cleanup calls the handle's `remove()`, Leaflet's own teardown of every
-DOM node and listener it attached.
+`zoom` change, the other brings the pins in line with `markers` when it changes. When
+`ResizeObserver` is available, `createLeafletMap` observes the map container and calls
+`map.invalidateSize()` whenever it resizes to a non-zero box — so a map mounted in a hidden tab or
+widened after mount draws tiles across the full box. The map is torn down on unmount — the mount
+effect's cleanup calls the handle's `remove()`, which disconnects the observer and runs Leaflet's
+own teardown of every DOM node and listener it attached.
 
 ### A failed Leaflet load
 
