@@ -1758,7 +1758,7 @@ function StateInitDemo() {
 const railShellItems: RailShellItem[] = [
   { key: "home", label: "Dashboard", href: "#rail-home", Icon: IconHome },
   { key: "projects", label: "Projects", href: "#rail-projects", Icon: IconFolder },
-  { key: "notes", label: "Notes", href: "#rail-notes", Icon: IconBookOpen, counter: 3 },
+  { key: "notes", label: "Notes", href: "#rail-notes", Icon: IconBookOpen, counter: 5 },
   { key: "stats", label: "Stats", href: "#rail-stats", Icon: IconChartPie },
   { key: "search", label: "Search", href: "#rail-search", Icon: IconSearch },
   { key: "alerts", label: "Alerts", href: "#rail-alerts", Icon: IconBell },
@@ -1893,7 +1893,7 @@ function RailShellDemoSwitcher(
       triggerLabel={`Workspace: ${workspace.name}`}
       triggerClasses={compact
         ? `flex w-full cursor-pointer justify-center rounded-md py-2 hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
-        : "flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-hover"}
+        : `flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-hover ${railFocusRing}`}
       containerClasses="flex w-full"
       triggerDataE2E={`rail-shell-demo-switcher-${place}`}
       menuLabel="Switch workspace"
@@ -1935,17 +1935,18 @@ function RailShellDemoAccount(
       <a
         href="#rail-notifications"
         class={compact
-          ? "relative flex justify-center rounded-md py-3 text-muted hover:bg-hover"
-          : "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover"}
+          ? `relative flex justify-center rounded-md py-3 text-muted hover:bg-hover ${railFocusRing}`
+          : `flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover ${railFocusRing}`}
         aria-label={`Notifications, ${unread} unread`}
         data-e2e={`rail-shell-demo-notifications-${place}`}
       >
         <IconBell class="size-6 shrink-0" aria-hidden="true" />
         <span class={compact ? "sr-only" : "min-w-0 flex-1 truncate"}>Notifications</span>
+        {/* The rail's own counter badge colours: `badge` in `system/rail-parts.tsx`. */}
         <span
           class={compact
-            ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"
-            : "h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"}
+            ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground ring-2 ring-surface dark:bg-accent-400 dark:text-canvas"
+            : "h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground dark:bg-accent-400 dark:text-canvas"}
           aria-hidden="true"
         >
           {unread}
