@@ -606,7 +606,7 @@ export function TagInput({
           ref={fieldRef}
           class={join(
             fieldClasses,
-            invalid ? "border-danger" : "border-control",
+            invalid ? "border-danger" : "border-strong",
             disabled && "opacity-50",
           )}
           // A press on the field's empty space or on a chip's text puts the caret in the text field

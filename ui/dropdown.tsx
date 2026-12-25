@@ -515,7 +515,7 @@ function CheckBoxMark({ checked }: { checked: boolean }): JSX.Element {
       aria-hidden="true"
       class={cn(
         "flex size-4 shrink-0 items-center justify-center rounded-sm border",
-        checked ? "border-selected bg-selected text-selected-foreground" : "border-control",
+        checked ? "border-selected bg-selected text-selected-foreground" : "border-strong",
       )}
     >
       {checked ? <IconCheck class="size-3" /> : null}

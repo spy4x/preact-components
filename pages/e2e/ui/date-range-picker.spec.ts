@@ -270,4 +270,32 @@ function dateRangePickerFlipSpecs(): Spec[] {
 export const specs: readonly Spec[] = [
   ...dateRangePickerWeekSpecs(),
   ...dateRangePickerFlipSpecs(),
+  {
+    name: "DateRangePicker: From and To inputs are at least 44 px tall on a 390 px phone",
+    pageId: "ui",
+    run: async (page) => {
+      const previous = page.viewportSize()
+      const trigger = page.locator(`[data-e2e="guide-date-range"]`)
+      const picker = trigger.locator("xpath=..")
+      try {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await trigger.scrollIntoViewIfNeeded()
+        await trigger.click()
+        const heights: Record<string, number> = {}
+        for (const hook of ["date-range-from", "date-range-to"]) {
+          const input = picker.locator(`[data-e2e="${hook}"]`)
+          await input.waitFor()
+          const box = await input.boundingBox()
+          if (box === null) throw new Error(`${hook} has no bounding box`)
+          if (box.height < 44) {
+            throw new Error(`expected ${hook} height >= 44 px at 390 px, got ${box.height}`)
+          }
+          heights[hook] = box.height
+        }
+        return `From ${heights["date-range-from"]} px, To ${heights["date-range-to"]} px`
+      } finally {
+        if (previous !== null) await page.setViewportSize(previous)
+      }
+    },
+  },
 ]

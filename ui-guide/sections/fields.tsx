@@ -617,11 +617,14 @@ function RadioDemo() {
  * changes `value` from outside the field, unrelated to typing, so a browser check can prove the
  * shown text re-syncs to an external change while the field is not focused. "Disable the field"
  * lets a browser check prove a disabled field posts no amount. The BTC field passes
- * its own `tooLargeMessage`, so a browser check can tell it from the English default.
+ * its own `tooLargeMessage`, so a browser check can tell it from the English default. The
+ * "Use 2 decimals" / "Use 8 decimals" button changes the BTC field's `decimals` from outside, so
+ * a browser check can prove an unfocused field reformats immediately when `decimals` changes.
  */
 function MoneyInputDemo() {
   const amount = useSignal<number | null>(1999)
   const coins = useSignal<number | null>(1)
+  const btcDecimals = useSignal(8)
   const yen = useSignal<number | null>(null)
   const submits = useSignal(0)
   const lastSubmitted = useSignal("")
@@ -677,20 +680,32 @@ function MoneyInputDemo() {
           </Cluster>
         </Stack>
       </form>
-      <Field
-        id="guide-money-btc"
-        label="Balance (BTC, 8 decimals)"
-        hint="Type 100000000 to see the caller's own too-large message."
-        class="max-w-xs"
-      >
-        <MoneyInput
-          value={coins.value}
-          currency="BTC"
-          decimals={8}
-          tooLargeMessage="No balance is that large"
-          onChange={(value) => coins.value = value}
-        />
-      </Field>
+      <Stack gap="sm" class="max-w-xs">
+        <Field
+          id="guide-money-btc"
+          label={`Balance (BTC, ${btcDecimals.value} decimals)`}
+          hint="Type 100000000 to see the caller's own too-large message."
+        >
+          <MoneyInput
+            value={coins.value}
+            currency="BTC"
+            decimals={btcDecimals.value}
+            tooLargeMessage="No balance is that large"
+            onChange={(value) => coins.value = value}
+          />
+        </Field>
+        <Cluster gap="sm">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-e2e="money-btc-decimals-toggle"
+            onClick={() => btcDecimals.value = btcDecimals.value === 8 ? 2 : 8}
+          >
+            {btcDecimals.value === 8 ? "Use 2 decimals" : "Use 8 decimals"}
+          </Button>
+        </Cluster>
+      </Stack>
       <Field
         id="guide-money-jpy"
         label="Price (JPY, whole amounts)"
@@ -842,8 +857,9 @@ const coinNote = (option: { code: string }) =>
 /**
  * Two rename fields: one whose save takes a moment and succeeds, one whose save always fails, so
  * the busy state and the kept text of a rejected save can both be seen. The first one's buttons
- * remove it from the page, lock it, or change its value from outside — the ways an open field can
- * be interrupted or go stale while someone edits it.
+ * remove it from the page, lock it, change its value from outside, or pad its value with spaces —
+ * the ways an open field can be interrupted or go stale while someone edits it. The second one's
+ * button changes its value from outside so retries keep using the first opening value.
  */
 function InlineEditDemo() {
   const list = useSignal("Groceries")
@@ -919,6 +935,15 @@ function InlineEditDemo() {
         >
           Change externally
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="inline-edit-pad"
+          onClick={() => list.value = " Groceries "}
+        >
+          Pad value
+        </Button>
       </Cluster>
       <div data-e2e="inline-edit-fail">
         <InlineEdit
@@ -932,6 +957,9 @@ function InlineEditDemo() {
           }}
         />
       </div>
+      <p class="text-xs text-muted" data-e2e="inline-edit-fail-value">
+        value: {offline.value}
+      </p>
       {failAttempts.value > 0 && (
         <p class="text-xs text-muted" data-e2e="inline-edit-fail-opened">
           opened as: {failOpened.value}, attempts: {failAttempts.value}
@@ -940,6 +968,17 @@ function InlineEditDemo() {
       <p class="text-xs text-muted">
         The second field's save always fails.
       </p>
+      <Cluster gap="sm">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="inline-edit-fail-external"
+          onClick={() => offline.value = offline.value === "Moved" ? "Archive" : "Moved"}
+        >
+          Change offline value
+        </Button>
+      </Cluster>
     </Stack>
   )
 }
@@ -947,9 +986,12 @@ function InlineEditDemo() {
 /** 01:00 on Sunday 8 March 2026 in Ho Chi Minh, when it is still Saturday the 7th in UTC. */
 const QUICK_ADD_DEMO_NOW = new Date("2026-03-07T18:00:00Z")
 
+/** How long a slow demo add waits before resolving or rejecting, so a spec can move focus first. */
+const QUICK_ADD_SLOW_MS = 800
+
 /**
- * Three add fields. The first lists what `onAdd` received and has a button that holds it busy, so
- * a refused send can be seen, and one that makes `onAdd` reject, so a failed add keeps the line.
+ * Three add fields. The first lists what `onAdd` received and has buttons that hold it busy, make
+ * `onAdd` reject, or delay `onAdd` by {@link QUICK_ADD_SLOW_MS} ms.
  * The second reads its line on a fixed clock in a fixed time zone, so "tomorrow" is the same day
  * for every visitor. The third words its badges, its button and its due day itself.
  */
@@ -957,6 +999,7 @@ function QuickAddDemo() {
   const added = useSignal<string[]>([])
   const busy = useSignal(false)
   const refuse = useSignal(false)
+  const slow = useSignal(false)
   const dated = useSignal("")
   return (
     <Stack gap="sm">
@@ -966,8 +1009,14 @@ function QuickAddDemo() {
         hint={(parsed) => parsed.due ? "Added to Scheduled" : "Added to Inbox"}
         busy={busy.value}
         onAdd={({ title, tags, contexts, due, priority }) => {
-          if (refuse.value) return Promise.reject(new Error("refused"))
-          added.value = [...added.value, JSON.stringify({ title, tags, contexts, due, priority })]
+          const save = () => {
+            if (refuse.value) return Promise.reject(new Error("refused"))
+            added.value = [...added.value, JSON.stringify({ title, tags, contexts, due, priority })]
+          }
+          if (slow.value) {
+            return new Promise((done) => setTimeout(done, QUICK_ADD_SLOW_MS)).then(save)
+          }
+          return save()
         }}
       />
       <p class="text-xs text-muted" data-e2e="quick-add-added">
@@ -991,6 +1040,15 @@ function QuickAddDemo() {
           onClick={() => refuse.value = !refuse.value}
         >
           {refuse.value ? "Accept adds" : "Refuse adds"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="quick-add-slow"
+          onClick={() => slow.value = !slow.value}
+        >
+          {slow.value ? "Fast adds" : "Slow adds"}
         </Button>
       </Cluster>
       <QuickAdd

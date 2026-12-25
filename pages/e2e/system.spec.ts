@@ -866,6 +866,83 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: moving between credentials and one-time-code clears fields and focuses the " +
+      "first field of the new step, while switching mode keeps the login (#2449)",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-interactive"]`)
+      const login = demo.locator(`[data-e2e="auth-form-login"]`)
+      const code = demo.locator(`[data-e2e="auth-form-code"]`)
+      const modeSwitch = demo.locator(`[data-e2e="auth-form-mode-switch"]`)
+      const toCode = demo.locator(`[data-e2e="auth-form-step-code"]`)
+      const toCredentials = demo.locator(`[data-e2e="auth-form-step-credentials"]`)
+      const submit = demo.locator(`[data-e2e="auth-form-submit"]`)
+      const settle = () =>
+        page.evaluate(async () => {
+          // Two frames and a task: past the point Preact runs the step effect.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          await new Promise((done) => setTimeout(done))
+        })
+      const problems: string[] = []
+
+      await login.scrollIntoViewIfNeeded()
+      await login.fill("ana@example.com")
+      await login.evaluate((el) => {
+        el.dataset.stepProbe = "login"
+      })
+      await modeSwitch.click()
+      await submit.filter({ hasText: /^Sign up$/ }).waitFor()
+      await settle()
+      const afterMode = await login.evaluate((el) => ({
+        value: (el as HTMLInputElement).value,
+        sameNode: el.dataset.stepProbe === "login",
+        focused: document.activeElement === el,
+      }))
+      if (afterMode.value !== "ana@example.com" || !afterMode.sameNode || afterMode.focused) {
+        problems.push(
+          `after mode switch: value=${JSON.stringify(afterMode.value)}, ` +
+            `sameNode=${afterMode.sameNode}, focused=${afterMode.focused}`,
+        )
+      }
+      await modeSwitch.click()
+      await submit.filter({ hasText: /^Sign in$/ }).waitFor()
+
+      await toCode.click()
+      await code.waitFor()
+      await settle()
+      const onCode = await code.evaluate((el) => ({
+        value: (el as HTMLInputElement).value,
+        focused: document.activeElement === el,
+        sameNode: el.dataset.stepProbe === "login",
+      }))
+      if (onCode.value !== "") {
+        problems.push(`code field started with ${JSON.stringify(onCode.value)}, expected ""`)
+      }
+      if (!onCode.focused) problems.push("code field did not receive focus")
+      if (onCode.sameNode) problems.push("code field reused the login input node")
+      await axeCleanIn(page, `[data-e2e="auth-form-interactive"]`)
+
+      await code.fill("654321")
+      await toCredentials.click()
+      await login.waitFor()
+      await settle()
+      const onLogin = await login.evaluate((el) => ({
+        value: (el as HTMLInputElement).value,
+        focused: document.activeElement === el,
+      }))
+      if (onLogin.value !== "") {
+        problems.push(`login field started with ${JSON.stringify(onLogin.value)}, expected ""`)
+      }
+      if (!onLogin.focused) problems.push("login field did not receive focus")
+
+      await login.fill("")
+      await login.evaluate((el) => {
+        delete el.dataset.stepProbe
+      })
+      if (problems.length > 0) throw new Error(problems.join("; "))
+    },
+  },
+  {
     name:
       "MailedCodeStep: opens with focus in the field and passes axe; a typed code with spaces " +
       "reaches onSubmit without them, dashes and underscores kept, only on Continue; a refused code puts focus back " +

@@ -2456,7 +2456,11 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     wide: true,
     props: [
       { name: "used", type: "number", description: "The amount used so far." },
-      { name: "limit", type: "number", description: "The amount allowed, in the same unit." },
+      {
+        name: "limit",
+        type: "number",
+        description: "The amount allowed, in the same unit. A negative limit is treated as 0.",
+      },
       {
         name: "format",
         type: "(amount: number) => string",
@@ -2692,6 +2696,19 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "boolean",
         default: "false",
         description: "Hides the caption from sight and keeps it for screen readers.",
+      },
+      {
+        name: "announce",
+        type: "boolean",
+        default: "true",
+        description:
+          "Announces row-count, empty-result and page changes in a hidden polite status region. Pass false when a wrapper already announces them.",
+      },
+      {
+        name: "labels",
+        type: "Partial<DataTableLabels>",
+        description:
+          "Overrides for the announced status messages (`noResults`, `rowCount`, `pageRowCount`).",
       },
     ],
     snippet: `<DataTable

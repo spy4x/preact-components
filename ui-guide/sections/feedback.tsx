@@ -992,6 +992,7 @@ function UnsavedGuardAloneDemo() {
         when
         owns={ownsUnsavedDemo}
         navigate={(href) => outcome.value = `navigate("${href}")`}
+        labels={{ close: "Dismiss" }}
         onDiscard={() => {
           render(null, root)
           dirty.value = false
@@ -1134,6 +1135,40 @@ function DismissibleNoticeDemo() {
         Show the notice again
       </Button>
     )
+}
+
+/**
+ * A polite `Notice` with `keepRegion`, starting empty so its live region is already in the page
+ * before the text arrives.
+ */
+function LateNoticeDemo() {
+  const shown = useSignal(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Button
+        ref={triggerRef}
+        size="sm"
+        variant="outline"
+        class="self-start"
+        data-e2e="notice-late-show"
+        onClick={() => shown.value = !shown.value}
+      >
+        {shown.value ? "Hide late notice" : "Show late notice"}
+      </Button>
+      <Notice
+        keepRegion
+        tone="success"
+        data-e2e="notice-late"
+        onDismiss={() => {
+          shown.value = false
+          triggerRef.current?.focus()
+        }}
+      >
+        {shown.value ? "Changes saved to this device." : null}
+      </Notice>
+    </>
+  )
 }
 
 /**
@@ -1688,6 +1723,13 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
           'A polite status (`role="status"`) that a screen reader reads out when it appears. `false` drops the role, for standing instructions that the reader should find while reading.',
       },
       {
+        name: "keepRegion",
+        type: "boolean",
+        default: `false`,
+        description:
+          "Keeps an empty `sr-only` live region in the page while title, body and action are all empty, so a notice that appears later is announced. Has no effect when `live` is `false` and `urgent` is `false`.",
+      },
+      {
         name: "onDismiss",
         type: "() => void",
         description:
@@ -1726,6 +1768,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
 // Standing instructions that arrive after a fetch, found while reading:
 <Notice live={false} title="Public demo">
   Anyone can sign in with this account.
+</Notice>
+
+// A polite notice that appears after load, keeping its live region in the page while empty:
+<Notice keepRegion tone="success" onDismiss={() => saved.value = false}>
+  {saved.value ? "Changes saved to this device." : null}
 </Notice>
 
 // One the reader can close; the caller hides it and remembers that:
@@ -1770,6 +1817,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
           copy until then, with a note that newer changes wait.
         </Notice>
         <DismissibleNoticeDemo />
+        <LateNoticeDemo />
       </Stack>
     ),
   },

@@ -24,7 +24,10 @@ function inlineEdit(page: Page, which: "ok" | "fail") {
     echo: card.locator(`[data-e2e="inline-edit-saved"]`),
     opened: card.locator(`[data-e2e="inline-edit-opened"]`),
     failOpened: card.locator(`[data-e2e="inline-edit-fail-opened"]`),
+    failValue: card.locator(`[data-e2e="inline-edit-fail-value"]`),
+    failExternal: card.locator(`[data-e2e="inline-edit-fail-external"]`),
     external: card.locator(`[data-e2e="inline-edit-external"]`),
+    pad: card.locator(`[data-e2e="inline-edit-pad"]`),
     /** Presses Enter on the value's button and waits for the field to open with the focus. */
     open: async () => {
       await button.press("Enter")
@@ -324,6 +327,8 @@ export const specs: readonly Spec[] = [
       if (first !== "opened as: Archive, attempts: 1") {
         throw new Error(`first attempt saw "${first}"`)
       }
+      await edit.failExternal.evaluate((element) => (element as HTMLButtonElement).click())
+      await edit.failValue.getByText("value: Moved", { exact: true }).waitFor()
       await edit.field.fill("Newer things")
       await page.keyboard.press("Enter")
       await edit.failOpened.filter({ hasText: "attempts: 2" }).waitFor()
@@ -334,7 +339,33 @@ export const specs: readonly Spec[] = [
         throw new Error(`retry saw "${second}" with field "${text}"`)
       }
       await page.keyboard.press("Escape")
-      await edit.closedOnButton("Archive")
+      await edit.closedOnButton("Moved")
+    },
+  },
+  {
+    name:
+      "InlineEdit: opening a padded value, changing it from outside, and blurring untouched does not save",
+    pageId: "ui",
+    run: async (page) => {
+      const edit = inlineEdit(page, "ok")
+      await edit.pad.click()
+      await edit.button.and(page.locator(`[aria-label="Edit  Groceries "]`)).waitFor()
+      await edit.open()
+      const initial = await edit.field.inputValue()
+      if (initial !== " Groceries ") {
+        throw new Error(`expected padded field value " Groceries ", got "${initial}"`)
+      }
+      await changeExternally(edit, "Pantry")
+      const timers = await countSaveTimers(page)
+      await page.keyboard.press("Tab")
+      await edit.field.waitFor({ state: "detached" })
+      await edit.focused(edit.card.locator(`[data-e2e="inline-edit-remove"]`))
+      const count = await timers()
+      const shown = await echoText(edit.button)
+      const after = await echoText(edit.echo)
+      if (count !== 0 || shown !== "Pantry" || after !== "saved: Pantry, saves: 0") {
+        throw new Error(`${count} save(s) started; button "${shown}"; echo "${after}"`)
+      }
     },
   },
 ]

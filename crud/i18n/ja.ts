@@ -15,6 +15,8 @@ export default {
   "CrudEditor.addTitle": "{entity}を追加",
   "CrudEditor.archiveLabel": "アーカイブ済み",
   "CrudEditor.cancelLabel": "キャンセル",
+  "CrudEditor.changedElsewhereLabel":
+    "このレコードは別の場所で変更されました。編集内容は保持されています。",
   "CrudEditor.editTitle": "{entity}を編集",
   "CrudEditor.notFoundLabel": "この{entity}が見つかりませんでした",
   "CrudEditor.saveErrorLabel": "保存できませんでした",

@@ -7,11 +7,13 @@
  * already.
  */
 import { expect } from "@std/expect"
+import { fromFileUrl } from "@std/path"
 import { describe, it } from "@std/testing/bdd"
 import { linearSrgb } from "./accent-scale.ts"
 import { blockDeclarations } from "./auto-dark.ts"
 import { INK_CSS } from "./ink-css.ts"
 import { PRESET_CSS } from "./preset-css.ts"
+import { guardFiles } from "./spacing-runner.ts"
 import { TOKENS_CSS } from "./tokens-css.ts"
 
 const LAYER = "@layer theme.preact-tokens"
@@ -368,6 +370,28 @@ const CONTROL_EDGES = [
   },
 ]
 
+const REPO_ROOT = fromFileUrl(new URL("..", import.meta.url))
+
+/**
+ * Non-test files in `ui/`, `system/` and `crud/` that still carry `border-control` because the
+ * edge is non-control chrome, a hover state, or a separate control outside this guard.
+ */
+const BORDER_CONTROL_ALLOWLIST: Record<string, string> = {
+  "ui/billing.tsx": "interval switcher container frame, not a field edge",
+  "ui/copy-block.tsx": "non-control copyable block container",
+  "ui/file-input.tsx": "drop zone border, tracked separately from field edges",
+  "ui/kbd-keys.tsx": "static keyboard shortcut cap",
+  "ui/listbox-parts.tsx": "popup panel chrome with popover shadow",
+  "ui/markdown-text.tsx": "static inline code and code block chrome",
+  "ui/number-stepper.tsx": "stepper value box border, tracked separately from field edges",
+  "ui/onboarding-checklist.tsx": "decorative aria-hidden incomplete step circle",
+  "ui/palette-trigger.tsx": "hover border state on command palette trigger",
+  "ui/plain-classes.ts": "BADGE_OUTLINE_GRAY non-control badge outline",
+  "ui/run-steps.tsx": "decorative aria-hidden pending step circle",
+  "ui/segmented-control.tsx": "segment button border, tracked separately from field edges",
+  "ui/tabs.tsx": "hover underline on idle tab",
+}
+
 describe("form control edges", () => {
   it("draws every field, radio and checkbox edge in a token held to 3:1 on the surface and the canvas", () => {
     const held = (token: string | undefined) =>
@@ -382,5 +406,24 @@ describe("form control edges", () => {
   it("keeps the strong edge at 3:1 in the ink palette too", () => {
     const ratios = ON_PAGE.map((back) => contrast(INK, "--color-border-strong", back))
     expect(ratios.filter((ratio) => ratio < NON_TEXT)).toEqual([])
+  })
+
+  it("keeps border-control out of non-test ui, system and crud sources outside the allow-list", async () => {
+    const files = await guardFiles({
+      root: REPO_ROOT,
+      directories: ["ui", "system", "crud"],
+      extensions: [".ts", ".tsx"],
+    })
+    const unexpected: string[] = []
+    const seen = new Set<string>()
+    for (const file of files) {
+      const source = await Deno.readTextFile(`${REPO_ROOT}/${file}`)
+      if (!/\bborder-control\b/.test(source)) continue
+      if (Object.hasOwn(BORDER_CONTROL_ALLOWLIST, file)) seen.add(file)
+      else unexpected.push(file)
+    }
+    const stale = Object.keys(BORDER_CONTROL_ALLOWLIST).filter((file) => !seen.has(file))
+    expect(unexpected, `Unexpected border-control in: ${unexpected.join(", ")}`).toEqual([])
+    expect(stale, `Stale BORDER_CONTROL_ALLOWLIST entries: ${stale.join(", ")}`).toEqual([])
   })
 })
