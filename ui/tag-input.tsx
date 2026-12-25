@@ -395,10 +395,8 @@ export function TagInput({
 
   const clearPendingBlurCommit = () => {
     pendingBlurCommit.current = false
-    if (blurCommitTimer.current !== undefined) {
-      clearTimeout(blurCommitTimer.current)
-      blurCommitTimer.current = undefined
-    }
+    clearTimeout(blurCommitTimer.current)
+    blurCommitTimer.current = undefined
   }
 
   // While an input method composes, the suggestions stay those of the text from before it began.
@@ -434,42 +432,33 @@ export function TagInput({
       draft.value = typed
       syncValidity(value.length, typed)
     }
-  }, [])
 
-  // Commit uncommitted draft text in the capture phase so form submit handlers (e.g. via
-  // `form.requestSubmit()` or `Ctrl+Enter` while focused) see the committed tag and empty input.
-  useEffect(() => {
+    // Commit uncommitted draft text in the capture phase so form submit handlers (e.g. via
+    // `form.requestSubmit()` or `Ctrl+Enter` while focused) see the committed tag and empty input.
     const form = inputRef.current?.form
-    if (!form) return
     const onFormSubmit = () => commitDraftRef.current()
-    form.addEventListener("submit", onFormSubmit, true)
-    return () => form.removeEventListener("submit", onFormSubmit, true)
-  }, [])
+    form?.addEventListener("submit", onFormSubmit, true)
 
-  // Track active pointer presses in the capture phase so blur caused by pressing a button outside
-  // the control can defer committing the draft until after `click` fires at the button's position.
-  useEffect(() => {
+    // Track active pointer presses in the capture phase so blur caused by pressing a button outside
+    // the control can defer committing the draft until after `click` fires at the button's position.
     const onPointerDown = () => {
       pointerDown.current = true
     }
     const onPointerEnd = () => {
       pointerDown.current = false
       if (!pendingBlurCommit.current) return
-      if (blurCommitTimer.current !== undefined) clearTimeout(blurCommitTimer.current)
+      clearTimeout(blurCommitTimer.current)
       blurCommitTimer.current = setTimeout(() => {
-        blurCommitTimer.current = undefined
-        if (!pendingBlurCommit.current) return
-        pendingBlurCommit.current = false
-        commitDraftRef.current()
+        if (pendingBlurCommit.current) commitDraftRef.current()
       }, 0)
     }
+    const pointerEndEvents = ["pointerup", "pointercancel"] as const
     globalThis.addEventListener("pointerdown", onPointerDown, true)
-    globalThis.addEventListener("pointerup", onPointerEnd, true)
-    globalThis.addEventListener("pointercancel", onPointerEnd, true)
+    for (const type of pointerEndEvents) globalThis.addEventListener(type, onPointerEnd, true)
     return () => {
+      form?.removeEventListener("submit", onFormSubmit, true)
       globalThis.removeEventListener("pointerdown", onPointerDown, true)
-      globalThis.removeEventListener("pointerup", onPointerEnd, true)
-      globalThis.removeEventListener("pointercancel", onPointerEnd, true)
+      for (const type of pointerEndEvents) globalThis.removeEventListener(type, onPointerEnd, true)
       clearPendingBlurCommit()
     }
   }, [])
@@ -513,14 +502,16 @@ export function TagInput({
     return result.tags.length
   }
 
+  const commitTexts = (texts: readonly string[]) => {
+    syncValidity(texts.length > 0 ? add(texts) : value.length, "")
+    setDraft("")
+  }
+
   /** Commit any text left in the field as tags (splitting commas for pre-hydrated text). */
   const commitDraft = () => {
     clearPendingBlurCommit()
     if (disabled || draft.value === "") return
-    const parts = draftToTags(draft.value)
-    const nextCount = parts.length > 0 ? add(parts) : value.length
-    syncValidity(nextCount, "")
-    setDraft("")
+    commitTexts(draftToTags(draft.value))
   }
   commitDraftRef.current = commitDraft
 
@@ -566,13 +557,9 @@ export function TagInput({
     if (action.stopPropagation) event.stopPropagation()
     if (action.pick >= 0) {
       const picked = visible[action.pick]
-      const nextCount = picked !== undefined ? add([picked]) : value.length
-      syncValidity(nextCount, "")
-      setDraft("")
+      commitTexts(picked !== undefined ? [picked] : [])
     } else if (action.commit) {
-      const nextCount = add([draft.value])
-      syncValidity(nextCount, "")
-      setDraft("")
+      commitTexts([draft.value])
     } else if (action.removeLast) {
       removeAt(value.length - 1)
     } else if (!action.state.isOpen && shown) {
@@ -711,9 +698,7 @@ export function TagInput({
               class={listboxOptionClass({ active: isActive, selected: false, disabled: false })}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                const nextCount = add([suggestion])
-                syncValidity(nextCount, "")
-                setDraft("")
+                commitTexts([suggestion])
                 close()
               }}
             >
