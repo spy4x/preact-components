@@ -66,7 +66,7 @@ export const COMPONENTS_WITHOUT_CARD: Record<PackageId, readonly AllowedExport[]
     {
       name: "RailCell",
       reason:
-        "A cell for content in `Rail`'s `top` and `bottom` slots, with nothing to show outside a rail; the RailShell card draws its workspace switcher in one.",
+        "A cell for content in `Rail`'s `top` and `bottom` slots, with nothing to show outside a rail; the AppShell card draws its workspace switcher in one.",
     },
     {
       name: "RailEntry",

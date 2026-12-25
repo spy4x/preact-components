@@ -1847,7 +1847,7 @@ function AccountMenuDemo() {
   )
 }
 
-/** The rail shell demo's workspaces, for the switcher in `sidebarTop`. */
+/** The `AppShell` demo's workspaces, for its switcher. */
 const railShellWorkspaces = [
   { key: "acme", name: "Acme Studio", role: "Owner" },
   { key: "personal", name: "Personal", role: "Owner" },
@@ -1857,64 +1857,32 @@ const railShellWorkspaces = [
 const railShellUser = { name: "Uma Lee", email: "uma@example.com" }
 
 /**
- * The workspace switcher in the demo's `sidebarTop`: the workspace's mark and name, a menu of
- * workspaces, and in the 72 px rail the mark alone in a `RailCell`, whose tooltip names the
- * workspace as an entry's names its destination.
+ * The demo's `sidebarTop`: a plain brand link home, drawn as the mark alone in the 72 px rail.
+ * The workspace switcher demo lives in the `AppShell` card instead.
  */
-function RailShellDemoSwitcher(
-  { place, current, onChoose }: {
-    place: RailShellSidebarPlace
-    current: string
-    onChoose: (key: string) => void
-  },
-) {
-  const workspace = railShellWorkspaces.find((item) => item.key === current) ??
-    railShellWorkspaces[0]
+function RailShellDemoTop({ place }: { place: RailShellSidebarPlace }) {
+  const compact = place === "rail"
   const mark = (
     <span
       class="flex size-8 shrink-0 items-center justify-center rounded-card bg-primary text-sm font-semibold text-primary-foreground"
       aria-hidden="true"
     >
-      {workspace.name[0]}
+      A
     </span>
   )
-  const compact = place === "rail"
-  const menu = (
-    <Dropdown
-      trigger={compact ? mark : (
-        <>
-          {mark}
-          <span class="flex min-w-0 flex-1 flex-col text-start">
-            <span class="truncate text-sm font-medium text-foreground">{workspace.name}</span>
-            <span class="truncate text-xs text-muted">{workspace.role}</span>
-          </span>
-        </>
-      )}
-      triggerLabel={`Workspace: ${workspace.name}`}
-      triggerClasses={compact
-        ? `flex w-full cursor-pointer justify-center rounded-md py-2 hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
-        : `flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-hover ${railFocusRing}`}
-      containerClasses="flex w-full"
-      triggerDataE2E={`rail-shell-demo-switcher-${place}`}
-      menuLabel="Switch workspace"
-      vertical="down"
-      horizontal="left"
-      panelClasses="z-30 min-w-full"
+  return (
+    <a
+      href="#rail-home"
+      aria-label={compact ? "Acme home" : undefined}
+      data-e2e={`rail-shell-demo-top-${place}`}
+      class={compact
+        ? `flex size-12 items-center justify-center rounded-md hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
+        : `flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 hover:bg-hover ${railFocusRing}`}
     >
-      {railShellWorkspaces.map((item) => (
-        <DropdownItem
-          key={item.key}
-          checked={item.key === workspace.key}
-          onClick={() => onChoose(item.key)}
-        >
-          {item.name}
-        </DropdownItem>
-      ))}
-    </Dropdown>
+      {mark}
+      {!compact && <span class="truncate text-sm font-medium text-foreground">Acme</span>}
+    </a>
   )
-  return compact
-    ? <RailCell tip={workspace.name} dataE2E="rail-shell-demo-switcher-cell">{menu}</RailCell>
-    : menu
 }
 
 /**
@@ -1973,8 +1941,9 @@ function RailShellDemoAccount(
  * the desktop column fills, so the frame is the scroll container the column and the tab bar stick
  * to. Which of them shows follows the viewport, not this frame: from `md` the 72 px icon rail, and
  * a phone-width window the tab bar, whose last slot is "Account" with the avatar and an unread
- * count. `sidebarTop` holds a workspace switcher; `sidebarBottom` holds a notifications link and
- * `AccountMenu`, each compact in the rail and full in the overlay.
+ * count. `sidebarTop` holds a brand link home (the workspace switcher demo lives in the `AppShell`
+ * card); `sidebarBottom` holds a notifications link and `AccountMenu`, each compact in the rail and
+ * full in the overlay.
  *
  * Every item is a link followed through the deprecated `navigateLink` port, so a plain click moves
  * the current marker and prints the key and `href` it was handed instead of following the link; the
@@ -1991,7 +1960,6 @@ function RailShellDemo() {
   const current = useSignal("home")
   const via = useSignal("start")
   const routeLinks = useSignal(true)
-  const workspace = useSignal("acme")
   const theme = useSignal<AccountMenuTheme>("system")
   const activity = useSignal(Array.from({ length: 11 }, (_, index) => railShellEvent(index)))
   const unread = 3
@@ -2025,13 +1993,7 @@ function RailShellDemo() {
             via.value = `navigateLink ${href}`
           }
           : undefined}
-        sidebarTop={(place) => (
-          <RailShellDemoSwitcher
-            place={place}
-            current={workspace.value}
-            onChoose={(key) => workspace.value = key}
-          />
-        )}
+        sidebarTop={(place) => <RailShellDemoTop place={place} />}
         sidebarBottom={(place) => (
           <RailShellDemoAccount
             place={place}
@@ -2059,8 +2021,8 @@ function RailShellDemo() {
             Route link clicks through <code>navigateLink</code>
           </label>
           <p>
-            Workspace: <strong>{workspace.value}</strong>, theme:{" "}
-            <strong data-e2e="rail-shell-demo-theme">{theme.value}</strong>
+            Theme: <strong data-e2e="rail-shell-demo-theme">{theme.value}</strong> —{" "}
+            <span class="text-muted">for a workspace switcher, see the AppShell card.</span>
           </p>
           <Button
             variant="outline"
@@ -2325,7 +2287,10 @@ function AppShellDemoSwitcher(
   const failed = state === "failed"
   const name = failed ? "Workspaces did not load" : `Workspace: ${workspace.name}`
   return (
-    <RailCell tip={failed ? "Workspaces did not load" : workspace.name}>
+    <RailCell
+      tip={failed ? "Workspaces did not load" : workspace.name}
+      dataE2E="app-shell-demo-switcher-cell"
+    >
       <Dropdown
         trigger={
           <span
@@ -3328,7 +3293,7 @@ useEffect(() => {
         name: "top",
         type: "(place: RailPlace) => ComponentChildren",
         description:
-          'The column\'s top zone and the sheet\'s first section, called with `"rail"` or `"sheet"`. `RailEntry` draws a link there exactly like an entry, such as a portrait linking home; a place that renders nothing gets no wrapper.',
+          'The column\'s top zone and the sheet\'s first section, called with `"rail"` or `"sheet"`. `RailEntry` draws a link there exactly like an entry, such as a portrait linking home; a place that renders nothing gets no wrapper. For a workspace switcher in this slot, see the AppShell card.',
       },
       {
         name: "bottom",
@@ -3529,7 +3494,7 @@ useEffect(() => {
         name: "sidebarTop",
         type: "(place: RailShellSidebarPlace) => ComponentChildren",
         description:
-          'Drawn above the items, such as a workspace switcher; called with `"rail"` or `"overlay"`, so it can draw a compact form in the 72 px rail.',
+          'Drawn above the items, such as a brand link; called with `"rail"` or `"overlay"`, so it can draw a compact form in the 72 px rail. For a workspace switcher in this slot, see the AppShell card.',
       },
       {
         name: "sidebarBottom",
@@ -3553,7 +3518,7 @@ useEffect(() => {
   currentPath={location.pathname}
   primary={{ key: "compose", label: "Write", href: "/new", Icon: IconPencilSquare }}
   navigate={(href) => router.navigate(href)}
-  sidebarTop={(place) => <WorkspaceSwitcher compact={place === "rail"} />}
+  sidebarTop={(place) => <BrandLink compact={place === "rail"} />}
   sidebarBottom={(place) => (
     <>
       <NotificationsLink compact={place === "rail"} />
