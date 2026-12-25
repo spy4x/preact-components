@@ -7,6 +7,8 @@
  *   and for the client build's hashed files under `/assets/`; no caching for any other, unless
  *   `StaticFilesOptions.unversionedCacheControl` says otherwise;
  * - an address with another build's id answers `307` to the same address without it;
+ * - a `Range` request answers `206` with the requested byte range, or `416` when unsatisfiable,
+ *   and every response advertises `Accept-Ranges: bytes`;
  * - a method other than `GET` and `HEAD` answers `405`.
  *
  * The server entry hands it the build's list (`setStaticFiles`); without one, as in development,
@@ -14,6 +16,7 @@
  *
  * @module
  */
+import { parseRange } from "@spy4x/server/http/range"
 import { HttpError, type Middleware } from "./app.ts"
 import { BUILD_ID_KEY, buildId } from "./render.tsx"
 
@@ -49,7 +52,15 @@ export interface StaticBuild {
   /** The build's folder, which `StaticFile.filePath` is relative to. */
   root: string
   /** Opens a file, or resolves to `null` when there is none at `path`. */
-  fs: { open: (path: string) => Promise<StaticFileHandle | null> }
+  fs: {
+    open: (path: string) => Promise<StaticFileHandle | null>
+    /**
+     * Opens a file with its body starting at byte `start`, so a range request deep into a file
+     * reads nothing before it. Optional: without it, {@link staticFiles} opens the file and skips
+     * the bytes before `start`.
+     */
+    openAt?: (path: string, start: number) => Promise<StaticFileHandle | null>
+  }
 }
 
 let BUILD: StaticBuild | null = null
@@ -102,7 +113,11 @@ export function staticFiles<S>(
       url.searchParams.delete(BUILD_ID_KEY)
       return new Response(null, { status: 307, headers: { location: url.pathname + url.search } })
     }
-    const headers = new Headers({ "Content-Type": file.contentType, vary: "If-None-Match" })
+    const headers = new Headers({
+      "Content-Type": file.contentType,
+      "Accept-Ranges": "bytes",
+      vary: "If-None-Match",
+    })
     headers.set("Etag", `W/"${file.hash}"`)
     headers.append(
       "Cache-Control",
@@ -115,13 +130,98 @@ export function staticFiles<S>(
     if (ifNoneMatch === file.hash || ifNoneMatch === `W/"${file.hash}"`) {
       return new Response(null, { status: 304, headers })
     }
-    const handle = await fs.open(`${root}/${file.filePath}`)
+    const fullPath = `${root}/${file.filePath}`
+    const handle = await fs.open(fullPath)
     if (!handle) throw new HttpError(404)
-    headers.set("Content-Length", String(handle.size))
     if (method === "HEAD") {
+      headers.set("Content-Length", String(handle.size))
       handle.close()
       return new Response(null, { headers })
     }
-    return new Response(handle.body, { headers })
+    // Weak ETags never match If-Range (RFC 9110 §13.1.5), and no Last-Modified is sent.
+    const range = ctx.req.headers.get("If-Range") !== null
+      ? undefined
+      : parseRange(ctx.req.headers.get("Range"), handle.size)
+    if (range === "unsatisfiable") {
+      handle.close()
+      headers.set("Content-Range", `bytes */${handle.size}`)
+      return new Response(null, { status: 416, headers })
+    }
+    if (range === undefined) {
+      headers.set("Content-Length", String(handle.size))
+      return new Response(handle.body, { headers })
+    }
+    const length = range.end - range.start + 1
+    headers.set("Content-Length", String(length))
+    headers.set("Content-Range", `bytes ${range.start}-${range.end}/${handle.size}`)
+    let source = handle
+    let skip = range.start
+    if (range.start > 0 && fs.openAt) {
+      handle.close()
+      const moved = await fs.openAt(fullPath, range.start).catch(() => null)
+      if (moved && moved.size === handle.size) {
+        source = moved
+        skip = 0
+      } else {
+        moved?.close()
+        const fresh = await fs.open(fullPath)
+        if (!fresh) throw new HttpError(404)
+        headers.delete("Content-Range")
+        headers.set("Content-Length", String(fresh.size))
+        return new Response(fresh.body, { headers })
+      }
+    }
+    return new Response(windowStream(source, skip, length), { status: 206, headers })
   }
+}
+
+/**
+ * Emits `length` bytes after skipping `skip` bytes from `handle.body`, closing `handle` once on
+ * completion, cancel, or read error.
+ */
+function windowStream(
+  handle: StaticFileHandle,
+  skip: number,
+  length: number,
+): ReadableStream<Uint8Array> {
+  const reader = handle.body.getReader()
+  let toSkip = skip
+  let left = length
+  let closed = false
+  const closeOnce = () => {
+    if (closed) return
+    closed = true
+    handle.close()
+  }
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        while (left > 0) {
+          const { done, value } = await reader.read()
+          if (done) break
+          let chunk = value
+          if (toSkip > 0) {
+            const dropped = Math.min(toSkip, chunk.byteLength)
+            toSkip -= dropped
+            chunk = chunk.subarray(dropped)
+          }
+          if (chunk.byteLength === 0) continue
+          if (chunk.byteLength > left) chunk = chunk.subarray(0, left)
+          left -= chunk.byteLength
+          controller.enqueue(chunk)
+          if (left > 0) return
+        }
+        closeOnce()
+        controller.close()
+        await reader.cancel().catch(() => {})
+      } catch (error) {
+        closeOnce()
+        controller.error(error)
+      }
+    },
+    cancel(reason) {
+      closeOnce()
+      return reader.cancel(reason)
+    },
+  })
 }
