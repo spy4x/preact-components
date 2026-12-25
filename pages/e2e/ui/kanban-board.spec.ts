@@ -763,13 +763,16 @@ function kanbanNoDragSpecs(): Spec[] {
           throw new Error(`Move up fired onOpen: ${after.opened}`)
         }
 
-        // Moving focus outside the Move menu clears the kept target so a later re-render does not
-        // steal focus back onto the Move button.
-        const refuse = kanban.card.locator(`[data-e2e="kanban-refuse"]`)
-        await refuse.click()
+        // Clicking blank space blurs the Move button to document.body and clears the kept target
+        // via onFocusOut, so a later re-render without moving focus does not pull focus back.
+        await kanban.card.locator(`[data-e2e="kanban-last-move"]`).click()
         await twoFrames(page)
-        await refuse.and(page.locator(":focus")).waitFor({ timeout: 3000 })
-        await refuse.click()
+        await kanban.change({ columns: ["todo", "doing", "review", "done"] })
+        await twoFrames(page)
+        const afterBlur = await page.evaluate(() => document.activeElement?.tagName ?? "")
+        if (afterBlur !== "BODY") {
+          throw new Error(`after blank-space click and re-render, focus was on: ${afterBlur}`)
+        }
       },
     },
     {
@@ -926,7 +929,8 @@ function kanbanNoDragSpecs(): Spec[] {
           await twoFrames(page)
           const trigger = moveButton(kanban.card, "notes")
           const box = await trigger.boundingBox()
-          if (box === null || box.width < (width < 640 ? 44 : 36)) {
+          const minSize = width < 640 ? 44 : 36
+          if (box === null || box.width < minSize || box.height < minSize) {
             throw new Error(`RTL ${width}px: Move button box ${JSON.stringify(box)}`)
           }
           if (width === 360) {

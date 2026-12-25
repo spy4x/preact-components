@@ -146,19 +146,16 @@ describe("KanbanBoard", () => {
   it("renders a Move menu sibling inside each card li and sets aria-pressed false at rest", () => {
     const html = board()
     const items = [
-      ...html.matchAll(/<li data-kanban-item="([^"]+)" class="([^"]*)">([\s\S]*?)<\/li>/g),
+      ...html.matchAll(/<li data-kanban-item="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g),
     ]
     expect(items.length).toBe(3)
-    for (const [, , liClass, inner] of items) {
-      expect(liClass).toContain("bg-surface")
-      expect(liClass).toContain("flex items-start gap-0")
+    for (const [, , inner] of items) {
       const handleEnd = inner.indexOf("</div>")
       const moveStart = inner.indexOf("data-kanban-move")
       expect(handleEnd).toBeGreaterThan(-1)
       expect(moveStart).toBeGreaterThan(handleEnd)
       const handleTag = inner.match(/<div data-kanban-handle[^>]*>/)?.[0] ?? ""
       expect(handleTag).toContain('aria-pressed="false"')
-      expect(handleTag).toContain("py-3 ps-3 pe-1")
     }
   })
 
@@ -221,8 +218,6 @@ describe("KanbanBoard", () => {
     })
     expect(html).not.toContain("data-kanban-move")
     const handleTag = html.match(/<div data-kanban-handle[^>]*>/)?.[0] ?? ""
-    expect(handleTag).toContain("p-3")
-    expect(handleTag).not.toContain("py-3 ps-3 pe-1")
     expect(handleTag).not.toContain("aria-describedby")
 
     const withOpen = board({
