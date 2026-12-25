@@ -90,6 +90,86 @@ describe("timeTicks", () => {
     expect(timeTicks(time, time).ticks).toEqual([time])
     expect(timeTicks(Number.NaN, time).ticks).toEqual([])
   })
+
+  it("advances past a spring-forward midnight gap without repeating a day label", () => {
+    const options = { timeZone: "America/Havana" }
+    const { step, ticks } = timeTicks(
+      at("2026-03-06T00:00:00Z"),
+      at("2026-03-11T00:00:00Z"),
+      options,
+    )
+
+    expect(ticks.map((time) => formatTimeTick(time, step, options))).toEqual([
+      "6 Mar",
+      "7 Mar",
+      "8 Mar",
+      "9 Mar",
+      "10 Mar",
+    ])
+    expect(iso(ticks)[2]).toBe("2026-03-08T05:00:00.000Z")
+
+    const santiagoOptions = { timeZone: "America/Santiago" }
+    const santiago = timeTicks(
+      at("2026-09-04T00:00:00Z"),
+      at("2026-09-09T00:00:00Z"),
+      santiagoOptions,
+    )
+    expect(santiago.ticks.map((time) => formatTimeTick(time, santiago.step, santiagoOptions)))
+      .toEqual(["4 Sept", "5 Sept", "6 Sept", "7 Sept", "8 Sept"])
+  })
+
+  it("keeps ticks unique and ordered across spring-forward and fall-back transitions", () => {
+    const cases = [
+      {
+        start: "2026-03-08T00:00:00Z",
+        end: "2026-03-08T12:00:00Z",
+        timeZone: "America/New_York",
+      },
+      {
+        start: "2026-11-01T00:00:00Z",
+        end: "2026-11-01T12:00:00Z",
+        timeZone: "America/New_York",
+      },
+      {
+        start: "2026-04-04T00:00:00Z",
+        end: "2026-04-07T00:00:00Z",
+        timeZone: "America/Santiago",
+      },
+      {
+        start: "2026-03-08T06:00:00Z",
+        end: "2026-03-08T09:00:00Z",
+        timeZone: "America/New_York",
+      },
+      {
+        start: "2026-03-29T00:00:00Z",
+        end: "2026-03-29T03:00:00Z",
+        timeZone: "Europe/London",
+      },
+    ]
+    for (const { start, end, timeZone } of cases) {
+      const { step, ticks } = timeTicks(at(start), at(end), { timeZone })
+      for (let index = 1; index < ticks.length; index++) {
+        expect(ticks[index]).toBeGreaterThan(ticks[index - 1])
+      }
+      const labels = ticks.map((time) => formatTimeTick(time, step, { timeZone }))
+      for (let index = 1; index < labels.length; index++) {
+        expect(labels[index]).not.toBe(labels[index - 1])
+      }
+    }
+
+    const ny = timeTicks(at("2026-03-08T06:00:00Z"), at("2026-03-08T09:00:00Z"), {
+      timeZone: "America/New_York",
+    })
+    expect(ny.ticks.map((time) => formatTimeTick(time, ny.step, { timeZone: "America/New_York" })))
+      .toEqual(["01:00", "01:30", "03:00", "03:30", "04:00", "04:30", "05:00"])
+
+    const london = timeTicks(at("2026-03-29T00:00:00Z"), at("2026-03-29T03:00:00Z"), {
+      timeZone: "Europe/London",
+    })
+    expect(
+      london.ticks.map((time) => formatTimeTick(time, london.step, { timeZone: "Europe/London" })),
+    ).toEqual(["29 Mar", "00:30", "02:00", "02:30", "03:00", "03:30", "04:00"])
+  })
 })
 
 describe("formatTimeTick", () => {

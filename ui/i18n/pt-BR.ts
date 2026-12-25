@@ -254,7 +254,7 @@ export default {
   "IconPicker.aliases.piggy-bank": "poupança, economias, reserva de emergência, meta",
   "IconPicker.aliases.pill": "farmácia, remédios, vitaminas",
   "IconPicker.aliases.plane": "viagem, voo, férias, aeroporto",
-  "IconPicker.aliases.receipt": "contas, despesas, compra, pagamento, nota fiscal",
+  "IconPicker.aliases.receipt": "contas, despesas, compra, pagamento, nota fiscal, nota, notas",
   "IconPicker.aliases.repeat": "assinaturas, pagamentos recorrentes, renovação",
   "IconPicker.aliases.scissors":
     "cabeleireiro, corte de cabelo, barbearia, beleza, cuidados pessoais",
@@ -572,7 +572,10 @@ export default {
   "SortableList.dropped": "{item} foi solto na posição {position} de {total}.",
   "SortableList.handle": "Reordenar {item}",
   "SortableList.instructions":
-    "Pressione Espaço ou Enter para pegar o item. Use as setas para movê-lo, Espaço ou Enter para soltá-lo e Esc para cancelar.",
+    "Pressione Espaço ou Enter para pegar o item. Use as setas para movê-lo, Espaço ou Enter para soltá-lo e Esc para cancelar. Você também pode usar o menu Mover.",
+  "SortableList.moveDown": "Mover para baixo",
+  "SortableList.moveMenu": "Mover {item}",
+  "SortableList.moveUp": "Mover para cima",
   "SortableList.moved": "{item} foi movido para a posição {position} de {total}.",
   "SortableList.pickedUp": "Você pegou {item}, na posição {position} de {total}.",
   "StatusMark.archived": "Arquivado",

@@ -551,7 +551,10 @@ export default {
   "SortableList.dropped": "Dropped {item} at position {position} of {total}.",
   "SortableList.handle": "Reorder {item}",
   "SortableList.instructions":
-    "Press Space or Enter to pick the item up. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
+    "Press Space or Enter to pick the item up. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel. You can also use its Move menu.",
+  "SortableList.moveDown": "Move down",
+  "SortableList.moveMenu": "Move {item}",
+  "SortableList.moveUp": "Move up",
   "SortableList.moved": "Moved {item} to position {position} of {total}.",
   "SortableList.pickedUp": "Picked up {item}, position {position} of {total}.",
   "StatusMark.archived": "Archived",

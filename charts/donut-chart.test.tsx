@@ -224,6 +224,21 @@ describe("DonutChart", () => {
     expect(anonymous).toContain('aria-label="Donut chart of 2 slices"')
   })
 
+  it("includes the centre text in the ring's accessible name without changing it when empty", () => {
+    expect(render(<DonutChart data={data} title="Spend" centerValue="£42" centerLabel="total" />))
+      .toContain('aria-label="Spend: £42 total"')
+    expect(render(<DonutChart data={data} title="Errors" centerValue={0} />))
+      .toContain('aria-label="Errors: 0"')
+    expect(render(<DonutChart data={data} title="Spend" centerLabel="total" />))
+      .toContain('aria-label="Spend: total"')
+    expect(
+      render(<DonutChart data={data} ariaLabel="Budget" centerValue=" 42 " centerLabel="   " />),
+    )
+      .toContain('aria-label="Budget: 42"')
+    expect(render(<DonutChart data={data} title="Orders" centerValue="" centerLabel="   " />))
+      .toContain('aria-label="Orders"')
+  })
+
   it("takes the slice colours from the colors prop", () => {
     const html = render(
       <DonutChart

@@ -249,17 +249,22 @@ The harness is the six parts, once:
 3. **Archive** by toggling `deletedAt` on the model — when the caller passed `archive`. The update
    that carries the stamp is the update the form already submits; the scaffold never issues a
    `DELETE`, and a row with no life of its own (a junction row) gets no toggle at all.
-4. **Dependencies**: `archive.dependencies(row)` is asked first, and a non-empty answer blocks Save
-   and is listed by `DeletionValidation`.
-5. **Submit**: an add calls `create` and hands the new row to `onCreated` (navigate from there); an
-   edit calls `update` and reloads the row from the store. A save the store refuses, or one that
+4. **Dependencies**: while the row is being newly archived (`deletedAt` set on a row that was not
+   already archived in the store), `archive.dependencies(row)` runs during render and again on
+   submit, so children that finish loading later or get archived update Save and
+   `DeletionValidation` at once.
+5. **Submit**: an add calls `create` and hands the new row to `onCreated(row, draft?)` (navigate
+   from there; `draft` carries server-assigned fields merged with edits typed while the create was
+   in flight, and the editor also carries that draft forward if switched to edit the created row);
+   an edit calls `update` and reloads the row from the store. A save the store refuses, or one that
    throws, is shown above Save in an `ErrorState` (a `role="alert"`) as `Couldn't save: <the store's message>`
    (`saveErrorLabel` replaces the first part) and stays until the next save. While the save is in
    flight the form and Save are `aria-busy`, and Save is `aria-disabled` and ignores presses, but
    nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
    is not thrown to the top of the page. A second submit is refused until the store answers. Text
    typed while the save is in flight stays in the form: a successful update reloads the row from
-   the store only when nothing changed since Save was pressed. A save whose row left the screen
+   the store only when nothing changed since Save was pressed, and a successful create merges the
+   newer fields onto the returned row as `draft`. A save whose row left the screen
    before the store answered (`editId` or the mode changed, or the editor unmounted) never touches
    the form now on screen: a success there calls no `onCreated` and reloads nothing, and a failure
    goes to `onSaveError` with `{ editId, values, error }` (the saved row's id, `undefined` for an
@@ -487,8 +492,10 @@ differs from a validated form in three ways, and each one is a slot or a port on
   focus, and a later Save does not send the old value back. `removedLabel` words the line beside
   Restore, and `restoreHint` the sentence beside the offer to restore a removed duplicate. After
   that offer's restore, focus moves to the form's first invalid control, the field the duplicate is
-  now reported on. `saveLabel`, `cancelLabel`, `saveErrorLabel`, `notFoundLabel` and `headingLevel`
-  pass through to `CrudEditor`.
+  now reported on. Switching rows resets the notice and footer (closing any open confirmation
+  dialog), and a late Delete or Restore answer never updates another row's form. `saveLabel`,
+  `cancelLabel`, `saveErrorLabel`, `notFoundLabel`, `onSaveError` and `headingLevel` pass through to
+  `CrudEditor`.
 
 `association-editor.tsx` is the composition, not a copy:
 
@@ -577,10 +584,14 @@ the same rules.
   promise of the outcome: an add creates the row and returns it as `created`, an edit updates it and
   returns `updated: true`, and an edit whose archive is blocked writes nothing. A store error is
   returned, never thrown, and a store that throws has its error returned the same way.
-- `routeSaveOutcome({ savedKey, currentKey, savedId, sent, mounted, formUnchanged, outcome })`
+- `routeSaveOutcome({ savedKey, currentKey, savedId, sent, current, mounted, formUnchanged, outcome })`
   decides where a save's answer goes: a failure into the form while its row is on screen, otherwise
-  to `onSaveError`; a create to `onCreated` and an unchanged update to a reload, only while the
-  row key is still the one saved.
+  to `onSaveError`; a create to `onCreated` (with merged `draft` when `current` changed since Save)
+  and an unchanged update to a reload, only while mounted on the row key that was saved.
+- `mergeCreatedDraft(created, sent, current)` copies own keys of `current` that differ from `sent`
+  onto a shallow copy of `created`, or returns `undefined` when nothing changed.
+- `archiveBlockers(row, stored, dependencies)` returns `dependencies(row)` only while a row that is
+  not already archived in `stored` has `deletedAt` set, and `[]` otherwise.
 - `toggleArchiveState(row, dependencies)` is the archive checkbox's next state: archiving stamps
   `deletedAt` with now and lists what `dependencies` says still points at the row in `blocked`;
   un-archiving clears both.
@@ -591,6 +602,8 @@ the same rules.
 - `CONFLICT` (`"CONFLICT"`) is the issue type an association editor reports a duplicate under, on
   the field the user has to change. `isRestorable(row)` answers whether that duplicate was removed
   earlier (it carries a `deletedAt`) and can be restored instead of re-created.
+- `shouldApplyAssociationOutcome({ error, mounted, currentId, requestedId })` returns `true` only
+  when a settled removal or restore succeeded while the footer is still mounted on the same row.
 - `associationActions(store)` is exported for the package's own components and tests: it binds an
   association row's Delete and Restore buttons to the store's `delete` and `undelete`.
 

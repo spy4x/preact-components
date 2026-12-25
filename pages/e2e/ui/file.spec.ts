@@ -157,6 +157,59 @@ function fileSpecs(): Spec[] {
     },
     {
       name:
+        "FileInput: files chosen before hydration reach onFiles and onReject, sync input.files, and merge with a later choice",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-FileInput")
+        const input = page.locator("#guide-file-input")
+        let picked = false
+        await beforeAndAfterHydration(page, async () => {
+          if (picked) return
+          picked = true
+          await input.setInputFiles([
+            chosenFile("early.png", "image/png"),
+            chosenFile("bad.gif", "image/gif"),
+          ])
+        })
+        await card.locator(`[data-e2e="file-input-chosen"]`)
+          .filter({ hasText: /^chosen: early\.png$/ }).waitFor()
+        await card.locator(`[data-e2e="file-input-refused"]`)
+          .filter({ hasText: /^refused: bad\.gif \(wrong-type\)$/ }).waitFor()
+        await card.locator("li", { hasText: "early.png" }).waitFor()
+        const synced = await input.evaluate((el: HTMLInputElement) =>
+          Array.from(el.files ?? [], (f) => f.name)
+        )
+        if (synced.join(",") !== "early.png") {
+          throw new Error(`expected input.files to hold only early.png, got ${synced.join(",")}`)
+        }
+        await input.setInputFiles(chosenFile("second.png", "image/png"))
+        await card.locator(`[data-e2e="file-input-chosen"]`)
+          .filter({ hasText: /^chosen: early\.png, second\.png$/ }).waitFor()
+        await card.locator("li", { hasText: "early.png" }).waitFor()
+        await card.locator("li", { hasText: "second.png" }).waitFor()
+      },
+    },
+    {
+      name: "FileInput: resetting its enclosing form empties the file list and input.files",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-file-input-form")
+        const form = page.locator("#demo-FileInput form", { has: input })
+        await input.setInputFiles(chosenFile("report.pdf", "application/pdf"))
+        const row = form.locator("li", { hasText: "report.pdf" })
+        await row.waitFor()
+        const before = await input.evaluate((el: HTMLInputElement) => el.files?.length ?? -1)
+        if (before !== 1) throw new Error(`expected 1 file before reset, got ${before}`)
+        await form.evaluate((el: HTMLFormElement) => el.reset())
+        await row.waitFor({ state: "detached" })
+        const after = await input.evaluate((el: HTMLInputElement) => el.files?.length ?? -1)
+        if (after !== 0) throw new Error(`expected 0 files after reset, got ${after}`)
+        const lists = await form.locator("ul").count()
+        if (lists !== 0) throw new Error(`expected no file list after reset, got ${lists}`)
+      },
+    },
+    {
+      name:
         "AttachmentList: Attach files adds every choice and empties its input, so the same file can come again",
       pageId: "ui",
       run: async (page) => {

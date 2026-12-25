@@ -1227,11 +1227,13 @@ describe("Combobox markup", () => {
   })
 
   it("can turn the clear button off", () => {
-    expect(
-      render(
-        <Combobox items={items} value="ETH" onChange={() => {}} showClearButton={false} />,
-      ),
-    ).not.toContain("aria-label=")
+    const html = render(
+      <Combobox items={items} value="ETH" onChange={() => {}} showClearButton={false} />,
+    )
+    const input = html.match(/<input[^>]*class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    expect(html).not.toContain("aria-label=")
+    expect(input).toContain("pe-8")
+    expect(input).not.toContain("pe-16")
   })
 
   it("names the input and the listbox for assistive tech", () => {
@@ -1693,6 +1695,7 @@ class StubNode extends EventTarget {
   disabled = false
   clientTop = 0
   clientHeight = 0
+  offsetHeight = 0
   scrollTop = 0
   oninput = null
   onkeydown = null
@@ -1737,6 +1740,12 @@ class StubNode extends EventTarget {
   }
   removeAttribute(name: string) {
     this.attrs.delete(name)
+  }
+  toggleAttribute(name: string, force?: boolean): boolean {
+    const next = force ?? !this.attrs.has(name)
+    if (next) this.attrs.set(name, "")
+    else this.attrs.delete(name)
+    return next
   }
   getAttribute(name: string): string | null {
     return this.attrs.get(name) ?? null
@@ -1787,10 +1796,12 @@ class StubNode extends EventTarget {
 }
 
 class StubDocument extends EventTarget {
+  documentElement: StubNode
   body: StubNode
   activeElement: StubNode | null = null
   constructor() {
     super()
+    this.documentElement = new StubNode(this, "html")
     this.body = new StubNode(this, "body")
   }
   createElement(tag: string): StubNode {

@@ -206,6 +206,8 @@ export interface CurrencyFieldProps {
   emptyMessage?: (query: string) => string
   /** How many currencies the query left, for a screen reader. Default `"3 currencies"`. */
   countMessage?: (count: number) => string
+  /** Render the clear button. Defaults to `true`; it only appears when there is something to clear. */
+  showClearButton?: boolean
   /** Accessible name of the clear button. Default `"Clear currency"`, translated. */
   clearLabel?: string
   /** What the browser shows on a submit with nothing chosen. Default `"Choose a currency"`. */
@@ -246,6 +248,7 @@ export function CurrencyField(
     optionNote,
     emptyMessage,
     countMessage,
+    showClearButton = true,
     clearLabel,
     requiredMessage,
     class: className,
@@ -318,6 +321,7 @@ export function CurrencyField(
       autoFocus={autoFocus}
       emptyMessage={text.empty}
       countMessage={text.count}
+      showClearButton={showClearButton}
       clearLabel={text.clear}
       class={className}
     />

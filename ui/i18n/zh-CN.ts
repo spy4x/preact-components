@@ -532,7 +532,10 @@ export default {
   "SortableList.dropped": "已将{item}放到第 {position} 个，共 {total} 个。",
   "SortableList.handle": "调整{item}的顺序",
   "SortableList.instructions":
-    "按空格键或 Enter 拿起这一项。用方向键移动，按空格键或 Enter 放下，按 Esc 取消。",
+    "按空格键或 Enter 拿起这一项。用方向键移动，按空格键或 Enter 放下，按 Esc 取消。你也可以使用该项的“移动”菜单。",
+  "SortableList.moveDown": "下移",
+  "SortableList.moveMenu": "移动{item}",
+  "SortableList.moveUp": "上移",
   "SortableList.moved": "已将{item}移到第 {position} 个，共 {total} 个。",
   "SortableList.pickedUp": "已拿起{item}，第 {position} 个，共 {total} 个。",
   "StatusMark.archived": "已归档",

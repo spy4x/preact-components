@@ -943,6 +943,91 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: when busy ends in the same render as a step change, an error hand-off wins " +
+      "over the new step's first field, and without an error focus moves to that field (#2490)",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-round-trip"]`)
+      const login = demo.locator(`[data-e2e="auth-form-login"]`)
+      const password = demo.locator(`[data-e2e="auth-form-password"]`)
+      const code = demo.locator(`[data-e2e="auth-form-code"]`)
+      const submit = demo.locator(`[data-e2e="auth-form-submit"]`)
+      const error = demo.locator(`[data-e2e="auth-form-error"]`)
+      const settle = () =>
+        page.evaluate(async () => {
+          // Two frames and a task: past the point Preact runs the focus effect.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          await new Promise((done) => setTimeout(done))
+        })
+      const activeE2E = () =>
+        page.evaluate(() =>
+          document.activeElement?.getAttribute("data-e2e") ??
+            document.activeElement?.tagName ?? "none"
+        )
+      const problems: string[] = []
+
+      const toCodeStep = async () => {
+        await login.scrollIntoViewIfNeeded()
+        await login.fill("code")
+        await password.fill("hunter2")
+        await submit.focus()
+        await page.keyboard.press("Enter")
+        await code.waitFor()
+        await submit.and(page.locator(":enabled")).waitFor()
+        await error.waitFor({ state: "detached" })
+        await settle()
+      }
+
+      const cases = [
+        {
+          label: "form-level error",
+          value: "123456",
+          message: "That code expired. Sign in again.",
+          expected: "auth-form-error",
+        },
+        {
+          label: "password field error",
+          value: "000000",
+          message: "Session expired — re-enter your password.",
+          expected: "auth-form-password",
+        },
+        {
+          label: "code field error absent on credentials",
+          value: "111111",
+          message: "That code expired. Sign in again.",
+          expected: "auth-form-error",
+        },
+      ]
+
+      for (const entry of cases) {
+        await toCodeStep()
+        if (entry === cases[0]) {
+          const onCode = await activeE2E()
+          if (onCode !== "auth-form-code") {
+            problems.push(`credentials -> one-time-code without error focused ${onCode}`)
+          }
+        }
+        await code.fill(entry.value)
+        await submit.focus()
+        await page.keyboard.press("Enter")
+        await login.waitFor()
+        await submit.and(page.locator(":enabled")).waitFor()
+        await error.filter({ hasText: entry.message }).waitFor({ state: "attached" })
+        await settle()
+        const after = await activeE2E()
+        if (after !== entry.expected) {
+          problems.push(
+            `one-time-code -> credentials with ${entry.label}: ` +
+              `focused ${after}, expected ${entry.expected}`,
+          )
+        }
+      }
+
+      if (problems.length > 0) throw new Error(problems.join("; "))
+      await axeCleanIn(page, `[data-e2e="auth-form-round-trip"]`)
+    },
+  },
+  {
     name:
       "MailedCodeStep: opens with focus in the field and passes axe; a typed code with spaces " +
       "reaches onSubmit without them, dashes and underscores kept, only on Continue; a refused code puts focus back " +
@@ -3608,6 +3693,33 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "InstallPrompt: Not now finishing while Install is still pending leaves Install busy " +
+      "until Install settles",
+    pageId: "system",
+    run: async (page) => {
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.scrollIntoViewIfNeeded()
+      await part.locator('[data-e2e="install-hold"]').click()
+      const card = part.getByRole("region", { name: "Install this app from your own store" })
+      const install = card.getByRole("button", { name: "Install" })
+      await install.press("Enter")
+      await install.and(page.locator('[aria-busy="true"][aria-disabled="true"]')).waitFor()
+      await card.getByRole("button", { name: "Not now" }).press("Enter")
+      await part.locator('[data-e2e="install-dismiss-settled"]').waitFor()
+      const busyAfterDismiss = await install.evaluate((button) => ({
+        busy: button.getAttribute("aria-busy"),
+        disabled: button.getAttribute("aria-disabled"),
+      }))
+      if (busyAfterDismiss.busy !== "true" || busyAfterDismiss.disabled !== "true") {
+        throw new Error(`after Not now finished: ${JSON.stringify(busyAfterDismiss)}`)
+      }
+      const axe = await axeCleanIn(page, `${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.locator('[data-e2e="install-finish"]').click()
+      await install.and(page.locator(':not([aria-busy="true"])')).waitFor()
+      return `Install stayed busy until Install finished; axe: ${axe}`
+    },
+  },
+  {
     name: "ConflictChooser: when the page hands over a new list while Keep mine saves, focus " +
       "still moves to the next conflict once the item leaves",
     pageId: "system",
@@ -3650,12 +3762,50 @@ export const specs: readonly Spec[] = [
       }
       const items = await chooser.locator("[data-conflict-id]").count()
       const messages = await chooser.locator("[data-conflict-id] .text-danger").count()
-      if (items !== 3 || messages !== 1 || said[0] === said[1]) {
+      if (items !== 3 || messages !== 2 || said[0] === said[1]) {
         throw new Error(`items ${items}, messages ${messages}, said ${JSON.stringify(said)}`)
       }
       if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
       const axe = await axeCleanIn(page, CONFLICT_INLINE)
+      await conflictButton(chooser, "1", "Keep mine").press("Enter")
+      await chooser.locator('[data-conflict-id="1"]').waitFor({ state: "detached" })
+      const remainingMessages = await chooser.locator("[data-conflict-id] .text-danger").count()
+      const itemTwoMessage = await chooser.locator('[data-conflict-id="2"] .text-danger').count()
+      if (remainingMessages !== 1 || itemTwoMessage !== 1) {
+        throw new Error(
+          `after retrying 1: remaining ${remainingMessages}, item 2 ${itemTwoMessage}`,
+        )
+      }
       return `the region said ${JSON.stringify(said)}; axe: ${axe}`
+    },
+  },
+  {
+    name: "ConflictChooser: a choice that throws synchronously keeps the item, shows the " +
+      "failure alongside earlier failures, and leaves nothing uncaught",
+    pageId: "system",
+    run: async (page) => {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      const chooser = page.locator(CONFLICT_INLINE)
+      const region = chooser.locator('[role="status"]')
+      await page.locator(`${CONFLICT_DEMO} [data-e2e="conflict-fail-next"]`).click()
+      await conflictButton(chooser, "1", "Keep mine").press("Enter")
+      await chooser.locator('[data-conflict-id="1"] .text-danger')
+        .filter({ hasText: CONFLICT_FAILED }).waitFor()
+      await page.locator(`${CONFLICT_DEMO} [data-e2e="conflict-throw-next"]`).click()
+      await conflictButton(chooser, "2", "Discard mine").press("Enter")
+      if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
+      await chooser.locator('[data-conflict-id="2"] .text-danger')
+        .filter({ hasText: CONFLICT_FAILED }).waitFor()
+      await region.filter({ hasText: `Call the plumber: ${CONFLICT_FAILED}` }).waitFor()
+      const focus = await focusedConflictButton(page)
+      const items = await chooser.locator("[data-conflict-id]").count()
+      const messages = await chooser.locator("[data-conflict-id] .text-danger").count()
+      if (items !== 3 || messages !== 2 || focus !== "2:Discard mine") {
+        throw new Error(`items ${items}, messages ${messages}, focus ${focus}`)
+      }
+      const axe = await axeCleanIn(page, CONFLICT_INLINE)
+      return `both failures shown with zero pageerrors; axe: ${axe}`
     },
   },
   {

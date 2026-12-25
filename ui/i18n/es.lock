@@ -495,7 +495,10 @@ SiteSearch.error	705d6a928e971b64
 SortableList.cancelled	de2ba01193acbba1
 SortableList.dropped	db8131e44e0e3127
 SortableList.handle	1729d21c4a3a536f
-SortableList.instructions	5529b9ee1c439d33
+SortableList.instructions	f4cd49a0508a7df5
+SortableList.moveDown	40bb50da160cdc21
+SortableList.moveMenu	cf7aa1590caeaccc
+SortableList.moveUp	c66feb5eb8f217c7
 SortableList.moved	27fff7fd389069a3
 SortableList.pickedUp	8317ba5f638da96f
 StatusMark.archived	bdb86505f8062d15

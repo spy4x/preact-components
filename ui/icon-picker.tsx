@@ -80,11 +80,11 @@ const tile = join(
 )
 
 /**
- * The name bubble over a tile, shown on hover and on keyboard focus. `display: none` until then, so
+ * The name bubble under a tile, shown on hover and on keyboard focus. `display: none` until then, so
  * a bubble near the edge of a phone never widens the page while nobody looks at it.
  */
 const bubble = join(
-  "pointer-events-none absolute bottom-full start-1/2 z-50 mb-1 hidden w-max",
+  "pointer-events-none absolute top-full start-1/2 z-50 mt-1 hidden w-max",
   "translate-x-[calc(-50%+var(--shift,0px))] [&:dir(rtl)]:translate-x-[calc(50%+var(--shift,0px))]",
   "group-hover/icon:block peer-focus-visible:block",
 )

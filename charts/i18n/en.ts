@@ -19,6 +19,7 @@ export default {
   "LineChart.keyboardHint": "Use the arrow keys to move between points.",
   "LineChart.loadingLabel": "Loading…",
   "LineChart.missingValuesLabel": "Dashed grey lines mark gaps in the data.",
+  "LineChart.reference": "Reference",
   "LineChart.xLabel": "Point",
   "changeText.delta": "{change} vs {period}",
   "changeText.none": "No change vs {period}",
