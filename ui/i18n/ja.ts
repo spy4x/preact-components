@@ -239,7 +239,7 @@ export default {
   "IconPicker.aliases.pill": "薬局, 薬, サプリ, ビタミン",
   "IconPicker.aliases.plane": "旅行, フライト, 休暇, 空港",
   "IconPicker.aliases.receipt": "請求書, 支出, 買い物, 支払い, 領収書",
-  "IconPicker.aliases.repeat": "サブスク, 定期購入, 定期払い, 更新",
+  "IconPicker.aliases.repeat": "サブスク, 定期購入, 定期払い, 更新, サブスクリプション",
   "IconPicker.aliases.scissors": "美容院, ヘアカット, 理容, 美容, 身だしなみ",
   "IconPicker.aliases.shield-check": "保険, 保障, セキュリティ, 保証",
   "IconPicker.aliases.shirt": "服, 衣服, ファッション, 衣類",
