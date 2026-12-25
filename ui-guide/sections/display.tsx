@@ -2693,6 +2693,19 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: "false",
         description: "Hides the caption from sight and keeps it for screen readers.",
       },
+      {
+        name: "announce",
+        type: "boolean",
+        default: "true",
+        description:
+          "Announces row-count, empty-result and page changes in a hidden polite status region. Pass false when a wrapper already announces them.",
+      },
+      {
+        name: "labels",
+        type: "Partial<DataTableLabels>",
+        description:
+          "Overrides for the announced status messages (`noResults`, `rowCount`, `pageRowCount`).",
+      },
     ],
     snippet: `<DataTable
   caption="Invoices"
