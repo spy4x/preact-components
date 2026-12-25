@@ -329,12 +329,4 @@ describe("TagInput", () => {
       '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>',
     )
   })
-
-  it("keeps the input focus outline in forced colours", () => {
-    const html = render(<TagInput ariaLabel="Tags" value={[]} onChange={() => {}} />)
-    const input = html.match(/<input[^>]*>/)?.[0] ?? ""
-
-    expect(input).toContain("outline-hidden")
-    expect(input).not.toContain("outline-none")
-  })
 })

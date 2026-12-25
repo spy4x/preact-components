@@ -975,27 +975,3 @@ describe("CommandPalette cut list", () => {
     }
   })
 })
-
-describe("CommandPalette forced colours", () => {
-  it("outlines only the active row and keeps the search input focus outline in forced colours", () => {
-    const html = render(
-      <CommandPalette
-        options={[option("One"), option("Two")]}
-        onSelect={() => {}}
-      />,
-    )
-    const rows = [...html.matchAll(/<li[^>]*role="option"[^>]*>/g)].map((match) => match[0])
-    const active = rows.find((row) => row.includes('aria-selected="true"')) ?? ""
-    const inactive = rows.find((row) => row.includes('aria-selected="false"')) ?? ""
-    const input = html.match(/<input[^>]*role="combobox"[^>]*>/)?.[0] ?? ""
-
-    expect(active).toContain("forced-colors:outline-2")
-    expect(active).toContain("forced-colors:outline-solid")
-    expect(active).toContain("forced-colors:outline-[CanvasText]")
-    expect(active).toContain("forced-colors:-outline-offset-2")
-    expect(inactive).not.toContain("forced-colors:")
-
-    expect(input).toContain("outline-hidden")
-    expect(input).not.toContain("outline-none")
-  })
-})

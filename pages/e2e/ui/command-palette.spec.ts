@@ -2357,11 +2357,19 @@ export const specs: readonly Spec[] = [
   ...iconTriggerSpecs(),
   {
     name:
-      "CommandPalette: with forced colours the active row has a solid 2 px outline and the focused search field shows an outline",
+      "CommandPalette: with forced colours the active row has a solid 2 px CanvasText outline and only the focused search field shows an outline",
     pageId: "ui",
     run: async (page) => {
       await page.emulateMedia({ forcedColors: "active" })
       const palette = await openCommandsPalette(page, 1440)
+      const canvasText = await palette.dialog.evaluate((element) => {
+        const span = document.createElement("span")
+        span.style.color = "CanvasText"
+        element.append(span)
+        const resolved = getComputedStyle(span).color
+        span.remove()
+        return resolved
+      })
       const readRows = () =>
         palette.dialog.getByRole("option").evaluateAll((rows) =>
           rows.map((row) => {
@@ -2370,9 +2378,19 @@ export const specs: readonly Spec[] = [
               selected: row.getAttribute("aria-selected"),
               outlineStyle: style.outlineStyle,
               outlineWidth: style.outlineWidth,
+              outlineColor: style.outlineColor,
             }
           })
         )
+      const readInput = () =>
+        palette.field.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return {
+            outlineStyle: style.outlineStyle,
+            outlineWidth: style.outlineWidth,
+            outlineColor: style.outlineColor,
+          }
+        })
       const initial = await readRows()
       const active = initial.filter((row) => row.selected === "true")
       const inactive = initial.filter((row) => row.selected === "false")
@@ -2381,25 +2399,44 @@ export const specs: readonly Spec[] = [
           `expected 1 active and >=1 inactive row, got ${active.length}/${inactive.length}`,
         )
       }
-      if (active[0].outlineStyle !== "solid" || active[0].outlineWidth !== "2px") {
+      if (
+        active[0].outlineStyle !== "solid" ||
+        active[0].outlineWidth !== "2px" ||
+        active[0].outlineColor !== canvasText
+      ) {
         throw new Error(
-          `active row outline is ${active[0].outlineStyle} ${active[0].outlineWidth}`,
+          `active row outline is ${active[0].outlineStyle} ${active[0].outlineWidth} ${
+            active[0].outlineColor
+          } (expected ${canvasText})`,
         )
       }
       const stray = inactive.find((row) => row.outlineStyle !== "none")
       if (stray) {
         throw new Error(`inactive row outline is ${stray.outlineStyle} ${stray.outlineWidth}`)
       }
-      const input = await palette.field.evaluate((element) => {
-        const style = getComputedStyle(element)
-        return { outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth }
-      })
-      if (input.outlineStyle === "none" || parseFloat(input.outlineWidth) <= 0) {
-        throw new Error(`search field outline is ${input.outlineStyle} ${input.outlineWidth}`)
+      const focusedInput = await readInput()
+      if (
+        focusedInput.outlineStyle === "none" ||
+        parseFloat(focusedInput.outlineWidth) <= 0 ||
+        focusedInput.outlineColor === "transparent" ||
+        focusedInput.outlineColor === "rgba(0, 0, 0, 0)"
+      ) {
+        throw new Error(
+          `focused search field outline is ${focusedInput.outlineStyle} ${focusedInput.outlineWidth} ${focusedInput.outlineColor}`,
+        )
       }
-      return `active ${active[0].outlineWidth} ${
-        active[0].outlineStyle
-      }, input ${input.outlineWidth} ${input.outlineStyle}`
+      const closeButton = palette.dialog.locator(`[data-e2e="palette-commands-close"]`)
+      await closeButton.focus()
+      await closeButton.and(page.locator(":focus")).waitFor()
+      const unfocusedInput = await readInput()
+      if (unfocusedInput.outlineStyle !== "none") {
+        throw new Error(
+          `unfocused search field outline is ${unfocusedInput.outlineStyle} ${unfocusedInput.outlineWidth}`,
+        )
+      }
+      return `active ${active[0].outlineWidth} ${active[0].outlineStyle} ${
+        active[0].outlineColor
+      }, focused input ${focusedInput.outlineWidth} ${focusedInput.outlineStyle} ${focusedInput.outlineColor}, unfocused input ${unfocusedInput.outlineStyle}`
     },
   },
 ]

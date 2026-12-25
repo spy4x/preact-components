@@ -196,9 +196,10 @@ function fileSpecs(): Spec[] {
     },
     {
       name:
-        "AttachmentList: with forced colours Tab to a row's open button and menu shows an outline on each",
+        "AttachmentList: with forced colours Tab to a row's open button, menu and checking row shows an outline on each",
       pageId: "ui",
       run: async (page) => {
+        await pauseClock(page)
         await page.emulateMedia({ forcedColors: "active" })
         const attach = list(page).getByRole("button", { name: "Attach files", exact: true })
         const open = list(page).getByRole("button", { name: "Open tickets.png" })
@@ -206,22 +207,47 @@ function fileSpecs(): Spec[] {
         const outline = (locator: Locator) =>
           locator.evaluate((element) => {
             const style = getComputedStyle(element)
-            return { style: style.outlineStyle, width: style.outlineWidth }
+            return {
+              style: style.outlineStyle,
+              width: style.outlineWidth,
+              color: style.outlineColor,
+            }
           })
+        const expectOutline = (
+          name: string,
+          measured: Awaited<ReturnType<typeof outline>>,
+        ) => {
+          if (
+            measured.style === "none" ||
+            parseFloat(measured.width) <= 0 ||
+            measured.color === "transparent" ||
+            measured.color === "rgba(0, 0, 0, 0)"
+          ) {
+            throw new Error(
+              `${name} outline is ${measured.style} ${measured.width} ${measured.color}`,
+            )
+          }
+        }
         await attach.focus()
         await page.keyboard.press("Tab")
         await focused(page, open)
         const openOutline = await outline(open)
-        if (openOutline.style === "none" || parseFloat(openOutline.width) <= 0) {
-          throw new Error(`open button outline is ${openOutline.style} ${openOutline.width}`)
-        }
+        expectOutline("open button", openOutline)
         await page.keyboard.press("Tab")
         await focused(page, menu)
         const menuOutline = await outline(menu)
-        if (menuOutline.style === "none" || parseFloat(menuOutline.width) <= 0) {
-          throw new Error(`row menu outline is ${menuOutline.style} ${menuOutline.width}`)
-        }
-        return `open ${openOutline.width} ${openOutline.style}, menu ${menuOutline.width} ${menuOutline.style}`
+        expectOutline("row menu", menuOutline)
+
+        const scanRow = list(page).locator(`[data-e2e="attachment-row"]`, { hasText: "scan.pdf" })
+        await list(page).getByRole("button", { name: "Remove receipt.pdf" }).focus()
+        await page.keyboard.press("Tab")
+        await focused(page, scanRow.getByRole("button", { name: "Retry scan.pdf", exact: true }))
+        await page.keyboard.press("Enter")
+        await scanRow.getByText("Checking…").waitFor()
+        await focused(page, scanRow)
+        const rowOutline = await outline(scanRow)
+        expectOutline("row", rowOutline)
+        return `open ${openOutline.width} ${openOutline.style}, menu ${menuOutline.width} ${menuOutline.style}, row ${rowOutline.width} ${rowOutline.style}`
       },
     },
     {

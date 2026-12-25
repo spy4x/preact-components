@@ -317,6 +317,7 @@ export const specs: readonly Spec[] = [
           highlightText: probe("HighlightText"),
           buttonFace: probe("ButtonFace"),
           buttonText: probe("ButtonText"),
+          canvasText: probe("CanvasText"),
         }
       })
       for (
@@ -331,6 +332,9 @@ export const specs: readonly Spec[] = [
       }
       if (state.on.trackBg !== state.highlight) {
         throw new Error(`on track bg ${state.on.trackBg} != Highlight ${state.highlight}`)
+      }
+      if (state.on.trackBorder !== state.highlight) {
+        throw new Error(`on track border ${state.on.trackBorder} != Highlight ${state.highlight}`)
       }
       if (state.off.trackBg !== state.buttonFace) {
         throw new Error(`off track bg ${state.off.trackBg} != ButtonFace ${state.buttonFace}`)
@@ -366,14 +370,19 @@ export const specs: readonly Spec[] = [
           name: active.getAttribute("aria-label"),
           outlineStyle: style.outlineStyle,
           outlineWidth: style.outlineWidth,
+          outlineColor: style.outlineColor,
         }
       })
-      if (focusedOn.outlineStyle === "none" || parseFloat(focusedOn.outlineWidth) <= 0) {
+      if (
+        focusedOn.outlineStyle === "none" ||
+        parseFloat(focusedOn.outlineWidth) <= 0 ||
+        focusedOn.outlineColor !== state.canvasText
+      ) {
         throw new Error(
-          `focused switch ${focusedOn.name} outline is ${focusedOn.outlineStyle} ${focusedOn.outlineWidth}`,
+          `focused switch ${focusedOn.name} outline is ${focusedOn.outlineStyle} ${focusedOn.outlineWidth} ${focusedOn.outlineColor} (expected ${state.canvasText})`,
         )
       }
-      return `on ${state.on.trackBg}/${state.on.knobBg}, off ${state.off.trackBg}/${state.off.knobBg}, focus ${focusedOn.outlineStyle} ${focusedOn.outlineWidth}`
+      return `on ${state.on.trackBg}/${state.on.knobBg}, off ${state.off.trackBg}/${state.off.knobBg}, focus ${focusedOn.outlineStyle} ${focusedOn.outlineWidth} ${focusedOn.outlineColor}`
     },
   },
 ]

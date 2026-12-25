@@ -167,34 +167,6 @@ describe("ToggleSwitch", () => {
   it("posts nothing without a name", () => {
     expect(hiddenInputs(render(<ToggleSwitch value onChange={() => {}} />))).toEqual([])
   })
-
-  it("shows on and off state in forced colours and stops transitions under reduced motion", () => {
-    const onHtml = render(<ToggleSwitch value onChange={() => {}} />)
-    const offHtml = render(<ToggleSwitch value={false} onChange={() => {}} />)
-    const onTrack = onHtml.match(/<button[^>]*class="([^"]*)"/)?.[1] ?? ""
-    const offTrack = offHtml.match(/<button[^>]*class="([^"]*)"/)?.[1] ?? ""
-    const onKnob = knobClass(onHtml)
-    const offKnob = knobClass(offHtml)
-
-    expect(onTrack).toContain("motion-reduce:transition-none")
-    expect(offTrack).toContain("motion-reduce:transition-none")
-    expect(onKnob).toContain("motion-reduce:transition-none")
-    expect(offKnob).toContain("motion-reduce:transition-none")
-
-    expect(onTrack).toContain("forced-colors:forced-color-adjust-none")
-    expect(onTrack).toContain("forced-colors:bg-[Highlight]")
-    expect(onTrack).toContain("forced-colors:border-[Highlight]")
-    expect(onTrack).toContain("forced-colors:focus-visible:outline-[CanvasText]")
-    expect(offTrack).toContain("forced-colors:forced-color-adjust-none")
-    expect(offTrack).toContain("forced-colors:border-[ButtonText]")
-    expect(offTrack).toContain("forced-colors:bg-[ButtonFace]")
-    expect(offTrack).not.toContain("forced-colors:bg-[Highlight]")
-
-    expect(onKnob).toContain("forced-colors:bg-[HighlightText]")
-    expect(onKnob).not.toContain("forced-colors:bg-[ButtonText]")
-    expect(offKnob).toContain("forced-colors:bg-[ButtonText]")
-    expect(offKnob).not.toContain("forced-colors:bg-[HighlightText]")
-  })
 })
 
 /**

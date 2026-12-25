@@ -1432,7 +1432,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               else onTyped(text)
             }}
             onKeyDown={onKeyDown}
-            class="h-12 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-placeholder"
+            class="h-12 min-w-0 flex-1 bg-transparent text-base focus:outline-hidden placeholder:text-placeholder"
           />
           {
             /* A slow search over results still listed says so here, beside the field (on a phone,

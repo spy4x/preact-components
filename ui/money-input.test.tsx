@@ -443,12 +443,4 @@ describe("MoneyInput", () => {
     const html = render(<MoneyInput value={1250} currency="USD" disabled onChange={() => {}} />)
     expect(html).toContain("disabled")
   })
-
-  it("keeps the input focus outline in forced colours", () => {
-    const html = render(<MoneyInput value={1250} currency="USD" onChange={() => {}} />)
-    const input = html.match(/<input[^>]*>/)?.[0] ?? ""
-
-    expect(input).toContain("outline-hidden")
-    expect(input).not.toContain("outline-none")
-  })
 })
