@@ -104,6 +104,7 @@ export default {
   },
   "CommandPalette.search": "Rechercher",
   "CommandPalette.showingResultsFor": "Résultats pour « {query} »",
+  "CommandPalette.showingSome": "{shown} sur {total} affichés. Tapez pour affiner.",
   "CommandPalette.stateChanged": "{label} : {state}",
   "CommandPalette.textNeeded": "Saisissez d’abord le texte.",
   "CommandPalette.textPlaceholder": "Saisissez ici…",
@@ -319,7 +320,7 @@ export default {
   "ImportMapper.emptyCell": "Vide",
   "ImportMapper.line": "Ligne",
   "ImportMapper.lineAndMore": {
-    "one": "Ligne {line} et 1 autre",
+    "one": "Ligne {line} et {count} autre",
     "many": "Ligne {line} et {count} autres",
     "other": "Ligne {line} et {count} autres",
   },
@@ -330,12 +331,12 @@ export default {
   "ImportMapper.pending": "Nouvelle lecture du fichier…",
   "ImportMapper.previewHeading": "Aperçu",
   "ImportMapper.previewHelp": {
-    "one": "La première ligne, telle qu’elle sera importée.",
+    "one": "{count} ligne du début, telle qu’elle sera importée.",
     "many": "Les {count} premières lignes, telles qu’elles seront importées.",
     "other": "Les {count} premières lignes, telles qu’elles seront importées.",
   },
   "ImportMapper.previewHelpOf": {
-    "one": "La première ligne sur {total}, telle qu’elle sera importée.",
+    "one": "{count} ligne du début sur {total}, telle qu’elle sera importée.",
     "many": "Les {count} premières lignes sur {total}, telles qu’elles seront importées.",
     "other": "Les {count} premières lignes sur {total}, telles qu’elles seront importées.",
   },
@@ -347,7 +348,7 @@ export default {
   "ImportMapper.settingsHelp":
     "Nous les avons déduits du fichier. Modifiez-en un si l’aperçu semble incorrect.",
   "ImportMapper.summaryClean": {
-    "one": "Aucun problème dans cette ligne.",
+    "one": "Aucun problème dans {count} ligne.",
     "many": "Aucun problème dans ces {count} lignes.",
     "other": "Aucun problème dans ces {count} lignes.",
   },
@@ -415,7 +416,9 @@ export default {
   "Lightbox.counterLabel": "{position} sur {total}",
   "Lightbox.label": "Visionneuse d’images",
   "Lightbox.nextLabel": "Image suivante",
+  "Lightbox.openFileLabel": "Ouvrir le fichier",
   "Lightbox.previousLabel": "Image précédente",
+  "Lightbox.videoErrorLabel": "Impossible de lire cette vidéo",
   "ListField.add": "Ajouter un élément",
   "ListField.count": "{count} sur {max}",
   "ListField.item": "Élément {position}",

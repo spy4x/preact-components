@@ -245,6 +245,11 @@ export interface TurnstileFieldOptions {
   language?: string
   /** The form's name, which siteverify returns; see {@link TurnstileProps.action}. */
   action?: string
+  /**
+   * Names a global function Cloudflare's implicit widget calls with the token once the check
+   * passes (`data-callback`). Omitted when empty.
+   */
+  callback?: string
   /** The page's message on the problem line, such as the server's refusal of the last post. */
   error?: string
   /** The group's accessible name. Defaults to `"Bot check"`. */
@@ -277,8 +282,8 @@ const LOAD_ERROR_DELAY = "delay-5000"
  * announced by every screen reader.
  *
  * @param siteKey The site key from Cloudflare's dashboard; written into an attribute, escaped.
- * @param options Theme, language, label and load error, see {@link TurnstileFieldOptions}. A
- * translated page passes `label: useT().t("Turnstile.label")` and
+ * @param options Theme, language, action, callback, label and load error, see
+ * {@link TurnstileFieldOptions}. A translated page passes `label: useT().t("Turnstile.label")` and
  * `loadError: useT().t("Turnstile.loadError")`, since this is a function, not a component that
  * reads the context.
  */
@@ -288,6 +293,7 @@ export function turnstileField(
     theme = "auto",
     language = "auto",
     action,
+    callback,
     error,
     label = "Bot check",
     loadError = "The bot check did not load. Reload the page to try again.",
@@ -302,6 +308,7 @@ export function turnstileField(
         data-theme={theme}
         data-language={language}
         data-action={action || undefined}
+        data-callback={callback || undefined}
         data-size="flexible"
       />
       {problemLine(error)}

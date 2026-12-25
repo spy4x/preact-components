@@ -86,6 +86,7 @@ CommandPalette.recent	690dbe9dc0993c42
 CommandPalette.results	44c59fe6d10e0678
 CommandPalette.search	49c266baaaa70981
 CommandPalette.showingResultsFor	2f8c4013fcf7b5e0
+CommandPalette.showingSome	a5505b7e01108549
 CommandPalette.stateChanged	e2acd428ea254ea4
 CommandPalette.textNeeded	585a4b5808c2820f
 CommandPalette.textPlaceholder	00b85420b216d5b6
@@ -355,7 +356,9 @@ Lightbox.closeLabel	7d9eb7acb13e2462
 Lightbox.counterLabel	ed1d4b77ff7f229e
 Lightbox.label	ba0b6b597391cc87
 Lightbox.nextLabel	a4903f732746e9e1
+Lightbox.openFileLabel	4190c0c7ec727064
 Lightbox.previousLabel	f0a859a7ecd77183
+Lightbox.videoErrorLabel	f118cba33f30df06
 ListField.add	d1a0b329a72b8f16
 ListField.count	60ed39d6ebb6de57
 ListField.item	a5c57ae3b1e7a395

@@ -13,8 +13,6 @@ const ALLOWED = new Set([`axe-clean.ts`, `ui-guide.spec.ts`])
  * `axeCleanIn`. A file's count must match exactly, so a move lowers it and the list only shrinks.
  */
 const LEGACY: Readonly<Record<string, number>> = {
-  // Zoom-out span: axe cannot decide its contrast, the minus sign is "only non-text characters".
-  "map.spec.ts": 1,
   // Two stay for a reason: the whole-page scan that needs the `region` rule, which runs only over
   // a whole page, and the one-rule `target-size` scan of a half-covered link. The third is the
   // UnsentChangesDialog scan, where axe at times cannot decide the text's contrast.

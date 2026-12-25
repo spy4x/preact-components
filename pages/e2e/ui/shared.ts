@@ -58,6 +58,29 @@ export async function holdTimer(page: Page, delay: number): Promise<() => Promis
 }
 
 /**
+ * Hides the prerendered `[data-guide-page="all"]` shell while a JS-enabled guide navigation or
+ * reload runs, matching `runner.ts` so specs do not lay out the full catalogue before hydration
+ * replaces it. Never use this with `javaScriptEnabled: false` or when asserting on the
+ * prerendered all-pages layout.
+ */
+export async function skipTransientCatalogue<T>(
+  page: Page,
+  navigate: () => Promise<T>,
+): Promise<T> {
+  const setup = await page.addInitScript(() => {
+    if (globalThis.self !== globalThis.top) return
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('[data-guide-page="all"] { display: none !important }')
+    document.adoptedStyleSheets.push(sheet)
+  })
+  try {
+    return await navigate()
+  } finally {
+    await setup.dispose()
+  }
+}
+
+/**
  * Reloads the page with its scripts held back, runs `measure` on the prerendered markup once its
  * stylesheets and fonts are in, lets the scripts through, waits for hydration, and runs `measure`
  * again. A spec compares the two to prove that hydrating moves nothing.
@@ -384,4 +407,34 @@ export async function showArabic(page: Page, card: string): Promise<Locator> {
   const stage = page.locator(`${card} [data-card-part="demo"][lang="ar"]`)
   await stage.waitFor()
   return stage
+}
+
+/**
+ * The `Tour` card's parts, in a 1280x900 window unless told otherwise, with the tour started by
+ * Enter on Start.
+ */
+export async function startedTour(page: Page, width = 1280, height = 900) {
+  await page.setViewportSize({ width, height })
+  const card = page.locator("#demo-Tour")
+  const step = card.locator("[data-coachmark-mode]")
+  const start = card.locator(`[data-e2e="tour-start"]`)
+  const search = card.locator(`[data-e2e="tour-search"]`)
+  // Let Playwright scroll to the stable target before Enter can start a competing focus scroll.
+  await search.click({ trial: true })
+  const target = await search.boundingBox()
+  if (!target || target.y < 0 || target.y + target.height > height) {
+    throw new Error(`Search is outside the viewport before Start: ${JSON.stringify(target)}`)
+  }
+  await start.press("Enter")
+  await step.and(page.locator(":popover-open")).getByRole("heading", { name: "Search everything" })
+    .waitFor()
+  return {
+    step,
+    search,
+    newProject: card.locator(`[data-e2e="tour-new"]`),
+    help: card.locator(`[data-e2e="tour-help"]`),
+    helpCompact: card.locator(`[data-e2e="tour-help-compact"]`),
+    next: step.getByRole("button", { name: "Next", exact: true }),
+    skip: step.getByRole("button", { name: "Skip tour", exact: true }),
+  }
 }

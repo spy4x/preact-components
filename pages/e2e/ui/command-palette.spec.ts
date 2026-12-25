@@ -2,6 +2,7 @@ import { axeCleanIn, axeCleanPassesIn } from "../axe-clean.ts"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * The remote `CommandPalette` on its card, opened, once its answer for the empty query is listed.
@@ -1110,6 +1111,51 @@ function remotePaletteSpecs(): Spec[] {
         await palette.resultsAre([...REMOTE_FRUITS, "Mango"])
       },
     },
+    {
+      name: "CommandPalette remote: reopened before its close event has arrived, it lists what " +
+        "is typed and keeps the page locked, and closing it aborts, unlocks and focuses the " +
+        "trigger",
+      pageId: "ui",
+      run: async (page) => {
+        // https://github.com/spy4x/preact-components/issues/2349
+        const palette = await openRemotePalette(page)
+        const closes = await palette.dialog.evaluate((dialog) => {
+          let closes = 0
+          dialog.addEventListener("close", () => closes++)
+          ;(dialog as HTMLDialogElement).close()
+          document.querySelector<HTMLButtonElement>(`[data-e2e="palette-remote-open"]`)?.click()
+          const field = dialog.querySelector("input") as HTMLInputElement
+          field.value = "ap"
+          field.dispatchEvent(new Event("input", { bubbles: true }))
+          return closes
+        })
+        if (closes !== 0) throw new Error("the close event arrived before the palette reopened")
+        await palette.resultsAre(["Apple", "Apricot", "Grape", "Papaya"]).catch(async () => {
+          const listed = await palette.dialog.getByRole("option").allTextContents()
+          throw new Error(`reopened within a frame, "ap" listed ${JSON.stringify(listed)}`)
+        })
+        const overflow = await page.evaluate(async () => {
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          return getComputedStyle(document.scrollingElement!).overflowY
+        })
+        if (overflow !== "hidden") {
+          throw new Error(`the page behind the reopened palette has overflow ${overflow}`)
+        }
+        // A single close still cleans up. "slow" never answers, so its search is still running.
+        const started = Number(await palette.counter("searches"))
+        await palette.field.fill("slow")
+        await palette.counterIs("searches", String(started + 1))
+        await page.keyboard.press("Escape")
+        await palette.dialog.waitFor({ state: "hidden" })
+        await palette.counterIs("aborted", "“slow”")
+        await page.locator(`[data-e2e="palette-remote-open"]:focus`).waitFor()
+        await page.waitForFunction(() =>
+          getComputedStyle(document.scrollingElement!).overflowY !== "hidden"
+        ).catch(() => {
+          throw new Error("the page stayed locked after the reopened palette closed")
+        })
+      },
+    },
   ]
 }
 
@@ -2003,6 +2049,41 @@ async function customTrigger(page: Page, width: number) {
 /** Specs for a trigger drawn by the `trigger` function, for none, and for `open(query)` (#1236). */
 function customTriggerSpecs(): Spec[] {
   return [
+    ...(["command chose the trigger", "opener became disabled"] as const).map((reason): Spec => ({
+      name: `CommandPalette selection: Enter reaches the trigger when the ${reason}`,
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await customTrigger(page, 390)
+        await palette.only.click()
+        await palette.opened()
+        if (reason === "command chose the trigger") {
+          // Forward the Jump command's focus to the trigger, distinct from Commands only.
+          await palette.open.evaluate((trigger) => {
+            document.querySelector('[data-e2e="palette-commands-ran"]')!.addEventListener(
+              "focus",
+              () => (trigger as HTMLElement).focus(),
+              { once: true },
+            )
+          })
+          await palette.field.fill("jump")
+        } else {
+          await palette.only.evaluate((button) => button.setAttribute("disabled", ""))
+          await palette.field.fill("new note")
+        }
+        await palette.dialog.evaluate((dialog) =>
+          dialog.addEventListener("close", () => dialog.setAttribute("data-closed", ""), {
+            once: true,
+          })
+        )
+        await page.keyboard.press("Enter")
+        await palette.dialog.and(page.locator("[data-closed]")).waitFor({ state: "attached" })
+        const active = await page.evaluate(() => document.activeElement?.getAttribute("data-e2e"))
+        if (active !== "palette-commands-open") throw new Error(`focus after selection: ${active}`)
+        await page.keyboard.press("Enter")
+        await palette.opened()
+        if (await palette.field.inputValue() !== "") throw new Error("opened Commands only")
+      },
+    })),
     {
       name: "CommandPalette custom trigger: its hotkey opens the palette from the page, and " +
         "Escape gives focus back to the custom trigger through its ref",
@@ -2122,6 +2203,95 @@ function customTriggerSpecs(): Spec[] {
   ]
 }
 
+/** Specs for the line under a list cut to 50, on the card's long list of 120 invoices. */
+function cutLineSpecs(): Spec[] {
+  const open = async (page: Page, width: number) => {
+    await page.setViewportSize({ width, height: 800 })
+    const trigger = page.locator(`#demo-CommandPalette [data-e2e="palette-long-open"]`)
+    const dialog = page.locator(`dialog[data-e2e="palette-long"]`)
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.click()
+    const line = dialog.locator(`[data-e2e="palette-long-cut"]`)
+    const says = (total: number) => new RegExp(`^Showing 50 of ${total}\\. Type to narrow\\.$`)
+    await line.filter({ hasText: says(120) }).waitFor()
+    const rows = await dialog.getByRole("option").count()
+    if (rows !== 50) throw new Error(`${rows} rows are listed, not 50`)
+    return { dialog, field: dialog.getByRole("combobox"), line, says }
+  }
+  return [
+    ...(["light", "dark"] as const).flatMap((colorScheme) =>
+      [390, 1440].map((width): Spec => ({
+        name: `CommandPalette cut list at ${width} px in the ${colorScheme} palette: the line ` +
+          "under the list says 50 of 120 are shown, stays in the window under the last row " +
+          "after End, and axe finds no violation in " +
+          (width < 640 ? "the dialog" : "the line"),
+        pageId: "ui",
+        colorScheme,
+        run: async (page) => {
+          const { dialog } = await open(page, width)
+          // At 1440 px axe cannot decide the contrast of some rows near the list's scroll edge, so
+          // the whole dialog is scanned on the phone only.
+          await axeCleanIn(
+            page,
+            width < 640 ? `dialog[data-e2e="palette-long"]` : `[data-e2e="palette-long-cut"]`,
+          )
+          await page.keyboard.press("End")
+          await dialog.getByRole("option", { name: "Invoice 1050" })
+            .and(page.locator(`[aria-selected="true"]`)).waitFor()
+          await page.waitForFunction(() => {
+            const list = document.querySelector(`dialog[data-e2e="palette-long"] [role="listbox"]`)!
+            const rows = list.querySelectorAll(`[role="option"]`)
+            return rows[rows.length - 1].getBoundingClientRect().bottom <=
+              list.getBoundingClientRect().bottom + 0.5
+          })
+          const at = await dialog.evaluate((element) => {
+            const rows = element.querySelectorAll(`[role="option"]`)
+            const line = element.querySelector(`[data-e2e="palette-long-cut"]`)!
+              .getBoundingClientRect()
+            return {
+              rowEnds: rows[rows.length - 1].getBoundingClientRect().bottom,
+              top: line.top,
+              bottom: line.bottom,
+              left: line.left,
+              right: line.right,
+              height: innerHeight,
+              width: innerWidth,
+            }
+          })
+          if (at.bottom > at.height || at.left < 0 || at.right > at.width) {
+            throw new Error(`the line leaves the window: ${JSON.stringify(at)}`)
+          }
+          if (at.rowEnds > at.top + 0.5) {
+            throw new Error(`the line covers the last row: ${JSON.stringify(at)}`)
+          }
+        },
+      }))
+    ),
+    {
+      name: "CommandPalette cut list: the line goes once a query matches few, a query that " +
+        "still cuts is announced in the line's words, and a submenu of 60 has the line too",
+      pageId: "ui",
+      run: async (page) => {
+        const { dialog, field, line, says } = await open(page, 1440)
+        await field.fill("112")
+        await dialog.getByRole("option", { name: "Invoice 1120" }).waitFor()
+        await line.waitFor({ state: "detached" })
+        await field.fill("invoice")
+        // "50" is in the sentence and in "50 results", and not in the "1 result" said before.
+        const count = dialog.locator(`[data-e2e="palette-long-count"]`)
+        await count.filter({ hasText: "50" }).waitFor({ state: "attached" })
+        const heard = await count.textContent()
+        if (!says(120).test(heard ?? "")) throw new Error(`the count region says "${heard}"`)
+        await field.fill("")
+        await dialog.getByRole("option", { name: "Invoice 1001" }).waitFor()
+        await page.keyboard.press("Tab")
+        await dialog.getByRole("option", { name: "Line 1", exact: true }).waitFor()
+        await line.filter({ hasText: says(60) }).waitFor()
+      },
+    },
+  ]
+}
+
 /** Specs for the marked match in a result's name and the correction line above the results. */
 function matchHighlightSpecs(): Spec[] {
   /** The texts of the `<mark>`s in the open forgiving palette, in list order. */
@@ -2180,6 +2350,7 @@ export const specs: readonly Spec[] = [
   ...earlyAnswerSpecs(),
   ...forgivingPaletteSpecs(),
   ...matchHighlightSpecs(),
+  ...cutLineSpecs(),
   ...commandPaletteSpecs(),
   ...paletteKeySpecs(),
   ...pinnedRowSpecs(),

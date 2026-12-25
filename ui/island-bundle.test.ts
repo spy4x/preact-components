@@ -99,7 +99,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // (#1477).
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
   // (#1970).
-  "island-modal-combobox.tsx": 47_000,
+  // Focusing the modal's first field on open brings the bundle to 47.4 KB (#1815).
+  "island-modal-combobox.tsx": 48_000,
   // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
   // tooltips and i18n labels included: 41.4 KB (#983).
   "island-dashboard-charts.tsx": 43_000,

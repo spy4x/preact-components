@@ -70,6 +70,7 @@ import { specs as timeline } from "./ui/timeline.spec.ts"
 import { specs as rowCursor } from "./ui/row-cursor.spec.ts"
 import { specs as screenTour } from "./ui/screen-tour.spec.ts"
 import { specs as avatar } from "./ui/avatar.spec.ts"
+import { specs as kbd } from "./ui/kbd.spec.ts"
 import { specs as commandPalette } from "./ui/command-palette.spec.ts"
 import { specs as siteSearch } from "./ui/site-search.spec.ts"
 import { specs as tabsAndTable } from "./ui/tabs-and-table.spec.ts"
@@ -90,6 +91,7 @@ import { specs as dateRangePicker } from "./ui/date-range-picker.spec.ts"
 import { specs as inlineEdit } from "./ui/inline-edit.spec.ts"
 import { specs as copyButton } from "./ui/copy-button.spec.ts"
 import { specs as helpPopover } from "./ui/help-popover.spec.ts"
+import { specs as hoverCard } from "./ui/hover-card.spec.ts"
 import { specs as tooltip } from "./ui/tooltip.spec.ts"
 import { specs as enhancedForm } from "./ui/enhanced-form.spec.ts"
 import { specs as keyshortcuts } from "./ui/keyshortcuts.spec.ts"
@@ -98,6 +100,7 @@ import { specs as pricingTable } from "./ui/pricing-table.spec.ts"
 import { specs as imageGallery } from "./ui/image-gallery.spec.ts"
 import { specs as checkbox } from "./ui/checkbox.spec.ts"
 import { specs as turnstile } from "./ui/turnstile.spec.ts"
+import { specs as tour } from "./ui/tour.spec.ts"
 
 /** Each file's specs, by its name under `e2e/ui/` without `.spec.ts`. */
 export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
@@ -165,6 +168,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   file,
   "screen-tour": screenTour,
   avatar,
+  kbd,
   "command-palette": commandPalette,
   "site-search": siteSearch,
   "tabs-and-table": tabsAndTable,
@@ -185,6 +189,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "inline-edit": inlineEdit,
   "copy-button": copyButton,
   "help-popover": helpPopover,
+  "hover-card": hoverCard,
   tooltip,
   "status-mark": statusMark,
   elapsed,
@@ -196,6 +201,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "image-gallery": imageGallery,
   checkbox,
   turnstile,
+  tour,
 }
 
 export const specs: readonly Spec[] = Object.values(specsByFile).flat()

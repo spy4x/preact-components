@@ -884,6 +884,28 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "MailedCodeStep: text typed the moment a refusal appears replaces the refused code",
+    pageId: "system",
+    run: async (page) => {
+      const { demo, field } = await openMailedCodeStep(page)
+      await field.pressSequentially("AAA-BBB")
+      // An observer runs right after the render that draws the error, before any later task or
+      // frame, so this is the earliest a person could type.
+      await demo.evaluate((element) => {
+        const observer = new MutationObserver(() => {
+          if (!element.textContent?.includes("That code is wrong or has expired.")) return
+          observer.disconnect()
+          document.execCommand("insertText", false, "K")
+        })
+        observer.observe(element, { childList: true, characterData: true, subtree: true })
+      })
+      await page.keyboard.press("Enter")
+      await demo.getByText("That code is wrong or has expired.").waitFor()
+      const value = await field.inputValue()
+      if (value !== "K") throw new Error(`the refused code was not replaced: ${value}`)
+    },
+  },
+  {
     name: "MailedCodeStep: a paste that makes a whole code submits by itself, spaces removed; " +
       "one that does not waits, and Enter then shows the pattern error without calling onSubmit",
     pageId: "system",
@@ -2972,8 +2994,8 @@ export const specs: readonly Spec[] = [
   // #857: the phone sheet leaves a modified click to the browser, and its theme choice is the
   // desktop menu's radio set.
   {
-    name: "Rail and AppShell below md: a Ctrl-click on a link row in the sheet opens it in a new " +
-      "tab and leaves the sheet open",
+    name: "Rail and AppShell below md: a Ctrl-click on a link row in the sheet is left to the " +
+      "browser and leaves the sheet open",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -2988,19 +3010,16 @@ export const specs: readonly Spec[] = [
         await tab.scrollIntoViewIfNeeded()
         await tab.click()
         await dialog.waitFor({ state: "visible" })
-        const opened = page.context().waitForEvent("page")
-        await dialog.getByRole("link", { name: rowName, exact: true }).click({
-          modifiers: ["ControlOrMeta"],
-        })
-        const popup = await opened
-        const url = popup.url()
-        await popup.close()
+        const row = dialog.getByRole("link", { name: rowName, exact: true })
+        if (await clickCancelled(row, ["Control"])) {
+          throw new Error(`the ${card} sheet cancelled a Ctrl-click on "${rowName}"`)
+        }
         if (!await dialog.evaluate((element: HTMLDialogElement) => element.open)) {
           throw new Error(`the ${card} sheet closed on a Ctrl-click on "${rowName}"`)
         }
         await inCard(page, card, "rail-shell-close").click()
         await dialog.waitFor({ state: "hidden" })
-        results.push(`${card} "${rowName}": new tab ${url}, sheet still open`)
+        results.push(`${card} "${rowName}": left to the browser, sheet still open`)
       }
       return results.join("; ")
     },
@@ -3859,6 +3878,43 @@ export const specs: readonly Spec[] = [
 
       const axe = await axeCleanIn(page, '[data-e2e="site-footer-demo"]')
       return `${count} links in ${colorScheme}, with and without .theme-base; ${axe}`
+    },
+  })),
+  ...[false, true].map((disabled): Spec => ({
+    name: disabled
+      ? "SWUpdater Dismiss focuses the status when the previous button is disabled"
+      : "SWUpdater Dismiss returns focus to the button before the bar (#2110)",
+    pageId: "system",
+    run: async (page) => {
+      const quiet = `#demo-SWUpdater [data-e2e="sw-quiet"]`
+      await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
+      const previous = page.locator(`${quiet} [data-e2e="sw-quiet-repeat"]`)
+      const status = page.locator(`${quiet} [role="status"]`)
+      const dismiss = status.getByRole("button", { name: "Dismiss" })
+      await dismiss.waitFor()
+      await previous.press("Tab")
+      await page.keyboard.press("Tab")
+      if (!await dismiss.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Tab did not reach Dismiss")
+      }
+      if (disabled) await previous.evaluate((el) => el.setAttribute("disabled", ""))
+      await page.keyboard.press("Enter")
+      await dismiss.waitFor({ state: "detached" })
+      if (!await (disabled ? status : previous).evaluate((el) => el.matches(":focus"))) {
+        throw new Error(
+          `Dismiss left focus on ${await page.evaluate(() => document.activeElement?.tagName)}`,
+        )
+      }
+      if (disabled) {
+        const outline = await status.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return [style.outlineStyle, style.outlineWidth, style.outlineOffset].join(" ")
+        })
+        if (outline !== "solid 2px 2px") {
+          throw new Error(`Expected a visible outline around the empty status, got ${outline}`)
+        }
+      }
+      return await axeCleanIn(page, quiet)
     },
   })),
   {

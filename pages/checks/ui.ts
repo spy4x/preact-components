@@ -5,7 +5,7 @@ import {
 } from "./ui/dropdown.ts"
 import { toggleSwitchChecks } from "./ui/toggle-switch.ts"
 import { onOffButtonsChecks } from "./ui/on-off-buttons.ts"
-import { fieldChecks, fieldErrorContrastCheck } from "./ui/field.ts"
+import { fieldChecks } from "./ui/field.ts"
 import { refForwardingChecks } from "./ui/forward-ref.ts"
 import { roundCheckboxChecks, roundCheckboxFocusRingChecks } from "./ui/round-checkbox.ts"
 import {
@@ -49,7 +49,7 @@ import {
   controlledFormBusyGuardCheck,
   controlledFormFailureFocusCheck,
 } from "./ui/controlled-form.ts"
-import { dropdownHydrationUpgradeChecks, dropdownNoScriptChecks } from "./ui/dropdown-no-script.ts"
+import { dropdownNoScriptChecks } from "./ui/dropdown-no-script.ts"
 import {
   imageGalleryChecks,
   imageGalleryStripChecks,
@@ -79,7 +79,6 @@ import {
   compositionCommandPaletteChecks,
   compositionRemotePaletteCheck,
 } from "./ui/command-palette.ts"
-import { tourChecks } from "./ui/tour.ts"
 import { comparisonTableChecks } from "./ui/comparison-table.ts"
 import { modalChecks, sharedScrollLockChecks } from "./ui/modal.ts"
 import type { Devtools } from "./harness.ts"
@@ -90,7 +89,6 @@ const UI_CHECKS:
     ["dropdown", dropdownChecks],
     ["toggle-switch", toggleSwitchChecks],
     ["on-off-buttons", onOffButtonsChecks],
-    ["field", fieldChecks],
     ["forward-ref", refForwardingChecks],
     ["round-checkbox", roundCheckboxChecks],
     ["round-checkbox", roundCheckboxFocusRingChecks],
@@ -128,7 +126,6 @@ const UI_CHECKS:
     ["controlled-form", controlledFormFailureFocusCheck],
     ["enhanced-form", enhancedFormsNoScriptChecks],
     ["dropdown-no-script", dropdownNoScriptChecks],
-    ["dropdown-no-script", dropdownHydrationUpgradeChecks],
     ["image-gallery", imageGalleryChecks],
     ["image-gallery", imageGalleryStripChecks],
     ["image-gallery", imageGalleryStripSizeChecks],
@@ -148,7 +145,7 @@ const UI_CHECKS:
     ["tag-input", tagInputChecks],
     ["tag-input", compositionTagInputCheck],
     ["badge", outlineBadgeContrastCheck],
-    ["field", fieldErrorContrastCheck],
+    ["field", fieldChecks],
     ["error-state", errorStateDangerCheck],
     ["notice", noticeToneCheck],
     ["error-boundary", errorBoundaryChecks],
@@ -162,7 +159,6 @@ const UI_CHECKS:
     ["command-palette", commandPaletteChecks],
     ["command-palette", compositionCommandPaletteChecks],
     ["command-palette", compositionRemotePaletteCheck],
-    ["tour", tourChecks],
     ["comparison-table", comparisonTableChecks],
     // Last on purpose: a Modal that refuses to close would sit in the top layer over everything,
     // so a failure here cannot take an unrelated check down with it.

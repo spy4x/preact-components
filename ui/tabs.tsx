@@ -64,8 +64,8 @@ export interface TabsProps {
   scroll?: boolean
   /**
    * Extra utilities for the tablist. A row that scrolls sideways (`scroll`, or a caller's own
-   * `flex-nowrap overflow-x-auto`) centres the selected tab on the first render and whenever
-   * `active` changes, unless it already shows clear of the row's edges.
+   * `flex-nowrap overflow-x-auto`) centres the selected tab on the first render, whenever
+   * `active` changes and when the row resizes, unless it already shows clear of the row's edges.
    */
   listClass?: string
   /** Extra utilities for every tab button. */
@@ -135,6 +135,12 @@ function tabElementId(tabId: string): string {
 /** `id` of the panel controlled by tab button `tabId`. */
 function panelElementId(tabId: string): string {
   return `${tabId}-panel`
+}
+
+/** Scrolls `list` sideways so its selected tab shows clear of the edge fades. */
+function revealSelected(list: HTMLElement): void {
+  const tab = list.querySelector<HTMLElement>(`[role="tab"][aria-selected="true"]`)
+  if (tab) revealInRow(list, tab)
 }
 
 /**
@@ -265,10 +271,23 @@ export function Tabs(
   // A link or a reload can open the page on a tab far along a row that scrolls sideways; without
   // this the row starts at its first tab and the selected one sits out of sight.
   useLayoutEffect(() => {
+    if (listRef.current) revealSelected(listRef.current)
+  }, [active, scroll])
+
+  // Narrowing the viewport or rotating a phone can hide the selected tab while `active` stays the
+  // same, so re-reveal it whenever the row's width changes without moving focus or the page.
+  useLayoutEffect(() => {
     const list = listRef.current
-    const tab = list?.querySelector<HTMLElement>(`[role="tab"][aria-selected="true"]`)
-    if (list && tab) revealInRow(list, tab)
-  }, [active])
+    if (!list || typeof ResizeObserver === "undefined") return
+    let lastWidth = list.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (list.clientWidth === lastWidth) return
+      lastWidth = list.clientWidth
+      revealSelected(list)
+    })
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [scroll])
 
   /**
    * Focus the tab at `index` and report it as selected.

@@ -15,10 +15,16 @@ import type { JSX } from "preact"
 import type { PageHead } from "./head.ts"
 import { breadcrumbListJsonLd, jsonLdText, normalizeCanonical } from "@spy4x/platform/universal/seo"
 
-/** Which `<head>` element a {@link HeadTag} describes. */
+/**
+ * HTML element name allowed in a `SEOHead` {@link HeadTag}: `"title"`, `"meta"`, `"link"`, or
+ * `"script"`.
+ */
 export type HeadTagName = "title" | "meta" | "link" | "script"
 
-/** A serialisable `<head>` element, in document order. */
+/**
+ * Serialisable `<head>` element descriptor returned by {@link seoHeadTags} for {@link SEOHead}:
+ * `tag`, `attrs`, optional `text`, and `key`.
+ */
 export interface HeadTag {
   tag: HeadTagName
   attrs: Record<string, string>
@@ -221,7 +227,8 @@ function renderTag(tag: HeadTag) {
 }
 
 /**
- * Render the head tag set for a page.
+ * Render the `seoHeadTags(head)` descriptor list (meta, canonical, hreflang, Open Graph, Twitter
+ * Card, JSON-LD) as JSX.
  *
  * The fragment goes wherever the host framework puts head tags — `<Head>` in Fresh, a
  * `<HeadContent>` in a custom `_app.tsx`, or straight into an SSR string. The component itself

@@ -402,6 +402,12 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
       "browser's locale data name some differently: Deno's names KGS Kyrgystani Som, Chromium's " +
       "Kyrgyz Som",
   },
+  "demo-HoverCard": {
+    selector: `[data-hover-card]`,
+    parts: 3,
+    reason: "HoverCard is served without its card, so the trigger works as a plain link until " +
+      "hydration; the browser mounts one closed card per name of the demo table",
+  },
   "demo-LineChart": {
     selector: `[data-chart="line"] > [aria-hidden="true"] .inset-x-3`,
     parts: 3,
