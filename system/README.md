@@ -521,11 +521,13 @@ button is also `disabled` while busy, and a visually hidden, always-present `rol
 announces it — the same always-present pattern as the error region below, applied to a fact that
 is not an error.
 
-**The one-time-code step moves the focus to its field, and nowhere else does this component take
-focus on its own initiative** — the same rule `Calendar` follows for the one focus move it makes
-without a key press behind it. The effect fires on `step` becoming `"one-time-code"` and on no
-other render, whether that transition comes from a real round trip through an app's server or from
-a caller flipping the prop in a demo.
+**Changing steps moves the focus to the new step's first field, and nowhere else does this
+component take focus on its own initiative** — the same rule `Calendar` follows for the focus move
+it makes without a key press behind it. Mounting on `"credentials"` moves no focus; mounting on
+`"one-time-code"` focuses the code field. Moving to `"one-time-code"` focuses the code field,
+moving back to `"credentials"` focuses the login field, and re-renders on the same step leave focus
+alone. Each step branch carries its own `key`, so Preact mounts fresh inputs instead of carrying the
+typed value across steps.
 
 **When `busy` ends, focus the submit button lost is handed on.** `busy` disables the submit button,
 and a disabled button drops the focus of the reader who pressed it to the page body. So when `busy`
