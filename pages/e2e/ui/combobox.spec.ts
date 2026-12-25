@@ -114,13 +114,16 @@ function comboboxAndFormGapSpecs(): Spec[] {
       run: async (page) => {
         const card = page.locator("#demo-Combobox")
         const field = card.locator("#guide-combobox-fetch")
+        const listbox = card.locator("#guide-combobox-fetch-listbox")
         // The field's own clear button, beside the input: every field on the card has one.
         const clear = field.locator("xpath=..").getByRole("button", { name: "Clear selection" })
         const note = card.locator(`[data-e2e="combobox-fetch"]`)
         const cleared = async (expected: number, how: string) => {
-          await note.filter({ hasText: /· nothing selected$/ }).waitFor()
+          // Wait until options finish loading so an open list cannot stay hidden as an empty panel.
+          await note.filter({ hasText: /^\d+ options · nothing selected$/ }).waitFor()
           const calls = await countedCalls(card)
           if (calls !== expected) throw new Error(`${calls} calls after clearing ${how}`)
+          await assertClosed(field, listbox, `clearing ${how}`)
         }
 
         await field.click()
@@ -160,13 +163,50 @@ function comboboxAndFormGapSpecs(): Spec[] {
       pageId: "ui",
       run: async (page) => {
         const field = page.locator("#guide-combobox-coin")
+        const listbox = page.locator("#guide-combobox-coin-listbox")
         const clear = field.locator("xpath=..").getByRole("button", { name: "Clear selection" })
         await clear.click()
         // The button goes with the selection, so its leaving is the sign the click was handled.
         await clear.waitFor({ state: "detached" })
-        const focused = await page.evaluate(() => document.activeElement?.id ?? "nothing")
-        if (focused !== "guide-combobox-coin") throw new Error(`focus is on "${focused}"`)
+        const focusedClosed = await page.evaluate(() => document.activeElement?.id ?? "nothing")
+        if (focusedClosed !== "guide-combobox-coin") {
+          throw new Error(`clearing the closed field left focus on "${focusedClosed}"`)
+        }
+        await assertClosed(field, listbox, "clearing the closed field")
+
+        // Pick with the keyboard so this spec stays independent of option-row clicks.
+        await field.press("ArrowDown")
+        await field.press("Enter")
         await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+        await field.click()
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        await listbox.waitFor({ state: "visible" })
+        await clear.click()
+        await clear.waitFor({ state: "detached" })
+        const focusedOpen = await page.evaluate(() => document.activeElement?.id ?? "nothing")
+        if (focusedOpen !== "guide-combobox-coin") {
+          throw new Error(`clearing the open field left focus on "${focusedOpen}"`)
+        }
+        await assertClosed(field, listbox, "clearing the open field")
+      },
+    },
+    {
+      name: "Combobox: clicking an option picks it and closes the list",
+      pageId: "ui",
+      run: async (page) => {
+        const field = page.locator("#guide-combobox-coin")
+        const listbox = page.locator("#guide-combobox-coin-listbox")
+        await field.click()
+        await listbox.waitFor({ state: "visible" })
+        await listbox.getByRole("option", { name: "ETH", exact: true }).click()
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        const value = await field.inputValue()
+        if (value !== "ETH") {
+          throw new Error(`clicking ETH left input value "${value}", expected "ETH"`)
+        }
+        await assertClosed(field, listbox, "clicking ETH")
       },
     },
     {
@@ -516,6 +556,18 @@ function openingSpecs(): Spec[] {
       },
     },
   ]
+}
+
+/**
+ * Fails immediately when a combobox still reports `aria-expanded` other than `"false"` or leaves
+ * its listbox visible.
+ */
+async function assertClosed(field: Locator, listbox: Locator, how: string): Promise<void> {
+  const problems: string[] = []
+  const expanded = await field.getAttribute("aria-expanded")
+  if (expanded !== "false") problems.push(`aria-expanded="${expanded}"`)
+  if (await listbox.isVisible()) problems.push("listbox visible")
+  if (problems.length > 0) throw new Error(`${how} left the list open (${problems.join(", ")})`)
 }
 
 /**

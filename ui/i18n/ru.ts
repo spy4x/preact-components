@@ -393,9 +393,13 @@ export default {
   "KanbanBoard.dropped":
     "Карточка «{item}» перемещена в колонку «{column}», место {position} из {total}.",
   "KanbanBoard.instructions":
-    "Чтобы взять карточку, нажмите Пробел или Enter. Двигайте её стрелками, отпустите Пробелом или Enter, а Esc вернёт её на место.",
+    "Чтобы взять карточку, нажмите Пробел или Enter, чтобы двигать её — стрелки, чтобы отпустить — Пробел или Enter, а чтобы вернуть на место — Esc. Ещё можно воспользоваться меню «Переместить».",
   "KanbanBoard.instructionsWithOpen":
-    "Чтобы открыть карточку, нажмите Enter, а чтобы взять — Пробел. Двигайте её стрелками, отпустите Пробелом, а Esc вернёт её на место.",
+    "Чтобы открыть карточку, нажмите Enter или кликните по ней, а чтобы взять — Пробел. Двигайте её стрелками, отпустите Пробелом, а Esc вернёт её на место. Ещё можно воспользоваться меню «Переместить».",
+  "KanbanBoard.moveDown": "Переместить вниз",
+  "KanbanBoard.moveMenu": "Переместить «{item}»",
+  "KanbanBoard.moveTo": "Переместить в «{column}»",
+  "KanbanBoard.moveUp": "Переместить вверх",
   "KanbanBoard.moved": "«{item}»: колонка «{column}», место {position} из {total}.",
   "KanbanBoard.pickedUp":
     "Вы взяли карточку «{item}». Колонка «{column}», место {position} из {total}.",
@@ -584,7 +588,10 @@ export default {
   "SortableList.dropped": "«{item}» теперь на месте {position} из {total}.",
   "SortableList.handle": "Переместить «{item}»",
   "SortableList.instructions":
-    "Чтобы взять пункт, нажмите Пробел или Enter. Двигайте его стрелками, отпустите Пробелом или Enter, а Esc отменит перемещение.",
+    "Чтобы взять пункт, нажмите Пробел или Enter. Двигайте его стрелками, отпустите Пробелом или Enter, а Esc отменит перемещение. Ещё можно воспользоваться меню «Переместить».",
+  "SortableList.moveDown": "Переместить вниз",
+  "SortableList.moveMenu": "Переместить «{item}»",
+  "SortableList.moveUp": "Переместить вверх",
   "SortableList.moved": "«{item}» на месте {position} из {total}.",
   "SortableList.pickedUp": "Вы взяли «{item}», место {position} из {total}.",
   "StatusMark.archived": "В архиве",

@@ -1227,11 +1227,13 @@ describe("Combobox markup", () => {
   })
 
   it("can turn the clear button off", () => {
-    expect(
-      render(
-        <Combobox items={items} value="ETH" onChange={() => {}} showClearButton={false} />,
-      ),
-    ).not.toContain("aria-label=")
+    const html = render(
+      <Combobox items={items} value="ETH" onChange={() => {}} showClearButton={false} />,
+    )
+    const input = html.match(/<input[^>]*class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    expect(html).not.toContain("aria-label=")
+    expect(input).toContain("pe-8")
+    expect(input).not.toContain("pe-16")
   })
 
   it("names the input and the listbox for assistive tech", () => {

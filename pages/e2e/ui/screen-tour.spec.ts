@@ -3,8 +3,8 @@ import { render as renderToString } from "preact-render-to-string"
 import type { Page } from "playwright-core"
 import { ScreenTour } from "@spy4x/preact-ui/screen-tour"
 import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
 
 /** The guide's browser `ScreenTour`, its tab named `name`, and the panel that tab controls. */
 function screenTourStep(page: Page, name: string) {
@@ -436,12 +436,31 @@ function screenTourSpecs(): Spec[] {
         if (overflow.page > 0) throw new Error(`the page scrolls ${overflow.page}px sideways`)
         if (overflow.scrolled <= 0) throw new Error("the tab row does not scroll inside itself")
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        const narrow = await axePasses(page, ["#demo-ScreenTour"])
+        // At 390 px each tab row scrolls sideways so its last tab sits past the edge, where axe
+        // cannot decide contrast. Scan the panels, readout and visible tabs with each row at its
+        // start, then scroll each row to its end and scan its last tab.
+        const panels = await axeCleanIn(page, [
+          `#demo-ScreenTour [role="tabpanel"]`,
+          `#demo-ScreenTour [data-e2e="screen-tour-picked"]`,
+          `#demo-ScreenTour [role="tablist"] [role="tab"]:not(:last-of-type)`,
+        ])
+        await page.locator(`#demo-ScreenTour [role="tablist"]`).evaluateAll((lists) => {
+          for (const list of lists) list.scrollLeft = list.scrollWidth
+        })
+        const lastTabs = await axeCleanIn(page, [
+          "#guide-tour-users-tab",
+          "#guide-tour-watch-tab",
+        ])
+        await page.locator(`#demo-ScreenTour [role="tablist"]`).evaluateAll((lists) => {
+          for (const list of lists) list.scrollLeft = 0
+        })
         // From 1024 px the tabs are a column with the group labels showing.
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.locator(`#demo-ScreenTour [role="tablist"] [role="none"]`).first()
           .waitFor({ state: "visible" })
-        return `390 px: ${narrow}; 1440 px: ${await axePasses(page, ["#demo-ScreenTour"])}`
+        return `390 px: ${panels}, ${lastTabs}; 1440 px: ${await axeCleanIn(page, [
+          "#demo-ScreenTour",
+        ])}`
       },
     })),
   ]

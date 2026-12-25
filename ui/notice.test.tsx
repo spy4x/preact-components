@@ -268,6 +268,44 @@ describe("Notice", () => {
     expect(render(<Notice action={<a href="/billing">Renew</a>} />)).toContain("Renew")
   })
 
+  it("renders an action-only notice on one row without an empty text block", () => {
+    const emptyBodies = [undefined, null, false, "", []]
+    for (const body of emptyBodies) {
+      const html = render(
+        <Notice
+          title={body === undefined ? undefined : ""}
+          action={<a href="/billing">Renew</a>}
+        >
+          {body}
+        </Notice>,
+      )
+      expect(html).not.toContain('<div class="min-w-0 flex-1"></div>')
+      expect(html).not.toContain("ps-8")
+      expect(html).not.toContain('<div class="shrink-0')
+      expect(html).toMatch(
+        /^<div [^>]*><div class="flex min-w-0 flex-1 items-center gap-3"><svg /,
+      )
+      expect(html).toContain('<div class="min-w-0"><a href="/billing">Renew</a></div></div></div>')
+    }
+
+    const dismissible = render(
+      <Notice action={<a href="/billing">Renew</a>} onDismiss={() => {}} />,
+    )
+    expect(rootTag(dismissible)).toContain("relative")
+    expect(rootTag(dismissible)).toContain("pe-12")
+    expect(dismissible).toContain('<button type="button"')
+    expect(dismissible).not.toContain('<div class="min-w-0 flex-1"></div>')
+    expect(dismissible).not.toContain("ps-8")
+
+    const withRegion = render(
+      <Notice keepRegion action={<a href="/billing">Renew</a>} />,
+    )
+    expect(rootTag(withRegion)).not.toContain("sr-only")
+    expect(withRegion).toContain('<div class="min-w-0"><a href="/billing">Renew</a></div>')
+    expect(withRegion).not.toContain('<div class="min-w-0 flex-1"></div>')
+    expect(withRegion).not.toContain("ps-8")
+  })
+
   it("passes caller attributes to the root and appends a caller class", () => {
     const html = render(
       <Notice

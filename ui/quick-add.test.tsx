@@ -232,4 +232,10 @@ describe("QuickAdd", () => {
     }
     expect(html).not.toContain(`data-e2e="quick-add`)
   })
+
+  it("posts its form so a submit before scripts load never puts typed text in the URL", () => {
+    const html = render(<QuickAdd onAdd={() => {}} zone={ZONE} />)
+
+    expect(html).toMatch(/<form[^>]*\smethod="post"/)
+  })
 })

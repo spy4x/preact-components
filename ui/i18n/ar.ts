@@ -283,7 +283,7 @@ export default {
   "IconPicker.aliases.shirt": "ملابس, أزياء, أحذية",
   "IconPicker.aliases.shopping-bag": "تسوق, مشتريات, متجر, مول",
   "IconPicker.aliases.shopping-cart": "بقالة, سوبرماركت, مواد غذائية, مشتريات البيت",
-  "IconPicker.aliases.smartphone": "جوال, هاتف محمول, فاتورة الهاتف, بيانات",
+  "IconPicker.aliases.smartphone": "جوال, هاتف محمول, فاتورة الهاتف, بيانات, موبايل",
   "IconPicker.aliases.sprout": "حديقة, نباتات, نمو",
   "IconPicker.aliases.tag": "تخفيض, خصم, عرض, وسوم",
   "IconPicker.aliases.trending-up": "استثمارات, أسهم, عوائد, بورصة",
@@ -417,9 +417,13 @@ export default {
   "KanbanBoard.cancelled": "عادت البطاقة «{item}» إلى {column}، في الموضع {position} من {total}.",
   "KanbanBoard.dropped": "وُضعت البطاقة «{item}» في {column}، في الموضع {position} من {total}.",
   "KanbanBoard.instructions":
-    "اضغط مسافة أو Enter لالتقاط البطاقة. حرّكها بمفاتيح الأسهم، واضغط مسافة أو Enter لإفلاتها، أو Escape لإعادتها إلى مكانها.",
+    "اضغط مسافة أو Enter لالتقاط البطاقة، ومفاتيح الأسهم لتحريكها، ومسافة أو Enter لإفلاتها، وEscape لإعادتها إلى مكانها. يمكنك أيضًا استخدام قائمة «نقل» الخاصة بها.",
   "KanbanBoard.instructionsWithOpen":
-    "اضغط Enter لفتح البطاقة، أو مسافة لالتقاطها. حرّكها بمفاتيح الأسهم، واضغط مسافة لإفلاتها، أو Escape لإعادتها إلى مكانها.",
+    "اضغط Enter أو انقر لفتح البطاقة، أو مسافة لالتقاطها. حرّكها بمفاتيح الأسهم، واضغط مسافة لإفلاتها، وEscape لإعادتها إلى مكانها. يمكنك أيضًا استخدام قائمة «نقل» الخاصة بها.",
+  "KanbanBoard.moveDown": "نقل لأسفل",
+  "KanbanBoard.moveMenu": "نقل «{item}»",
+  "KanbanBoard.moveTo": "نقل إلى {column}",
+  "KanbanBoard.moveUp": "نقل لأعلى",
   "KanbanBoard.moved": "البطاقة «{item}» الآن في {column}، في الموضع {position} من {total}.",
   "KanbanBoard.pickedUp":
     "التقطتَ البطاقة «{item}». هي الآن في {column}، في الموضع {position} من {total}.",
@@ -615,7 +619,10 @@ export default {
   "SortableList.dropped": "وُضع العنصر «{item}» في الموضع {position} من {total}.",
   "SortableList.handle": "تغيير موضع «{item}»",
   "SortableList.instructions":
-    "اضغط مسافة أو Enter لالتقاط العنصر. حرّكه بمفاتيح الأسهم، واضغط مسافة أو Enter لإفلاته، أو Escape للإلغاء.",
+    "اضغط مسافة أو Enter لالتقاط العنصر. حرّكه بمفاتيح الأسهم، واضغط مسافة أو Enter لإفلاته، أو Escape للإلغاء. يمكنك أيضًا استخدام قائمة «نقل» الخاصة به.",
+  "SortableList.moveDown": "نقل لأسفل",
+  "SortableList.moveMenu": "نقل «{item}»",
+  "SortableList.moveUp": "نقل لأعلى",
   "SortableList.moved": "نُقل العنصر «{item}» إلى الموضع {position} من {total}.",
   "SortableList.pickedUp": "التقطتَ العنصر «{item}»، وهو في الموضع {position} من {total}.",
   "StatusMark.archived": "مؤرشف",

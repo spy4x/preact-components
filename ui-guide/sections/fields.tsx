@@ -43,6 +43,7 @@ import { useEffect, useRef } from "preact/hooks"
 import { IconSearch } from "@spy4x/preact-icons"
 import type { IconName } from "@spy4x/preact-icons/registry"
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
+import uiAr from "@spy4x/preact-ui/i18n/ar"
 import uiEn from "@spy4x/preact-ui/i18n/en"
 import uiRu from "@spy4x/preact-ui/i18n/ru"
 import type { DemoFragment } from "../registry.ts"
@@ -617,12 +618,20 @@ function RadioDemo() {
  * changes `value` from outside the field, unrelated to typing, so a browser check can prove the
  * shown text re-syncs to an external change while the field is not focused. "Disable the field"
  * lets a browser check prove a disabled field posts no amount. The BTC field passes
- * its own `tooLargeMessage`, so a browser check can tell it from the English default.
+ * its own `tooLargeMessage`, so a browser check can tell it from the English default. The
+ * "Use 2 decimals" / "Use 8 decimals" button changes the BTC field's `decimals` from outside, so
+ * a browser check can prove an unfocused field reformats immediately when `decimals` changes.
  */
 function MoneyInputDemo() {
   const amount = useSignal<number | null>(1999)
   const coins = useSignal<number | null>(1)
+  const btcDecimals = useSignal(8)
   const yen = useSignal<number | null>(null)
+  const pickerAmount = useSignal<number | null>(1250)
+  const pickerCurrency = useSignal("EUR")
+  const pickerLocked = useSignal(false)
+  const pickerDecimals =
+    currencyChoices.find((option) => option.code === pickerCurrency.value)?.decimals ?? 2
   const submits = useSignal(0)
   const lastSubmitted = useSignal("")
   const locked = useSignal(false)
@@ -677,20 +686,32 @@ function MoneyInputDemo() {
           </Cluster>
         </Stack>
       </form>
-      <Field
-        id="guide-money-btc"
-        label="Balance (BTC, 8 decimals)"
-        hint="Type 100000000 to see the caller's own too-large message."
-        class="max-w-xs"
-      >
-        <MoneyInput
-          value={coins.value}
-          currency="BTC"
-          decimals={8}
-          tooLargeMessage="No balance is that large"
-          onChange={(value) => coins.value = value}
-        />
-      </Field>
+      <Stack gap="sm" class="max-w-xs">
+        <Field
+          id="guide-money-btc"
+          label={`Balance (BTC, ${btcDecimals.value} decimals)`}
+          hint="Type 100000000 to see the caller's own too-large message."
+        >
+          <MoneyInput
+            value={coins.value}
+            currency="BTC"
+            decimals={btcDecimals.value}
+            tooLargeMessage="No balance is that large"
+            onChange={(value) => coins.value = value}
+          />
+        </Field>
+        <Cluster gap="sm">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-e2e="money-btc-decimals-toggle"
+            onClick={() => btcDecimals.value = btcDecimals.value === 8 ? 2 : 8}
+          >
+            {btcDecimals.value === 8 ? "Use 2 decimals" : "Use 8 decimals"}
+          </Button>
+        </Cluster>
+      </Stack>
       <Field
         id="guide-money-jpy"
         label="Price (JPY, whole amounts)"
@@ -699,6 +720,39 @@ function MoneyInputDemo() {
       >
         <MoneyInput value={yen.value} currency="JPY" onChange={(value) => yen.value = value} />
       </Field>
+      <Stack gap="sm" class="max-w-xs">
+        <Field
+          id="guide-money-picker"
+          label="Amount"
+          hint="Try EUR (2 decimals), JPY (0), KWD (3) or BTC (8). No exchange rate is applied."
+        >
+          <MoneyInput
+            value={pickerAmount.value}
+            currency={pickerCurrency.value}
+            currencies={currencyChoices}
+            recentCurrencies={["EUR", "JPY", "KWD", "BTC"]}
+            disabled={pickerLocked.value}
+            onChange={(value) => pickerAmount.value = value}
+            onCurrencyChange={(code) => pickerCurrency.value = code}
+          />
+        </Field>
+        <p class="text-xs text-muted tabular-nums" data-e2e="money-picker-value">
+          amount: {pickerAmount.value ?? "(empty)"} · currency: {pickerCurrency.value} · decimals:
+          {" "}
+          {pickerDecimals}
+        </p>
+        <Cluster gap="sm">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-e2e="money-picker-lock"
+            onClick={() => pickerLocked.value = !pickerLocked.value}
+          >
+            {pickerLocked.value ? "Enable the field" : "Disable the field"}
+          </Button>
+        </Cluster>
+      </Stack>
       <MoneyInputDialogDemo />
     </Stack>
   )
@@ -1133,17 +1187,24 @@ const russian: Translator<string> = createTranslator({
   catalogs: [{ source: uiEn, translation: uiRu }],
 })
 
+/** The picker's own words and icon names in Arabic, which sets `dir="rtl"` on the demo wrapper. */
+const arabic: Translator<string> = createTranslator({
+  language: "ar",
+  catalogs: [{ source: uiEn, translation: uiAr }],
+})
+
 /**
  * A category's icon in a real `<form>`, so a browser check can prove Enter in the search box chooses
- * and never submits. The language chips switch the picker to Russian: its names, its search and
- * the tiles' accessible names follow, and English words still find an icon.
+ * and never submits. The language chips switch the picker to Russian or Arabic (right to left):
+ * its names, its search and the tiles' accessible names follow, and English words still find an
+ * icon.
  */
 function IconPickerDemo() {
   const icon = useSignal<IconName | null>("car")
   const language = useSignal("en")
   const saves = useSignal(0)
   const outer = useT()
-  const translator = language.value === "ru" ? russian : outer
+  const translator = language.value === "ru" ? russian : language.value === "ar" ? arabic : outer
   return (
     <form
       onSubmit={(event) => {
@@ -1160,6 +1221,7 @@ function IconPickerDemo() {
           options={[
             { value: "en", label: <span lang="en">English</span> },
             { value: "ru", label: <span lang="ru">Русский</span> },
+            { value: "ar", label: <span lang="ar">العربية</span> },
           ]}
         />
         <I18nContext.Provider value={translator}>
@@ -1619,6 +1681,28 @@ export const fieldDemos = {
         description: "The ISO code, such as `EUR`, shown inside the field.",
       },
       {
+        name: "currencies",
+        type: "CurrencyOption[]",
+        description:
+          "Offers a searchable currency picker popover from the unit button when paired with `onCurrencyChange`.",
+      },
+      {
+        name: "onCurrencyChange",
+        type: "(currency: string) => void",
+        description: "Called with the picked code; the amount integer is left unchanged.",
+      },
+      {
+        name: "recentCurrencies",
+        type: "string[]",
+        description: "Codes listed first under Recent while the popover search is empty.",
+      },
+      {
+        name: "currencyLabel",
+        type: "string",
+        default: '"Currency"',
+        description: "Visible label of the currency picker inside the popover.",
+      },
+      {
         name: "locale",
         type: "string",
         default: "useFormat().locale",
@@ -1655,9 +1739,12 @@ export const fieldDemos = {
     snippet: `<Field id="price" label="Price">
   <MoneyInput
     value={amount.value}
-    currency="EUR"
+    currency={currency.value}
+    currencies={currencyOptions("en")}
+    recentCurrencies={["EUR", "USD"]}
     name="price"
     onChange={(value) => amount.value = value}
+    onCurrencyChange={(code) => currency.value = code}
   />
 </Field>
 <MoneyInput value={sats.value} currency="BTC" decimals={8} onChange={setSats} />`,
@@ -1702,6 +1789,12 @@ export const fieldDemos = {
         type: "(option: CurrencyOption) => string | undefined",
         description:
           "A muted second line under an option's name, such as “No exchange rate”; search ignores it.",
+      },
+      {
+        name: "showClearButton",
+        type: "boolean",
+        default: "true",
+        description: "Shows the clear button while a currency is chosen or typed.",
       },
     ],
     snippet: `<Field id="currency" label="Currency">

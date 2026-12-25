@@ -479,6 +479,10 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   "demo-LanguagePicker": 1,
   // The language menu in the second header's actions.
   "demo-SiteHeader": 1,
+  // One "Move …" menu per card on the demo board.
+  "demo-KanbanBoard": 5,
+  // One "Move …" menu per row in the demo list.
+  "demo-SortableList": 5,
 }
 
 /** The part of a Chromium accessibility node the trigger check reads. */

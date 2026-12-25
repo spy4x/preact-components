@@ -1,5 +1,5 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** The parts of the `ErrorState` card's removal demo a spec drives. */
@@ -91,10 +91,7 @@ function removalSpecs(): Spec[] {
         await confirm("Ada")
         await error.filter({ hasText: "Ada could not be removed." }).and(page.locator(":focus"))
           .waitFor()
-        const { violations } = await new AxeBuilder({ page }).include("dialog[open]").analyze()
-        if (violations.length > 0) {
-          throw new Error(`axe on the open dialog: ${violations.map(({ id }) => id).join(", ")}`)
-        }
+        await axeCleanIn(page, "dialog[open]")
       },
     },
     {
