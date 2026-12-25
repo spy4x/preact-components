@@ -577,7 +577,9 @@ describe("LineChart", () => {
 
     expect(html).toContain("[--chart-1:#2a78d6]")
     expect(html).toContain("dark:[--chart-1:#3987e5]")
-    expect(html).toContain("var(--color-chart-1, var(--chart-1, #2a78d6))")
+    expect(html).toContain(
+      "var(--color-chart-1, var(--color-primary-muted, var(--chart-1, #2a78d6)))",
+    )
   })
 
   it("titles the chart with a heading at the level asked for, with data and without", () => {

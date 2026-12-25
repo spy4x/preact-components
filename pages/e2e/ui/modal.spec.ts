@@ -334,6 +334,100 @@ const longTitleWrapSpec: Spec = {
   },
 }
 
+/**
+ * https://github.com/spy4x/preact-components/issues/2111: where `closedby` is ignored (Safari), a
+ * closed `Combobox` or `TagInput` calls `preventDefault()` without `stopPropagation()` on Escape so
+ * Safari does not clear the input, which stops the platform's `cancel` event. Chromium stands in
+ * for that engine by removing `closedBy` from `HTMLDialogElement.prototype` before opening the
+ * dialog and removing `closedby` from the open element.
+ */
+function escapeWithoutClosedBySpecs(): Spec[] {
+  return popupFields
+    .filter((field) => field.name === "Combobox" || field.name === "TagInput")
+    .map((field) => ({
+      name: `${field.name} inside a Modal without closedby: the first Escape closes only its ` +
+        `${field.popup} and its hint, the second closes the dialog`,
+      pageId: "ui",
+      run: async (page: Page) => {
+        const hidden = await page.evaluate(() => {
+          const proto = HTMLDialogElement.prototype
+          const descriptor = Object.getOwnPropertyDescriptor(proto, "closedBy")
+          if (descriptor === undefined) return false
+          Object.assign(globalThis, { e2eClosedBy: descriptor })
+          delete (proto as Partial<HTMLDialogElement>).closedBy
+          return !("closedBy" in proto)
+        })
+        if (!hidden) throw new Error("HTMLDialogElement.prototype has no closedBy to take away")
+        try {
+          const dialog = await openFormDialog(page)
+          await dialog.evaluate((element) => {
+            const probe = { cancelCount: 0, escapePrevented: null as boolean | null }
+            Object.assign(globalThis, { e2eEscapeProbe: probe })
+            element.removeAttribute("closedby")
+            element.addEventListener("cancel", () => {
+              probe.cancelCount++
+            })
+            element.addEventListener("keydown", (event) => {
+              if (event instanceof KeyboardEvent && event.key === "Escape") {
+                probe.escapePrevented = event.defaultPrevented
+              }
+            })
+          })
+
+          const control = field.control(dialog)
+          await field.open(control)
+          await control.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+          const hint = field.hint!(dialog)
+          await hintSurface(hint, true).waitFor()
+
+          await page.keyboard.press("Escape")
+          await control.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+          await hintSurface(hint, false).waitFor({ state: "attached" })
+          await expectStillOpen(dialog, `the first Escape, closing the ${field.popup},`)
+
+          await page.keyboard.press("Escape")
+          const seen = await page.evaluate(async () => {
+            const probe = (globalThis as {
+              e2eEscapeProbe?: { cancelCount: number; escapePrevented: boolean | null }
+            }).e2eEscapeProbe
+            for (let k = 0; k < 2; k++) {
+              await new Promise((resolve) => requestAnimationFrame(resolve))
+            }
+            return {
+              open: document.querySelector(`dialog[data-e2e="guide-modal-form"]`)
+                ?.matches(":modal") ?? false,
+              cancelCount: probe?.cancelCount ?? -1,
+              escapePrevented: probe?.escapePrevented ?? null,
+            }
+          })
+          if (seen.escapePrevented !== true || seen.cancelCount !== 0) {
+            throw new Error(
+              `expected a defaultPrevented Escape with no cancel event, got ${
+                JSON.stringify(seen)
+              }`,
+            )
+          }
+          if (seen.open) {
+            throw new Error(`the second Escape from a closed ${field.name} left the Modal open`)
+          }
+          await dialog.waitFor({ state: "detached" })
+        } finally {
+          await page.evaluate(() => {
+            const stored = globalThis as {
+              e2eClosedBy?: PropertyDescriptor
+              e2eEscapeProbe?: unknown
+            }
+            if (stored.e2eClosedBy) {
+              Object.defineProperty(HTMLDialogElement.prototype, "closedBy", stored.e2eClosedBy)
+              delete stored.e2eClosedBy
+            }
+            delete stored.e2eEscapeProbe
+          })
+        }
+      },
+    }))
+}
+
 export const specs: readonly Spec[] = [
   {
     name: "Modal opens with focus on City and its list closed",
@@ -416,4 +510,5 @@ export const specs: readonly Spec[] = [
   nestedDialogSpec,
   nestedConfirmFocusSpec,
   longTitleWrapSpec,
+  ...escapeWithoutClosedBySpecs(),
 ]

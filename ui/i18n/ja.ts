@@ -130,6 +130,7 @@ export default {
   "CurrencyField.label": "通貨",
   "CurrencyField.option": "{name}（{code}）",
   "CurrencyField.placeholder": "コード、名前、記号",
+  "CurrencyField.recent": "最近",
   "CurrencyField.required": "通貨を選択してください",
   "DataTable.empty": "表示する行はありません",
   "DateRangePicker.apply": "適用",

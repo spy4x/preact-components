@@ -1246,11 +1246,11 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
             close()
           }}
         />
-        <div class="absolute inset-y-0 end-3 flex items-center gap-1">
+        <div class="pointer-events-none absolute inset-y-0 end-1 flex items-center sm:end-3">
           {!disabled && showClearButton && (hasSelection || hasText) && (
             <button
               type="button"
-              class="btn-input-icon size-7 text-placeholder hover:text-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+              class="btn-input-icon pointer-events-auto size-11 text-placeholder hover:text-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus sm:size-9"
               aria-label={text.clear}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
@@ -1294,12 +1294,19 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
           )
           if (!section.group) return drawn
           const headingId = `${id}-group-${sectionIndex}`
+          const hasTopDivider = sectionIndex > 0
+          const hasBottomDivider = sections[sectionIndex + 1] !== undefined &&
+            !sections[sectionIndex + 1].group
           return (
             // `role="none"` keeps the `<li>` out of the tree, so the listbox owns the group.
             <li
               key={`group-${section.group.id}`}
               role="none"
-              class={sectionIndex > 0 ? "border-t border-subtle" : undefined}
+              class={join(
+                hasTopDivider && "border-t",
+                hasBottomDivider && "border-b",
+                (hasTopDivider || hasBottomDivider) && "border-subtle",
+              ) || undefined}
             >
               <ul
                 role="group"

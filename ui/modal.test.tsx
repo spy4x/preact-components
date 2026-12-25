@@ -395,6 +395,37 @@ describe("isDismissKey", () => {
   it("refuses an Escape an input method uses to cancel a word", () => {
     expect(isDismissKey({ key: "Escape", isComposing: true }, true, true)).toBe(false)
   })
+
+  it("accepts only defaultPrevented Escape when onlyPrevented is true", () => {
+    // https://github.com/spy4x/preact-components/issues/2111: where `closedby` is ignored,
+    // uncancelled Escape is handled by the platform's `cancel` event, so keydown handles only an
+    // Escape that a closed child (such as Combobox or TagInput) prevented without stopping.
+    expect(isDismissKey({ key: "Escape", defaultPrevented: true }, true, true, true)).toBe(true)
+    expect(isDismissKey({ key: "Escape", defaultPrevented: false }, true, true, true)).toBe(false)
+    expect(isDismissKey({ key: "Escape" }, true, true, true)).toBe(false)
+  })
+
+  it("still refuses closed, nested, and composing Escape when onlyPrevented is true", () => {
+    expect(
+      isDismissKey({ key: "Escape", defaultPrevented: true }, false, true, true),
+    ).toBe(false)
+    expect(
+      isDismissKey(
+        { key: "Escape", defaultPrevented: true, isComposing: false },
+        true,
+        false,
+        true,
+      ),
+    ).toBe(false)
+    expect(
+      isDismissKey({ key: "Escape", defaultPrevented: true, isComposing: true }, true, true, true),
+    ).toBe(false)
+  })
+
+  it("ignores defaultPrevented when onlyPrevented is false", () => {
+    expect(isDismissKey({ key: "Escape", defaultPrevented: true }, true, true, false)).toBe(true)
+    expect(isDismissKey({ key: "Escape", defaultPrevented: false }, true, true, false)).toBe(true)
+  })
 })
 
 describe("supportsClosedBy", () => {
@@ -445,34 +476,33 @@ describe("escapeCloseStrategy", () => {
     })
   })
 
-  it("listens for the platform's own close where it does not", () => {
+  it("listens for both keydown and cancel where closedby is ignored", () => {
     expect(escapeCloseStrategy(false)).toEqual({
-      listensForKeydown: false,
+      listensForKeydown: true,
       listensForCancel: true,
       refusalHolds: false,
     })
   })
 
-  it("never asks for both listeners, which would report one Escape twice", () => {
-    // Mutual exclusion is the point: a refused `keydown` request followed by the platform's `cancel`
-    // for the same keystroke would call the caller's close port twice for one dismissal.
+  it("always listens for keydown, and adds cancel only where closedby is ignored", () => {
+    // On platforms without `closedby`, `keydown` covers `defaultPrevented` Escape (which never
+    // fires `cancel`) and `cancel` covers uncancelled Escape (which `keydown` skips).
     for (const supported of [true, false]) {
       const strategy = escapeCloseStrategy(supported)
 
-      expect(strategy.listensForKeydown, String(supported)).toBe(supported)
+      expect(strategy.listensForKeydown, String(supported)).toBe(true)
       expect(strategy.listensForCancel, String(supported)).toBe(!supported)
     }
   })
 
-  it("lets a refusal hold exactly where the keydown path is in charge", () => {
-    // The claim the fallback rests on. Where `cancel` is the event the dialog is already closing —
-    // `preventDefault()` inside it is a no-op — so a port answering `false` must not be recorded as
-    // having refused: that phantom is the state desync this fix removes.
+  it("lets a refusal hold exactly where cancel is not registered", () => {
+    // Where `cancel` is registered, uncancelled Escape already closes the dialog — `preventDefault()`
+    // inside `cancel` is a no-op — so a port answering `false` cannot be reported as holding.
     for (const supported of [true, false]) {
       const strategy = escapeCloseStrategy(supported)
 
-      expect(strategy.refusalHolds, String(supported)).toBe(strategy.listensForKeydown)
       expect(strategy.refusalHolds, String(supported)).toBe(!strategy.listensForCancel)
+      expect(strategy.refusalHolds, String(supported)).toBe(supported)
     }
   })
 })
@@ -502,33 +532,46 @@ describe("bindEscapeClose", () => {
     expect(target.calls).toEqual(["keydown", handlers.keydown])
   })
 
-  it("registers the cancel listener where it does not", () => {
+  it("registers both keydown and cancel where closedby is ignored", () => {
     const target = recordingTarget()
 
     bindEscapeClose(target, escapeCloseStrategy(false), handlers)
 
-    expect(target.calls).toEqual(["cancel", handlers.cancel])
+    expect(target.calls).toEqual(["keydown", handlers.keydown, "cancel", handlers.cancel])
   })
 
-  it("registers exactly one listener, so one Escape is not routed twice", () => {
-    for (const supported of [true, false]) {
-      const target = recordingTarget()
+  it("registers only keydown with closedby, and both keydown and cancel without it", () => {
+    const withClosedBy = recordingTarget()
+    bindEscapeClose(withClosedBy, escapeCloseStrategy(true), handlers)
+    expect(withClosedBy.calls.length).toBe(2)
 
-      bindEscapeClose(target, escapeCloseStrategy(supported), handlers)
-
-      expect(target.calls.length, String(supported)).toBe(2)
-    }
+    const withoutClosedBy = recordingTarget()
+    bindEscapeClose(withoutClosedBy, escapeCloseStrategy(false), handlers)
+    expect(withoutClosedBy.calls.length).toBe(4)
   })
 
-  it("unbinds the very listener it bound", () => {
-    const target = recordingTarget()
-    const unbind = bindEscapeClose(target, escapeCloseStrategy(false), handlers)
+  it("unbinds every listener it bound", () => {
+    const withClosedBy = recordingTarget()
+    bindEscapeClose(withClosedBy, escapeCloseStrategy(true), handlers)()
+    expect(withClosedBy.calls).toEqual(["keydown", handlers.keydown, "-keydown", handlers.keydown])
+
+    const withoutClosedBy = recordingTarget()
+    const unbind = bindEscapeClose(withoutClosedBy, escapeCloseStrategy(false), handlers)
 
     unbind()
 
-    // Same event and the same function reference. A mismatch leaks a live listener, and a listener
-    // left on a dialog whose render is gone routes Escape into a port that no longer exists.
-    expect(target.calls).toEqual(["cancel", handlers.cancel, "-cancel", handlers.cancel])
+    // Same events and the same function references. A mismatch leaks a live listener, and a
+    // listener left on a dialog whose render is gone routes Escape into a port that no longer exists.
+    expect(withoutClosedBy.calls).toEqual([
+      "keydown",
+      handlers.keydown,
+      "cancel",
+      handlers.cancel,
+      "-keydown",
+      handlers.keydown,
+      "-cancel",
+      handlers.cancel,
+    ])
   })
 })
 
