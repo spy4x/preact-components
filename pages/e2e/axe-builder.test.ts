@@ -17,7 +17,6 @@ const LEGACY: Readonly<Record<string, number>> = {
   // a whole page, and the one-rule `target-size` scan of a half-covered link. The third is the
   // UnsentChangesDialog scan, where axe at times cannot decide the text's contrast.
   "system.spec.ts": 3,
-  "ui/command-palette.spec.ts": 8,
   "ui/confirm-dialog.spec.ts": 2,
   "ui/dashboard.spec.ts": 1,
   "ui/dropdown.spec.ts": 1,
