@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core"
+import type { Locator, Page } from "playwright-core"
 import { zonedDateTime } from "@spy4x/time/tz"
 import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
@@ -20,6 +20,18 @@ function blogBlockSpecs(): Spec[] {
     page.locator("#demo-ListField").getByRole("textbox", { name: `Key point ${n}`, exact: true })
   const value = (page: Page) => page.locator(`[data-e2e="list-field-value"]`)
   const postList = (page: Page) => page.locator(`#demo-PostList ul[data-e2e="post-list"]`)
+  /** Focuses the year segment of a `datetime-local` input in the browser's locale part order. */
+  const focusYearSegment = async (page: Page, input: Locator) => {
+    const yearIndex = await page.evaluate(() => {
+      const parts = new Intl.DateTimeFormat(navigator.language).formatToParts(
+        new Date(2026, 9, 25),
+      ).filter((part) => part.type === "year" || part.type === "month" || part.type === "day")
+      return parts.findIndex((part) => part.type === "year")
+    })
+    if (yearIndex < 0) throw new Error("could not find the year segment for this locale")
+    await input.focus()
+    for (let i = 0; i < yearIndex; i++) await page.keyboard.press("ArrowRight")
+  }
   /**
    * The demo list's width, where its 1000×420 cover sits against that row's title, the cover's
    * shape, and how many lines each title of the list takes.
@@ -264,15 +276,7 @@ function blogBlockSpecs(): Spec[] {
           observer.observe(node, { childList: true, characterData: true, subtree: true })
           ;(globalThis as { __dtfObserver?: MutationObserver }).__dtfObserver = observer
         })
-        const yearIndex = await page.evaluate(() => {
-          const parts = new Intl.DateTimeFormat(navigator.language).formatToParts(
-            new Date(2026, 9, 25),
-          ).filter((part) => part.type === "year" || part.type === "month" || part.type === "day")
-          return parts.findIndex((part) => part.type === "year")
-        })
-        if (yearIndex < 0) throw new Error("could not find the year segment for this locale")
-        await input.focus()
-        for (let i = 0; i < yearIndex; i++) await page.keyboard.press("ArrowRight")
+        await focusYearSegment(page, input)
         const snapshots: string[] = []
         for (const digit of ["2", "0", "2"]) {
           await page.keyboard.press(digit)
@@ -318,14 +322,7 @@ function blogBlockSpecs(): Spec[] {
         const input = page.locator("#guide-publish-at")
         const stored = page.locator(`[data-e2e="date-time-field-value"]`)
         await stored.filter({ hasText: "Stored: 2026-10-25T08:30:00.000Z" }).waitFor()
-        const yearIndex = await page.evaluate(() => {
-          const parts = new Intl.DateTimeFormat(navigator.language).formatToParts(
-            new Date(2026, 9, 25),
-          ).filter((part) => part.type === "year" || part.type === "month" || part.type === "day")
-          return parts.findIndex((part) => part.type === "year")
-        })
-        await input.focus()
-        for (let i = 0; i < yearIndex; i++) await page.keyboard.press("ArrowRight")
+        await focusYearSegment(page, input)
         await page.keyboard.press("2")
         await page.keyboard.press("0")
         const midText = (await stored.innerText()).trim()
@@ -371,14 +368,7 @@ function blogBlockSpecs(): Spec[] {
         const input = page.locator("#guide-publish-at")
         const stored = page.locator(`[data-e2e="date-time-field-value"]`)
         await stored.filter({ hasText: "Stored: 2026-10-25T08:30:00.000Z" }).waitFor()
-        const yearIndex = await page.evaluate(() => {
-          const parts = new Intl.DateTimeFormat(navigator.language).formatToParts(
-            new Date(2026, 9, 25),
-          ).filter((part) => part.type === "year" || part.type === "month" || part.type === "day")
-          return parts.findIndex((part) => part.type === "year")
-        })
-        await input.focus()
-        for (let i = 0; i < yearIndex; i++) await page.keyboard.press("ArrowRight")
+        await focusYearSegment(page, input)
         await page.keyboard.press("Backspace")
         const mid = await input.evaluate((el: HTMLInputElement) => ({
           value: el.value,
@@ -406,6 +396,56 @@ function blogBlockSpecs(): Spec[] {
           )
         }
         return `during clear: value="${mid.value}" badInput=${mid.badInput}; after blur: ${after.value}`
+      },
+    },
+    {
+      name:
+        "DateTimeField: clearing every segment with the keyboard reports null and stays empty on blur (#2447)",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-publish-at")
+        const stored = page.locator(`[data-e2e="date-time-field-value"]`)
+        await stored.filter({ hasText: "Stored: 2026-10-25T08:30:00.000Z" }).waitFor()
+        await input.focus()
+        await page.keyboard.press("Backspace")
+        let state = await input.evaluate((el: HTMLInputElement) => ({
+          value: el.value,
+          badInput: el.validity.badInput,
+        }))
+        let steps = 1
+        while ((state.value !== "" || state.badInput) && steps < 8) {
+          await page.keyboard.press("ArrowRight")
+          await page.keyboard.press("Backspace")
+          state = await input.evaluate((el: HTMLInputElement) => ({
+            value: el.value,
+            badInput: el.validity.badInput,
+          }))
+          steps++
+        }
+        if (state.value !== "" || state.badInput) {
+          throw new Error(
+            `could not clear every segment in ${steps} steps: value="${state.value}" badInput=${state.badInput}`,
+          )
+        }
+        // Assert before blur so submitting before blur never sends the old date.
+        const beforeBlur = (await stored.innerText()).trim()
+        if (beforeBlur !== "Stored: none") {
+          throw new Error(
+            `stored did not clear before blur after ${steps} segments: "${beforeBlur}" (value="${state.value}" badInput=${state.badInput})`,
+          )
+        }
+        await input.blur()
+        const after = await input.evaluate((el: HTMLInputElement) => ({
+          value: el.value,
+          badInput: el.validity.badInput,
+        }))
+        if (after.value !== "" || after.badInput) {
+          throw new Error(
+            `blur restored the input: value="${after.value}" badInput=${after.badInput}`,
+          )
+        }
+        await stored.filter({ hasText: "Stored: none" }).waitFor()
+        return `cleared in ${steps} segments; before blur "${beforeBlur}"; after blur "${after.value}"`
       },
     },
     ...([390, 1280] as const).map((width): Spec => ({

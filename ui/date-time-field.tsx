@@ -144,9 +144,20 @@ export function DateTimeField(
             aria-describedby={join(zoneId, wiring["aria-describedby"])}
             class="w-auto max-w-full"
             onInput={(event) => applyInput(event.currentTarget)}
+            onKeyUp={(event) => {
+              const el = event.currentTarget
+              if (draft.value === "" && el.value === "" && !el.validity.badInput) {
+                applyInput(el)
+              }
+            }}
             onBlur={() => {
-              draft.value = null
               const el = inputRef.current
+              if (draft.value !== null && el && el.value === "" && !el.validity.badInput) {
+                draft.value = null
+                onChange(null)
+                return
+              }
+              draft.value = null
               if (el && (el.value !== propWall || el.validity.badInput)) {
                 el.value = propWall
               }
