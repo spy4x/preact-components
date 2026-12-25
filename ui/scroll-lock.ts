@@ -221,26 +221,47 @@ function readPageOverflow(): PageOverflow {
 const browserPage: ScrollLockPage = {
   locked: () => pageScrollLocked(readPageOverflow()),
   lock: () => {
-    // Measure the scrollbar without toggling `overflow`: clamping before padding is written forces
-    // an unpadded layout pass whose scroll-anchoring shift sticks after the lock.
     const page = readPageOverflow()
     const bodyScrolls = scrolls(page.body)
     const { documentElement, body } = document
     const ownBody = bodyScrolls && page.html !== "visible"
+    const bodyOnly = bodyScrolls && !ownBody
+    const x = scrollX
+    const y = scrollY
+    const bodyTop = body.scrollTop
+    const bodyLeft = body.scrollLeft
+    const docBefore = documentElement.clientWidth
+    const bodyBefore = body.clientWidth
+    const docStyle = documentElement.style
+    const bodyStyle = body.style
+    const prevDoc = docStyle.overflow
+    const prevBody = bodyStyle.overflow
+    let padding: number
+    try {
+      if (!bodyOnly) docStyle.overflow = "hidden"
+      if (bodyScrolls) bodyStyle.overflow = "hidden"
+      padding = Math.max(
+        scrollLockPadding(docBefore, documentElement.clientWidth),
+        scrollLockPadding(bodyBefore, body.clientWidth),
+      )
+    } finally {
+      if (!bodyOnly) docStyle.overflow = prevDoc
+      if (bodyScrolls) bodyStyle.overflow = prevBody
+    }
     // While `html` is `visible`, CSS propagates `body`'s overflow to the viewport: locking `html`
     // breaks that propagation and collapses a full-height body's scroll position to 0.
     // The cast is the DOM's own gap: `Document.scrollingElement` is typed `Element | null` even
     // though the spec makes it an element with inline styles.
-    return applyScrollLock(
-      bodyScrolls && !ownBody
-        ? { scrollingElement: null, body }
-        : document as unknown as ScrollLockTarget,
-      scrollLockPadding(
-        (ownBody ? body : documentElement).clientWidth,
-        ownBody ? body.offsetWidth : innerWidth,
-      ),
+    const lock = applyScrollLock(
+      bodyOnly ? { scrollingElement: null, body } : document as unknown as ScrollLockTarget,
+      padding,
       ownBody,
     )
+    // Clamping before padding is written can shift scroll via anchoring; restore the saved offset.
+    if (scrollY !== y || scrollX !== x) scrollTo({ left: x, top: y, behavior: "instant" })
+    if (body.scrollTop !== bodyTop) body.scrollTop = bodyTop
+    if (body.scrollLeft !== bodyLeft) body.scrollLeft = bodyLeft
+    return lock
   },
 }
 
