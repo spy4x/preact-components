@@ -127,21 +127,27 @@ export const DISMISS_KEY = "Escape"
  * while an input method composes (its Escape cancels the word, not the dialog). Where the platform
  * honours `closedby`, its own Escape path is disabled by `closedby="none"` because the `cancel` event
  * is not cancelable — see the handler's comment — so this predicate plus `requestClose` *is* the
- * Escape behaviour there, not a decoration on top of the platform's. Where it does not, the platform
- * closes on Escape itself and `keydown` is not consulted at all; see {@link escapeCloseStrategy}.
+ * Escape behaviour there, not a decoration on top of the platform's. Where it does not, uncancelled
+ * Escape is handled by the platform's `cancel` event, while a `defaultPrevented` Escape that was not
+ * stopped (such as a closed `Combobox` or `TagInput`) never fires `cancel` and is handled here; see
+ * {@link escapeCloseStrategy}.
  *
  * @param event The keyboard event.
  * @param open Whether the dialog is still open; a dismissed dialog is not asked to close twice.
  * @param ownDialog Whether the event's target is this dialog or inside it with no other `<dialog>`
  *   between them; `false` for a target nested in another dialog, or one that is unknown.
+ * @param onlyPrevented When `true`, accepts only a `defaultPrevented` event so uncancelled Escape
+ *   stays with the platform's `cancel` listener. When `false`, `defaultPrevented` is ignored.
  * @returns `true` when the event should be routed through the close port.
  */
 export function isDismissKey(
-  event: { key: string; isComposing?: boolean },
+  event: { key: string; isComposing?: boolean; defaultPrevented?: boolean },
   open: boolean,
   ownDialog: boolean,
+  onlyPrevented = false,
 ): boolean {
   if (!open || !ownDialog || event.isComposing) return false
+  if (onlyPrevented && !event.defaultPrevented) return false
   return event.key === DISMISS_KEY
 }
 
@@ -179,11 +185,10 @@ export function supportsClosedBy(dialogPrototype: unknown): boolean {
  *
  * Where `closedby` is honoured, the attribute stops the platform's uncancellable close and the
  * component's own `keydown` listener is the whole Escape behaviour, so the port is *asked* before
- * anything closes and a refusal holds. Where it is not, the platform closes the dialog on Escape
- * itself; all that is left is to hear about it, so the `cancel` listener is registered and the port
- * is *told* with the close already under way. The two are mutually exclusive on purpose: registering
- * both would route one Escape through the port twice — a refused `keydown` would be followed by the
- * platform's `cancel` for the same keystroke.
+ * anything closes and a refusal holds. Where it is not, the platform closes the dialog on an
+ * uncancelled Escape itself, while a `defaultPrevented` Escape that was not stopped never fires
+ * `cancel`; both `keydown` and `cancel` are registered and partitioned by `defaultPrevented` so one
+ * Escape is still never routed through the port twice.
  */
 export interface EscapeCloseStrategy {
   /** Register a `keydown` listener: the port is consulted before anything has closed. */
@@ -191,7 +196,7 @@ export interface EscapeCloseStrategy {
   /** Register a `cancel` listener: the platform is closing already and the port is told after. */
   readonly listensForCancel: boolean
   /**
-   * Whether the close port's `false` keeps the dialog open on this path.
+   * Whether the close port's `false` keeps the dialog open on the uncancelled Escape path.
    *
    * `false` wherever {@link EscapeCloseStrategy.listensForCancel} is, and that is the difference that
    * matters: a refusal that cannot hold must not be reported as holding.
@@ -209,7 +214,7 @@ export function escapeCloseStrategy(closedBySupported: boolean): EscapeCloseStra
   if (closedBySupported) {
     return { listensForKeydown: true, listensForCancel: false, refusalHolds: true }
   }
-  return { listensForKeydown: false, listensForCancel: true, refusalHolds: false }
+  return { listensForKeydown: true, listensForCancel: true, refusalHolds: false }
 }
 
 /** The listener surface {@link bindEscapeClose} needs: a structural subset of `HTMLDialogElement`. */
@@ -225,40 +230,46 @@ export interface EscapeCloseTarget {
 
 /** The two handlers an {@link EscapeCloseStrategy} can ask for, keyed by the event they belong to. */
 export interface EscapeCloseHandlers {
-  /** Used where the platform honours `closedby`. */
+  /** Used for every Escape with `closedby`, and for `defaultPrevented` Escape without it. */
   keydown: (event: KeyboardEvent) => void
-  /** Used where it does not. */
+  /** Used for uncancelled Escape where `closedby` is ignored. */
   cancel: () => void
 }
 
 /**
- * Register the one Escape listener a strategy asks for, and hand back how to undo it.
+ * Register the Escape listeners a strategy asks for, and hand back how to undo them.
  *
- * Structurally typed so the decision "which event carries Escape here" is drivable and assertable
+ * Structurally typed so the decision "which events carry Escape here" is drivable and assertable
  * with a stub target — this repository has no DOM, and a listener left behind or registered twice is
  * exactly the kind of defect that would otherwise reach a browser unobserved.
  *
  * @param target The dialog element, or a stub that records what was registered.
  * @param strategy The plan; see {@link escapeCloseStrategy}.
- * @param handlers Both handlers, of which exactly one is registered.
- * @returns Removes the registered listener, and nothing else.
+ * @param handlers Both handlers; each is registered when its strategy flag is set.
+ * @returns Removes every registered listener, and nothing else.
  */
 export function bindEscapeClose(
   target: EscapeCloseTarget,
   strategy: EscapeCloseStrategy,
   handlers: EscapeCloseHandlers,
 ): () => void {
+  const unbind: (() => void)[] = []
   if (strategy.listensForKeydown) {
     // The DOM types a listener's parameter as `Event`; this handler narrows to the event it is
     // registered for, which `keydown` always delivers. One cast, at the one place the DOM's typing is
     // wider than the port — same shape as the cast in `dialogHeldFocus`.
     const listener = handlers.keydown as (event: Event) => void
     target.addEventListener("keydown", listener)
-    return () => target.removeEventListener("keydown", listener)
+    unbind.push(() => target.removeEventListener("keydown", listener))
   }
-  const listener = handlers.cancel
-  target.addEventListener("cancel", listener)
-  return () => target.removeEventListener("cancel", listener)
+  if (strategy.listensForCancel) {
+    const listener = handlers.cancel
+    target.addEventListener("cancel", listener)
+    unbind.push(() => target.removeEventListener("cancel", listener))
+  }
+  return () => {
+    for (const remove of unbind) remove()
+  }
 }
 
 /** What {@link platformCloseHandler} needs: the strategy's verdict, the port and the state setter. */

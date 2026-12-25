@@ -81,7 +81,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ConfirmDialog` (`confirm-dialog`): `title`, `message?`, `onConfirm`, `onCancel`, `confirmLabel?`, `cancelLabel?`, `closeLabel?`, `tone?`, `busy?` and `busyLabel?` (no cancel while busy), `confirmDataE2E?`, `cancelDataE2E?`, `secondaryAction?` (a third button between cancel and confirm; a blank label draws none) and `busyAction?` (`"confirm"` or `"secondary"`: which button is busy)
 - `CopyBlock` (`copy-block`): `text`, `singleLine?`, `textLabel?` (names `singleLine` text that overflows), `copy?` (clipboard port), `copyLabel?`, `copiedLabel?`, `failedLabel?` — built on `CopyButton`
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
-- `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
+- `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `recentLabel?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
 - `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
 - `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
@@ -1679,9 +1679,9 @@ when it is on screen — only when both hold, and only once per submit: focus wa
 the moment the visitor submitted — a real click or keypress on the submit button leaves it there,
 a `form.requestSubmit()` called from outside the form, or a submit that started while focus was
 already elsewhere, does not — and the browser has since dropped focus to `<body>`, which is what
-disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, or a
-caller's class such as `SubscribeForm`'s while sending) never takes focus; the next status
-recovers it instead. The moment that recovery happens, the first condition is cleared, so a
+disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, a
+caller's class such as `SubscribeForm`'s while sending, or an empty region) never takes focus; the
+next status recovers it instead. The moment that recovery happens, the first condition is cleared, so a
 visitor who then clicks on plain text — landing on `<body>` again — and moves on to reading
 something else is not pulled back a second time once the same submit later reaches `done` or
 `failed`. A submit nobody focused, or a visitor who has moved focus somewhere specific of their
@@ -1696,8 +1696,8 @@ refused while the caller's `status` reads `"sending"`, as well as while the prom
 returned is outstanding, so a caller whose `onSubmit` returns at once is still guarded. An empty
 string for a key of `labels` makes the region say nothing in that status, and
 `labels={{ sending: "", done: "", failed: "" }}` silences it entirely, for a caller whose own text
-— the server's error, say — is the only message. The region still renders, empty, and still takes
-focus when the visitor's submit button is disabled under them.
+— the server's error, say — is the only message. The region still renders, empty, and does not
+take focus when the visitor's submit button is disabled under them.
 
 An empty required control says so in the app's language rather than the browser's. The browser's
 own check stays on, but when it reports a control whose value is missing and whose component set
@@ -3665,7 +3665,7 @@ and will be removed in the next major release.
 ### CurrencyField (`./currency-field`)
 
 - `filterCurrencies(options, query, recent)` is the list `CurrencyField` shows for a query: the
-  `recent` codes first while nothing is typed; the option whose code is the query first, then
+  `recent` codes first, once each, while nothing is typed; the option whose code is the query first, then
   those whose symbol it is in any case (`R$` → BRL), then the rest as `searchEntries` ranks them,
   the most traded currency first among equal matches (`dollar` → USD); for a query of symbols
   only, the options with that symbol.

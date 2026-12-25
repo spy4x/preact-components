@@ -1574,6 +1574,50 @@ describe("Combobox groups, aliases and Create", () => {
     expect(html).toContain(">Gym<")
   })
 
+  it("separates a group from a following ungrouped section without double-bordering adjacent groups", () => {
+    const recentThenRest = render(
+      <Combobox
+        id="mixed"
+        ariaLabel="Mixed"
+        items={["EUR", "USD", "AED", "AFN"]}
+        groupOf={(code) =>
+          code === "EUR" || code === "USD" ? { id: "recent", label: "Recent" } : null}
+        onChange={() => {}}
+      />,
+    )
+    expect(recentThenRest).toMatch(
+      /<li role="none" class="border-b border-subtle"><ul role="group" aria-labelledby="mixed-group-0">/,
+    )
+
+    const twoGroups = render(
+      <Combobox
+        id="two"
+        ariaLabel="Two groups"
+        items={["EUR", "AED"]}
+        groupOf={(code) =>
+          code === "EUR" ? { id: "recent", label: "Recent" } : { id: "other", label: "Other" }}
+        onChange={() => {}}
+      />,
+    )
+    expect(twoGroups).toContain('<li role="none"><ul role="group" aria-labelledby="two-group-0">')
+    expect(twoGroups).toContain(
+      '<li role="none" class="border-t border-subtle"><ul role="group" aria-labelledby="two-group-1">',
+    )
+
+    const middleGroup = render(
+      <Combobox
+        id="mid"
+        ariaLabel="Middle group"
+        items={["A", "B", "C"]}
+        groupOf={(item) => (item === "B" ? { id: "mid", label: "Middle" } : null)}
+        onChange={() => {}}
+      />,
+    )
+    expect(middleGroup).toContain(
+      '<li role="none" class="border-t border-b border-subtle"><ul role="group" aria-labelledby="mid-group-1">',
+    )
+  })
+
   it("finds a child by an alias, with its parent above it", () => {
     const html = grouped({ query: "restaurant" })
     expect(html).toContain(">Eating out<")

@@ -154,6 +154,7 @@ export default {
   "CurrencyField.label": "العملة",
   "CurrencyField.option": "{name} ({code})",
   "CurrencyField.placeholder": "الكود أو الاسم أو الرمز",
+  "CurrencyField.recent": "الأخيرة",
   "CurrencyField.required": "اختر عملة",
   "DataTable.empty": "لا توجد صفوف لعرضها",
   "DateRangePicker.apply": "تطبيق",
