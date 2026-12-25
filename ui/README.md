@@ -118,7 +118,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `InputButton` (`input-button`): `icon`, `iconLabel`, `onClick?`, native input attrs; forwards `ref` to the input
 - `Isolated` (`bdi`): `message` (the sentence, as a label function of the value), `value` — the value drawn in a `<bdi translate="no">`; `isolate(value)` does the same for plain text
 - `Kbd` (`kbd`): `keys` (`"mod+k"`, `"g t"`) or `children`, `apple?`, `labels?`
-- `InlineEdit` (`inline-edit`): `value`, `onSave` (may return a promise), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
+- `InlineEdit` (`inline-edit`): `value`, `onSave(value, opened)` (may return a promise; `opened` is the value when the field opened), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
 - `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; touch or mouse drag, and keyboard moves
 - `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, instructions, announcements)
 - `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `videoErrorLabel?`, `openFileLabel?`, `counterLabel?`, `controls?`, `caption?`, `renderHeaderActions?`
@@ -2727,8 +2727,13 @@ it opens. A site supplies only its index and its commands.
 Pressing the value opens a text field in its place with the whole value selected. Enter saves,
 and so does moving focus away; Escape cancels and puts the old value back. Focus returns to the
 value's button when the field closes while it has focus, and stays where the user moved it when a
-blur saved. While a promise returned by `onSave` runs, the field is read-only and `aria-busy`; a
-rejected promise keeps the field open with the typed text and the `errorMessage` under it.
+blur saved. Comparisons use the value the field was opened with, not the live `value` prop, so an
+outside change while the field is open does not save the old text on blur or Enter; the field
+closes on the new value instead. `onSave(value, opened)` receives the trimmed new text and that
+opening value as its second argument, so an app can send it as the expected value; existing
+one-argument callbacks keep working. While a promise returned by `onSave` runs, the field is
+read-only and `aria-busy`; a rejected promise keeps the field open with the typed text, its first
+opening value, and the `errorMessage` under it.
 
 Removing the component while its field is open saves nothing, even in Chromium, which fires `blur`
 on a focused field that leaves the page: the typed text is dropped. Turning `disabled` on while the
@@ -2736,7 +2741,8 @@ field is open cancels the edit the way Escape does, unless a save is already run
 Escape pressed while an input method is still composing a word do not save or cancel.
 
 `inlineEditCommit(draft, value)` is the save rule on its own: the trimmed draft, or `null` when it
-is empty or matches the value, in which case the field closes without calling `onSave`.
+is empty or matches the opening value `value`, in which case the field closes without calling
+`onSave`.
 
 ## QuickAdd
 
