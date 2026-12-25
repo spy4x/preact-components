@@ -164,12 +164,13 @@ export interface CrudSaveFailure<M extends CrudRow> {
 
 /**
  * What the editor does once the store answers a save: show the error in the form, hand it to
- * `onSaveError`, call `onCreated` with the new row, reload the row from the store, or nothing.
+ * `onSaveError`, call `onCreated` with the new row (and any newer `draft` typed during the save),
+ * reload the row from the store, or nothing.
  */
 export type CrudSaveAction<M extends CrudRow> =
   | { kind: "show-error"; error: StoreErrorLike }
   | { kind: "report-error"; failure: CrudSaveFailure<M> }
-  | { kind: "created"; row: M }
+  | { kind: "created"; row: M; draft?: M }
   | { kind: "reload" }
   | { kind: "none" }
 
@@ -183,6 +184,8 @@ export interface CrudSaveRouteInput<M extends CrudRow> {
   savedId: string | number | undefined
   /** The values sent to the store. */
   sent: M
+  /** The values the form holds now, used to keep edits made while a create was in flight. */
+  current?: M
   /** Whether the editor is still mounted. */
   mounted: boolean
   /** Whether the form still holds the values that were sent. */
@@ -192,14 +195,49 @@ export interface CrudSaveRouteInput<M extends CrudRow> {
 }
 
 /**
+ * Carry edits made while a create was in flight onto the row the server returned.
+ *
+ * Compares each own key of `current` against `sent` with `Object.is`, so server-assigned columns
+ * come from `created` while every field the user changed keeps its newer value. Returns `undefined`
+ * when nothing changed since Save was pressed.
+ */
+export function mergeCreatedDraft<M extends CrudRow>(
+  created: M,
+  sent: M,
+  current: M,
+): M | undefined {
+  let merged: M | undefined
+  for (const key of Object.keys(current) as (keyof M)[]) {
+    if (Object.is(current[key], sent[key])) continue
+    merged ??= { ...created }
+    merged[key] = current[key]
+  }
+  return merged
+}
+
+/**
+ * Entities blocking the archive of `row`, or `[]` when the row is not being newly archived.
+ *
+ * Editing an already-archived row (`stored.deletedAt` set) must remain savable without un-archiving
+ * it first; blockers only apply while `deletedAt` moves from unset to set.
+ */
+export function archiveBlockers<M extends CrudRow>(
+  row: M,
+  stored: M | undefined,
+  dependencies?: (row: NoInfer<M>) => DeletionDependency[],
+): DeletionDependency[] {
+  return Boolean(row.deletedAt) && !stored?.deletedAt ? (dependencies?.(row) ?? []) : []
+}
+
+/**
  * Decide where a save's answer goes.
  *
  * Split out of the component so every branch is testable without a DOM. A failure while the saved
  * row is still on screen is shown in its form; one that arrives after the row left the screen (the
  * row key changed or the editor unmounted) goes to `onSaveError`, because another row's form must
- * not show it and dropping it would lose the values sent. A success after the row key changed does
- * nothing: `onCreated` must not pull the person away from the row now on screen, and a reload would
- * put the old row's values under the new one.
+ * not show it and dropping it would lose the values sent. A success after the row key changed or
+ * after unmount does nothing: `onCreated` must not pull the person away from another page, and a
+ * reload would put the old row's values under the new one.
  */
 export function routeSaveOutcome<M extends CrudRow>(
   input: CrudSaveRouteInput<M>,
@@ -211,8 +249,15 @@ export function routeSaveOutcome<M extends CrudRow>(
     const failure = { editId: input.savedId, values: input.sent, error: outcome.error }
     return { kind: "report-error", failure }
   }
-  if (!sameRow) return { kind: "none" }
-  if (outcome.created !== null) return { kind: "created", row: outcome.created }
+  if (!sameRow || !input.mounted) return { kind: "none" }
+  if (outcome.created !== null) {
+    const draft = input.current !== undefined && !input.formUnchanged
+      ? mergeCreatedDraft(outcome.created, input.sent, input.current)
+      : undefined
+    return draft === undefined
+      ? { kind: "created", row: outcome.created }
+      : { kind: "created", row: outcome.created, draft }
+  }
   return outcome.updated && input.formUnchanged ? { kind: "reload" } : { kind: "none" }
 }
 
@@ -304,8 +349,11 @@ export interface CrudEditorBaseProps<M extends CrudRow> {
    * `"Couldn't save"`.
    */
   saveErrorLabel?: string
-  /** Called after a successful create, with the created row. Navigate from here. */
-  onCreated?: (row: NoInfer<M>) => void
+  /**
+   * Called after a successful create, with the created row and, when the form changed while the
+   * create was in flight, those merged values as `draft`. Navigate from here.
+   */
+  onCreated?: (row: NoInfer<M>, draft?: NoInfer<M>) => void
   /**
    * Called when a save fails after its row left the screen: `editId` or the mode changed, or the
    * editor unmounted, before the store answered. It gets the saved row's id, the values sent and the
@@ -456,8 +504,9 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   const initialized = useSignal(false)
   const missing = useSignal(false)
   const saveError = useSignal("")
-  const blocked = useSignal<DeletionDependency[]>([])
   const formIssueId = useId()
+  // Draft edits typed while a create was in flight, kept until the matching edit row loads.
+  const pendingDraft = useRef<{ key: string; values: M } | null>(null)
 
   /** Copy the row out of the store into the form. Runs once, and again after a successful update. */
   function loadFromStore(): void {
@@ -475,9 +524,15 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       return
     }
 
-    // Cloned, because the form mutates what it holds: an edit that was never submitted must not
-    // reach the store the rest of the page reads from.
-    vm.value = structuredClone(row)
+    const pending = pendingDraft.current
+    if (pending?.key === rowKey) {
+      vm.value = structuredClone(pending.values)
+      pendingDraft.current = null
+    } else {
+      // Cloned, because the form mutates what it holds: an edit that was never submitted must not
+      // reach the store the rest of the page reads from.
+      vm.value = structuredClone(row)
+    }
     missing.value = false
     initialized.value = true
   }
@@ -497,11 +552,11 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   useLayoutEffect(() => {
     if (loadedKey.current === rowKey) return
     loadedKey.current = rowKey
+    if (pendingDraft.current?.key !== rowKey) pendingDraft.current = null
     vm.value = structuredClone(blank)
     vl.value = {}
     missing.value = false
     saveError.value = ""
-    blocked.value = []
     initialized.value = false
   }, [rowKey])
 
@@ -550,13 +605,29 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   }
 
   /**
+   * Compute archive blockers through `read`, so render subscribes to signals read by
+   * `archive.dependencies` while `readyToSave` peeks at their latest values without subscribing.
+   */
+  function currentBlockers(read: <T>(signal: Readable<T>) => T): DeletionDependency[] {
+    if (props.mode !== "edit" || !read(initialized)) return []
+    return archiveBlockers(
+      read(vm),
+      read(store.one.byId(props.editId)),
+      archive?.dependencies,
+    )
+  }
+
+  /**
    * `editorState`'s five inputs, gathered once through `read` rather than written out twice.
    *
    * The render reads through `.value` and `readyToSave` through `.peek()`; building both from this
    * one function means an input's derivation (`inProgress`, say) cannot change in one path and not
    * the other.
    */
-  function editorStateInput(read: <T>(signal: Readable<T>) => T): EditorStateInput<M> {
+  function editorStateInput(
+    read: <T>(signal: Readable<T>) => T,
+    blockedCount: number,
+  ): EditorStateInput<M> {
     return {
       initialized: read(initialized),
       validation: read(vl),
@@ -564,11 +635,12 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       inProgress: props.mode === "add"
         ? read(store.op.create).inProgress
         : read(store.op.update(props.editId))?.inProgress === true,
-      blocked: read(blocked).length,
+      blocked: blockedCount,
     }
   }
 
-  const stateInput = editorStateInput((signal) => signal.value)
+  const blocked = currentBlockers((signal) => signal.value)
+  const stateInput = editorStateInput((signal) => signal.value, blocked.length)
   const state = editorState(stateInput)
   const editable = stateInput.canChange
   // A save in flight, read from the store rather than from `state.busy`, which a viewer also sets.
@@ -614,8 +686,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
    * update that carries the stamp is the one the form already submits.
    */
   function toggleArchive(): void {
-    const next = toggleArchiveState(vm.value, archive?.dependencies)
-    blocked.value = next.blocked
+    const next = toggleArchiveState(vm.value)
     setField(vm, "deletedAt", next.deletedAt)
   }
 
@@ -635,7 +706,8 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
    * reader does not have to work out whether the difference matters here.
    */
   function readyToSave(): boolean {
-    return editorState(editorStateInput((signal) => signal.peek())).saveEnabled
+    const read = <T,>(signal: Readable<T>) => signal.peek()
+    return editorState(editorStateInput(read, currentBlockers(read).length)).saveEnabled
   }
 
   async function submit(event: Event): Promise<void> {
@@ -649,6 +721,9 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     // The fields stay editable while the save is in flight. `setField` writes a new object, so a
     // form that still holds this one had no edit since; one that does not keeps the newer text.
     const sent = vm.value
+    const blockers = savedId === undefined
+      ? []
+      : archiveBlockers(sent, store.one.byId(savedId).peek(), archive?.dependencies)
 
     const outcome = savedId === undefined
       ? await submitEditor({ mode: "add", store, value: sent })
@@ -657,7 +732,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
         id: savedId,
         store,
         value: sent,
-        blocked: blocked.value.length,
+        blocked: blockers.length,
       })
 
     const action = routeSaveOutcome({
@@ -665,11 +740,20 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       currentKey: loadedKey.current,
       savedId,
       sent,
+      current: vm.peek(),
       mounted: mounted.current,
       formUnchanged: vm.peek() === sent,
       outcome,
     })
-    if (action.kind === "created") onCreated?.(action.row)
+    if (action.kind === "created") {
+      if (action.draft !== undefined) {
+        pendingDraft.current = {
+          key: `edit:${typeof action.row.id}:${action.row.id}`,
+          values: action.draft,
+        }
+      }
+      onCreated?.(action.row, action.draft)
+    }
     if (action.kind === "show-error") {
       const label = words.saveErrorLabel
       saveError.value = action.error.message ? `${label}: ${action.error.message}` : label
@@ -816,9 +900,9 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
         child again and the gap separates it from the form.
         */
       }
-      <div class={blocked.value.length === 0 ? "absolute" : undefined}>
+      <div class={blocked.length === 0 ? "absolute" : undefined}>
         <DeletionValidation
-          dependencies={blocked.value}
+          dependencies={blocked}
           model={entity}
           label={archive?.blockedLabel}
           // One level under the editor's title, so the page's heading order skips none.
