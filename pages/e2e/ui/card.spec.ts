@@ -1,5 +1,5 @@
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
 
 /**
  * Whether a computed `box-shadow` paints anything visible. Tailwind 4's `shadow-none` resets its
@@ -37,7 +37,7 @@ export const specs: readonly Spec[] = [
         }
       }
       await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-      const axe = await axePasses(page, ["#demo-Card"])
+      const axe = await axeCleanIn(page, ["#demo-Card"])
       return `box-shadow: ${shadow}; ${axe}`
     },
   })),

@@ -2,7 +2,6 @@ import type { Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
-import { axePasses } from "./shared.ts"
 
 /** The first `Prose` heading row and the `SectionHeading` row, each with its anchor's box. */
 function measureHeadings(page: Page) {
@@ -327,7 +326,7 @@ function docsBlockSpecs(): Spec[] {
       run: async (page) => {
         await page.locator(cards[0]).waitFor()
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        return await axePasses(page, cards)
+        return await axeCleanIn(page, cards)
       },
     })),
   ]

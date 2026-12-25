@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses, holdTimer } from "./shared.ts"
+import { holdTimer } from "./shared.ts"
 
 /**
  * `Combobox` with `groupOf`, `isGroupLead`, `aliasesOf` and `onCreate`, on the card's category
@@ -187,7 +188,14 @@ function comboboxGroupSpecs(): Spec[] {
           await open(page)
           await field(page).fill("gi")
           await list(page).getByRole("option", { name: "Create “gi”", exact: true }).waitFor()
-          results.push(`${width}: ${await axePasses(page, ["#demo-Combobox"])}`)
+          // The open listbox covers the checkboxes and readout below it, so scan the field and
+          // the open listbox together.
+          results.push(
+            `${width}: ${await axeCleanIn(page, [
+              "#guide-combobox-category",
+              "#guide-combobox-category-listbox",
+            ])}`,
+          )
           await field(page).press("Escape")
         }
         return results.join("; ")
