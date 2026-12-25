@@ -992,6 +992,7 @@ function UnsavedGuardAloneDemo() {
         when
         owns={ownsUnsavedDemo}
         navigate={(href) => outcome.value = `navigate("${href}")`}
+        labels={{ close: "Dismiss" }}
         onDiscard={() => {
           render(null, root)
           dirty.value = false
