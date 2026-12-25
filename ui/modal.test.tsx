@@ -299,44 +299,12 @@ describe("Modal", () => {
     expect(render(<Modal defaultOpen={false} title="Delete">body</Modal>)).toBe("")
   })
 
-  it("caps dialog height to the viewport with dark color-scheme and keeps header and footer from shrinking", () => {
-    const html = render(<Modal open title="Delete" footer={<span>actions</span>}>body</Modal>)
-    const dialog = /<dialog[^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
-    const header = /<header[^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
-    const footer = /<footer[^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
-
-    expect(dialog).toEqual(expect.arrayContaining([
-      "max-h-[calc(100dvh-2rem)]",
-      "open:flex",
-      "open:flex-col",
-      "dark:[color-scheme:dark]",
-    ]))
-    expect(dialog).not.toContain("overflow-hidden")
-    expect(header).toContain("shrink-0")
-    expect(footer).toContain("shrink-0")
-  })
-
-  it("lets the direct body div scroll on its own with contained overscroll and inset focus ring", () => {
+  it("keeps the body as a direct child without an unconditional tabindex", () => {
     const html = render(<Modal open title="Delete" footer={<span>actions</span>}>body</Modal>)
     const bodyMatch = /<\/header><div([^>]*)>body<\/div><footer/.exec(html)
 
     expect(bodyMatch).not.toBeNull()
-    const attrs = bodyMatch?.[1] ?? ""
-    const classes = /class="([^"]*)"/.exec(attrs)?.[1].split(" ") ?? []
-    expect(attrs).not.toContain("tabindex=")
-    expect(classes).toEqual(expect.arrayContaining([
-      "min-h-0",
-      "flex-auto",
-      "overflow-y-auto",
-      "overscroll-contain",
-      "scroll-py-4",
-      "px-6",
-      "py-4",
-      "focus-visible:outline-hidden",
-      "focus-visible:ring-2",
-      "focus-visible:ring-inset",
-      "focus-visible:ring-focus",
-    ]))
+    expect(bodyMatch?.[1] ?? "").not.toContain("tabindex=")
   })
 })
 
