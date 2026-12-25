@@ -2456,7 +2456,11 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     wide: true,
     props: [
       { name: "used", type: "number", description: "The amount used so far." },
-      { name: "limit", type: "number", description: "The amount allowed, in the same unit." },
+      {
+        name: "limit",
+        type: "number",
+        description: "The amount allowed, in the same unit. A negative limit is treated as 0.",
+      },
       {
         name: "format",
         type: "(amount: number) => string",
