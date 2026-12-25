@@ -1840,7 +1840,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   Modal: {
     summary:
-      "A native `<dialog>` that keeps focus inside. The first editable field takes focus before the close button unless you set `autofocus`.",
+      "A native `<dialog>` that keeps focus inside and moves focus to the first editable field on open unless you set `autofocus`.",
     wide: true,
     props: [
       {
