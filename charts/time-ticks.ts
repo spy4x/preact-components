@@ -145,8 +145,8 @@ export function toWall(time: number, timeZone = "UTC"): number {
 }
 
 /**
- * The instant whose wall clock in `timeZone` reads `wall`: the later one across a fall-back
- * overlap, or shifted forward past a spring-forward gap.
+ * An instant whose wall clock in `timeZone` reads `wall`, or shifted forward past a
+ * spring-forward gap when that wall time does not exist.
  */
 function fromWall(wall: number, timeZone: string): number {
   if (timeZone === "UTC") return wall

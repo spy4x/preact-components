@@ -786,6 +786,26 @@ describe("LineChart", () => {
       />,
     )
     expect(xLabels(collapsed).map((entry) => entry.replace(/^[\d.]+% /, ""))).toEqual(["Same"])
+
+    for (const end of ["2026-03-03T12:00:00Z", "2026-03-04T12:00:00Z"]) {
+      const noon = render(
+        <LineChart
+          xAxis="time"
+          series={[{
+            name: "Orders",
+            points: [
+              { x: "2026-03-01T12:00:00Z", y: 1 },
+              { x: end, y: 5 },
+            ],
+          }]}
+        />,
+      )
+      const labels = xLabels(noon).map((entry) => entry.replace(/^[\d.]+% /, ""))
+      expect(labels.length).toBeGreaterThanOrEqual(2)
+      for (let index = 1; index < labels.length; index++) {
+        expect(labels[index]).not.toBe(labels[index - 1])
+      }
+    }
   })
 
   it("writes CSSOM styles on mount, on prop changes, and for active crosshair, dots and tooltip", () => {
