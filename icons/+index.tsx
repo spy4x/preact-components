@@ -52,7 +52,7 @@ export function IconAlertTriangle(props: IconProps): JSX.Element {
   )
 }
 
-/** Lucide outline (stroke-2); matches Lucide's "archive" exactly, not Heroicons. */
+/** Archive icon (Lucide outline, stroke-2); matches Lucide's "archive" exactly, not Heroicons. */
 export function IconArchive(props: IconProps): JSX.Element {
   return svgIcon(
     props,
@@ -1501,6 +1501,20 @@ export function IconPlaySolid(props: IconProps): JSX.Element {
     props,
     {},
     <path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />,
+  )
+}
+
+/** Heroicons v2 solid; matches Heroicons v2's 24 solid "pause" (heroicons@2.2.0) exactly: two filled
+ *  bars, the counterpart of `IconPlaySolid` on a play/pause toggle. */
+export function IconPause(props: IconProps): JSX.Element {
+  return svgIcon(
+    props,
+    {},
+    <path
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="M6.75 5.25a.75.75 0 0 1 .75-.75H9a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75H7.5a.75.75 0 0 1-.75-.75V5.25Zm7.5 0A.75.75 0 0 1 15 4.5h1.5a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75H15a.75.75 0 0 1-.75-.75V5.25Z"
+    />,
   )
 }
 

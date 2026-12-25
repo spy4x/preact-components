@@ -17,6 +17,7 @@ import {
   platformCloseHandler,
   restoreFocus,
   shouldRetargetFocus,
+  shouldRetryFocusReturn,
   supportsClosedBy,
 } from "./modal-internals.ts"
 
@@ -111,7 +112,7 @@ export interface ModalProps {
    *
    * No default, and deliberately not one: this label decides whether the header carries a dismiss
    * control at all, so defaulting it would put a close button on every dialog that never asked for
-   * one. `ConfirmDialog` passes its own cancel label down, which is where the English default lives.
+   * one. `ConfirmDialog` supplies its close label unless a footer button already has that name.
    */
   cancelLabel?: string
   /** Colour register of the dialog. Defaults to `"default"`. */
@@ -137,6 +138,8 @@ export interface ModalProps {
 /**
  * Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the
  * top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
+ * If the browser focuses the header's close button, the first editable field in the body takes
+ * focus instead. A caller's `autofocus` takes precedence.
  *
  * **What covers it.** This repository has no DOM environment, and the behaviour a modal is mostly
  * made of — top-layer stacking, focus containment, Escape, `::backdrop` — is the *browser's*,
@@ -157,7 +160,9 @@ export interface ModalProps {
  * engine that does not hand focus back when a dialog closes. Chromium does, so no check covers the
  * call: deleting it leaves the focus-return check green, which asserts what a person experiences
  * and cannot tell this component's restore from the platform's. The call stays: it costs a focus on
- * an element that already has it.
+ * an element that already has it. The one retry after the commit ({@link shouldRetryFocusReturn})
+ * is covered: when a `ConfirmDialog` inside the `Modal` closes both in one render, Chromium hands
+ * focus to no one, and the spec for that path fails without the retry.
  *
  * **The `closedby` support contract, and what changes without it.** A refused Escape is honourable
  * only where the platform honours `closedby`: the attribute keeps the platform's uncancellable close
@@ -311,10 +316,32 @@ export function Modal(
     // all follow from this call and nothing else. A dialog already in the modal state — a second
     // render while open — is left alone rather than re-entered.
     //
+    // Let the browser honour autofocus and decide which fields can actually receive focus.
+    const show = () => {
+      dialog.showModal()
+      if (!dialog.querySelector(":scope > header > button:focus")) return
+      const fields = dialog.querySelectorAll<HTMLElement>(
+        ":scope > div :is(input, select, textarea, [contenteditable]):not(:disabled, [readonly])",
+      )
+      for (const field of fields) {
+        if (
+          field.tabIndex < 0 ||
+          field.closest("dialog") !== dialog ||
+          field.closest("[hidden], [inert], [aria-hidden=true]")
+        ) continue
+        if (field.matches("input:is([type=button], [type=submit], [type=reset], [type=image])")) {
+          continue
+        }
+        if (field.hasAttribute("contenteditable") && !field.isContentEditable) continue
+        field.focus()
+        if (document.activeElement === field) break
+      }
+    }
+
     // The trigger focus comes back to: captured before `showModal()` moves focus into the dialog.
     if (!dialog.matches(":modal")) {
       restoresFocus.current = document.activeElement as FocusableElement | null
-      dialog.showModal()
+      show()
     }
 
     // Scroll lock. Locking the page removes its scrollbar, which *widens* the layout — measured at a
@@ -348,10 +375,15 @@ export function Modal(
 
     // Where `closedby` is honoured, this listener *is* the Escape behaviour. Nothing has closed the
     // dialog yet, so the port can refuse and the refusal holds: `requestClose` leaves the dialog open.
+    // An Escape pressed in a dialog nested inside this one (a `ConfirmDialog`, another `Modal`, a
+    // `Lightbox`) bubbles here after closing that one, so only a target whose nearest dialog is
+    // this one counts, and a single Escape never closes both. An Escape an input method uses to
+    // cancel a word is left to it.
     const onKeyDown = (event: KeyboardEvent) => {
       // The dialog may already be closing down a path that did not refresh this render, which is what
       // the second argument rules out.
-      if (!isDismissKey(event, dialog.open || dialog.matches(":modal"))) return
+      const ownDialog = (event.target as Element | null)?.closest("dialog") === dialog
+      if (!isDismissKey(event, dialog.open || dialog.matches(":modal"), ownDialog)) return
       requestClose(dialog)
     }
 
@@ -367,7 +399,7 @@ export function Modal(
     let disposed = false
     const reshow = () => {
       if (disposed || !dialog.isConnected || dialog.open) return
-      dialog.showModal()
+      show()
     }
     const onCancel = platformCloseHandler({
       refusalHolds: escapeStrategy.refusalHolds,
@@ -390,12 +422,22 @@ export function Modal(
       // Read the captured trigger before the close and restore after it: closing is what releases
       // the dialog's hold on focus, so a restore written before it has nothing to hold on to.
       // Nothing here asks whether the dialog still holds focus — see `shouldRetargetFocus` for why
-      // that question cannot decide anything. What the restore is for, and what covers it (nothing
-      // in this repository), is the focus-restore paragraph on `Modal`.
+      // that question cannot decide anything. What the restore is for, and what covers it, is the
+      // focus-restore paragraph on `Modal`.
       const target = restoresFocus.current
 
       if (dialog.open || dialog.matches(":modal")) dialog.close()
-      if (shouldRetargetFocus(target)) restoreFocus(target)
+      if (!shouldRetargetFocus(target)) return
+      restoreFocus(target)
+      // A dialog nested in this one and unmounting in the same render is still modal here, so the
+      // trigger cannot take focus yet, and the teardown then drops focus to the body. A
+      // microtask runs after the whole commit; it tries once more only if focus was lost.
+      const element = target as HTMLElement
+      if (document.activeElement === element) return
+      queueMicrotask(() => {
+        const { activeElement, body } = document
+        if (shouldRetryFocusReturn(element.isConnected, activeElement, body)) element.focus()
+      })
     }
   }, [isOpen])
 

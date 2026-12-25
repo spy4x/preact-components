@@ -1,8 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright"
-import type { Locator, Page } from "playwright-core"
+import type { ConsoleMessage, Locator, Page } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * Ctrl-click and Shift-click on a video's play link open its `href` in a new tab or window, the
@@ -112,6 +112,14 @@ async function demoVideoCard(page: Page) {
  * motion stops the loop; and with JavaScript off the link opens the clip file.
  */
 function demoVideoSpecs(): Spec[] {
+  function missingClip404(message: ConsoleMessage): boolean {
+    const page = message.page()
+    return page !== null && message.args().length === 0 &&
+      message.text() ===
+        "Failed to load resource: the server responded with a status of 404 (Not Found)" &&
+      message.location().url === new URL("video-demo/missing.webm", page.url()).href
+  }
+
   return [
     {
       name: "DemoVideo: no video element and no request for the clip before the press; a click " +
@@ -299,6 +307,7 @@ function demoVideoSpecs(): Spec[] {
       name: "DemoVideo: a clip whose file is missing shows the error and a link to the file in " +
         "the poster's box, with focus moved to the link",
       pageId: "ui",
+      expectedConsoleError: missingClip404,
       run: async (page) => {
         const card = page.locator("#demo-DemoVideo")
         const link = card.getByRole("link", { name: "Play video: A missing clip", exact: true })
@@ -331,6 +340,7 @@ function demoVideoSpecs(): Spec[] {
       name: `DemoVideo: holding ${label} on a missing clip's play link until the error shows ` +
         "moves focus to the link to the file",
       pageId: "ui",
+      expectedConsoleError: missingClip404,
       run: async (page) => {
         const card = page.locator("#demo-DemoVideo")
         const link = card.getByRole("link", { name: "Play video: A missing clip", exact: true })
@@ -497,10 +507,12 @@ function demoVideoSpecs(): Spec[] {
         "after the press",
       pageId: "ui",
       colorScheme,
-      run: async (page) => {
+      run: async (page, operation) => {
+        operation("preparing the DemoVideo card")
         const { link, video } = await demoVideoCard(page)
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
         const scan = async (state: string) => {
+          operation(`axe ${state}`)
           const { violations } = await new AxeBuilder({ page }).include("#demo-DemoVideo")
             .analyze()
           if (violations.length > 0) {
@@ -508,7 +520,9 @@ function demoVideoSpecs(): Spec[] {
           }
         }
         await scan("before the press")
+        operation("pressing the video link")
         await link.click()
+        operation("waiting for the video")
         await video.waitFor()
         await scan("after the press")
       },
@@ -831,6 +845,94 @@ function loopVideoSpecs(): Spec[] {
         }
       },
     },
+    {
+      name: "LoopVideo with its button below: at 343 and 600 px, left to right and right to " +
+        "left, the 44 px button sits under the clip at its inline end; Tab focuses it, Escape " +
+        "hides its hint, axe finds no violation, and a failed clip keeps the empty row",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-LoopVideo")
+        const frame = card.locator("figure").filter({ hasText: `buttonPlacement="below"` })
+        const clip = frame.locator("video")
+        const root = frame.locator("div:has(> div > picture)")
+        const button = frame.getByRole("button", {
+          name: /^(Pause|Play) animation: Loop with the button below$/,
+        })
+        await frame.scrollIntoViewIfNeeded()
+        await button.waitFor()
+        const seen: string[] = []
+        for (const dir of ["ltr", "rtl"]) {
+          await card.evaluate((element, value) => element.setAttribute("dir", value), dir)
+          for (const width of [343, 600]) {
+            // The loop's root takes the width, and its figure is lifted to the viewport's top
+            // corner, on the page's background, so no card or column clips it.
+            await root.evaluate((element, px) => {
+              ;(element as HTMLElement).style.width = `${px}px`
+              const figure = (element.closest("figure") as HTMLElement).style
+              figure.position = "fixed"
+              figure.insetBlockStart = "0"
+              figure.insetInlineStart = "0"
+              figure.width = "max-content"
+              figure.zIndex = "100"
+              figure.padding = "16px"
+              figure.background = getComputedStyle(document.body).backgroundColor
+            }, width)
+            const box = await clip.boundingBox()
+            const at = await button.boundingBox()
+            if (box === null || at === null) throw new Error("the clip or its button has no box")
+            if (Math.round(box.width) !== width) {
+              throw new Error(`the clip is ${box.width} px wide, not ${width}`)
+            }
+            if (at.y < box.y + box.height) {
+              throw new Error(`${dir} ${width}: the button's top ${at.y} is over the clip`)
+            }
+            const end = dir === "ltr" ? box.x + box.width - (at.x + at.width) : at.x - box.x
+            if (Math.abs(end - 8) > 1) {
+              throw new Error(`${dir} ${width}: the button is ${end} px from the clip's end, not 8`)
+            }
+            if (at.width < 44 || at.height < 44) {
+              throw new Error(`the button is ${at.width}x${at.height} px`)
+            }
+            seen.push(`${dir} ${width}: button top ${at.y - box.y - box.height} px under the clip`)
+          }
+        }
+        await card.evaluate((element) => element.removeAttribute("dir"))
+        await root.evaluate((element) => {
+          element.removeAttribute("style")
+          element.closest("figure")?.removeAttribute("style")
+        })
+        await frame.scrollIntoViewIfNeeded()
+
+        await button.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await button.and(page.locator(":focus-visible")).waitFor()
+        const hint = frame.locator(`[aria-hidden="true"]`).filter({
+          hasText: "animation: Loop with the button below",
+        })
+        await hint.waitFor({ state: "visible" })
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        const axe = await axeCleanIn(page, ["#demo-LoopVideo"])
+
+        // The row: the sibling after the clip's box, which holds the poster.
+        const row = frame.locator("div:has(> picture) + div")
+        const rowBox = await row.boundingBox()
+        await clip.evaluate((element) => element.dispatchEvent(new Event("error")))
+        await clip.waitFor({ state: "detached" })
+        if (await frame.getByRole("button").count() > 0) {
+          throw new Error("the failed loop still draws its button")
+        }
+        const failedBox = await row.boundingBox()
+        if (
+          rowBox === null || failedBox === null || failedBox.height !== rowBox.height ||
+          rowBox.height < 44
+        ) {
+          throw new Error(`the row went from ${rowBox?.height} to ${failedBox?.height} px`)
+        }
+        return `${seen.join("; ")}; ${axe}`
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name: `LoopVideo: axe finds no violation on the playing and the failed loop, ${colorScheme}`,
       pageId: "ui",
@@ -841,7 +943,7 @@ function loopVideoSpecs(): Spec[] {
         await playing()
         await page.locator("#demo-LoopVideo figure").filter({ hasText: "no browser can play" })
           .locator("video").waitFor({ state: "detached" })
-        return await axePasses(page, ["#demo-LoopVideo"])
+        return await axeCleanIn(page, ["#demo-LoopVideo"])
       },
     })),
   ]

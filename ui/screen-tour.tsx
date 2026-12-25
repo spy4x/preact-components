@@ -75,6 +75,12 @@ export interface ScreenTourProps {
    * the tour is its largest first-screen image.
    */
   fetchPriority?: "high" | "low" | "auto"
+  /**
+   * Set `loading="lazy"` on the first screenshot, for a tour below the page's first screen, so it
+   * does not compete with the page's real first image. Defaults to `false`. Another screenshot
+   * loads when its step is picked, so it never gets `loading`.
+   */
+  lazy?: boolean
   /** Called with a step's `id` each time the person picks another step, never on the first render. */
   onSelect?: (id: string) => void
   /** Accessible name of the tab list. Defaults to `"Screens"`. */
@@ -187,8 +193,10 @@ const SCREEN_TOUR_LABELS: Required<Pick<ScreenTourProps, "label" | "viewFullSize
  * Tab stop; the arrow keys move and select, Home and End jump. The server renders the first step
  * selected and every step's caption and text: under `scripting: none` they all show, and where
  * scripts run only the selected one does, already in the server markup, so hydration shifts nothing. Only the first screenshot is in the HTML (and so
- * eager); another loads the first time its step is picked. Screenshots and texts cross-fade in
- * 150 ms, and switch at once under reduced motion. "View full size" links to the image and, once
+ * eager, unless `lazy`); another loads the first time its step is picked. Screenshots and texts cross-fade in
+ * 150 ms, and switch at once under reduced motion. Every screenshot shows whole, in its own shape,
+ * at the top of the frame. From the start the frame fits the tallest step's `width` and `height`,
+ * and a phone screen is at least 9:19, so switching steps never makes the frame jump. "View full size" links to the image and, once
  * hydrated, opens it in `Lightbox`, whose Previous and Next move the tour along with it.
  *
  * @param props The steps, the frame and the labels, see {@link ScreenTourProps}.
@@ -202,6 +210,7 @@ export function ScreenTour(
     browserUrl,
     numbered = false,
     fetchPriority,
+    lazy = false,
     onSelect,
     label: labelProp,
     viewFullSizeLabel: viewFullSizeLabelProp,
@@ -219,10 +228,14 @@ export function ScreenTour(
     { label: labelProp, viewFullSizeLabel: viewFullSizeLabelProp },
   )
   if (steps.length === 0) throw new Error("ScreenTour needs at least one step")
-  for (const step of steps) {
-    if (step.image.alt.trim() === "") {
-      throw new Error(`ScreenTour step "${step.id}" needs an image alt: it is also the caption`)
+  let tallest = steps[0].image
+  let grouped = false
+  for (const { id, image, group } of steps) {
+    if (image.alt.trim() === "") {
+      throw new Error(`ScreenTour step "${id}" needs an image alt: it is also the caption`)
     }
+    if (image.height / image.width > tallest.height / tallest.width) tallest = image
+    if (group !== undefined) grouped = true
   }
 
   const selected = useSignal(steps[0].id)
@@ -237,7 +250,6 @@ export function ScreenTour(
 
   const selectedIndex = Math.max(0, steps.findIndex((step) => step.id === selected.value))
   const current = steps[selectedIndex]
-  const grouped = steps.some((step) => step.group !== undefined)
   const isHydrated = hydrated.value
   // The `id` of the group label in force for each tab, so the tab names its group as its description.
   let groupLabelId: string | undefined
@@ -266,10 +278,6 @@ export function ScreenTour(
     event.preventDefault()
     moveTo(next)
   }
-
-  const imageClass = frame === "phone"
-    ? "h-full w-full object-cover object-top"
-    : "block h-auto w-full"
 
   return (
     <div
@@ -346,23 +354,30 @@ export function ScreenTour(
             )
           }
           <FrameChrome variant={frame} title={browserUrl}>
-            <div class={join("grid", frame === "phone" && "h-full")}>
-              {steps.map((step, index) => {
-                if (!visited.value.includes(step.id)) return null
+            <div class="grid">
+              {/* The tallest step's shape from the start, so no step grows the frame. */}
+              <svg
+                aria-hidden="true"
+                viewBox={`0 0 ${tallest.width} ${tallest.height}`}
+                class="invisible block h-auto w-full [grid-area:1/1]"
+              />
+              {steps.map(({ id, image }, index) => {
+                if (!visited.value.includes(id)) return null
                 const isSelected = index === selectedIndex
                 return (
                   <img
-                    key={step.id}
-                    src={step.image.src}
-                    srcset={step.image.srcset}
-                    sizes={step.image.sizes}
-                    alt={step.image.alt}
-                    width={step.image.width}
-                    height={step.image.height}
+                    key={id}
+                    src={image.src}
+                    srcset={image.srcset}
+                    sizes={image.sizes}
+                    alt={image.alt}
+                    width={image.width}
+                    height={image.height}
                     decoding="async"
+                    loading={index === 0 && lazy ? "lazy" : undefined}
                     fetchpriority={index === 0 ? fetchPriority : undefined}
-                    data-screen-tour-image={step.id}
-                    class={join(imageClass, layer, isSelected ? shown : gone)}
+                    data-screen-tour-image={id}
+                    class={join("block h-auto w-full", layer, isSelected ? shown : gone)}
                   />
                 )
               })}

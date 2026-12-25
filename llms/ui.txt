@@ -51,7 +51,7 @@ Cluster	component	@spy4x/preact-ui	Children in a row that wraps, a named `gap` a
 ClusterAlign	type	@spy4x/preact-ui	How a `Cluster`'s children line up across the row.
 ClusterJustify	type	@spy4x/preact-ui	Where a `Cluster`'s children sit along the row.
 Coachmark	component	@spy4x/preact-ui	One hint anchored to one element of the page, shown while the app says `open`.
-CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, or its own × button.
+CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to button, which has just clicked the target.
 CoachmarkPlacement	type	@spy4x/preact-ui	Side of the target a coachmark sits on.
 CoachmarkTarget	type	@spy4x/preact-ui	The element a coachmark points at: a CSS selector, which names its first visible match, or a ref the app holds.
 ColorField	component	@spy4x/preact-ui	A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native colour input and a hex text field.
@@ -166,6 +166,7 @@ FileInputLabels	type	@spy4x/preact-ui	Every user-visible string of `FileInput` t
 FileRejection	type	@spy4x/preact-ui	One file a `FileInput` refused, and why.
 FilterBar	component	@spy4x/preact-ui	Search, filter menus, one-tap toggles and a sort over a list, with the active filters as removable chips under them and a result count.
 FilterBarChip	type	@spy4x/preact-ui	One active filter, drawn as a removable chip under the bar.
+FilterBarDateRange	type	@spy4x/preact-ui	The calendar-day range filter of a `FilterBar`: a `DateRangePicker` whose trigger is a chip like a menu's.
 FilterBarMenu	type	@spy4x/preact-ui	One filter menu of a `FilterBar`: one shape per `multiple`.
 FilterBarMultipleMenu	type	@spy4x/preact-ui	A menu where any number of choices can be on, drawn as boxes; the menu stays open on a choice.
 FilterBarOption	type	@spy4x/preact-ui	One choice of a `FilterBarMenu`.
@@ -183,6 +184,7 @@ HelpPopover	component	@spy4x/preact-ui	A help button that opens a short explanat
 HotkeyBinding	type	@spy4x/preact-ui	One keyboard shortcut for `useHotkeys`: a combination, what it does and how it is listed.
 HotkeyPress	type	@spy4x/preact-ui	A key press as `pickHotkey` sees it: the key, the modifiers and where it landed.
 HotkeyProps	type	@spy4x/preact-ui	The props a component takes to bind a key to its own button: `hotkey` binds it and announces it, and a `Kbd` hint inside the button shows it.
+HoverCard	component	@spy4x/preact-ui	A small card of facts and quick actions for a named thing in a list, shown when a mouse or pen rests on its name.
 I18nContext	component	@spy4x/preact-ui	Preact context with the translator every component reads its words from; provide one to show the library's labels in the app's language.
 IconPicker	component	@spy4x/preact-ui	An icon picker: a search box over a grid of icons, one of which a person chooses for a category, a list or a folder.
 IconPickerLabels	type	@spy4x/preact-ui	The words of an `IconPicker` besides its legend and "No icon", each with an English default.
@@ -227,7 +229,7 @@ LayoutElement	type	@spy4x/preact-ui	The block elements a layout component may re
 LayoutEntry	type	@spy4x/preact-ui	One part's place in a saved layout: its id and whether the person hid it.
 LeaveGuard	type	@spy4x/preact-ui	The question "leave with unsaved changes?" for navigation an app starts from code: a sidebar button, a keyboard shortcut, a redirect.
 Lightbox	component	@spy4x/preact-ui	The shared image dialog — see the module doc for what it is built on and why.
-LightboxImage	type	@spy4x/preact-ui	One image a `Lightbox` can show.
+LightboxImage	type	@spy4x/preact-ui	One image or video a `Lightbox` can show.
 Link	component	@spy4x/preact-ui	A real `<a href>` that hands plain clicks to a `navigate` port.
 LinkChipOption	type	@spy4x/preact-ui	One chip of a `LinkChips` row: a link, with an optional count after its label.
 LinkChips	component	@spy4x/preact-ui	A row of chips that are links, for a filter a server renders, such as a blog index's topics: it works as plain links without JavaScript, and progressively enhances scrolling once scripts run.
@@ -280,7 +282,7 @@ POST_LIST_LABELS	constant	@spy4x/preact-ui	The English words `PostList` shows wh
 PREV_NEXT_LABELS	constant	@spy4x/preact-ui	The English words `PrevNext` shows when the caller passes none.
 PROSE_LABELS	constant	@spy4x/preact-ui	The English words `Prose` adds when the caller passes none.
 Page	component	@spy4x/preact-ui	The content column of a page: a readable maximum width, centred, with the page gutter (16 px on a phone, 24 px from `sm`, 32 px from `lg`) and the `xl` gap (32 px) between its sections.
-PageAction	component	@spy4x/preact-ui	A page header's primary action: icon and label from `sm` up, the icon alone on a phone.
+PageAction	component	@spy4x/preact-ui	A page header's primary action, with an icon and a visible label at every width.
 PageHeader	component	@spy4x/preact-ui	The header a page starts with: an optional back arrow, the title (and a subtitle) at the start, the primary action and an optional "More actions" menu at the end.
 PageHero	component	@spy4x/preact-ui	The top band of an inner page on a public site: an eyebrow, the page's `<h1>`, a lead and its buttons, in the marketing column (`max-w-6xl`) with a hairline under it.
 PageHeroAuthor	type	@spy4x/preact-ui	The person who wrote a page, named in `PageHero`'s meta line.
@@ -296,7 +298,7 @@ PeriodStepperLabels	type	@spy4x/preact-ui	Every word `PeriodStepper` shows or an
 PlanCard	component	@spy4x/preact-ui	A plan: the current one, with its status, price and the date it renews or ends, and a "Manage billing" form that posts to the app's billing-portal route; or, with no `status`, a plan on offer, with its price, a second price line, what it includes, a link action and footnotes.
 PlanCardLabels	type	@spy4x/preact-ui	Words `PlanCard` shows.
 PlanPrice	type	@spy4x/preact-ui	A price: an amount in the currency's smallest unit, and how often it is charged.
-PostList	component	@spy4x/preact-ui	A list of articles, as a blog's index or its "Read next": per row the day it went live, its reading time and any extra entries in one muted line, the title as a link, a description cut to two lines, and an optional cover in its own shape, uncropped: full width above the text on a phone, 224 px wide beside it from 640 px.
+PostList	component	@spy4x/preact-ui	A list of articles, as a blog's index or its "Read next": per row the day it went live, its reading time and any extra entries in one muted line, the title as a link, a description cut to two lines, and an optional cover in its own shape, uncropped: full width above the text in a narrow list, 224 px wide beside it once the list is at least 576 px wide.
 PostListImage	type	@spy4x/preact-ui	The cover of a `PostListItem`.
 PostListItem	type	@spy4x/preact-ui	One post of a `PostList`.
 PostListLabels	type	@spy4x/preact-ui	The words a `PostList` shows.
@@ -308,7 +310,7 @@ PricingTable	component	@spy4x/preact-ui	Plans side by side, each with its price,
 PricingTableLabels	type	@spy4x/preact-ui	Words `PricingTable` shows or announces.
 Progress	component	@spy4x/preact-ui	Determinate progress bar, or an indeterminate track when the reading is unknown.
 ProgressTone	type	@spy4x/preact-ui	Semantic colour of the filled portion, mapped onto the `theme/` colour atoms.
-Prose	component	@spy4x/preact-ui	The typography of an article: rendered Markdown (headings `h2` to `h4`, paragraphs, lists, code, quotes, tables, images, links and rules) set from the design tokens at a reading measure of about 65 characters, in light and dark.
+Prose	component	@spy4x/preact-ui	The typography of an article: rendered Markdown (headings `h2` to `h4`, paragraphs, lists, code, quotes, tables, images, links and rules) set from the design tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65), in light and dark.
 ProseCodeCopy	component	@spy4x/preact-ui	Renders nothing; once mounted, wires every copy button `Prose` drew with `copyCode` on the page, through `enhanceCodeCopy`, and unwires them when it unmounts.
 ProseLabels	type	@spy4x/preact-ui	The words `Prose` adds to an article.
 QUICK_ADD_ANNOUNCE_PAUSE_MS	constant	@spy4x/preact-ui	How long the typing must pause before the live region reads the recognised parts out.
@@ -332,7 +334,7 @@ RunStepState	type	@spy4x/preact-ui	Where a step of a run stands.
 RunSteps	component	@spy4x/preact-ui	A fixed list of the steps of a run, such as a benchmark or an import, each with its state, a hint, and once done its value and a verdict.
 RunStepsLabels	type	@spy4x/preact-ui	The word each state shows in the value's place, until a done step has its value.
 SECTION_HEADING_LABELS	constant	@spy4x/preact-ui	The English words `SectionHeading` shows when the caller passes none.
-SITE_SEARCH_PAGE	constant	@spy4x/preact-ui	Where `SiteSearch`'s trigger leads until the page hydrates: the site's search page at `/search`, with the query in `q`.
+SITE_SEARCH_PAGE	constant	@spy4x/preact-ui	Where `SiteSearch`'s trigger leads until the page hydrates, unless its `searchPage` prop says otherwise: the site's search page at `/search`, with the query in `q`.
 SUBSCRIBE_FORM_LABELS	constant	@spy4x/preact-ui	The English defaults of `SubscribeFormLabels`.
 SWIPE_MIN_PX	constant	@spy4x/preact-ui	How far, in CSS pixels, one finger must travel sideways for a swipe to change the image.
 ScreenTour	component	@spy4x/preact-ui	A product walkthrough: named steps as tabs, beside one plain, browser or phone frame whose screenshot swaps when a step is picked, with the step's caption and line of text under it.
@@ -386,6 +388,7 @@ SubscriptionStatus	enum	@spy4x/preact-ui	Where a subscription stands.
 SwatchChips	component	@spy4x/preact-ui	A choice of colour drawn as chips with a swatch before each colour's name, on native radios, so it works before, or without, any JavaScript.
 SwatchOption	type	@spy4x/preact-ui	One colour of a `SwatchChips` group.
 TIMELINE_ANNOUNCE_MS	constant	@spy4x/preact-ui	How long a `live` timeline gathers new entries before its live region announces them, so a fast stream is one announcement, not one per entry.
+TOUCH_HEIGHT	constant	@spy4x/preact-ui	Only the height of a touch target, 44 px on a phone and 36 px from `sm` up, for a control that keeps its own width and alignment: a text link on its own line, a `<summary>`, a checkbox label.
 TOUCH_TARGET	constant	@spy4x/preact-ui	A touch target of 44 px on a phone and the library's own 36 px from `sm` up, for a small button a thumb has to hit.
 TabItem	type	@spy4x/preact-ui	One tab and the panel it controls.
 Table	component	@spy4x/preact-ui	Data table: a table shell with header, body and optional footer slots that scrolls sideways on a narrow screen, or turns each row into a card there with `stacked`, the caller rendering every cell.
@@ -405,12 +408,12 @@ TimelineItem	type	@spy4x/preact-ui	One entry of a `Timeline`: something that hap
 TimelineLiveLabels	type	@spy4x/preact-ui	The words of a `live` `Timeline`'s toolbar, jump button and announcements.
 TimelineTone	type	@spy4x/preact-ui	The colour of an entry's dot.
 TldrBox	component	@spy4x/preact-ui	The few points a reader takes away from an article, before its body: a hairline box with a heading ("In short") and a bulleted list.
-ToastAction	type	@spy4x/preact-ui	A button on a toast, such as "Undo" after a delete.
+ToastAction	type	@spy4x/preact-ui	Action button on a toast (such as "Undo" after a delete), matching `ToastAction` in `@spy4x/preact-signals`.
 ToastCorner	type	@spy4x/preact-ui	The window corner a `Toastr` stack sits in.
-ToastId	type	@spy4x/preact-ui	What identifies one toast in a stack: the type of `ToastItem.id` and of the id `ToastrProps.onDismiss` is called with.
-ToastItem	type	@spy4x/preact-ui	One toast in a `Toastr` stack: its id, heading, body, kind and optional action.
-ToastVariant	type	@spy4x/preact-ui	Kind of a toast, selecting its colour and glyph.
-Toastr	component	@spy4x/preact-ui	Stack of transient notifications in a corner of the window — top right unless `corner` says otherwise.
+ToastId	type	@spy4x/preact-ui	What identifies one toast in a stack (`ToastItem.id` and `ToastrProps.onDismiss`), matching `ToastId` accepted by `createToastStore().remove` in `@spy4x/preact-signals`.
+ToastItem	type	@spy4x/preact-ui	One toast rendered in a `Toastr` stack (id, heading, body, kind and optional action), satisfied by `ToastEntry` from `createToastStore` in `@spy4x/preact-signals`.
+ToastVariant	type	@spy4x/preact-ui	Kind of a toast, selecting its colour and glyph, matching `ToastVariant` in `@spy4x/preact-signals`.
+Toastr	component	@spy4x/preact-ui	Renders a stack of transient notifications (bottom on phones, top end on larger screens unless `corner` says otherwise), wired to `createToastStore` / `ToastStore` in `@spy4x/preact-signals` via `<Toastr toasts={store.list.value} onDismiss={store.remove} />`.
 ToggleChangeProps	type	@spy4x/preact-ui	The value port of a toggle: `onChange`, or its deprecated alias `onToggle`.
 ToggleChipOption	type	@spy4x/preact-ui	One chip of a `ToggleChips` group.
 ToggleChips	component	@spy4x/preact-ui	A group of pressable chips for filtering a list — the clickable counterpart of `Badge`, which only shows text.
@@ -421,7 +424,7 @@ ToggleSwitch	component	@spy4x/preact-ui	Toggle switch: a controlled on/off butto
 Tooltip	component	@spy4x/preact-ui	Supplementary hint attached to a trigger, revealed on hover and on keyboard focus.
 TooltipPlacement	type	@spy4x/preact-ui	Side of the trigger the tooltip is anchored to.
 Tour	component	@spy4x/preact-ui	A guided tour: one `Coachmark` for the step at `index`, with the step count, Skip, Back and Next (Done on the last step).
-TourCloseReason	type	@spy4x/preact-ui	Why a tour asked to close: Done on the last step, Skip or × on any step, or Escape.
+TourCloseReason	type	@spy4x/preact-ui	Why a tour asked to close: Done on the last step, Skip or × on any step, Escape, or Go to, which has just clicked the step's target.
 TourStep	type	@spy4x/preact-ui	One stop of a `Tour`.
 Turnstile	component	@spy4x/preact-ui	Cloudflare Turnstile, rendered explicitly by an effect, inside a group named for screen readers.
 TurnstileTheme	type	@spy4x/preact-ui	The palette the widget draws in: `auto` follows the visitor's system setting.
@@ -436,6 +439,9 @@ UsageMeter	component	@spy4x/preact-ui	How much of a limit is used: a budget's sp
 UsageMeterLabels	type	@spy4x/preact-ui	Every word `UsageMeter` renders or announces.
 UsageMeterState	type	@spy4x/preact-ui	Where a reading stands against its limit.
 UsageReading	type	@spy4x/preact-ui	The numbers `UsageMeter` draws, worked out from a reading and its limit.
+VirtualList	component	@spy4x/preact-ui	Render the visible portion of a variable-height list, keeping its headings and keyboard focus.
+VirtualListHandle	type	@spy4x/preact-ui	Page navigation for a mounted VirtualList.
+VirtualListItem	type	@spy4x/preact-ui	A heading or row with a stable key unique across the entire list.
 WHEN_LABELS	constant	@spy4x/preact-ui	The English words of `When` and `OnDay`.
 WallClockOccurrence	type	@spy4x/preact-ui	Which of the two instants a repeated wall-clock time names: before or after the clocks go back.
 When	component	@spy4x/preact-ui	A moment as its distance from now, `3 days ago`, in a `<time datetime>` whose hover text is the exact instant in the person's format (`FormatContext`).
@@ -450,7 +456,7 @@ YouTubeVideo	component	@spy4x/preact-ui	A YouTube video that costs nothing until
 ZoomableImages	component	@spy4x/preact-ui	Zoomable images inside a container, opening the shared `Lightbox`.
 acquireScrollLock	helper	@spy4x/preact-ui	Hold the page's scroll lock until the returned lock is released.
 activeDescendant	helper	@spy4x/preact-ui	`aria-activedescendant` for the combobox input, or `undefined` when nothing is highlighted.
-activeFilterChips	helper	@spy4x/preact-ui	Every active filter as a chip: one per chosen option of each menu, in menu order, then one per pressed toggle.
+activeFilterChips	helper	@spy4x/preact-ui	Every active filter as a chip: one per chosen option of each menu, in menu order, then one for a set date range, then one per pressed toggle.
 activeShortcuts	helper	@spy4x/preact-ui	The shortcuts that work now: all of them, or, while single keys are off, the ones that are not `isSingleKey`.
 addCommandPaletteRecent	helper	@spy4x/preact-ui	Adds `id` to the recent picks a `CommandPalette` keeps under `storageKey`, such as for a record opened from a list outside the palette.
 addTags	helper	@spy4x/preact-ui	Add typed texts to a tag list: each is trimmed, a blank one is skipped, and one the list already holds — compared without regard to case — is left out and reported.
@@ -528,8 +534,9 @@ keyFaces	helper	@spy4x/preact-ui	The faces of every key in a combination, modifi
 labelOr	helper	@spy4x/preact-ui	The caller's label, or the library's English default.
 labelsFrom	helper	@spy4x/preact-ui	`useLabels` for a given translator, outside a component.
 languageName	helper	@spy4x/preact-ui	The name of a language in that language, first letter capitalised the way the language does it: `languageName("ru")` is `"Русский"`, `languageName("pt-BR")` `"Português (Brasil)"`.
+languageNameIn	helper	@spy4x/preact-ui	A language's name for a reader of `inLanguage`, first letter capitalised the way `inLanguage` does it: `languageNameIn("ru", "en")` is `"Russian"`, `languageNameIn("de", "fr")` `"Allemand"`.
 listboxContent	helper	@spy4x/preact-ui	Split a filtered list into "options to render" and "message to announce".
-matchOption	helper	@spy4x/preact-ui	How `query` matched one option, or `undefined` when it did not or the query is empty: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else `"detail"` when its `detail` holds the query.
+matchOption	helper	@spy4x/preact-ui	How `query` matched one option, or `undefined` when it did not or the query has no letter or digit: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else `"detail"` when its `detail` holds the query.
 matchOptions	helper	@spy4x/preact-ui	The options that match `query`, best first, at most `limit` of them: the palette's default filter.
 matchesAccept	helper	@spy4x/preact-ui	Whether `file` matches an `<input accept>`-style pattern list: comma-separated extensions (`.png`), MIME types (`image/png`) and MIME wildcards (`image/*`) — exactly the three shapes the browser's own file chooser filters by.
 matchesQuery	helper	@spy4x/preact-ui	Whether one item matches a query, by the forgiving search of `@spy4x/platform/universal/text` (`matchEntry`).
@@ -602,13 +609,15 @@ SubscriptionStatusValue	type	@spy4x/preact-ui/billing	A subscription status: thi
 ConfirmDialogSecondaryAction	type	@spy4x/preact-ui/confirm-dialog	The optional third answer of a `ConfirmDialog`, between cancel and confirm.
 CommandPaletteSelectDetails	type	@spy4x/preact-ui/command-palette	What a pick tells `onSelect` and `run` besides the option.
 CommandPaletteTrigger	type	@spy4x/preact-ui/command-palette	What a `CommandPalette`'s `trigger` function gets to draw a trigger of its own, such as an app shell's search button.
+DropdownItemLabels	type	@spy4x/preact-ui/dropdown	The words of a `DropdownItem`, each with an English default.
 MENU_GROUP	constant	@spy4x/preact-ui/dropdown	The `name` of the exclusive `<details>` group that every library menu drawn as a `<details>` joins: a `Dropdown` before it hydrates, and `SiteHeader`'s mobile menu.
 dropdownOpensUp	helper	@spy4x/preact-ui/dropdown	Whether a `vertical="auto"` menu opens upward.
+dropdownShiftX	helper	@spy4x/preact-ui/dropdown	How far an open panel moves sideways to stay on screen, in pixels; negative moves it left.
 enhancedFormMessage	helper	@spy4x/preact-ui/enhanced-form	The live region's text for one status, so a test can assert every message directly.
 FieldCount	type	@spy4x/preact-ui/field	The character count of a `Field` whose text has a limit: "1,850 / 2,000" at the hint row's inline end, shown only near the limit so a short text stays quiet.
 FieldLabelFor	type	@spy4x/preact-ui/field	What `Field`'s own label points at through `for`.
 labelTarget	helper	@spy4x/preact-ui/field	The `for` value of `Field`'s label, given the caller's `FieldProps.labelFor`.
-nextToClear	helper	@spy4x/preact-ui/filter-bar	The next control the default Clear filters clears: the first menu with a value, in order, else the first pressed toggle.
+nextToClear	helper	@spy4x/preact-ui/filter-bar	The next control the default Clear filters clears: the first menu with a value, in order, then a set date range, then the first pressed toggle.
 default	helper	@spy4x/preact-ui/i18n/ar	The `ui` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/de	The `ui` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/en	The `ui` catalog in en: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
@@ -626,6 +635,8 @@ stripPositionFor	helper	@spy4x/preact-ui/image-gallery	The slide a strip's count
 stripSlideExtent	helper	@spy4x/preact-ui/image-gallery	A slide's `StripSlide` from its box and the row's, both in viewport pixels.
 stripTargets	helper	@spy4x/preact-ui/image-gallery	Where the row scrolls to show each slide at its snap point, from the slide's measured start and width: its start lined up with the row's start, or its centre with the row's centre with `snap="center"`.
 thumbnailKey	helper	@spy4x/preact-ui/image-gallery	A stable key for the thumbnail at `index`: its `src`, plus how many times that `src` already appeared earlier in `images`.
+VIDEO_SCRUB_BAR_PX	constant	@spy4x/preact-ui/lightbox	Height, in CSS pixels, at the bottom of a `<video>` reserved for its native scrub bar.
+isInVideoScrubBar	helper	@spy4x/preact-ui/lightbox	Whether a touch at `(clientX, clientY)` landed inside the bottom `VIDEO_SCRUB_BAR_PX` strip of a `<video>` element's bounding box, where native timeline scrubbing happens.
 backdropDismissesByDefault	helper	@spy4x/preact-ui/modal	Whether a click on the backdrop dismisses a `Modal` that says nothing about the policy.
 editableText	helper	@spy4x/preact-ui/money-input	The text a person edits: the amount's digits and decimal mark in `locale`, with no currency symbol and no grouping — grouping separators would have to be re-parsed back out on every keystroke for no benefit, since `parseMoney` already understands them being absent.
 ImageSequence	type	@spy4x/preact-ui/zoomable-images	What `collectSequence` hands back: the lightbox's whole sequence, and where it opened.

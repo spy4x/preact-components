@@ -1,13 +1,19 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import { createIndex } from "@spy4x/search"
-import type { Page } from "playwright-core"
+import type { ConsoleMessage, Page } from "playwright-core"
 import { hold, poll } from "../../checks/harness.ts"
-import type { Spec } from "../runner.ts"
+import { FAVICON } from "../../src/site.ts"
+import { abortedResource, type Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
 import { SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
 
 /** The pretend site's index, as `pages/build.ts` writes it. */
 const INDEX = "**/site-search-demo/search.json"
+
+function indexFailure(message: ConsoleMessage): boolean {
+  return message.args().length === 0 && message.location().url.endsWith(INDEX.slice(2)) &&
+    message.text().startsWith("Failed to load resource: the server responded with a status of 500")
+}
 
 /**
  * A `SiteSearch` on its card: its trigger, its dialog, and the note that shows what `onSearched`
@@ -42,6 +48,22 @@ function siteSearch(page: Page, e2e = "site-search") {
 
 /** The chunk `deno bundle` splits `SiteSearch`'s palette into: it loads on the first interaction. */
 const PALETTE_CHUNK = "**/assets/site-search-palette-*.js"
+
+function paletteFailure(message: ConsoleMessage): boolean {
+  return abortedResource(message, /\/assets\/site-search-palette-[^/]+\.js$/)
+}
+
+/** The guide has no search results page. Serve only the exact destination under test. */
+async function serveSearchPage(page: Page, path: string) {
+  const destination = new URL(path, page.url()).href
+  const matches = (url: URL) => url.href === destination
+  const body = `<!doctype html><link rel="icon" href="${FAVICON}"><title>Search</title>`
+  await page.route(
+    matches,
+    (route) => route.fulfill({ status: 200, contentType: "text/html", body }),
+  )
+  return matches
+}
 
 /**
  * Holds every request for the palette's chunk until `release` is called, so a spec acts while the
@@ -316,6 +338,7 @@ export const specs: readonly Spec[] = [
     name:
       "SiteSearch: after its palette failed to load on hover, a key typed on the trigger goes " +
       "to the search page with that key as the query",
+    expectedConsoleError: paletteFailure,
     pageId: "ui",
     run: async (page) => {
       await page.route(PALETTE_CHUNK, (route) => route.abort())
@@ -328,13 +351,35 @@ export const specs: readonly Spec[] = [
       await trigger.hover()
       await failed
       await trigger.focus()
+      const destination = await serveSearchPage(page, "/search?q=p")
       await page.keyboard.press("p")
-      await page.waitForURL(/\/search\?q=p$/, { waitUntil: "commit" })
+      await page.waitForURL(destination, { waitUntil: "commit" })
+    },
+  },
+  {
+    name: "SiteSearch: after its palette failed to load, a click on a trigger given its own " +
+      "searchPage goes to that page",
+    expectedConsoleError: paletteFailure,
+    pageId: "ui",
+    run: async (page) => {
+      await page.route(PALETTE_CHUNK, (route) => route.abort())
+      const trigger = page.locator(`button[data-e2e="site-search-icon-open"]`)
+      await trigger.scrollIntoViewIfNeeded()
+      const failed = page.waitForEvent(
+        "requestfailed",
+        (request) => request.url().includes("/site-search-palette-"),
+      )
+      await trigger.hover()
+      await failed
+      const destination = await serveSearchPage(page, "/de/search?q=")
+      await trigger.click()
+      await page.waitForURL(destination, { waitUntil: "commit" })
     },
   },
   {
     name: "SiteSearch: when its palette fails to load after its hotkey, the keys typed on the " +
       "page meanwhile go to the search page as the query",
+    expectedConsoleError: paletteFailure,
     pageId: "ui",
     run: async (page) => {
       const held = await holdPalette(page)
@@ -343,8 +388,9 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press(CARD_HOTKEY)
       await held.requested
       await page.keyboard.type("pa")
+      const destination = await serveSearchPage(page, "/search?q=pa")
       held.release(true)
-      await page.waitForURL(/\/search\?q=pa$/, { waitUntil: "commit" })
+      await page.waitForURL(destination, { waitUntil: "commit" })
     },
   },
   {
@@ -400,6 +446,7 @@ export const specs: readonly Spec[] = [
   {
     name: "SiteSearch: a 500 from the index shows the error, and the next keystroke fetches it " +
       "again and lists results",
+    expectedConsoleError: indexFailure,
     pageId: "ui",
     run: async (page) => {
       let failing = true
@@ -430,6 +477,7 @@ export const specs: readonly Spec[] = [
     name:
       "SiteSearch: while the index fails, moving the pointer or focus inside the open palette " +
       "fetches it no more, and the next keystroke does",
+    expectedConsoleError: indexFailure,
     pageId: "ui",
     run: async (page) => {
       let requests = 0
@@ -613,6 +661,56 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteSearch: closed and reopened before the close event arrives, onSearched hears each " +
+      "session once",
+    pageId: "ui",
+    run: async (page) => {
+      // https://github.com/spy4x/preact-components/issues/2349
+      const search = siteSearch(page)
+      await search.trigger.click()
+      await search.field.fill("search")
+      await search.options.nth(1).waitFor()
+      // Closes the dialog and clicks the trigger in one task, then closes it again if asked.
+      const reopen = (andClose: boolean) =>
+        search.dialog.evaluate((element, andClose) => {
+          const dialog = element as HTMLDialogElement
+          let closes = 0
+          dialog.addEventListener("close", () => closes++, { once: true })
+          dialog.close()
+          document.querySelector<HTMLButtonElement>(`button[data-e2e="site-search-open"]`)?.click()
+          const reopened = dialog.open && closes === 0
+          if (andClose) dialog.close()
+          return reopened
+        }, andClose)
+      const sessions = async (count: number) => {
+        await search.sessionsAre(count).catch(async () => {
+          // Before the first call the note reads "none", which is not JSON.
+          const heard = await search.last().then(JSON.stringify).catch(() => "none")
+          throw new Error(`onSearched's call count never read ${count}; the last call was ${heard}`)
+        })
+        // Two frames, in which a late `close` event runs, and no further call may follow.
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        await search.sessionsAre(count)
+      }
+      if (!await reopen(false)) throw new Error("the palette did not reopen within the task")
+      await sessions(1)
+      const first = await search.last()
+      if (first?.query !== "search") {
+        throw new Error(`the first session reported ${JSON.stringify(first)}`)
+      }
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await sessions(2)
+      await search.trigger.click()
+      await search.field.and(page.locator(":focus")).waitFor()
+      // Close, reopen and close again in one task: two sessions, two calls.
+      if (!await reopen(true)) throw new Error("the palette did not reopen within the task")
+      await sessions(4)
+    },
+  },
+  {
     name: "SiteSearch: the > for commands hint shows on the empty query, and a query starting " +
       "with > lists only the commands",
     pageId: "ui",
@@ -653,7 +751,8 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "SiteSearch: with JavaScript off, the trigger is a link to /search?q=",
+    name: "SiteSearch: with JavaScript off, the trigger is a link to /search?q=, or to the " +
+      "searchPage it is given",
     pageId: "ui",
     run: async (page) => {
       const browser = page.context().browser()
@@ -666,6 +765,9 @@ export const specs: readonly Spec[] = [
         const href = await link.getAttribute("href")
         if (href !== "/search?q=") throw new Error(`the trigger links to ${href}`)
         await link.getByText("Search the guide…").waitFor()
+        const icon = await bare.locator(`#demo-SiteSearch a[data-e2e="site-search-icon-open"]`)
+          .getAttribute("href")
+        if (icon !== "/de/search?q=") throw new Error(`the icon trigger links to ${icon}`)
       } finally {
         await context.close()
       }

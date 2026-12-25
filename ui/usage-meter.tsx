@@ -3,6 +3,7 @@ import { IconExclamationCircle } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { useId } from "preact/hooks"
 import { useLabels, useT } from "./i18n.tsx"
+import { markerPosition } from "./usage-meter-marker.ts"
 
 /** Where a reading stands against its limit. */
 export type UsageMeterState = "under" | "near" | "reached" | "over"
@@ -122,6 +123,17 @@ export interface UsageMeterProps {
   /** Locale of the percentage. Defaults to the translator's language. */
   locale?: string
   class?: string
+  /**
+   * A second point on the same scale, such as the share of a week gone: a tick on the bar at `at`
+   * (in the unit of `limit`, kept within 0 to the limit), with `label` ending what a screen reader
+   * hears. Not drawn or announced past the limit, with no limit, or for an `at` that is NaN.
+   */
+  marker?: { at: number; label: string }
+  /**
+   * `"status"` (the default) warns near, at and past the limit; `"neutral"` drops the warning
+   * colours and icon and keeps the state words.
+   */
+  tone?: "status" | "neutral"
 }
 
 const FILL: Record<UsageMeterState, string> = {
@@ -145,7 +157,9 @@ const STATE_TEXT: Record<UsageMeterState, string> = {
  * state line ("€88 left", "Close to the limit, €18 left", "Limit reached", "€12 over"). Close to
  * and at the limit the bar turns to the warning colour, past it to danger, rescaled so €12 over and
  * €400 over look different, with a tick where the limit falls. A figure too long for the label's
- * line moves under it and wraps there, still ending at the bar's end.
+ * line moves under it and wraps there, still ending at the bar's end. A `marker` adds a tick for a
+ * second point, up to the limit only, and `tone="neutral"` keeps the muted colours and drops the
+ * warning icon.
  *
  * The root is `role="meter"`, named by the label, with `aria-valuetext` the whole sentence; the
  * visible rows are hidden from screen readers, which hear that sentence instead.
@@ -161,6 +175,8 @@ export function UsageMeter({
   labels: labelsProp,
   locale,
   class: className,
+  marker,
+  tone = "status",
 }: UsageMeterProps): JSX.Element {
   const words = useLabels("UsageMeter", usageMeterLabels, labelsProp, PARAMS)
   const language = useT().language
@@ -193,6 +209,39 @@ export function UsageMeter({
     ? words.valueTextReached(usedText, limitText)
     : words.valueTextOver(usedText, limitText, overText)
   const max = Math.max(limit, 0)
+  const position = marker ? markerPosition(marker.at, used, limit) : null
+  // The first separator of three is the language's list comma; two items would get "und" or "y".
+  // Arabic has no list without its "and".
+  const spoken = marker && position !== null
+    ? valueText +
+      new Intl.ListFormat(language, { style: "narrow" }).formatToParts(["1", "2", "3"])[1].value +
+      marker.label
+    : valueText
+  const colors = tone === "neutral" ? "under" : state
+
+  const track = (
+    <div
+      aria-hidden="true"
+      class="relative h-2 w-full overflow-hidden rounded-full bg-track dark:bg-hover [[data-theme=ink]_&]:bg-track"
+    >
+      {reading.fill > 0 && (
+        <div
+          class={cn(
+            "h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out",
+            FILL[colors],
+          )}
+          style={{ width: `${reading.fill}%` }}
+        />
+      )}
+      {reading.tick !== null && (
+        <div
+          data-limit-tick=""
+          class="absolute inset-y-0 w-0.5 bg-foreground"
+          style={{ insetInlineStart: `${reading.tick}%` }}
+        />
+      )}
+    </div>
+  )
 
   return (
     <div
@@ -201,7 +250,7 @@ export function UsageMeter({
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={Math.min(Math.max(used, 0), max)}
-      aria-valuetext={valueText}
+      aria-valuetext={spoken}
       data-state={state}
       class={cn("flex min-w-0 flex-col gap-1", className)}
     >
@@ -211,37 +260,29 @@ export function UsageMeter({
         </span>
         <span
           aria-hidden="true"
-          class="pc-num ms-auto min-w-0 break-words text-end text-xs font-semibold"
+          class="pc-num ms-auto min-w-0 break-words text-balance text-end text-xs font-semibold"
         >
           {value}
         </span>
       </div>
-      <div
-        aria-hidden="true"
-        class="relative h-2 w-full overflow-hidden rounded-full bg-track dark:bg-hover [[data-theme=ink]_&]:bg-track"
-      >
-        {reading.fill > 0 && (
-          <div
-            class={cn(
-              "h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out",
-              FILL[state],
-            )}
-            style={{ width: `${reading.fill}%` }}
-          />
-        )}
-        {reading.tick !== null && (
-          <div
-            data-limit-tick=""
-            class="absolute inset-y-0 w-0.5 bg-foreground"
-            style={{ insetInlineStart: `${reading.tick}%` }}
-          />
-        )}
-      </div>
+      {position !== null
+        ? (
+          // Beside the track, which clips: the tick stands 2 px above and below the bar.
+          <div aria-hidden="true" class="relative">
+            {track}
+            <div
+              data-marker-tick=""
+              class="absolute -inset-y-0.5 w-1.5 border-x-2 border-surface bg-foreground"
+              style={{ insetInlineStart: `clamp(0px, ${position}% - 3px, 100% - 6px)` }}
+            />
+          </div>
+        )
+        : track}
       <p
         aria-hidden="true"
-        class={cn("flex min-w-0 items-center gap-1 text-xs", STATE_TEXT[state])}
+        class={cn("flex min-w-0 items-center gap-1 text-xs", STATE_TEXT[colors])}
       >
-        {state !== "under" && <IconExclamationCircle class="size-4" />}
+        {colors !== "under" && <IconExclamationCircle class="size-4" />}
         <span class="min-w-0">{stateLine}</span>
       </p>
     </div>

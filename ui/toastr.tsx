@@ -1,30 +1,35 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useSignal } from "@preact/signals"
+import { useEffect, useRef } from "preact/hooks"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
+import { listenToKeydown } from "./keydown.ts"
 
 /** The window corner a {@link Toastr} stack sits in. */
 export type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right"
 
-/** Kind of a toast, selecting its colour and glyph. */
+/**
+ * Kind of a toast, selecting its colour and glyph, matching `ToastVariant` in
+ * `@spy4x/preact-signals`.
+ */
 export type ToastVariant = "success" | "error" | "info" | "warning"
 
 /**
- * What identifies one toast in a stack: the type of {@link ToastItem.id} and of the id
- * {@link ToastrProps.onDismiss} is called with.
+ * What identifies one toast in a stack ({@link ToastItem.id} and {@link ToastrProps.onDismiss}),
+ * matching `ToastId` accepted by `createToastStore().remove` in `@spy4x/preact-signals`.
  *
- * `ToastId` in `@spy4x/preact-signals` is this same union, and `createToastStore().remove` takes
- * it, so the store's `remove` is the dismiss port as it stands: `onDismiss={store.remove}`.
+ * Because both sides share this union, the store's `remove` is the dismiss port as it stands:
+ * `onDismiss={store.remove}`.
  */
 export type ToastId = string | number
 
 /**
- * A button on a toast, such as "Undo" after a delete.
+ * Action button on a toast (such as "Undo" after a delete), matching `ToastAction` in
+ * `@spy4x/preact-signals`.
  *
- * `ToastAction` in `@spy4x/preact-signals` is this same shape, so a store entry's action reaches
- * this component as it stands.
+ * Because both sides share this shape, a store entry's action reaches this component as it stands.
  */
 export interface ToastAction {
   /** The button's visible text, which is also its accessible name. Write it as a verb: "Undo". */
@@ -42,7 +47,10 @@ export interface ToastAction {
   dataE2E?: string
 }
 
-/** One toast in a `Toastr` stack: its id, heading, body, kind and optional action. */
+/**
+ * One toast rendered in a `Toastr` stack (id, heading, body, kind and optional action), satisfied
+ * by `ToastEntry` from `createToastStore` in `@spy4x/preact-signals`.
+ */
 export interface ToastItem {
   id: ToastId
   /**
@@ -117,9 +125,9 @@ export interface ToastrProps {
    */
   onDismiss: (id: ToastId) => void
   /**
-   * The window corner the stack sits in, 2rem from both edges. Defaults to `"top-right"`. In a
-   * window narrower than `sm` (640 px) the stack spans the width instead, 1rem from the left, the
-   * right and the corner's top or bottom edge, so a toast never leaves a narrow phone's screen.
+   * Defaults to the bottom below `sm` (640 px) and the top end from `sm` up. Set a corner to
+   * keep it at every width. The stack spans the width on a phone with 1rem gutters, then sits
+   * 2rem from both edges. Bottom stacks leave room for the phone tab bar and dock.
    * The names are those of a left-to-right page: in a right-to-left one the corners mirror, so
    * `"top-right"` sits top left, at the end of a line.
    *
@@ -144,23 +152,22 @@ export interface ToastrProps {
   /**
    * Utilities for the stack, appended after its own and not merged into them, so `tailwind-merge`
    * stays out of the bundle. To replace one of the stack's offsets or widths, mark the replacement
-   * important with a trailing `!`, such as `top-20!`.
+   * important with a trailing `!`, such as `top-20!`. The `--toastr-*` properties are internal.
    */
   class?: string
 }
 
 /**
- * The stack's own offsets and width, as custom properties that change at a breakpoint. On a phone,
- * below `sm`, the gutter is 1rem on every side and the stack is as wide as the room between the
- * gutters, so it can never cross an edge. From `sm` up the gutter is 2rem, the far edge is let go
+ * The internal `--toastr-*` properties set the stack's offsets and width. Below `sm` the stack
+ * fills the space between two 1rem gutters. Cap its width at that space even when a caller sets
+ * the far edge to `auto`. From `sm` up the gutter is 2rem, the far edge is let go
  * (`auto`), and the width is capped at 20rem, 24rem from `md`.
  *
- * The values switch, not the classes: every offset and width class below is unprefixed, so a
- * caller's own important `top-20!`, `start-4!`, `w-auto!` or `max-w-sm!` in `class` wins over it at
- * every window width.
+ * A caller's important `top-20!`, `start-4!`, `w-auto!` or `max-w-sm!` wins at every window width.
  */
 const stackSizing = "[--toastr-gap:1rem] [--toastr-far:1rem] [--toastr-width:auto] " +
-  "[--toastr-max:none] sm:[--toastr-gap:2rem] sm:[--toastr-far:auto] sm:[--toastr-width:100%] " +
+  "[--toastr-max:calc(100%-2rem)] sm:[--toastr-gap:2rem] sm:[--toastr-far:auto] " +
+  "sm:[--toastr-width:100%] " +
   "sm:[--toastr-max:20rem] md:[--toastr-max:24rem] w-(--toastr-width) max-w-(--toastr-max)"
 
 /**
@@ -172,8 +179,8 @@ const bottomOffset =
 
 /**
  * Where each corner puts the stack: `--toastr-gap` from the corner's two edges and `--toastr-far`
- * from the opposite side, which is the same gutter on a phone and `auto` from `sm` up. `top-right`
- * is the default. The sides are logical, so a right-to-left page mirrors every corner. A bottom
+ * from the opposite side, which is the same gutter on a phone and `auto` from `sm` up.
+ * The sides are logical, so a right-to-left page mirrors every corner. A bottom
  * corner adds the tab bar and the dock to its gutter ({@link bottomOffset}).
  */
 const cornerClasses: Record<ToastCorner, string> = {
@@ -272,8 +279,9 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
 }
 
 /**
- * Stack of transient notifications in a corner of the window — top right unless `corner` says
- * otherwise.
+ * Renders a stack of transient notifications (bottom on phones, top end on larger screens unless
+ * `corner` says otherwise), wired to `createToastStore` / `ToastStore` in `@spy4x/preact-signals`
+ * via `<Toastr toasts={store.list.value} onDismiss={store.remove} />`.
  *
  * The source component read straight off a global toast store and called its own remove method.
  * Here the stack
@@ -295,8 +303,14 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
  * what makes the reader announce a whole toast rather than only the text that changed.
  *
  * The auto-dismiss timer pauses while the pointer is over the stack or focus is inside it, and
- * resumes with the time it had left. Without that, reaching the dismiss control, a toast's action
- * button or a link in a toast's body is a race against the timer.
+ * resumes with the time it had left once neither holds: the pointer leaving does not resume a toast
+ * that focus is still inside, nor focus leaving one the pointer rests on. That alone leaves a
+ * keyboard user racing the timer to Tab across the page, so the stack also answers Alt+T, announced
+ * in `aria-keyshortcuts`, anywhere on the page: it moves focus to the action of the last toast in
+ * `toasts`, the newest in `createToastStore`'s order, or to its dismiss control when it has none,
+ * which pauses every timer. Escape inside the stack then returns focus to where it came from and
+ * dismisses nothing; the timers resume once focus has left and the pointer is off the stack. The
+ * physical key is read, so Option+T works on a Mac too.
  *
  * **This component owns every dismiss timer, including for toasts that came out of a store.**
  * `createToastStore` in `@spy4x/preact-signals` holds the list and schedules nothing; the
@@ -309,7 +323,7 @@ export function Toastr(
   {
     toasts,
     onDismiss,
-    corner = "top-right",
+    corner,
     label: labelProp,
     dismissLabel: dismissLabelProp,
     dataE2E,
@@ -321,10 +335,36 @@ export function Toastr(
     TOASTR_LABELS,
     { label: labelProp, dismissLabel: dismissLabelProp },
   )
-  const [paused, setPaused] = useState(false)
+  // Two flags, not one: the pointer leaving must not resume a toast that focus is still inside, and
+  // focus leaving must not resume one the pointer still rests on.
+  const hovered = useSignal(false)
+  const focused = useSignal(false)
+  const empty = toasts.length === 0
+  // An empty stack has no box, so it can miss the `mouseleave` that would clear `hovered`; a stale
+  // flag would then pause the next toast before anyone touched it.
+  useEffect(() => {
+    if (!empty) return
+    hovered.value = false
+    focused.value = false
+  }, [empty])
   // Where focus was before it entered the stack, so dismissing the toast that holds focus can hand
   // it back instead of dropping it on the page body.
   const returnFocusTo = useRef<HTMLElement | null>(null)
+  const region = useRef<HTMLDivElement>(null)
+
+  // Alt+T focuses the last toast's first button: its action, else its dismiss control. `code`,
+  // not `key`: Option+T types "†" on a Mac. Read from the DOM, so the listener outlives `toasts`.
+  useEffect(() =>
+    listenToKeydown(document, (event) => {
+      if (
+        event.code !== "KeyT" || !event.altKey || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.defaultPrevented || event.isComposing
+      ) return
+      const control = region.current?.lastElementChild?.querySelector("button")
+      if (!control) return
+      event.preventDefault()
+      control.focus()
+    }), [])
 
   function returnFocus(): void {
     const target = returnFocusTo.current
@@ -338,16 +378,27 @@ export function Toastr(
       class={join(
         "fixed z-50 space-y-4",
         stackSizing,
-        cornerClasses[corner],
+        // Keep the stack content-sized if a caller sets a top offset on a phone.
+        corner === undefined
+          ? `${cornerClasses["bottom-right"]} h-fit sm:bottom-auto sm:top-(--toastr-gap)`
+          : cornerClasses[corner],
         className,
       )}
+      ref={region}
       role="region"
       aria-label={label}
       aria-live="polite"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      aria-keyshortcuts="Alt+T"
+      onKeyDown={(event) => {
+        // Escape hands focus back to where it came from; it dismisses nothing.
+        if (event.key !== "Escape" || !returnFocusTo.current) return
+        event.preventDefault()
+        returnFocus()
+      }}
+      onMouseEnter={() => hovered.value = true}
+      onMouseLeave={() => hovered.value = false}
       onFocusIn={(event) => {
-        setPaused(true)
+        focused.value = true
         const from = event.relatedTarget
         // A move between toasts keeps the element focus first came from.
         if (from instanceof Node && event.currentTarget.contains(from)) return
@@ -356,7 +407,7 @@ export function Toastr(
       onFocusOut={(event) => {
         // Defensive, and unreachable under Preact's deferred rendering: a focus move inside the
         // stack fires `focusout` and then `focusin` in the same task, and the re-render is deferred
-        // past both, so the pair collapses into a single update that is already `true` and this
+        // past both, so the pair collapses into a single render that sees `focused` true and this
         // guard never gets to decide the outcome. Kept because the two lines say what the handler
         // means — resume when focus has left the stack, not when it moved within it — and removing
         // them changes nothing measurable, which is stated in the pull request rather than dressed
@@ -364,18 +415,18 @@ export function Toastr(
         // leaving.
         const next = event.relatedTarget
         if (next instanceof Node && event.currentTarget.contains(next)) return
-        setPaused(false)
+        focused.value = false
       }}
     >
       {toasts.map((toast) => (
         <Toast
           key={toast.id}
           toast={toast}
-          paused={paused}
+          paused={hovered.value || focused.value}
           onDismiss={onDismiss}
           returnFocus={returnFocus}
           dismissLabel={toast.dismissLabel ?? dismissLabel}
-          enterFrom={corner.endsWith("left") ? "left" : "right"}
+          enterFrom={corner?.endsWith("left") ? "left" : "right"}
         />
       ))}
     </div>

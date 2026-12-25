@@ -143,7 +143,7 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
     translate(
       translator,
       "Turnstile.expired",
-      "The bot check expired. Check the box again before you send the form.",
+      "The bot check expired. Wait for a new check to finish before you send the form.",
     )
   const failed = useSignal(false)
   const problem = useSignal(WidgetProblem.None)
@@ -245,11 +245,29 @@ export interface TurnstileFieldOptions {
   language?: string
   /** The form's name, which siteverify returns; see {@link TurnstileProps.action}. */
   action?: string
-  /** The page's message under the box, such as the server's refusal of the last post. */
+  /**
+   * Names a global function Cloudflare's implicit widget calls with the token once the check
+   * passes (`data-callback`). Omitted when empty.
+   */
+  callback?: string
+  /** The page's message on the problem line, such as the server's refusal of the last post. */
   error?: string
   /** The group's accessible name. Defaults to `"Bot check"`. */
   label?: string
+  /**
+   * Shown when the script has not drawn the widget; see {@link turnstileField}. Defaults to
+   * `"The bot check did not load. Reload the page to try again."`; a translated page passes
+   * `useT().t("Turnstile.loadError")`.
+   */
+  loadError?: string
 }
+
+/**
+ * How long the box may stay empty before {@link turnstileField} shows its load error. Cloudflare's
+ * script normally draws the widget within a second or two, and a message that flashes and vanishes
+ * only confuses. The message is hidden again if the widget draws after it showed.
+ */
+const LOAD_ERROR_DELAY = "delay-5000"
 
 /**
  * Turnstile for a server-rendered form, rendered implicitly by Cloudflare's script: a named group
@@ -257,28 +275,49 @@ export interface TurnstileFieldOptions {
  * own, and a submit the server refuses renders the page again with a fresh widget. The script tag
  * comes with every call, so a page carries at most one field. Returns `null` for an empty site key.
  *
+ * A script that does not load, such as one a privacy blocker blocked or a CSP refused, leaves the
+ * box empty, since Cloudflare's script fills it. Once it has stayed empty for a few seconds, CSS
+ * shows `loadError` over the box as an alert, with no script and no layout shift. If the widget
+ * draws later, the box is no longer empty and the message hides. A CSS change of visibility is not
+ * announced by every screen reader.
+ *
  * @param siteKey The site key from Cloudflare's dashboard; written into an attribute, escaped.
- * @param options Theme, language and label, see {@link TurnstileFieldOptions}. A translated page
- * passes `label: useT().t("Turnstile.label")`, since this is a function, not a component that reads
- * the context.
+ * @param options Theme, language, action, callback, label and load error, see
+ * {@link TurnstileFieldOptions}. A translated page passes `label: useT().t("Turnstile.label")` and
+ * `loadError: useT().t("Turnstile.loadError")`, since this is a function, not a component that
+ * reads the context.
  */
 export function turnstileField(
   siteKey: string,
-  { theme = "auto", language = "auto", action, error, label = "Bot check" }: TurnstileFieldOptions =
-    {},
+  {
+    theme = "auto",
+    language = "auto",
+    action,
+    callback,
+    error,
+    label = "Bot check",
+    loadError = "The bot check did not load. Reload the page to try again.",
+  }: TurnstileFieldOptions = {},
 ): JSX.Element | null {
   if (!siteKey) return null
   return (
-    <div role="group" aria-label={label}>
+    <div role="group" aria-label={label} class="relative">
       <div
-        class={`cf-turnstile ${WIDGET_HEIGHT}`}
+        class={`peer cf-turnstile ${WIDGET_HEIGHT}`}
         data-sitekey={siteKey}
         data-theme={theme}
         data-language={language}
         data-action={action || undefined}
+        data-callback={callback || undefined}
         data-size="flexible"
       />
       {problemLine(error)}
+      <p
+        role="alert"
+        class={`absolute inset-x-0 top-0 hidden text-sm text-danger peer-empty:block starting:invisible transition-[visibility] duration-0 ${LOAD_ERROR_DELAY}`}
+      >
+        {loadError}
+      </p>
       <script src={SCRIPT_URL} async defer />
     </div>
   )

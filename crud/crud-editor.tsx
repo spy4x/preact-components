@@ -152,6 +152,70 @@ async function writeThroughStore<M extends CrudRow>(
     : { created: null, updated: false, error: outcome.error }
 }
 
+/** A save the store refused after its row left the screen, as `onSaveError` receives it. */
+export interface CrudSaveFailure<M extends CrudRow> {
+  /** The id of the row that was saved; `undefined` for an add. */
+  editId: string | number | undefined
+  /** The values sent to the store, which the form no longer holds. */
+  values: M
+  /** The store's error. */
+  error: StoreErrorLike
+}
+
+/**
+ * What the editor does once the store answers a save: show the error in the form, hand it to
+ * `onSaveError`, call `onCreated` with the new row, reload the row from the store, or nothing.
+ */
+export type CrudSaveAction<M extends CrudRow> =
+  | { kind: "show-error"; error: StoreErrorLike }
+  | { kind: "report-error"; failure: CrudSaveFailure<M> }
+  | { kind: "created"; row: M }
+  | { kind: "reload" }
+  | { kind: "none" }
+
+/** What {@link routeSaveOutcome} decides from. */
+export interface CrudSaveRouteInput<M extends CrudRow> {
+  /** The row key the form showed when Save was pressed. */
+  savedKey: string
+  /** The row key the form shows now. */
+  currentKey: string
+  /** The id of the row that was saved, read when Save was pressed; `undefined` for an add. */
+  savedId: string | number | undefined
+  /** The values sent to the store. */
+  sent: M
+  /** Whether the editor is still mounted. */
+  mounted: boolean
+  /** Whether the form still holds the values that were sent. */
+  formUnchanged: boolean
+  /** What the store answered. */
+  outcome: CrudSubmitOutcome<M>
+}
+
+/**
+ * Decide where a save's answer goes.
+ *
+ * Split out of the component so every branch is testable without a DOM. A failure while the saved
+ * row is still on screen is shown in its form; one that arrives after the row left the screen (the
+ * row key changed or the editor unmounted) goes to `onSaveError`, because another row's form must
+ * not show it and dropping it would lose the values sent. A success after the row key changed does
+ * nothing: `onCreated` must not pull the person away from the row now on screen, and a reload would
+ * put the old row's values under the new one.
+ */
+export function routeSaveOutcome<M extends CrudRow>(
+  input: CrudSaveRouteInput<M>,
+): CrudSaveAction<M> {
+  const { outcome } = input
+  const sameRow = input.savedKey === input.currentKey
+  if (outcome.error !== null) {
+    if (sameRow && input.mounted) return { kind: "show-error", error: outcome.error }
+    const failure = { editId: input.savedId, values: input.sent, error: outcome.error }
+    return { kind: "report-error", failure }
+  }
+  if (!sameRow) return { kind: "none" }
+  if (outcome.created !== null) return { kind: "created", row: outcome.created }
+  return outcome.updated && input.formUnchanged ? { kind: "reload" } : { kind: "none" }
+}
+
 /** What the archive toggle changes: the soft-delete column, and what blocks it. */
 export interface ArchiveToggleState {
   /** The next value of `deletedAt`: a fresh instant, or `null` when un-archiving. */
@@ -242,6 +306,14 @@ export interface CrudEditorBaseProps<M extends CrudRow> {
   saveErrorLabel?: string
   /** Called after a successful create, with the created row. Navigate from here. */
   onCreated?: (row: NoInfer<M>) => void
+  /**
+   * Called when a save fails after its row left the screen: `editId` or the mode changed, or the
+   * editor unmounted, before the store answered. It gets the saved row's id, the values sent and the
+   * store's error, so the app can tell the person and offer the values back. A failure while the row
+   * is still on screen is shown in the form instead and does not call this. Without it, such a late
+   * failure is dropped.
+   */
+  onSaveError?: (failure: CrudSaveFailure<NoInfer<M>>) => void
   /**
    * Whether the current user may change this entity. Defaults to `true`; `false` renders a
    * read-only form, whose footer keeps Cancel as the way back and drops everything that writes.
@@ -346,7 +418,7 @@ const CRUD_EDITOR_LABELS = {
  *
  * A save the store refuses, or one that throws, is shown above Save too, in the library's
  * `ErrorState` (a `role="alert"`, the same panel `CrudList` shows a failed load in), and stays
- * until the next save.
+ * until the next save. One that fails after its row left the screen goes to `onSaveError` instead.
  *
  * An edit whose row the store does not hold shows `notFoundLabel` in the same `ErrorState`, and in
  * place of the form only Cancel, so there is no empty form to type into and still a way back.
@@ -365,6 +437,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     saveLabel,
     saveErrorLabel,
     onCreated,
+    onSaveError,
     canChange,
     validate,
     archive,
@@ -431,6 +504,16 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     blocked.value = []
     initialized.value = false
   }, [rowKey])
+
+  // Whether the editor is still on the page, so a save that answers after it left reaches
+  // `onSaveError` instead of a form nobody sees.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   // Load once per row. `one.byId` is a computed over the collection, so a row that has not arrived yet
   // re-runs this effect when it does — the editor does not need the caller to wait for a load.
@@ -561,30 +644,38 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     saveError.value = ""
     // The row this save belongs to. The editor may show another row by the time the store answers.
     const savedKey = loadedKey.current
+    // Read now, not after the await: by then the props may name another row.
+    const savedId = props.mode === "edit" ? props.editId : undefined
     // The fields stay editable while the save is in flight. `setField` writes a new object, so a
     // form that still holds this one had no edit since; one that does not keeps the newer text.
     const sent = vm.value
 
-    const outcome = props.mode === "add"
+    const outcome = savedId === undefined
       ? await submitEditor({ mode: "add", store, value: sent })
       : await submitEditor({
         mode: "edit",
-        id: props.editId,
+        id: savedId,
         store,
         value: sent,
         blocked: blocked.value.length,
       })
 
-    // Another row is on screen now: `onCreated` must not pull the person away from it, and its form
-    // must not take the old row's error or reload, which would read the old `editId` from this
-    // render and put that row's values under the new one.
-    if (loadedKey.current !== savedKey) return
-    if (outcome.created !== null) onCreated?.(outcome.created)
-    if (outcome.error !== null) {
+    const action = routeSaveOutcome({
+      savedKey,
+      currentKey: loadedKey.current,
+      savedId,
+      sent,
+      mounted: mounted.current,
+      formUnchanged: vm.peek() === sent,
+      outcome,
+    })
+    if (action.kind === "created") onCreated?.(action.row)
+    if (action.kind === "show-error") {
       const label = words.saveErrorLabel
-      saveError.value = outcome.error.message ? `${label}: ${outcome.error.message}` : label
+      saveError.value = action.error.message ? `${label}: ${action.error.message}` : label
     }
-    if (outcome.updated && vm.peek() === sent) loadFromStore()
+    if (action.kind === "report-error") onSaveError?.(action.failure)
+    if (action.kind === "reload") loadFromStore()
   }
 
   // English lowercases a common noun inside a title; German keeps it capitalised.
@@ -689,13 +780,17 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
                   </Checkbox>
                 )}
 
-                <a href={cancelHref} class="btn btn-link ms-auto">{words.cancelLabel}</a>
+                <a
+                  href={cancelHref}
+                  class={cn("btn btn-link ms-auto", editable && "w-full sm:w-auto")}
+                >
+                  {words.cancelLabel}
+                </a>
                 {editable && (
-                  // Busy the way `Button` is (`aria-busy`, `aria-disabled`, a press ignored), so it
-                  // stays focusable; `Button` itself would change the `btn btn-primary` look.
+                  // Keep focus on Save while busy and ignore repeated presses.
                   <button
                     type="submit"
-                    class="btn btn-primary"
+                    class="btn btn-primary w-full sm:w-auto dark:bg-primary-fill dark:text-primary-fill-foreground dark:hover:bg-primary-fill-hover"
                     aria-describedby={formIssueId}
                     aria-busy={saving || undefined}
                     aria-disabled={saving || undefined}
@@ -715,7 +810,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
         /*
         The wrapper takes the empty region out of the flow. The section is a flex column with a
         gap, and a flex item of zero height still gets a gap before it: without this, the form
-        would carry 24px of blank space below it whenever nothing blocks the archive (#279). An
+        would carry 24px of blank space below it whenever nothing blocks the archive. An
         absolutely positioned element takes no gap, and it stays in the accessibility tree, so the
         live region is still watched. Once the region holds a message the wrapper is an ordinary
         child again and the gap separates it from the form.

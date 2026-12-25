@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** Where one chip sits: its left edge, width and top, in CSS pixels. */
 interface ChipBox {
@@ -49,7 +49,7 @@ export const specs: readonly Spec[] = [
       const card = page.locator("#demo-ToggleChips")
       await card.getByRole("button", { name: "home", pressed: false }).waitFor()
       await card.getByRole("button", { name: "work", pressed: true }).waitFor()
-      return await axePasses(page, ["#demo-ToggleChips"])
+      return await axeCleanIn(page, ["#demo-ToggleChips"])
     },
   })),
   ...([390, 1280] as const).flatMap((width) =>

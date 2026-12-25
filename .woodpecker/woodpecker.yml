@@ -14,13 +14,16 @@
 # the title is a `pull_request_metadata` event with reason `edited` (Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the title on pull request events), and it starts this workflow without a
 # new push. Editing the body of a ready pull request sends the same event and reason (Woodpecker
-# 3.21 does not say which field changed), so it starts this workflow again. The repository's
-# Woodpecker setting "Cancel previous pipelines" lists `push`, `pull_request` and
-# `pull_request_metadata`, so each such run cancels the older one of the same event on the same
-# pull request: two quick body edits leave one run. Other metadata events (labels, review
-# requests) and any edit while the title has `[WIP]` run nothing. Every step condition that
-# names `pull_request` also names `pull_request_metadata`, or a title-edit run would skip it and
-# still report green. The `[WIP]` conditions here are the exact negation of `wip.yml`'s, which
+# 3.21 does not say which field changed). Such a run is skipped when the previous pipeline into
+# `main` is a pending, running or successful ready run of this same commit, ref and refspec.
+# Woodpecker's previous pipeline is the newest earlier one into `main` from any pull request or
+# push, so an edit after another pull request's run still starts the full workflow. A `[WIP]` run
+# never counts, so removing `[WIP]` always starts it. The repository's Woodpecker setting "Cancel
+# previous pipelines" lists `push`, `pull_request` and `pull_request_metadata`, so each run cancels
+# the older one of the same event on the same pull request. Other metadata events (labels, review
+# requests) and any edit while the title has `[WIP]` run nothing. Every step condition that names
+# `pull_request` also names `pull_request_metadata`, or a title-edit run would skip it and still
+# report green. The `[WIP]` conditions here are the exact negation of `wip.yml`'s, which
 # `infra/scripts/woodpecker-wip.test.ts` checks.
 when:
   - event: push
@@ -31,7 +34,13 @@ when:
   # `CI_PIPELINE_EVENT_REASON` joins the reasons with commas; GitHub sends one per event.
   - event: pull_request_metadata
     branch: main
-    evaluate: 'CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
+    evaluate: >-
+      CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&
+      not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&
+      CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&
+      CI_PREV_PIPELINE_EVENT in ["pull_request", "pull_request_metadata"] &&
+      CI_PREV_PIPELINE_STATUS in ["pending", "running", "success"] &&
+      not (CI_PREV_COMMIT_MESSAGE startsWith "[WIP]"))
   - event: tag
     ref: refs/tags/v*
   # The nightly run on `main`: a Woodpecker cron named `nightly`, created once in the repository's
@@ -39,25 +48,40 @@ when:
   - event: cron
     cron: nightly
 
-# The browser steps (`pages-build` and the ten `verify-*`) run on a ready pull request and on the
-# nightly run, never on a push to `main`: the same commit's pull request already ran them, and a red
-# step after the merge stops nothing. The nightly run still catches a break that shows only on
-# `main` within a day. A pull request that changes only Markdown skips them too; `check` and
-# `publish-dry` still run, so the workflow still reports its status. A pull request whose changed
-# files Woodpecker does not know runs them.
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
+# The browser steps (`pages-build` and the ten `verify-*`) run on the nightly cron only. A pull
+# request runs them on GitHub Actions (`.github/workflows/browser.yml`), whose machines are free for
+# a public repository. A push to `main` runs none: the same commit's pull request already did. The
+# nightly run is a second opinion on `main`, on these machines, and catches a break that shows only
+# there within a day.
 variables:
   - &browser_when
-    - event: [pull_request, pull_request_metadata]
-      path:
-        exclude: ["*.md", "**/*.md"]
     - event: cron
       cron: nightly
 
 steps:
   check:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    environment:
+      DENO_DIR: /woodpecker/deno-dir
     commands:
+      # Downloads the dependencies first, up to three tries, so a cut-off npm download (pipeline
+      # 5549) retries instead of failing the check, which then runs from the cache.
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task check
+
+  audit:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    depends_on: [check]
+    when:
+      event: cron
+      cron: nightly
+    commands:
+      - deno audit --level=high --ignore-registry-errors
 
   # Not part of `deno task check` — see that task's own comment in `deno.jsonc` — so it runs as its
   # own step. The checkout here is clean, so the bare task is enough; a missing return type or a
@@ -65,6 +89,8 @@ steps:
   publish-dry:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: [check]
+    environment:
+      DENO_DIR: /woodpecker/deno-dir
     commands:
       - deno task publish:dry
 
@@ -208,7 +234,7 @@ steps:
   # allow the `cron` event. `$$` stops Woodpecker substituting the variables itself.
   notify-nightly:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: [publish-dry, verify-e2e-7, verify-e2e-8]
+    depends_on: [publish-dry, verify-e2e-7, verify-e2e-8, audit]
     when:
       event: cron
       cron: nightly

@@ -2,7 +2,7 @@ import { check, type Devtools, openGuidePage } from "../harness.ts"
 
 /**
  * The accessible name of every visible link and button on the cards of `PageHeader`,
- * `PageAction` and `MoreMenu`, at 375 px, where the primary actions show only their icon.
+ * `PageAction` and `MoreMenu`, at 375 px.
  *
  * Only each card's demo is read, not the card's own copy button. The names are asked of Chromium
  * through `Accessibility.getPartialAXTree`, as {@link triggerNameCheck} does, and compared with the
@@ -20,6 +20,7 @@ export async function pageHeaderNameCheck(devtools: Devtools): Promise<void> {
     "List actions",
     "Back to lists",
     "Errands actions",
+    "New note",
     "New task",
     "Export",
     "Actions for Ada Lovelace",

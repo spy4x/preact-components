@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses, contrast, paintedRgb } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { contrast, paintedRgb } from "./shared.ts"
 
 /** The accents the guide's header switch offers (`pages/src/accent-switch.tsx`). */
 const ACCENTS = ["purple", "blue", "green", "rose"] as const
@@ -127,6 +128,38 @@ async function postedArchived(
 }
 
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `ToggleSwitch: in ${colorScheme} mode the off track contrasts 3:1 with page, card and knob`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await stopTransitions(page)
+      const control = page.locator("#demo-ToggleSwitch").getByRole("switch", {
+        name: "Show archived",
+        checked: false,
+      })
+      const fills = await control.evaluate((button, expected) => {
+        const scheme = getComputedStyle(document.documentElement).colorScheme
+        if (scheme !== expected) throw new Error(`expected ${expected}, got ${scheme}`)
+        const knob = button.querySelector("span")
+        if (!knob) throw new Error("the off switch lost its knob")
+        const card = button.closest("#demo-ToggleSwitch")!
+        return [document.body, card, button, knob].map((
+          node,
+        ) => [getComputedStyle(node).backgroundColor])
+      }, colorScheme)
+      const [canvas, card, track, knob] = await paintedRgb(page, fills)
+      const boundary = contrast(track, canvas)
+      const surface = contrast(track, card)
+      const inside = contrast(track, knob)
+      const result = `track against page ${boundary.toFixed(2)}:1, card ${
+        surface.toFixed(2)
+      }:1, knob ${inside.toFixed(2)}:1`
+      if (Math.min(boundary, surface, inside) < 3) throw new Error(result)
+      return `${result}; axe: ${await axeCleanIn(page, ["#demo-ToggleSwitch"])}`
+    },
+  })),
   {
     name:
       "ToggleSwitch: at 390 px a tap at the top or bottom edge of a 44 px box around the 24 px track " +
@@ -194,7 +227,7 @@ export const specs: readonly Spec[] = [
         if (knobs.onContrast < 3) low.push(line)
       }
       if (low.length > 0) throw new Error(`knob below 3:1 — ${low.join("; ")}`)
-      const axe = await axePasses(page, ["#demo-ToggleSwitch"])
+      const axe = await axeCleanIn(page, ["#demo-ToggleSwitch"])
       return `${read.join("; ")}; axe: ${axe}`
     },
   },

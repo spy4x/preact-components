@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-ui",
-  "version": "18.2.0",
+  "version": "19.5.2",
   "exports": {
     ".": "./+index.ts",
     "./attachment-list": "./attachment-list.tsx",
@@ -49,6 +49,7 @@
     "./format": "./format.tsx",
     "./help-popover": "./help-popover.tsx",
     "./honeypot": "./honeypot.tsx",
+    "./hover-card": "./hover-card.tsx",
     "./icon-picker": "./icon-picker.tsx",
     "./i18n": "./i18n.tsx",
     "./i18n/ar": "./i18n/ar.ts",
@@ -108,6 +109,7 @@
     "./tour": "./tour.tsx",
     "./touch-target": "./touch-target.ts",
     "./turnstile": "./turnstile.tsx",
+    "./virtual-list": "./virtual-list.tsx",
     "./youtube-video": "./youtube-video.tsx",
     "./zoomable-images": "./zoomable-images.tsx",
     "./hotkeys": "./hotkeys.ts",

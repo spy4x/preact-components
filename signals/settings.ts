@@ -25,8 +25,9 @@ export interface SettingsSaveRequest {
 }
 
 /**
- * How the store talks to the server. Both functions reject when the server cannot be reached; a
- * refused save is a resolved {@link SettingsSaveResult}, the shape `saveSettings` returns.
+ * Server transport port with `load()` and `save(request)` methods for {@link createSettingsStore}.
+ * Both functions reject when the server cannot be reached; a refused save is a resolved
+ * {@link SettingsSaveResult}, the shape `saveSettings` returns.
  */
 export interface SettingsTransport {
   /** The person's record, or `null` when nothing was saved yet. */
@@ -35,13 +36,13 @@ export interface SettingsTransport {
   save(request: SettingsSaveRequest): Promise<SettingsSaveResult<unknown>>
 }
 
-/** Outcome of {@link SettingsSignals.save}. */
+/** Outcome returned by {@link SettingsSignals.save}: a server `SettingsSaveResult` or a `failed` transport/reset error. */
 export type SettingsSaveOutcome<T> =
   | SettingsSaveResult<T>
   /** The transport rejected (no network), or the store was reset while the save was out. */
   | { ok: false; reason: "failed"; error: unknown }
 
-/** A synced settings store. */
+/** Reactive store for versioned user settings with optimistic updates, queued saves, conflict state, and remote `apply`. */
 export interface SettingsSignals<T> {
   /** The last record the server confirmed. Version `0` with the defaults until one arrives. */
   readonly record: ReadonlySignal<VersionedSettings<T>>
@@ -97,7 +98,8 @@ interface PendingChange<T> {
 }
 
 /**
- * Create a synced settings store for one app's settings definition.
+ * Create a reactive store for versioned user settings with optimistic writes, queued saves,
+ * conflict rollback, and remote updates.
  *
  * Reads nothing on creation: the first request is the caller's {@link SettingsSignals.load}.
  *

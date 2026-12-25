@@ -1,6 +1,6 @@
 IconAdjustmentsHorizontal	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); Heroicons v2's "adjustments-horizontal" (2.2.0), added for the "Interactive" line of `Explorable` in `@spy4x/preact-ui`.
 IconAlertTriangle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
-IconArchive	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "archive" exactly, not Heroicons.
+IconArchive	component	@spy4x/preact-icons	Archive icon (Lucide outline, stroke-2); matches Lucide's "archive" exactly, not Heroicons.
 IconArrowDown	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
 IconArrowDownTray	component	@spy4x/preact-icons	Deprecated: Use `IconDownload`. Old name of `IconDownload`, kept as the same component: the two drew one idea twice.
 IconArrowLeft	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
@@ -85,6 +85,7 @@ IconMicrophone	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · 
 IconMinus	component	@spy4x/preact-icons	Heroicons v2 outline (stroke 1.8); matches Heroicons v2's and Lucide's "minus" exactly.
 IconMoon	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · "moon" from heroicons@2.2.0.
 IconPackage	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "cube" from heroicons@1.0.6.
+IconPause	component	@spy4x/preact-icons	Heroicons v2 solid; matches Heroicons v2's 24 solid "pause" (heroicons@2.2.0) exactly: two filled bars, the counterpart of `IconPlaySolid` on a play/pause toggle.
 IconPen	component	@spy4x/preact-icons	Feather outline (stroke-2); Feather's "edit-2" (4.29.2), a plain pen, added in #495.
 IconPencilSquare	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconPlayCircle	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.

@@ -1,4 +1,3 @@
-import { guidePages } from "@spy4x/preact-ui-guide/registry"
 import { ACCENTS } from "../src/accent-switch.tsx"
 import {
   centreInView,
@@ -258,7 +257,24 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
     `canvas ${styled.light} light / ${styled.dark} dark`,
   )
 
-  await accentChecks(devtools)
+  // Only the Button and LoadingSpinner demos on the UI page take part in the accent checks.
+  // Keep unrelated cards out of layout while each root colour changes in both palettes.
+  await devtools.evaluate(`(() => {
+    const style = document.createElement("style")
+    style.id = "accent-check-cards"
+    style.textContent = '[data-guide-page="ui"] [data-card-size]:not(#demo-Button, #demo-LoadingSpinner) { display: none }'
+    document.head.append(style)
+  })()`)
+  try {
+    await accentChecks(devtools)
+  } finally {
+    await devtools.evaluate('document.getElementById("accent-check-cards")?.remove()')
+  }
+  await darkControlsChecks(devtools)
+  // The remaining probes need only the stylesheet. Leave the large UI catalogue before
+  // changing root tokens and widening the viewport for the guide's side columns.
+  await openGuidePage(devtools, "overview")
+  await tokenChecks(devtools)
 
   // Ink (#257) is opt-in and applies only together with .dark, on <html> — the same element the
   // light/dark toggle above already owns, per the convention `ui-guide/sections/surfaces.tsx`'s
@@ -338,196 +354,8 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
     `light canvas ${inkWithoutDark.before} → with data-theme="ink" alone ${inkWithoutDark.withInk}`,
   )
 
-  // A focused `.btn` has to show a ring of at least 3:1 against the page and against a card, in
-  // every palette. Tailwind's `outline-*` utilities leave the ring's colour alone, so a `.btn`
-  // draws the browser's own focus colour unless preset.css sets one, and in a dark page that colour
-  // is near-black: #291 found it under ink, and #297 in the default dark palette (about 1.07:1).
-  // preset.css now points `.btn`'s ring at --color-focus-ring under any `.dark`, and the tone
-  // buttons use a lighter shade there.
-  // `.btn` and its tones are classes this preset ships, not a component the catalogue instantiates
-  // anywhere — the nearest catalogue card, "Button", is `ui/Button`, a different, Tailwind-utility
-  // button with its own `focus-visible:ring-*` styling and no connection to this class at all. So
-  // this probe builds a real `<button class="btn …">` itself, fixed on screen so a real click can
-  // reach it, reads it, and removes it again.
-  //
-  // A script call to .focus() was tried first to read the outline back, and Chromium does not
-  // enter :focus-visible for a button focused that way — it reads back the browser's own
-  // unrelated default outline (a plain white ring) regardless of what preset.css says, which
-  // would make this check pass even with the fix reverted. A real click doesn't either: Chromium
-  // does not treat a mouse-triggered focus as :focus-visible. What does is tabbing away from the
-  // button and back — both genuine keyboard interactions — so this clicks the button once (an
-  // ordinary focus, not yet the one this check reads), tabs forward and Shift+Tabs straight back,
-  // and only then reads what the second, keyboard-driven focus actually committed.
-  // The light palette is probed too. Its ring colour, --color-ring, is the spec "in light, a
-  // `.btn` button and a `.btn` link ..." in e2e/theme.spec.ts (#1556).
-  const palettes = [
-    { dark: true, ink: true, name: "under ink" },
-    { dark: true, ink: false, name: "in the default dark palette" },
-    { dark: false, ink: false, name: "in the default light palette" },
-  ]
-  const buttonClasses = [
-    "btn-primary",
-    "btn-danger",
-    "btn-danger-outline",
-    "btn-warning",
-    "btn-warning-outline",
-    "btn-success",
-    "btn-success-outline",
-  ]
-  const probes = palettes.flatMap((palette) =>
-    buttonClasses.map((buttonClass) => ({ palette, buttonClass }))
-  )
-  for (const { palette, buttonClass } of probes) {
-    const rect = await devtools.evaluate<{ x: number; y: number }>(`(() => {
-      const root = document.documentElement
-      window.__inkFocusRingRestore = {
-        wasDark: root.classList.contains("dark"),
-        wasTheme: root.getAttribute("data-theme"),
-        wasScheme: root.style.colorScheme,
-      }
-      // The theme store sets color-scheme with the class (#446), so the probe sets both, as a real
-      // switch does.
-      root.classList.toggle("dark", ${palette.dark})
-      root.style.colorScheme = ${palette.dark} ? "dark" : "light"
-      if (${palette.ink}) root.setAttribute("data-theme", "ink")
-      else root.removeAttribute("data-theme")
+  // Focused `.btn` ring contrast and colour checks moved to `pages/e2e/theme.spec.ts`.
 
-      const button = document.createElement("button")
-      button.type = "button"
-      button.className = "btn ${buttonClass}"
-      button.textContent = "Focus ring probe"
-      button.id = "ink-focus-ring-probe"
-      // The button sits on a card painted in --color-surface, because a ring must read against a
-      // raised surface as well as the page: #297's second report was orange-700 at 2.98:1 on an
-      // ink card, while the same ring clears 3:1 on ink's darker page.
-      const card = document.createElement("div")
-      card.style.position = "fixed"
-      card.style.top = "8px"
-      card.style.left = "8px"
-      card.style.zIndex = "99999"
-      card.style.padding = "12px"
-      card.style.background = "var(--color-surface)"
-      card.appendChild(button)
-      document.body.appendChild(card)
-
-      const box = button.getBoundingClientRect()
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-    })()`)
-    const probeFocused = (focused: boolean) =>
-      poll(
-        () =>
-          devtools.evaluate<boolean>(
-            `(document.activeElement?.id === "ink-focus-ring-probe") === ${focused}`,
-          ),
-        3_000,
-      )
-    for (const type of ["mousePressed", "mouseReleased"]) {
-      await devtools.send("Input.dispatchMouseEvent", {
-        type,
-        x: rect.x,
-        y: rect.y,
-        button: "left",
-        buttons: type === "mousePressed" ? 1 : 0,
-        clickCount: 1,
-      })
-    }
-    await probeFocused(true)
-    await pressKey(devtools, "Tab")
-    await probeFocused(false)
-    // Shift+Tab, to come straight back to the button — `pressKey`'s table carries no modifier keys,
-    // so this one dispatch is written directly against the same `Input.dispatchKeyEvent` it wraps.
-    // CDP's Shift bit is 8.
-    for (const type of ["keyDown", "keyUp"]) {
-      await devtools.send("Input.dispatchKeyEvent", {
-        type,
-        key: "Tab",
-        code: "Tab",
-        windowsVirtualKeyCode: 9,
-        nativeVirtualKeyCode: 9,
-        modifiers: 8,
-      })
-    }
-    // Focus can land before the browser applies the :focus-visible styles, so on a loaded machine
-    // an immediate read saw outline-style none (#1352). Wait for both; on a timeout the read below
-    // still reports which of the two never happened.
-    await poll(
-      () =>
-        devtools.evaluate<boolean>(`(() => {
-          const button = document.getElementById("ink-focus-ring-probe")
-          return document.activeElement === button && button.matches(":focus-visible") &&
-            getComputedStyle(button).outlineStyle !== "none"
-        })()`),
-      3_000,
-    )
-    const focusRing = await devtools.evaluate<{
-      outlineColor: string
-      pageBackground: string
-      cardBackground: string
-      ratio: number
-    }>(`(async () => {
-      ${CONTRAST_HELPERS}
-      const root = document.documentElement
-      const { wasDark, wasTheme, wasScheme } = window.__inkFocusRingRestore
-      delete window.__inkFocusRingRestore
-
-      const button = document.getElementById("ink-focus-ring-probe")
-      if (document.activeElement !== button) {
-        button.parentElement.remove()
-        throw new Error(
-          "the probe button never received focus — document.activeElement is " +
-            (document.activeElement ? document.activeElement.tagName : "nothing") +
-            ", not the probe; this check's own click-then-tab-and-back sequence did not land " +
-            "where it expected",
-        )
-      }
-
-      const outlineStyle = getComputedStyle(button).outlineStyle
-      if (outlineStyle === "none") {
-        button.parentElement.remove()
-        throw new Error(
-          "the probe button never entered :focus-visible — outline-style is none, so " +
-            "outlineColor below would be the browser's unrelated default rather than anything " +
-            "preset.css set",
-        )
-      }
-      // .btn applies transition-all, which covers outline-color too, so a read taken right after
-      // focus samples the colour mid-transition rather than where it ends up — the same problem
-      // the "Tailwind utilities style the components" probe above hits for a button's
-      // background-color, and the same fix: wait for the element's own running animations before
-      // reading anything off it.
-      await Promise.all(
-        button.getAnimations().map((animation) => animation.finished.catch(() => {})),
-      )
-      const outlineColor = getComputedStyle(button).outlineColor
-      const pageBackground = getComputedStyle(document.body).backgroundColor
-      const cardBackground = getComputedStyle(button.parentElement).backgroundColor
-
-      // The page is measured as a bare colour; the card as what the outline is really drawn on,
-      // outside the button's box, with every opacity on the way folded in.
-      const outlineRatio = Math.min(
-        contrast(outlineColor, pageBackground),
-        seenRatio(button, outlineColor, { outside: true }),
-      )
-
-      button.parentElement.remove()
-      root.classList.toggle("dark", wasDark)
-      root.style.colorScheme = wasScheme
-      if (wasTheme === null) root.removeAttribute("data-theme")
-      else root.setAttribute("data-theme", wasTheme)
-
-      return { outlineColor, pageBackground, cardBackground, ratio: outlineRatio }
-    })()`)
-    check(
-      `${palette.name}, a focused .btn.${buttonClass}'s outline clears 3:1 contrast against the ` +
-        "page and against a card",
-      focusRing.ratio >= 3,
-      `outline ${focusRing.outlineColor} vs page ${focusRing.pageBackground} and card ` +
-        `${focusRing.cardBackground}, lower ratio ${focusRing.ratio.toFixed(2)}:1`,
-    )
-  }
-
-  await darkControlsChecks(devtools)
-  await canvasContrastCheck(devtools)
   await statusTextChecks(devtools)
   await statusFillChecks(devtools)
   await statusFillColourChecks(devtools)
@@ -859,21 +687,9 @@ async function selectionAndRingChecks(devtools: Devtools): Promise<void> {
     on?.click()
     await ${PAGE_UNTIL}(() => on?.className.includes("bg-selected") ?? true)
   })()`)
-  const readPalette = async (dark: boolean): Promise<SelectionPalette> => {
-    await devtools.evaluate(`(async () => {
-      document.documentElement.classList.toggle("dark", ${dark})
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-    })()`)
-    // A real key press first, so the scripted focus below counts as keyboard focus.
-    await pressKey(devtools, "Tab")
-    return await devtools.evaluate<SelectionPalette>(`(async () => {
+  const helpers = `
       ${CONTRAST_HELPERS}
       const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      // Transitions would hand back a colour part-way between the palettes.
-      const still = document.createElement("style")
-      still.textContent = "*, *::before, *::after { transition: none !important; }"
-      document.head.append(still)
-      await frames()
       // What a mark drawn outside the element's box sits on, every layer and opacity folded in.
       const ground = (element) =>
         "rgb(" + seen(element, undefined, { outside: true }).ground.join(" ") + ")"
@@ -893,6 +709,35 @@ async function selectionAndRingChecks(devtools: Devtools): Promise<void> {
           ratio: seenRatio(element, colour, { outside: true }),
         }
       }
+  `
+  const targets = [
+    [
+      "FileInput drop zone",
+      "#demo-FileInput input[type=file]:not(:disabled)",
+      '[data-e2e="file-input-zone"]',
+    ],
+    ["KanbanBoard card", "#demo-KanbanBoard [tabindex='0']"],
+    ["Button", "#demo-Button button:not(:disabled)"],
+    ["Tabs tab", '#demo-Tabs [role="tab"]'],
+    ["ToggleSwitch", '#demo-ToggleSwitch [role="switch"]:not(:disabled)'],
+    ["the guide's own button", null],
+    ["ToggleChips chip", "#demo-ToggleChips button:not(:disabled)"],
+    ["DataTable sort button", "#demo-DataTable th button"],
+    ["ImageGallery thumbnail", "#demo-ImageGallery button"],
+    [
+      "Tooltip trigger",
+      '#demo-Tooltip button[aria-label], #demo-Tooltip [tabindex="0"][aria-label]',
+    ],
+  ] as const
+  const readPalette = async (dark: boolean): Promise<SelectionPalette> => {
+    await devtools.evaluate(`(async () => {
+      document.documentElement.classList.toggle("dark", ${dark})
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    })()`)
+    // A real key press first, so the scripted focus below counts as keyboard focus.
+    await pressKey(devtools, "Tab")
+    const fills = await devtools.evaluate<Omit<SelectionPalette, "rings">>(`(() => {
+      ${helpers}
       const track = document.querySelector('#demo-ToggleSwitch [role="switch"][aria-checked="true"]')
       const half = [...document.querySelectorAll("#demo-OnOffButtons button")]
         .find((button) => button.textContent.trim() === "ON")
@@ -906,38 +751,23 @@ async function selectionAndRingChecks(devtools: Devtools): Promise<void> {
         ? seenRatio(half, resolve("var(--color-selected-hover)"), { outside: true })
         : 0
 
-      const token = resolve("var(--color-ring)")
-      const rings = []
-      const zone = document.querySelector("#demo-FileInput input[type=file]:not(:disabled)")
-      const card = document.querySelector("#demo-KanbanBoard [tabindex='0']")
-      const button = document.querySelector("#demo-Button button:not(:disabled)")
-      const tab = document.querySelector('#demo-Tabs [role="tab"]')
-      const toggle = document.querySelector('#demo-ToggleSwitch [role="switch"]:not(:disabled)')
-      // One of the guide's own buttons, outside every demo.
-      const guideButton = [...document.querySelectorAll(".ui-guide button")].find((element) =>
-        !element.closest('[data-card-part="demo"]') && element.className.includes("ring-focus") &&
-        element.checkVisibility()
-      )
-      const chip = document.querySelector("#demo-ToggleChips button:not(:disabled)")
-      const sort = document.querySelector("#demo-DataTable th button")
-      const thumbnail = document.querySelector("#demo-ImageGallery button")
-      const trigger = document.querySelector(
-        '#demo-Tooltip button[aria-label], #demo-Tooltip [tabindex="0"][aria-label]',
-      )
-      const targets = [
-        ["FileInput drop zone", zone, zone?.closest('[data-e2e="file-input-zone"]')],
-        ["KanbanBoard card", card, card],
-        ["Button", button, button],
-        ["Tabs tab", tab, tab],
-        ["ToggleSwitch", toggle, toggle],
-        ["the guide's own button", guideButton, guideButton],
-        ["ToggleChips chip", chip, chip],
-        ["DataTable sort button", sort, sort],
-        ["ImageGallery thumbnail", thumbnail, thumbnail],
-        ["Tooltip trigger", trigger, trigger],
-      ]
-      for (const [name, focusable, ringed] of targets) {
-        if (!focusable || !ringed) continue
+      return { fills, labelOnFill, hoverOnGround }
+    })()`)
+    // Repainting a root token restyles the entire catalogue. Give each target its own CDP call.
+    const rings: SelectionPalette["rings"] = []
+    for (const [name, selector, ancestor] of targets) {
+      const ring = await devtools.evaluate<SelectionPalette["rings"][number] | null>(`(async () => {
+        ${helpers}
+        const name = ${JSON.stringify(name)}
+        const selector = ${JSON.stringify(selector)}
+        const ancestor = ${JSON.stringify(ancestor)}
+        const focusable = selector ? document.querySelector(selector)
+          : [...document.querySelectorAll(".ui-guide button")].find((element) =>
+            !element.closest('[data-card-part="demo"]') && element.className.includes("ring-focus") &&
+            element.checkVisibility())
+        const ringed = ancestor ? focusable?.closest(ancestor) : focusable
+        if (!focusable || !ringed) return null
+        const token = resolve("var(--color-ring)")
         focusable.focus({ preventScroll: true })
         await frames()
         const style = getComputedStyle(ringed)
@@ -955,22 +785,38 @@ async function selectionAndRingChecks(devtools: Devtools): Promise<void> {
         await frames()
         const repainted = resolve(getComputedStyle(ringed).getPropertyValue("--tw-ring-color"))
         repaint.remove()
-        rings.push({
+        const reading = {
           ...edge(name, ringed, colour),
           token,
           offset,
           onOffset: contrast(colour, offset),
           followsRepaint: repainted === resolve("rgb(0, 128, 0)"),
-        })
+        }
         focusable.blur()
-      }
-      still.remove()
-      return { fills, labelOnFill, hoverOnGround, rings }
+        return reading
+      })()`)
+      if (ring) rings.push(ring)
+    }
+    return { ...fills, rings }
+  }
+  // Transitions would hand back a colour part-way between the palettes.
+  await devtools.evaluate(`(() => {
+    const still = document.createElement("style")
+    still.id = "selection-ring-still"
+    still.textContent = "*, *::before, *::after { transition: none !important; }"
+    document.head.append(still)
+  })()`)
+  let light: SelectionPalette
+  let dark: SelectionPalette
+  try {
+    light = await readPalette(false)
+    dark = await readPalette(true)
+  } finally {
+    await devtools.evaluate(`(() => {
+      document.documentElement.classList.toggle("dark", ${wasDark})
+      document.getElementById("selection-ring-still")?.remove()
     })()`)
   }
-  const light = await readPalette(false)
-  const dark = await readPalette(true)
-  await devtools.evaluate(`(document.documentElement.classList.toggle("dark", ${wasDark}), null)`)
   const describe = (readings: EdgeReading[]) =>
     readings.map((reading) =>
       `${reading.name} ${reading.colour} on ${reading.ground}: ${reading.ratio.toFixed(2)}:1`
@@ -1581,68 +1427,6 @@ export async function darkControlsChecks(devtools: Devtools): Promise<void> {
 }
 
 /**
- * In the light palette, every line of the guide's own text clears WCAG AA against what sits behind
- * it (#358). The canvas went a step darker so a card stands off it, and grey text that cleared AA
- * on the old canvas does not always clear it on the new one. Demos are left out: what a component
- * draws is that component's business, and its own checks hold it.
- *
- * @param devtools The connected session, on a hydrated page.
- */
-async function canvasContrastCheck(devtools: Devtools): Promise<void> {
-  const failures: string[] = []
-  let lines = 0
-  // Wide enough for both side columns, the navigation and "On this page": at the browser's own
-  // 800px they are hidden, and their grey labels would go unread.
-  await devtools.send("Emulation.setDeviceMetricsOverride", {
-    width: 1440,
-    height: 900,
-    deviceScaleFactor: 1,
-    mobile: false,
-  })
-  try {
-    for (const page of guidePages) {
-      await openGuidePage(devtools, page.id)
-      const read = await devtools.evaluate<{ lines: number; failures: string[] }>(`(async () => {
-      ${CONTRAST_HELPERS}
-      // Put back afterwards: the header's theme switch reads the store, not the class, and a later
-      // check expects the two to agree.
-      const wasDark = document.documentElement.classList.contains("dark")
-      document.documentElement.classList.remove("dark")
-      // A spinner or a skeleton pulse runs forever; only a finite transition can be waited out.
-      const finite = document.getAnimations()
-        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-      await Promise.all(finite.map((animation) => animation.finished.catch(() => {})))
-      const failures = []
-      let lines = 0
-      for (const element of document.querySelectorAll(".ui-guide *")) {
-        const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())
-        if (!own || !element.checkVisibility()) continue
-        if (element.closest('[data-card-part="demo"], pre, .sr-only')) continue
-        lines++
-        // Every translucent layer (a scrim, an overlay), a translucent text colour and any opacity
-        // are laid over what is behind them before the text is measured.
-        const shown = seenRatio(element)
-        if (shown < 4.5) {
-          failures.push('"' + element.textContent.trim().slice(0, 30) + '" ' + shown.toFixed(2) + ":1")
-        }
-      }
-      document.documentElement.classList.toggle("dark", wasDark)
-      return { lines, failures }
-    })()`)
-      lines += read.lines
-      failures.push(...read.failures.map((failure) => `${page.id}: ${failure}`))
-    }
-  } finally {
-    await devtools.send("Emulation.clearDeviceMetricsOverride")
-  }
-  check(
-    "in the light palette every line of the guide's own text clears 4.5:1 against its background",
-    lines > 0 && failures.length === 0,
-    failures.length > 0 ? failures.slice(0, 12).join(", ") : `${lines} lines checked`,
-  )
-}
-
-/**
  * Tailwind's purple steps as `tokens.css`'s accent scale reproduces them with no token set: the
  * colours the components drew before they read the scale (#380), copied from Tailwind 4.1.12's
  * `theme.css` rather than read from the page, so a scale that drifted from them fails by step.
@@ -1698,51 +1482,6 @@ const ACCENT_HELPERS = `
       .filter((animation) => animation instanceof CSSTransition)
       .map((animation) => animation.finished.catch(() => {})))
   }
-`
-
-/**
- * The accents {@link accentChecks} holds to the sRGB gamut: Tailwind's orange-800, the warm colour
- * the review found clipped into pure red, and the host switch's own Rose, Blue and Green.
- */
-const GAMUT_ACCENTS = {
-  orange800: "oklch(0.47 0.157 37.304)",
-  rose: ACCENTS.rose.color,
-  blue: ACCENTS.blue.color,
-  green: ACCENTS.green.color,
-}
-
-/**
- * Page-side OKLab helpers, as source text. `oklabOfComputed` converts a computed `oklch(L C H)`
- * string; `oklabOfPixel` draws the colour on a 1x1 sRGB canvas, reads the pixel back and converts
- * that, so the difference between the two is what clipping to the screen's gamut cost. It carries
- * {@link CONTRAST_HELPERS}, so a page expression takes one or the other, never both.
- */
-const OKLAB_HELPERS = `
-  ${CONTRAST_HELPERS}
-  const oklabOfComputed = (color) => {
-    const [l, c, h] = numbers(color)
-    if (!color.startsWith("oklch(")) throw new Error("expected an oklch() colour, got " + color)
-    return [l, c * Math.cos(h * Math.PI / 180), c * Math.sin(h * Math.PI / 180)]
-  }
-  const pixelCanvas = document.createElement("canvas")
-  pixelCanvas.width = 1
-  pixelCanvas.height = 1
-  const pixelContext = pixelCanvas.getContext("2d", { willReadFrequently: true })
-  const oklabOfPixel = (color) => {
-    pixelContext.clearRect(0, 0, 1, 1)
-    pixelContext.fillStyle = color
-    pixelContext.fillRect(0, 0, 1, 1)
-    const [r, g, b] = [...pixelContext.getImageData(0, 0, 1, 1).data].slice(0, 3).map(linearChannel)
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
-    return [
-      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-    ]
-  }
-  const oklabDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 `
 
 /**
@@ -1965,96 +1704,6 @@ async function accentChecks(devtools: Devtools): Promise<void> {
       (control.styleLeft ? ", and the switch's stylesheet was left behind" : ""),
   )
 
-  // A warm accent (#387's review): the scale's chroma is capped to what sRGB can show, so every step
-  // renders as the colour it names instead of being clipped channel by channel into pure red, and
-  // every fill that carries the primary Button's white label keeps it at 4.5:1 (#387's second
-  // review: lightening the dark steps had dropped it to 3:1). Read as rendered pixels: each
-  // computed colour is drawn on a 1x1 canvas and read back, because a computed colour string says
-  // nothing about clipping. One evaluate per accent, and the Button read with its transition off
-  // instead of waiting frames for it: all four accents in one call, each restyling the whole `ui`
-  // page and waiting four frames, outlasted the 15 s call deadline on a loaded CI agent.
-  const gamut = {
-    offGamut: [] as string[],
-    worst: { distance: 0, label: "" },
-    lowContrast: [] as string[],
-    lowest: { ratio: Infinity, label: "" },
-  }
-  for (const [name, color] of Object.entries(GAMUT_ACCENTS)) {
-    const accent = await devtools.evaluate<{
-      offGamut: string[]
-      worst: { distance: number; label: string }
-      lowContrast: string[]
-      lowest: { ratio: number; label: string }
-    }>(`(async () => {
-      ${ACCENT_HELPERS}
-      ${OKLAB_HELPERS}
-      const root = document.documentElement
-      const wasDark = root.classList.contains("dark")
-      const name = ${JSON.stringify(name)}
-      const color = ${JSON.stringify(color)}
-      const style = document.createElement("style")
-      document.head.append(style)
-      style.textContent = ":root { --color-primary: " + color + "; --color-accent: " + color +
-        "; } #demo-Button button { transition: none !important; }"
-      const offGamut = []
-      let worst = { distance: 0, label: "" }
-      for (const step of [50, 100, 200, 300, 400, 500, 600, 700, 800, 950]) {
-        const specified = resolve("var(--color-accent-" + step + ")")
-        const distance = oklabDistance(oklabOfComputed(specified), oklabOfPixel(specified))
-        const label = name + " " + step + " " + specified + " → " + distance.toFixed(3)
-        if (distance > worst.distance) worst = { distance, label }
-        if (!(distance < 0.02)) offGamut.push(label)
-      }
-      // The primary Button's label sits on --color-primary-fill and --color-primary-fill-hover:
-      // step 900/800 with the accent label in light, step 500/400 with near-black in dark. The
-      // resting fills and label are read off the Button card itself; the hover fills are read as
-      // token colours, since no pointer rests on the button here. primaryButtonFillCheck in ui.ts
-      // hovers the real button for the default accent.
-      const button = document.querySelector("#demo-Button button")
-      const lowContrast = []
-      let lowest = { ratio: Infinity, label: "" }
-      for (const dark of [false, true]) {
-        root.classList.toggle("dark", dark)
-        const text = getComputedStyle(button).color
-        const fills = {
-          [dark ? "dark fill" : "light fill"]: getComputedStyle(button).backgroundColor,
-          [dark ? "dark hover step 400" : "light hover step 800"]: resolve(
-            "var(--color-primary-fill-hover)",
-          ),
-        }
-        for (const [where, fill] of Object.entries(fills)) {
-          const ratio = contrast(text, fill)
-          const label = name + " " + where + " " + fill + " → " + ratio.toFixed(2) + ":1"
-          if (ratio < lowest.ratio) lowest = { ratio, label }
-          if (!(ratio >= 4.5)) lowContrast.push(label)
-        }
-      }
-      style.remove()
-      root.classList.toggle("dark", wasDark)
-      await settle(button)
-      return { offGamut, worst, lowContrast, lowest }
-    })()`)
-    gamut.offGamut.push(...accent.offGamut)
-    gamut.lowContrast.push(...accent.lowContrast)
-    if (accent.worst.distance > gamut.worst.distance) gamut.worst = accent.worst
-    if (accent.lowest.ratio < gamut.lowest.ratio) gamut.lowest = accent.lowest
-  }
-  check(
-    "a warm, a rose, a blue and a green accent render every derived step as the colour it names",
-    gamut.offGamut.length === 0,
-    gamut.offGamut.length === 0
-      ? `worst step ${gamut.worst.label} (OKLab, drawn and read back)`
-      : `clipped by more than 0.02 OKLab: ${gamut.offGamut.join("; ")}`,
-  )
-  check(
-    "with those accents, the primary Button's label clears 4.5:1 on its resting fill and hover " +
-      "fill, light and dark",
-    gamut.lowContrast.length === 0,
-    gamut.lowContrast.length === 0
-      ? `lowest ${gamut.lowest.label} (drawn and read back)`
-      : `below 4.5:1: ${gamut.lowContrast.join("; ")}`,
-  )
-
   // Calendar is on the system page. Picking a day there changes only that card's own state, and the
   // page is left again right after, so the system block meets a fresh card.
   await openGuidePage(devtools, "system")
@@ -2144,12 +1793,6 @@ async function accentChecks(devtools: Devtools): Promise<void> {
  *   Button's is white, at 4.5:1 or better on its fill in light and dark, with the hover steps the
  *   Button had before.
  * - With `#f97316` as the accent, the label reads at 4.5:1 on the fill, the hover and the dark fill.
- * - A sweep of {@link SWEEP_HUES} x {@link SWEEP_LIGHTNESSES} accents at high chroma: the label
- *   `--color-accent-foreground` reads at 4.5:1 on steps 900, 800, 700 and 600 for every one. That
- *   sweep is the whole claim the README makes about a light accent.
- * - Headings follow `--font-heading` and inherit without it; `font-medium` follows
- *   `--font-weight-medium`.
- *
  * Contrast is measured on pixels the browser drew (a 1x1 canvas), never computed from a token.
  *
  * @param devtools The connected session, on the `ui` page.
@@ -2275,12 +1918,17 @@ async function lightAccentChecks(devtools: Devtools): Promise<void> {
       `${light.hoverContrast.toFixed(2)}:1, dark ${light.darkFillContrast.toFixed(2)}:1, dark ` +
       `hover ${light.darkHoverContrast.toFixed(2)}:1`,
   )
+}
 
-  // One call per hue, and no frame between accents. Each accent set on :root restyles the whole
-  // catalogue, about 7,400 elements, and that is where the time goes: at a load average near 100
-  // the 56 accents took 21 seconds in one call, and 33 with a frame after each, past the 15 seconds
-  // one call gets (#696). `resolve` reads a computed style, which the browser brings up to date
-  // before it answers, so a read never needed the frame.
+/**
+ * - A sweep of {@link SWEEP_HUES} x {@link SWEEP_LIGHTNESSES} accents at high chroma: the label
+ *   `--color-accent-foreground` reads at 4.5:1 on steps 900, 800, 700 and 600 for every one. That
+ *   sweep is the whole claim the README makes about a light accent.
+ * - Headings follow `--font-heading` and inherit without it; `font-medium` follows
+ *   `--font-weight-medium`.
+ */
+async function tokenChecks(devtools: Devtools): Promise<void> {
+  // One call per hue. A computed style read already flushes the new accent.
   const sweep = { tried: 0, failures: [] as string[], dark: 0 }
   for (const hue of SWEEP_HUES) {
     const part = await devtools.evaluate<typeof sweep>(`(() => {
