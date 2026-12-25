@@ -2,7 +2,7 @@ import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { QUICK_ADD_ANNOUNCE_PAUSE_MS } from "../../../ui/quick-add.tsx"
-import { holdTimer, withoutScripts } from "./shared.ts"
+import { beforeAndAfterHydration, holdTimer, withoutScripts } from "./shared.ts"
 
 /** The parts of the first `QuickAdd` on its guide card, and the line that lists what it added. */
 function quickAdd(page: Page) {
@@ -293,6 +293,34 @@ function quickAddSpecs(): Spec[] {
             )
           }
         })
+      },
+    },
+    {
+      name:
+        "QuickAdd: text typed before hydration shows its badges and updated hint after hydration, and can be added",
+      pageId: "ui",
+      run: async (page) => {
+        const { form, input, submit, chips, added } = quickAdd(page)
+        let typed = false
+        await beforeAndAfterHydration(page, async () => {
+          if (typed) return
+          typed = true
+          await input.fill("Call Anna #work 2099-01-05 3pm !high")
+        })
+        if (await input.inputValue() !== "Call Anna #work 2099-01-05 3pm !high") {
+          throw new Error(`the pre-hydration text was lost: "${await input.inputValue()}"`)
+        }
+        for (const badge of ["Tag work", "Due Mon 5 Jan 15:00", "High priority"]) {
+          await chips.locator("li").filter({ hasText: new RegExp(`^${badge}$`) }).waitFor()
+        }
+        await form.locator(`p[id$="-hint"]`).filter({ hasText: /^Added to Scheduled$/ }).waitFor()
+        await submit.click()
+        await added.filter({ hasText: "added 1:" }).waitFor()
+        await textIs(
+          added,
+          `added 1: {"title":"Call Anna","tags":["work"],"contexts":[],` +
+            `"due":{"date":"2099-01-05","time":"15:00"},"priority":1}`,
+        )
       },
     },
     quickAddAxe("light"),
