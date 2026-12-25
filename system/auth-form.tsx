@@ -32,12 +32,14 @@
  * or JavaScript off entirely — sends the password into the URL. There is no spelling of `method`
  * left to reject, because there is nothing left for a caller to spell.
  *
- * **The one-time-code step moves the focus to its field**, and nowhere else does this component
- * take focus on its own initiative — the same rule `Calendar` follows for the one focus move it
- * makes without a key press behind it (`system/README.md`, "It never takes the focus from
- * somewhere the reader chose"). Whether a reader reaches the code step by a real round trip through
- * an app's server or by a caller flipping `step` in a demo, the effect fires on the same
- * transition, `step` becoming `"one-time-code"`, and on no other render.
+ * **Changing steps moves the focus to the new step's first field**, and nowhere else does this
+ * component take focus on its own initiative — the same rule `Calendar` follows for the focus move
+ * it makes without a key press behind it (`system/README.md`, "It never takes the focus from
+ * somewhere the reader chose"). Mounting on `"credentials"` moves no focus; mounting on
+ * `"one-time-code"` focuses the code field. Moving to `"one-time-code"` focuses the code field,
+ * moving back to `"credentials"` focuses the login field, and re-renders on the same step leave
+ * focus alone. Each step branch carries its own `key`, so Preact mounts fresh inputs instead of
+ * carrying the typed value across steps.
  *
  * **When `busy` ends, focus the submit button lost is handed on.** `busy` disables the submit
  * button, which drops the focus of a reader who pressed it to the page body. So when `busy` turns
@@ -107,7 +109,7 @@ import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { PasswordInput } from "@spy4x/preact-ui/password-input"
 import { followLinkClick } from "@spy4x/preact-ui/link"
-import type { ComponentChildren, JSX } from "preact"
+import { type ComponentChildren, Fragment, type JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
@@ -362,16 +364,21 @@ export function AuthForm(
   const passwordId = `${baseId}-password`
   const codeId = `${baseId}-code`
 
+  const loginRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
+  const prevStep = useRef(step)
   const wasBusy = useRef(busy)
   const lateHandOff = useRef(false)
 
-  // The one focus move this component makes on its own initiative, and only on this one
-  // transition — see the module doc for why that mirrors `Calendar`'s own rule.
+  // Changing steps moves focus to the new step's first field; mounting on credentials moves
+  // nothing, while mounting on the code step still focuses it — see the module doc.
   useEffect(() => {
+    const changed = prevStep.current !== step
+    prevStep.current = step
     if (step === "one-time-code") codeRef.current?.focus()
+    else if (changed) loginRef.current?.focus()
   }, [step])
 
   // Hands on the focus a disabled submit button dropped, also to an error that comes one change
@@ -460,7 +467,7 @@ export function AuthForm(
 
       {step === "credentials"
         ? (
-          <>
+          <Fragment key="credentials">
             <Field
               id={loginId}
               label={copy.login}
@@ -468,6 +475,7 @@ export function AuthForm(
               error={problem?.field === "login" ? problem.message : undefined}
             >
               <Input
+                ref={loginRef}
                 name={fieldNames.login}
                 autocomplete={passkeyAutofill && mode === "sign-in"
                   ? "username webauthn"
@@ -542,10 +550,10 @@ export function AuthForm(
                   </Button>
                 )}
             </div>
-          </>
+          </Fragment>
         )
         : (
-          <>
+          <Fragment key="one-time-code">
             <Field
               id={codeId}
               label={copy.code}
@@ -570,7 +578,7 @@ export function AuthForm(
             <Button type="submit" disabled={busy} data-e2e="auth-form-submit">
               {copy.submitCode}
             </Button>
-          </>
+          </Fragment>
         )}
 
       {footer !== undefined && footer !== null && footer !== false
