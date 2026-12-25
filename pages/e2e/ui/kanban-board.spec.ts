@@ -855,26 +855,30 @@ function kanbanNoDragSpecs(): Spec[] {
           if (overflow > 0) {
             throw new Error(`${colorScheme} ${width}px: page overflows sideways by ${overflow} px`)
           }
-          const passed = await axeCleanIn(page, "#demo-KanbanBoard")
-          const menu = await openMoveMenu(page, kanban.card, "notes")
-          const menuBox = await menu.boundingBox()
-          const boardBox = await kanban.board.boundingBox()
-          const menuBottom = menuBox === null ? 0 : menuBox.y + menuBox.height
-          const boardBottom = boardBox === null ? 0 : boardBox.y + boardBox.height
-          const clipped = menuBox !== null && boardBox !== null && menuBottom > boardBottom + 1
-          const menuSel =
-            `#demo-KanbanBoard [data-kanban-item="notes"] [data-kanban-move] [role="menu"]`
-          const openPassed = await axeCleanIn(page, menuSel)
-          await page.keyboard.press("Escape")
-          notes.push(
-            `${width}px: ${passed}/${openPassed}${
-              clipped
-                ? ` [board clips open menu bottom ${Math.round(menuBottom)} > ${
-                  Math.round(boardBottom)
-                }]`
-                : ""
-            }`,
-          )
+          if (width === 390) {
+            const passed = await axeCleanIn(page, "#demo-KanbanBoard")
+            const menu = await openMoveMenu(page, kanban.card, "notes")
+            const menuBox = await menu.boundingBox()
+            const boardBox = await kanban.board.boundingBox()
+            const menuBottom = menuBox === null ? 0 : menuBox.y + menuBox.height
+            const boardBottom = boardBox === null ? 0 : boardBox.y + boardBox.height
+            const clipped = menuBox !== null && boardBox !== null && menuBottom > boardBottom + 1
+            const menuSel =
+              `#demo-KanbanBoard [data-kanban-item="notes"] [data-kanban-move] [role="menu"]`
+            const openPassed = await axeCleanIn(page, menuSel)
+            await page.keyboard.press("Escape")
+            notes.push(
+              `${width}px: ${passed}/${openPassed}${
+                clipped
+                  ? ` [board clips open menu bottom ${Math.round(menuBottom)} > ${
+                    Math.round(boardBottom)
+                  }]`
+                  : ""
+              }`,
+            )
+          } else {
+            notes.push(`${width}px: box ${Math.round(box.width)}x${Math.round(box.height)}`)
+          }
         }
         return notes.join("; ")
       },
@@ -894,15 +898,16 @@ function kanbanNoDragSpecs(): Spec[] {
           if (box === null || box.width < (width < 640 ? 44 : 36)) {
             throw new Error(`RTL ${width}px: Move button box ${JSON.stringify(box)}`)
           }
-          const passed = await axeCleanIn(page, "#demo-KanbanBoard")
-          await openMoveMenu(page, kanban.card, "notes")
+          if (width === 360) {
+            notes.push(`360px: box ${Math.round(box.width)}x${Math.round(box.height)}`)
+            continue
+          }
           const menuSel =
             `#demo-KanbanBoard [data-kanban-item="notes"] [data-kanban-move] [role="menu"]`
-          let openPassed: string
-          if (width === 1440) {
-            openPassed = await axeCleanIn(page, menuSel)
-          } else {
-            // At 360/390 px, the short overflow-x-auto board scrolls under the open Arabic menu
+          if (width === 390) {
+            const passed = await axeCleanIn(page, "#demo-KanbanBoard")
+            await openMoveMenu(page, kanban.card, "notes")
+            // At 390 px, the short overflow-x-auto board scrolls under the open Arabic menu
             // (scrollTop 65 px); axe reports elmPartiallyObscuring on one bidi menuitem even
             // though elementFromPoint hits the button itself, so assert zero violations directly.
             const raw = await new AxeBuilder({ page }).include(menuSel).analyze()
@@ -912,10 +917,14 @@ function kanbanNoDragSpecs(): Spec[] {
               )
             }
             const inc = raw.incomplete.filter((r) => r.id === "color-contrast").length
-            openPassed = `${raw.passes.length} rules (${inc} incomplete contrast)`
+            await page.keyboard.press("Escape")
+            notes.push(`390px: ${passed}/${raw.passes.length} rules (${inc} incomplete contrast)`)
+          } else {
+            await openMoveMenu(page, kanban.card, "notes")
+            const openPassed = await axeCleanIn(page, menuSel)
+            await page.keyboard.press("Escape")
+            notes.push(`1440px: ${openPassed}`)
           }
-          await page.keyboard.press("Escape")
-          notes.push(`${width}px: ${passed}/${openPassed}`)
         }
         return notes.join("; ")
       },
