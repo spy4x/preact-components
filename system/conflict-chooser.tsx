@@ -6,11 +6,12 @@
  * inline list; for a dialog, put it inside `Modal` from `@spy4x/preact-ui`.
  */
 
+import { useSignal } from "@preact/signals"
 import { cn } from "@spy4x/preact-cn"
 import { Button } from "@spy4x/preact-ui/button"
 import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef, useState } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
@@ -59,8 +60,8 @@ export interface ConflictChooserLabels {
   /** Said once nothing is left. Defaults to `"All conflicts resolved"`. */
   resolved: string
   /**
-   * Shown under an item when its callback's promise rejects, and announced after the item's label
-   * ("Buy milk: Couldn't save…"), so a failure on a second item is announced too.
+   * Shown under an item when its callback throws or its promise rejects, and announced after the
+   * item's label ("Buy milk: Couldn't save…"), so a failure on a second item is announced too.
    */
   failed: string
 }
@@ -153,8 +154,8 @@ export function offersKeepMine(item: ConflictItem): boolean {
  * settled. When that removes the item whose button had focus, focus moves to the next item's first
  * button, or to the heading when none is left, so a keyboard user is never dropped at the top of the
  * page. Nothing else moves focus. The list becoming empty is said once: by the heading, when focus
- * moves there, or else by a polite live region. That region also says when a callback's promise
- * rejects; the rejection is caught here, and that item shows `labels.failed`.
+ * moves there, or else by a polite live region. That region also says when a callback throws or
+ * its promise rejects; the failure is caught here, and each failed item shows `labels.failed`.
  */
 export function ConflictChooser(
   { conflicts, onKeepMine, onUseTheirs, labels, headingLevel = 2, class: className }:
@@ -165,9 +166,11 @@ export function ConflictChooser(
   const root = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   /** The items whose callback is still running. Other items stay usable meanwhile. */
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
-  /** The item whose last callback rejected, to say so under it. */
-  const [failedId, setFailedId] = useState<string | null>(null)
+  const busy = useSignal<ReadonlySet<string>>(new Set())
+  /** The items whose last callback threw or rejected, to say so under each one. */
+  const failedIds = useSignal<ReadonlySet<string>>(new Set())
+  /** The item whose failure came last, for the live region so a second failure is announced. */
+  const lastFailedId = useSignal<string | null>(null)
   /**
    * The item whose button was pressed and its position, while its removal is awaited. Kept by id,
    * so a new `conflicts` array that still holds the item keeps the wait.
@@ -178,7 +181,7 @@ export function ConflictChooser(
   /** How many conflicts the last effect saw, to tell the moment the list becomes empty. */
   const seenCount = useRef(conflicts.length)
   /** Whether the live region says the list is empty: only when focus did not move to the heading. */
-  const [announceResolved, setAnnounceResolved] = useState(false)
+  const announceResolved = useSignal(false)
 
   // After a choice removed its item and focus fell to the body, focus the item now in its place,
   // else the one before it, else the heading. A removal nobody chose here moves nothing.
@@ -198,41 +201,73 @@ export function ConflictChooser(
     // it stays, the wait follows it to its new position.
     const index = conflicts.findIndex((item) => item.id === chosen.current?.id)
     chosen.current = index === -1 ? null : { id: conflicts[index].id, index }
+    const currentIds = new Set(conflicts.map((item) => item.id))
+    const failed = failedIds.peek()
+    if ([...failed].some((id) => !currentIds.has(id))) {
+      failedIds.value = new Set([...failed].filter((id) => currentIds.has(id)))
+    }
+    const lastFailed = lastFailedId.peek()
+    if (lastFailed !== null && !currentIds.has(lastFailed)) lastFailedId.value = null
     const moved = movedTo.current
     movedTo.current = null
     const onHeading = moved !== null && moved === heading.current &&
       moved.ownerDocument.activeElement === moved
-    if (conflicts.length > 0) setAnnounceResolved(false)
+    if (conflicts.length > 0) announceResolved.value = false
     // The focused heading already reads "All conflicts resolved"; the live region saying it too
     // would announce it twice.
-    else if (emptied) setAnnounceResolved(!onHeading)
+    else if (emptied) announceResolved.value = !onHeading
   }, [conflicts])
 
+  const markFailed = (id: string) => {
+    const next = new Set(failedIds.peek())
+    next.add(id)
+    failedIds.value = next
+    lastFailedId.value = id
+  }
+
+  const clearFailed = (id: string) => {
+    const failed = failedIds.peek()
+    if (failed.has(id)) {
+      const next = new Set(failed)
+      next.delete(id)
+      failedIds.value = next
+    }
+    if (lastFailedId.peek() === id) lastFailedId.value = null
+  }
+
   const choose = (id: string, index: number, run: (id: string) => void | Promise<unknown>) => {
-    if (busy.has(id)) return
+    if (busy.peek().has(id)) return
     chosen.current = { id, index }
-    setFailedId((current) => (current === id ? null : current))
-    const result = run(id)
+    clearFailed(id)
+    let result: void | Promise<unknown>
+    try {
+      result = run(id)
+    } catch {
+      // The item stays, so no focus move is due for this choice.
+      if (chosen.current?.id === id) chosen.current = null
+      markFailed(id)
+      return
+    }
     if (!result) return
-    setBusy((current) => new Set(current).add(id))
+    const nextBusy = new Set(busy.peek())
+    nextBusy.add(id)
+    busy.value = nextBusy
     result.then(
       () => {},
       () => {
         // The item stays, so no focus move is due for this choice.
         if (chosen.current?.id === id) chosen.current = null
-        setFailedId(id)
+        markFailed(id)
       },
-    ).finally(() =>
-      setBusy((current) => {
-        const next = new Set(current)
-        next.delete(id)
-        return next
-      })
-    )
+    ).finally(() => {
+      const remaining = new Set(busy.peek())
+      remaining.delete(id)
+      busy.value = remaining
+    })
   }
 
   const Heading = `h${headingLevel}` as "h2"
-  const failedItem = conflicts.find((item) => item.id === failedId)
+  const lastFailedItem = conflicts.find((item) => item.id === lastFailedId.value)
 
   return (
     <section
@@ -251,9 +286,9 @@ export function ConflictChooser(
       <p role="status" aria-live="polite" class="sr-only">
         {
           /* The item's label leads, so a failure on another item is new text the reader says. */
-          failedItem
-            ? <>{failedItem.label}: {words.failed}</>
-            : conflicts.length === 0 && announceResolved
+          lastFailedItem
+            ? <>{lastFailedItem.label}: {words.failed}</>
+            : conflicts.length === 0 && announceResolved.value
             ? words.resolved
             : ""
         }
@@ -262,7 +297,8 @@ export function ConflictChooser(
         ? (
           <ul class="flex flex-col gap-3">
             {conflicts.map((item, index) => {
-              const itemBusy = busy.has(item.id)
+              const itemBusy = busy.value.has(item.id)
+              const itemFailed = failedIds.value.has(item.id)
               return (
                 <li
                   key={item.id}
@@ -279,7 +315,7 @@ export function ConflictChooser(
                         ? <p class="text-sm text-muted">{words.explanation[item.reason]}</p>
                         : <div class="text-sm">{item.message}</div>
                     }
-                    {failedItem === item ? <p class="text-sm text-danger">{words.failed}</p> : null}
+                    {itemFailed ? <p class="text-sm text-danger">{words.failed}</p> : null}
                   </div>
                   <div class="flex flex-wrap gap-2">
                     {offersKeepMine(item)
