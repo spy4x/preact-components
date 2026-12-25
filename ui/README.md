@@ -2085,7 +2085,7 @@ An amount past `Number.MAX_SAFE_INTEGER` in the smallest unit is refused with "T
 large", even when `max` would refuse it too; `tooLargeMessage` replaces it.
 
 `MoneyInput` keeps the typed text as local, purely visual state — the same allowance `Input`'s own
-draft state has — synced from `value`/`currency`/`locale` only while the field is not focused, so a
+draft state has — synced from `value`/`currency`/`locale`/`decimals` only while the field is not focused, so a
 value the caller pushes in from outside is reflected but a keystroke never races a stale render.
 Text that does not parse (a letter, a second decimal mark, more fraction digits than the currency
 allows) or a parsed amount outside `min`/`max` leaves `value` exactly where it was and shows a
@@ -2756,8 +2756,8 @@ field is open cancels the edit the way Escape does, unless a save is already run
 Escape pressed while an input method is still composing a word do not save or cancel.
 
 `inlineEditCommit(draft, value)` is the save rule on its own: the trimmed draft, or `null` when it
-is empty or matches the opening value `value`, in which case the field closes without calling
-`onSave`.
+is empty or matches the opening value `value` once trimmed, in which case the field closes without
+calling `onSave`.
 
 ## QuickAdd
 
@@ -3313,8 +3313,10 @@ fire unless a binding sets `inDialogs`. They fire again once focus leaves the st
 the page, and Go to closes the step.
 
 A target that is off-screen is scrolled into view at once. If the page is still running a smooth
-scroll of its own at that moment, that scroll can win and leave the target off-screen; the step then
-shows as a sheet until the target is back on screen, and never points at the wrong control.
+scroll when the step opens, it re-checks when that glide ends and scrolls the target back into
+view if it is off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do
+four idle frames, so scrolling away afterwards still leaves the step as a sheet and never points at
+the wrong control.
 
 ## Billing
 

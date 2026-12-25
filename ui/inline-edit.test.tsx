@@ -16,6 +16,22 @@ describe("inlineEditCommit", () => {
   it("saves nothing for a text that matches the value once trimmed", () => {
     expect(inlineEditCommit(" Shopping ", "Shopping")).toBeNull()
   })
+
+  it("saves nothing for an untouched value with leading or trailing whitespace", () => {
+    expect(inlineEditCommit("A ", "A ")).toBeNull()
+    expect(inlineEditCommit("  A  ", "  A  ")).toBeNull()
+    expect(inlineEditCommit(" A", "A ")).toBeNull()
+    expect(inlineEditCommit("   ", "   ")).toBeNull()
+  })
+
+  it("saves the trimmed text when changing a value that has leading or trailing whitespace", () => {
+    expect(inlineEditCommit("B", " A ")).toBe("B")
+    expect(inlineEditCommit("  B  ", " A ")).toBe("B")
+  })
+
+  it("saves nothing for an empty draft when the opening value has surrounding whitespace", () => {
+    expect(inlineEditCommit("", " A ")).toBeNull()
+  })
 })
 
 describe("InlineEdit", () => {
@@ -54,7 +70,7 @@ describe("InlineEdit", () => {
     expect(html).toMatch(/<button[^>]* disabled[ >]/)
   })
 
-  it("accepts a two-argument onSave callback receiving the opening value", () => {
+  it("type-checks a two-argument onSave callback", () => {
     const html = render(
       <InlineEdit value="Shopping" onSave={(_next: string, _opened: string) => {}} />,
     )

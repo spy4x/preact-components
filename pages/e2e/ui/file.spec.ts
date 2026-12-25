@@ -360,15 +360,13 @@ function fileSpecs(): Spec[] {
     },
     ...(["light", "dark"] as const).map((palette): Spec => ({
       name:
-        `FileInput's button and AttachmentList: axe finds no violation, their text's contrast included, ${palette}`,
+        `FileInput and AttachmentList: axe finds no violation, their text's contrast included, ${palette}`,
       pageId: "ui",
       colorScheme: palette,
       run: async (page) => {
         await list(page).waitFor()
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        // The button alone of the FileInput card: its disabled zone is a known contrast finding
-        // that `ui-guide.spec.ts` already counts.
-        return await axeCleanIn(page, ["#demo-AttachmentList", "#guide-file-input-button"])
+        return await axeCleanIn(page, ["#demo-AttachmentList", "#demo-FileInput"])
       },
     })),
   ]

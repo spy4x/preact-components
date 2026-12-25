@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** Specs of the dashboard cards: `WidgetCard`, `LayoutCustomiser`, and the picker's preset. */
@@ -106,8 +106,7 @@ const dashboardSpecs: Spec[] = [
         wideLong,
       )
 
-      const { violations } = await new AxeBuilder({ page }).include("#demo-WidgetStat").analyze()
-      expectThat("the card passes axe", violations.length === 0, violations.map((v) => v.id))
+      await axeCleanIn(page, "#demo-WidgetStat")
 
       // Past the last step the value keeps its smallest size and wraps rather than overflowing.
       await longValue.evaluate((el) => (el.textContent = "₫123,456,789,012,345,678"))

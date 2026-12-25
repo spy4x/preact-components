@@ -723,6 +723,156 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Arabic headings wrap without overlapping lines, with text-4xl or inherited body leading",
+    pageId: "theme",
+    run: async (page) => {
+      await page.goto(new URL("type-demo/", page.url()).href)
+      const seen = await page.evaluate(async () => {
+        await document.fonts.ready
+        const main = document.querySelector("main")
+        if (!main) throw new Error("type-demo/ has no <main>")
+        const box = document.createElement("div")
+        box.style.width = "240px"
+        const withClass = document.createElement("h2")
+        withClass.className = "text-4xl font-semibold tracking-tight"
+        withClass.textContent = "مرحبًا بك في هذا التطبيق الجديد"
+        const inherited = document.createElement("h2")
+        inherited.style.fontSize = "var(--text-4xl)"
+        inherited.textContent = "مرحبًا بك في هذا التطبيق الجديد"
+        box.append(withClass, inherited)
+        main.append(box)
+
+        const measure = (element: HTMLElement) => {
+          const text = element.firstChild
+          if (!(text instanceof Text)) throw new Error("the heading holds no text")
+          const lines: { anchorTop: number; top: number; bottom: number }[] = []
+          for (let offset = 0; offset < text.length; offset++) {
+            const range = document.createRange()
+            range.setStart(text, offset)
+            range.setEnd(text, offset + 1)
+            const rect = range.getClientRects()[0]
+            if (!rect || rect.width === 0) continue
+            const last = lines[lines.length - 1]
+            if (!last || rect.top > last.anchorTop + 4) {
+              lines.push({ anchorTop: rect.top, top: rect.top, bottom: rect.bottom })
+            } else {
+              last.top = Math.min(last.top, rect.top)
+              last.bottom = Math.max(last.bottom, rect.bottom)
+            }
+          }
+          const style = getComputedStyle(element)
+          return {
+            fontSize: parseFloat(style.fontSize),
+            lineHeight: style.lineHeight,
+            lines: lines.map(({ top, bottom }) => ({ top, bottom })),
+            lineStep: lines.length >= 2 ? lines[1].top - lines[0].top : 0,
+          }
+        }
+        return { withClass: measure(withClass), inherited: measure(inherited) }
+      })
+      const wrong = [
+        seen.withClass.lines.length < 2 &&
+        `text-4xl heading wrapped onto ${seen.withClass.lines.length} line(s), expected 2+`,
+        seen.withClass.lineHeight !== "44px" &&
+        `text-4xl heading line-height is ${seen.withClass.lineHeight}, not 44px`,
+        seen.withClass.lineStep < seen.withClass.fontSize &&
+        `text-4xl heading line step ${seen.withClass.lineStep}px < font-size ${seen.withClass.fontSize}px`,
+        seen.inherited.lines.length < 2 &&
+        `inherited heading wrapped onto ${seen.inherited.lines.length} line(s), expected 2+`,
+        seen.inherited.lineHeight !== "63px" &&
+        `inherited heading line-height is ${seen.inherited.lineHeight}, not 63px`,
+        seen.inherited.lines.length >= 2 &&
+        seen.inherited.lines[1].top < seen.inherited.lines[0].bottom &&
+        `inherited heading lines overlap (line 2 top ${seen.inherited.lines[1].top.toFixed(1)} < ` +
+          `line 1 bottom ${seen.inherited.lines[0].bottom.toFixed(1)})`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(wrong.join("; "))
+      return `text-4xl ${seen.withClass.lineHeight} (step ${
+        seen.withClass.lineStep.toFixed(1)
+      }px), ` +
+        `inherited ${seen.inherited.lineHeight} (step ${seen.inherited.lineStep.toFixed(1)}px)`
+    },
+  },
+  {
+    name: "Arabic ZWNJ and ZWJ render in Noto Sans Arabic and shape joining",
+    pageId: "theme",
+    run: async (page) => {
+      await page.goto(new URL("type-demo/", page.url()).href)
+      const probes = [
+        { id: "zwnj-beh-heh", text: "ب\u200Cه" },
+        { id: "zwnj-mikham", text: "می\u200Cخواهم" },
+        { id: "zwj-beh", text: "ب\u200D" },
+        { id: "zwj-beh-both", text: "\u200Dب\u200D" },
+      ]
+      const widths = await page.evaluate(async (items) => {
+        await document.fonts.ready
+        const main = document.querySelector("main")
+        if (!main) throw new Error("type-demo/ has no <main>")
+        const box = document.createElement("div")
+        box.style.fontSize = "32px"
+        box.style.whiteSpace = "nowrap"
+        const add = (id: string, text: string) => {
+          const span = document.createElement("span")
+          span.setAttribute("data-e2e", id)
+          span.style.display = "inline-block"
+          span.textContent = text
+          box.append(span)
+          return span
+        }
+        const elements = Object.fromEntries(items.map((item) => [item.id, add(item.id, item.text)]))
+        elements.joined = add("joined-beh-heh", "به")
+        elements.isolated = add("isolated-beh", "ب")
+        main.append(box)
+        return Object.fromEntries(
+          Object.entries(elements).map(([id, el]) => [id, el.getBoundingClientRect().width]),
+        )
+      }, probes)
+
+      const cdp = await page.context().newCDPSession(page)
+      const fontSummary: string[] = []
+      try {
+        await cdp.send("DOM.enable")
+        await cdp.send("CSS.enable")
+        const { root } = await cdp.send("DOM.getDocument", { depth: 0 })
+        for (const probe of probes) {
+          const { nodeId } = await cdp.send("DOM.querySelector", {
+            nodeId: root.nodeId,
+            selector: `[data-e2e="${probe.id}"]`,
+          })
+          if (!nodeId) throw new Error(`missing probe element ${probe.id}`)
+          const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
+          if (fonts.length === 0) throw new Error(`${probe.id} reported no platform fonts`)
+          const unexpected = fonts.filter(
+            (font) => font.familyName !== "Noto Sans Arabic" || !font.isCustomFont,
+          )
+          if (unexpected.length > 0) {
+            throw new Error(
+              `${probe.id} used non-Arabic font(s): ${JSON.stringify(fonts)}`,
+            )
+          }
+          fontSummary.push(
+            `${probe.id}: ${fonts.map((f) => `${f.familyName}(${f.glyphCount})`).join(",")}`,
+          )
+        }
+      } finally {
+        await cdp.detach()
+      }
+
+      const wrong = [
+        !(widths["zwnj-beh-heh"] > widths.joined) &&
+        `ZWNJ did not break joining (ب\\u200Cه ${widths["zwnj-beh-heh"].toFixed(2)}px <= ` +
+          `به ${widths.joined.toFixed(2)}px)`,
+        !(widths["zwj-beh"] < widths.isolated) &&
+        `ZWJ did not force joining (ب\\u200D ${widths["zwj-beh"].toFixed(2)}px >= ` +
+          `ب ${widths.isolated.toFixed(2)}px)`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(wrong.join("; "))
+      return `${fontSummary.join("; ")}; ` +
+        `ب\\u200Cه ${widths["zwnj-beh-heh"].toFixed(2)} > به ${widths.joined.toFixed(2)}; ` +
+        `ب\\u200D ${widths["zwj-beh"].toFixed(2)} < ب ${widths.isolated.toFixed(2)}`
+    },
+  },
+  {
     name: "a page with no Arabic letter never downloads the Arabic face, and keeps its tracking " +
       "and its usual word-break",
     pageId: "theme",
