@@ -326,7 +326,6 @@ export const CLASSES: readonly string[] = [
   "min-w-11",
   "min-w-5",
   "min-w-[200px]",
-  "min-w-full",
   "ml-auto",
   "ms-2",
   "mt-0",

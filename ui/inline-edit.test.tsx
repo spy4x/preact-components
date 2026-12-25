@@ -53,4 +53,12 @@ describe("InlineEdit", () => {
 
     expect(html).toMatch(/<button[^>]* disabled[ >]/)
   })
+
+  it("accepts a two-argument onSave callback receiving the opening value", () => {
+    const html = render(
+      <InlineEdit value="Shopping" onSave={(_next: string, _opened: string) => {}} />,
+    )
+
+    expect(html).toContain(`<span class="truncate">Shopping</span>`)
+  })
 })

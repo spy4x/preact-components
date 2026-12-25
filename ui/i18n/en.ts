@@ -134,6 +134,7 @@ export default {
   "CurrencyField.label": "Currency",
   "CurrencyField.option": "{name} ({code})",
   "CurrencyField.placeholder": "Code, name or symbol",
+  "CurrencyField.recent": "Recent",
   "CurrencyField.required": "Choose a currency",
   "DataTable.empty": "No rows to show",
   "DateRangePicker.apply": "Apply",

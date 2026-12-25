@@ -129,6 +129,7 @@ export default {
   "CurrencyField.label": "货币",
   "CurrencyField.option": "{name}（{code}）",
   "CurrencyField.placeholder": "代码、名称或符号",
+  "CurrencyField.recent": "最近",
   "CurrencyField.required": "请选择一种货币",
   "DataTable.empty": "暂无数据行",
   "DateRangePicker.apply": "应用",
