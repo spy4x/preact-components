@@ -102,7 +102,10 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // Focusing the modal's first field on open brings the bundle to 47.4 KB (#1815).
   // Wrapping Tab inside an open modal with edge guards (including media, contentEditable,
   // scrolling areas, and radio groups) brings the bundle to 50,159 bytes (#1996).
-  "island-modal-combobox.tsx": 51_000,
+  // Listening for Escape on document with a modal stack and syncing tabindex/region attributes on
+  // an overflowing body with ResizeObserver + MutationObserver brings the bundle to 52,010 bytes
+  // (#2530).
+  "island-modal-combobox.tsx": 53_000,
   // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
   // tooltips and i18n labels included: 41.4 KB (#983).
   "island-dashboard-charts.tsx": 43_000,

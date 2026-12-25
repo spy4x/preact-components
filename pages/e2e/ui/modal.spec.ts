@@ -1,3 +1,4 @@
+import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -1172,4 +1173,250 @@ export const specs: readonly Spec[] = [
       }
     },
   })),
+  {
+    name:
+      "Modal opened on a loading placeholder closes on Escape and returns focus after content loads",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 500 })
+      await page.clock.install()
+      await page.clock.pauseAt(Date.now() + 60_000)
+      const trigger = page.locator(`#demo-Modal [data-e2e="modal-loading-open"]`)
+      await trigger.click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-loading"]`)
+      // Preact schedules `useEffect` on rAF, so step past one frame without firing the 250 ms swap.
+      await page.clock.runFor(50)
+      await dialog.waitFor()
+      await dialog.getByText("Loading items…").waitFor()
+      const whileLoading = await page.evaluate(() => {
+        const el = document.activeElement
+        const body = document.querySelector(`dialog[data-e2e="guide-modal-loading"] > div`)
+        const heading = document.querySelector(`dialog[data-e2e="guide-modal-loading"] header h2`)
+        return {
+          activeTag: el?.tagName ?? "none",
+          activeIsBodyDiv: el === body,
+          overflows: body ? body.scrollHeight > body.clientHeight : false,
+          tabIndex: body?.getAttribute("tabindex") ?? null,
+          role: body?.getAttribute("role") ?? null,
+          labelledBy: body?.getAttribute("aria-labelledby") ?? null,
+          headingId: heading?.id ?? null,
+        }
+      })
+      if (
+        !whileLoading.overflows || whileLoading.tabIndex !== "0" ||
+        whileLoading.role !== "region" || whileLoading.labelledBy === null ||
+        whileLoading.labelledBy !== whileLoading.headingId
+      ) {
+        throw new Error(
+          `loading scrolling dialog body missing keyboard/region attrs: ${
+            JSON.stringify(whileLoading)
+          }`,
+        )
+      }
+      await page.clock.resume()
+      await dialog.getByText("Content loaded. Press Escape to close.").waitFor()
+      const beforeEscape = await page.evaluate(() => {
+        const el = document.activeElement
+        const body = document.querySelector(`dialog[data-e2e="guide-modal-loading"] > div`)
+        return {
+          activeTag: el?.tagName ?? "none",
+          onBody: el === document.body,
+          bodyTabIndex: body?.getAttribute("tabindex") ?? null,
+          bodyRole: body?.getAttribute("role") ?? null,
+          bodyLabelledBy: body?.getAttribute("aria-labelledby") ?? null,
+        }
+      })
+      if (
+        beforeEscape.bodyTabIndex !== null || beforeEscape.bodyRole !== null ||
+        beforeEscape.bodyLabelledBy !== null
+      ) {
+        throw new Error(
+          `loaded short dialog body kept scroll attributes: ${JSON.stringify(beforeEscape)}`,
+        )
+      }
+      await page.keyboard.press("Escape")
+      const stillOpen = await page.evaluate(async () => {
+        for (let k = 0; k < 2; k++) await new Promise((resolve) => requestAnimationFrame(resolve))
+        return document.querySelector(`dialog[data-e2e="guide-modal-loading"]`)
+          ?.matches(":modal") ?? false
+      })
+      if (stillOpen) {
+        throw new Error(
+          `Escape left the loaded dialog open (whileLoading=${JSON.stringify(whileLoading)}, ` +
+            `beforeEscape=${JSON.stringify(beforeEscape)})`,
+        )
+      }
+      await dialog.waitFor({ state: "detached" })
+      await page.locator(`#demo-Modal [data-e2e="modal-loading-open"]:focus`).waitFor()
+      return `whileLoading=${
+        JSON.stringify(whileLoading)
+      }, activeBeforeEscape=${beforeEscape.activeTag}, onBody=${beforeEscape.onBody}`
+    },
+  },
+  {
+    name: "A nested ConfirmDialog closes alone on Escape when focus falls to document.body",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+      const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+      await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+      const activeTag = await page.evaluate(() => {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        return document.activeElement?.tagName ?? "none"
+      })
+      if (activeTag !== "BODY") {
+        throw new Error(`expected focus on BODY after blur, got ${activeTag}`)
+      }
+      await page.keyboard.press("Escape")
+      await confirm.waitFor({ state: "detached" })
+      await expectStillOpen(dialog, "Escape from document.body closing nested ConfirmDialog")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `Modal with a long plain list and only a footer control passes axe-core (${colorScheme})`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 500 })
+      if (colorScheme === "dark") {
+        await page.locator("html.dark").waitFor({ state: "attached" })
+      }
+      await page.locator(`#demo-Modal [data-e2e="modal-list-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-list"]`)
+      await dialog.waitFor()
+      const state = await dialog.evaluate((el) => {
+        const body = el.querySelector<HTMLElement>(":scope > div")!
+        const heading = el.querySelector<HTMLElement>("header h2")
+        return {
+          overflows: body.scrollHeight > body.clientHeight,
+          focusableInBody: body.querySelectorAll(
+            "a[href], button, input, select, textarea, summary, iframe, [tabindex]",
+          ).length,
+          tabIndex: body.getAttribute("tabindex"),
+          role: body.getAttribute("role"),
+          labelledBy: body.getAttribute("aria-labelledby"),
+          headingId: heading?.id ?? null,
+        }
+      })
+      if (!state.overflows) {
+        throw new Error(`list dialog body did not overflow: ${JSON.stringify(state)}`)
+      }
+      if (state.focusableInBody !== 0) {
+        throw new Error(`expected no focusable elements in list body: ${JSON.stringify(state)}`)
+      }
+      await dialog.getByRole("switch", { name: "Show hints" }).waitFor()
+      // Scan header and footer with `axeCleanIn`, then scan the whole dialog so
+      // `scrollable-region-focusable` and every other rule run on the overflowing body while only
+      // rows clipped across the scroll edge are allowed in `incomplete` for `color-contrast`.
+      await axeCleanIn(page, [
+        `dialog[data-e2e="guide-modal-list"] > header`,
+        `dialog[data-e2e="guide-modal-list"] > footer`,
+      ])
+      const modalStyle = await page.addStyleTag({
+        content: "body { visibility: hidden !important; } " +
+          "dialog:modal { visibility: visible !important; }",
+      })
+      const result = await new AxeBuilder({ page })
+        .include(`dialog[data-e2e="guide-modal-list"]`)
+        .analyze()
+        .finally(() => modalStyle.evaluate((el) => el.parentNode?.removeChild(el)))
+      if (result.violations.length > 0) {
+        throw new Error(
+          `guide-modal-list (${colorScheme}): ` +
+            result.violations.map((rule) => `${rule.id}: ${rule.help}`).join("; "),
+        )
+      }
+      if (!result.passes.some((rule) => rule.id === "scrollable-region-focusable")) {
+        throw new Error(
+          `axe did not pass scrollable-region-focusable on guide-modal-list (${colorScheme})`,
+        )
+      }
+      if (!result.passes.some((rule) => rule.id === "color-contrast")) {
+        throw new Error(`axe did not pass color-contrast on guide-modal-list (${colorScheme})`)
+      }
+      const incompleteNodes = result.incomplete
+        .filter((rule) => rule.id === "color-contrast")
+        .flatMap((rule) =>
+          rule.nodes.map((node) => ({
+            target: node.target.map(String),
+            reason: node.any[0]?.message ?? "",
+          }))
+        )
+      const unclippedIncomplete = await dialog.evaluate(
+        (el, entries: { target: string[]; reason: string }[]) => {
+          const body = el.querySelector<HTMLElement>(":scope > div")!
+          const bodyRect = body.getBoundingClientRect()
+          return entries.flatMap((entry) => {
+            const node = entry.target.length === 1 ? document.querySelector(entry.target[0]) : null
+            if (!node || !body.contains(node)) return [{ ...entry, inBody: false }]
+            const r = node.getBoundingClientRect()
+            if (r.bottom > bodyRect.bottom || r.top < bodyRect.top) return []
+            return [{
+              ...entry,
+              top: r.top,
+              bottom: r.bottom,
+              bodyTop: bodyRect.top,
+              bodyBottom: bodyRect.bottom,
+            }]
+          })
+        },
+        incompleteNodes,
+      )
+      if (unclippedIncomplete.length > 0) {
+        throw new Error(
+          `axe could not decide colour contrast on unclipped nodes in guide-modal-list ` +
+            `(${colorScheme}): ${JSON.stringify(unclippedIncomplete)}`,
+        )
+      }
+      if (
+        state.tabIndex !== "0" || state.role !== "region" ||
+        state.labelledBy === null || state.labelledBy !== state.headingId
+      ) {
+        throw new Error(
+          `scrolling list body missing keyboard/region attrs: ${JSON.stringify(state)}`,
+        )
+      }
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  })),
+  {
+    name: "Modal that does not scroll adds no tab stop to its body",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await dialog.waitFor()
+      const bodyAttrs = await dialog.evaluate((el) => {
+        const body = el.querySelector<HTMLElement>(":scope > div")!
+        return {
+          overflows: body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth,
+          tabIndex: body.getAttribute("tabindex"),
+          role: body.getAttribute("role"),
+          labelledBy: body.getAttribute("aria-labelledby"),
+          label: body.getAttribute("aria-label"),
+        }
+      })
+      if (
+        bodyAttrs.overflows || bodyAttrs.tabIndex !== null || bodyAttrs.role !== null ||
+        bodyAttrs.labelledBy !== null || bodyAttrs.label !== null
+      ) {
+        throw new Error(
+          `non-scrolling dialog body got unexpected attrs: ${JSON.stringify(bodyAttrs)}`,
+        )
+      }
+      await page.keyboard.press("Tab")
+      const focused = await page.evaluate(() =>
+        document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName
+      )
+      if (focused !== "Close") {
+        throw new Error(`Tab in non-scrolling dialog moved focus to "${focused}", wanted "Close"`)
+      }
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
 ]

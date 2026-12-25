@@ -11,12 +11,15 @@ import {
   backdropDismissesByDefault,
   bindEscapeClose,
   dialogTitleId,
+  DISMISS_KEY,
   escapeCloseStrategy,
+  eventTargetsModal,
   type FocusableElement,
   focusEdgeStop,
   guardWrapDirection,
   isDismissKey,
   isTabWrapEvent,
+  modalBodyScrollAttrs,
   modalTabStops,
   platformCloseHandler,
   restoreFocus,
@@ -27,6 +30,11 @@ import {
 } from "./modal-internals.ts"
 
 export { backdropDismissesByDefault }
+
+/** Open `Modal` elements in opening order, so Escape from outside any dialog closes only the top one. */
+const openModals: HTMLDialogElement[] = []
+/** Escape events already claimed by a `Modal`, so one dispatch never closes two dialogs. */
+const handledEscapes = new WeakSet<Event>()
 
 /** Visual register of a {@link Modal}: a plain surface or a destructive one. */
 export type DialogTone = "default" | "danger"
@@ -161,7 +169,9 @@ export interface ModalProps {
  * the first, Shift+Tab from the first wraps to the last, and Escape closes the dialog after
  * wrapping; `pages/e2e/ui/modal.spec.ts` covers that with real Tab presses, plus a single-control
  * dialog, a nested `ConfirmDialog`, an open `HelpPopover`, trailing media/editable/scroller/radio
- * stops, and multi-stop date and playable video/audio controls. No check measures that the padding
+ * stops, multi-stop date and playable video/audio controls, Escape after a loading placeholder
+ * swaps to short content (or after focus drops to `document.body`), and axe-core on a scrolling
+ * plain-list body with its only control in the footer. No check measures that the padding
  * equals the scrollbar's width.
  *
  * **The focus restore, and why it stays.** The `target.focus()` in the effect's cleanup is for an
@@ -240,7 +250,10 @@ export function Modal(
   }: ModalProps,
 ): JSX.Element | null {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const syncBodyRef = useRef<() => void>(() => {})
   const restoresFocus = useRef<FocusableElement | null>(null)
+  const hasTitle = Boolean(title)
   // What the *latest* render passed, kept where the Escape listener can reach it.
   //
   // The lifecycle effect below runs once per open, so everything it closes over is frozen at the
@@ -266,8 +279,20 @@ export function Modal(
   // repository can tell the two implementations apart — swap this for a `useEffect` that syncs the
   // same ref and the whole suite and every browser check stay green — so the reason is written here
   // rather than left to be rediscovered.
-  const latest = useRef({ onClose, controlled: open !== undefined })
-  latest.current = { onClose, controlled: open !== undefined }
+  const latest = useRef({
+    onClose,
+    controlled: open !== undefined,
+    headingId: "",
+    hasTitle,
+    ariaLabel,
+  })
+  latest.current = {
+    onClose,
+    controlled: open !== undefined,
+    headingId: "",
+    hasTitle,
+    ariaLabel,
+  }
   // The id comes from the framework's own hook, as everywhere else in this package. It is derived
   // from where this component sits in the tree, so it is stable across a dialog's re-renders, unique
   // among the dialogs of one page, and — the part a module counter got wrong — the same string in
@@ -280,6 +305,7 @@ export function Modal(
   // caller supplies an id would shift every later hook's slot the moment that prop changed.
   const generatedHeadingId = dialogTitleId(useId())
   const headingId = titleId ?? generatedHeadingId
+  latest.current.headingId = headingId
   // Open flag and scroll-lock padding are local visual state; which dialog is open, and what
   // confirming it does, arrive as props and ports.
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
@@ -354,6 +380,7 @@ export function Modal(
       restoresFocus.current = document.activeElement as FocusableElement | null
       show()
     }
+    if (!openModals.includes(dialog)) openModals.push(dialog)
 
     // Scroll lock. Locking the page removes its scrollbar, which *widens* the layout — measured at a
     // 1000px viewport: `documentElement.clientWidth` goes 985 → 1000 — so the body is padded by
@@ -385,23 +412,21 @@ export function Modal(
       supportsClosedBy(globalThis.HTMLDialogElement?.prototype),
     )
 
-    // Where `closedby` is honoured, this listener *is* the Escape behaviour. Nothing has closed the
-    // dialog yet, so the port can refuse and the refusal holds: `requestClose` leaves the dialog open.
-    // Where `closedby` is ignored (`escapeStrategy.listensForCancel`), `onlyPrevented` limits this
-    // listener to `defaultPrevented` Escape events that were not stopped (which never fire `cancel`,
-    // such as a closed `Combobox` or `TagInput`); uncancelled Escape stays with `onCancel` below.
-    // An Escape pressed in a dialog nested inside this one (a `ConfirmDialog`, another `Modal`, a
-    // `Lightbox`) bubbles here after closing that one, so only a target whose nearest dialog is
-    // this one counts, and a single Escape never closes both. An Escape an input method uses to
-    // cancel a word is left to it.
+    // Listen on `document` in the bubble phase so child `stopPropagation()` still wins, while an
+    // Escape that fires from `document.body` after focused content disappears still closes the
+    // topmost open `Modal` (and leaves nested dialogs closing alone). Where `closedby` is ignored
+    // (`escapeStrategy.listensForCancel`), `onlyPrevented` limits this listener to
+    // `defaultPrevented` Escape events that were not stopped; uncancelled Escape stays with
+    // `onCancel` below.
     let lastTabBackward = false
     const onKeyDown = (event: KeyboardEvent) => {
       // The dialog may already be closing down a path that did not refresh this render, which is what
       // the second argument rules out.
       const target = event.target as Element | null
-      const ownDialog = target?.closest("dialog") === dialog
+      const closestDialog = target?.closest?.("dialog") ?? null
+      const ownDialog = closestDialog === dialog
       const isModalOpen = dialog.open || dialog.matches(":modal")
-      const insidePopover = Boolean(target?.closest(":popover-open"))
+      const insidePopover = Boolean(target?.closest?.(":popover-open"))
       if (isTabWrapEvent(event, isModalOpen, ownDialog, insidePopover)) {
         lastTabBackward = event.shiftKey
         if (modalTabStops(dialog, document.activeElement, event.shiftKey).length === 0) {
@@ -409,7 +434,15 @@ export function Modal(
         }
         return
       }
-      if (!isDismissKey(event, isModalOpen, ownDialog, escapeStrategy.listensForCancel)) return
+      if (event.key !== DISMISS_KEY || handledEscapes.has(event)) return
+      const targetsModal = eventTargetsModal(
+        closestDialog,
+        dialog,
+        openModals,
+        closestDialog === null ? [...document.querySelectorAll("dialog:modal")] : [],
+      )
+      if (!isDismissKey(event, isModalOpen, targetsModal, escapeStrategy.listensForCancel)) return
+      handledEscapes.add(event)
       requestClose(dialog)
     }
 
@@ -466,16 +499,64 @@ export function Modal(
       reopen: () => dialog.addEventListener("close", reshow, { once: true }),
     })
 
-    const unbindEscape = bindEscapeClose(dialog, escapeStrategy, {
-      keydown: onKeyDown,
-      cancel: onCancel,
-    })
+    const unbindEscape = bindEscapeClose(
+      dialog,
+      escapeStrategy,
+      { keydown: onKeyDown, cancel: onCancel },
+      document,
+    )
+
+    // Keep the body reachable by keyboard and named only while it actually scrolls.
+    const body = bodyRef.current
+    const applyBodyAttrs = (overflows: boolean) => {
+      if (!body) return
+      const attrs = modalBodyScrollAttrs({
+        overflows,
+        headingId: latest.current.headingId,
+        hasTitle: latest.current.hasTitle,
+        ariaLabel: latest.current.ariaLabel,
+      })
+      for (const [name, value] of Object.entries(attrs)) {
+        if (value === null) body.removeAttribute(name)
+        else body.setAttribute(name, value)
+      }
+    }
+    const syncBodyAttrs = () => {
+      if (!body) return
+      applyBodyAttrs(body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)
+    }
+    syncBodyRef.current = syncBodyAttrs
+    let resizeObserver: ResizeObserver | undefined
+    let mutationObserver: MutationObserver | undefined
+    if (body) {
+      syncBodyAttrs()
+      if (typeof ResizeObserver === "function") {
+        resizeObserver = new ResizeObserver(syncBodyAttrs)
+        resizeObserver.observe(body)
+      }
+      if (typeof MutationObserver === "function") {
+        mutationObserver = new MutationObserver(syncBodyAttrs)
+        mutationObserver.observe(body, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ["hidden", "open", "class", "style"],
+        })
+      }
+    }
 
     dialog.prepend(startGuard)
     dialog.append(endGuard)
 
     return () => {
       disposed = true
+      const stackIndex = openModals.indexOf(dialog)
+      if (stackIndex !== -1) openModals.splice(stackIndex, 1)
+      resizeObserver?.disconnect()
+      mutationObserver?.disconnect()
+      syncBodyRef.current = () => {}
+      applyBodyAttrs(false)
       startGuard.remove()
       endGuard.remove()
       dialog.removeEventListener("close", reshow)
@@ -503,6 +584,10 @@ export function Modal(
       })
     }
   }, [isOpen])
+
+  useEffect(() => {
+    if (isOpen) syncBodyRef.current()
+  }, [isOpen, headingId, hasTitle, ariaLabel])
 
   const backdrop = useBackdropPress((event) => {
     const dialog = dialogRef.current
@@ -582,7 +667,10 @@ export function Modal(
           </header>
         )
         : null}
-      <div class="min-h-0 flex-auto overflow-y-auto overscroll-contain scroll-py-4 px-6 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
+      <div
+        ref={bodyRef}
+        class="min-h-0 flex-auto overflow-y-auto overscroll-contain scroll-py-4 px-6 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+      >
         {children}
       </div>
       {footer
