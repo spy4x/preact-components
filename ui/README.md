@@ -1636,7 +1636,10 @@ bar; `action` is never defaulted, since an endpoint is always the caller's to na
 While a background submit is outstanding, `children` sits inside a disabled `<fieldset>` (or the
 `sending` slot replaces it, when given); `done`/`failed` replace it once the promise settles.
 Omitting `done`/`failed` keeps `children` on screen, re-enabled, so a caller that wants a retry gets
-one without any extra wiring. A second click, or a `form.requestSubmit()`, while a submit is
+one without any extra wiring. A given `failed` unmounts the fields, so every value the caller does
+not hold is lost, and a form that keeps its own state stays `"failed"` until the page reloads; to
+offer a retry with it, drive `status` and keep the fields' values in your own state, as the guide's
+"Try again" demo does. A second click, or a `form.requestSubmit()`, while a submit is
 outstanding does nothing: a ref checked synchronously, before either branch of the submit handler
 runs, catches what the disabled fieldset has not repainted yet. The sending state always ends — on
 success, on a rejection, on a synchronous throw from `onSubmit`, and on a `pageshow` with
@@ -1647,6 +1650,16 @@ overwriting a newer submit already in progress.
 
 An `onSubmit` that throws or rejects is not swallowed: the error goes to the global `reportError`,
 so it reaches the console and the app's `error` listener, and the status still ends at `"failed"`.
+
+`onSubmit(data)` holds only what controls post under a `name`. Given a `name`, these post their
+value: `Input`, `Textarea`, `Select`, `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`,
+`RadioChips`, `SwatchChips`, `Slider`, `IconPicker`, `FileInput` (in its drop-zone look only;
+`appearance="button"` posts no file), `ListField` (one entry per line), `MoneyInput` (the amount
+in the smallest unit), `ToggleSwitch` and `ToggleField` (`"on"` while on and enabled, nothing
+while off or disabled), and `ColorField` (the chosen `#rrggbb` in lower case, or empty when none
+is chosen). These have no `name` and post nothing, so read their values from your own state:
+`TagInput`, `Combobox`, `CurrencyField`, `DateTimeField`, `DateRangePicker`, `NumberStepper`,
+`OnOffButtons`, `SegmentedControl` and `ToggleChips`.
 
 The result is announced through one `role="status"` region, present and empty from the first
 render — the same rule `Toastr` and `AuthForm` follow. The slot sits in a wrapper of its own:

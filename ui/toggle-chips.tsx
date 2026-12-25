@@ -125,6 +125,9 @@ export function toggleChipSelection(
  * Controlled: the chips show `value` and report every press through `onChange`. `mode="single"`
  * holds at most one chip; the default, `"multiple"`, holds any number. A chip's text keeps the
  * caller's case, unlike `Badge`, because a tag's case is part of its name.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function ToggleChips(props: ToggleChipsProps): JSX.Element {
   const { options, ariaLabel, label, tone, color, class: className } = props
