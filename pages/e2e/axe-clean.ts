@@ -1,6 +1,16 @@
 /** An axe check shared by the specs of components drawn on a guide page's demo stage. */
 import { AxeBuilder } from "@axe-core/playwright"
-import type { Page } from "playwright-core"
+import type { ElementHandle, JSHandle, Page } from "playwright-core"
+
+interface SavedAncestor {
+  el: HTMLElement
+  overflowX: string
+  overflowXPriority: string
+  overflowY: string
+  overflowYPriority: string
+  scrollTop: number
+  scrollLeft: number
+}
 
 /**
  * Throws when axe finds a violation in the selected areas, or could not or did not measure their
@@ -72,8 +82,11 @@ export async function axeCleanPassesIn(
       `{ background-image: none !important; }`,
   })
   // When every selected element sits inside an opaque modal `<dialog>`, hide `body` during the
-  // scan so unrelated page cards behind the top-layer dialog cannot trigger axe-core's
-  // `elmPartiallyObscuring` across split text nodes.
+  // scan so neither unrelated page cards nor the dialog's own overlapping ancestors trigger
+  // axe-core's `elmPartiallyObscuring` across split text nodes. Temporarily clear `overflow` on
+  // hidden scrolling ancestors so axe-core does not attach the modal to a hidden container's
+  // unbuilt subgrid (which fails in `getRectStack` on `undefined.getCellFromPoint`), then restore
+  // their `overflow` and scroll offsets afterward.
   const modalSurfaces = await page.evaluate((list) => {
     const matched = list.flatMap((sel) => [...document.querySelectorAll(sel)])
     if (matched.length === 0) return null
@@ -90,21 +103,85 @@ export async function axeCleanPassesIn(
   }, [...selectors])
   const isolateModal = modalSurfaces !== null &&
     modalSurfaces.every(({ backgroundColor, opacity }) => isOpaqueSurface(backgroundColor, opacity))
-  const modalStyle = isolateModal
-    ? await page.addStyleTag({
-      content: "body { visibility: hidden !important; } " +
-        "dialog:modal { visibility: visible !important; }",
-    })
-    : null
+  let modalStyle: ElementHandle<Node> | null = null
+  let modalState: JSHandle<SavedAncestor[]> | null = null
   let builder = new AxeBuilder({ page }).options({
     rules: Object.fromEntries(enabledRules.map((rule) => [rule, { enabled: true }])),
   })
   for (const one of selectors) builder = builder.include(one)
   let result
   try {
+    if (isolateModal) {
+      // Collect and record every scrolling ancestor before mutating any element's `overflow`, so
+      // changing a child's `overflow` cannot clamp an outer ancestor's saved scroll offset.
+      modalState = await page.evaluateHandle((list): SavedAncestor[] => {
+        const saved: SavedAncestor[] = []
+        const seen = new Set<Element>()
+        for (const sel of list) {
+          for (const el of document.querySelectorAll(sel)) {
+            let cur = el.closest("dialog:modal")?.parentElement ?? null
+            while (cur && cur !== document.documentElement) {
+              if (cur instanceof HTMLElement && !seen.has(cur) && !cur.closest("dialog:modal")) {
+                seen.add(cur)
+                const style = getComputedStyle(cur)
+                const overflowsX = cur.scrollWidth > cur.clientWidth &&
+                  (style.overflowX === "auto" || style.overflowX === "scroll")
+                const overflowsY = cur.scrollHeight > cur.clientHeight &&
+                  (style.overflowY === "auto" || style.overflowY === "scroll")
+                if (overflowsX || overflowsY) {
+                  saved.push({
+                    el: cur,
+                    overflowX: cur.style.getPropertyValue("overflow-x"),
+                    overflowXPriority: cur.style.getPropertyPriority("overflow-x"),
+                    overflowY: cur.style.getPropertyValue("overflow-y"),
+                    overflowYPriority: cur.style.getPropertyPriority("overflow-y"),
+                    scrollTop: cur.scrollTop,
+                    scrollLeft: cur.scrollLeft,
+                  })
+                }
+              }
+              cur = cur.parentElement
+            }
+          }
+        }
+        for (const item of saved) {
+          item.el.style.setProperty("overflow", "visible", "important")
+        }
+        return saved
+      }, [...selectors])
+      modalStyle = await page.addStyleTag({
+        content: "body { visibility: hidden !important; } " +
+          "dialog:modal { visibility: visible !important; }",
+      })
+    }
     result = await builder.analyze()
   } finally {
     await modalStyle?.evaluate((el) => el.parentNode?.removeChild(el))
+    if (modalState) {
+      try {
+        await modalState.evaluate((saved) => {
+          // Restore `overflow` everywhere before restoring scroll offsets, so scroll positions are
+          // applied against the original scroll containers.
+          for (const item of saved) {
+            if (item.overflowX === "") item.el.style.removeProperty("overflow-x")
+            else item.el.style.setProperty("overflow-x", item.overflowX, item.overflowXPriority)
+            if (item.overflowY === "") item.el.style.removeProperty("overflow-y")
+            else item.el.style.setProperty("overflow-y", item.overflowY, item.overflowYPriority)
+          }
+          for (const item of saved) {
+            if (item.scrollTop !== 0 || item.scrollLeft !== 0) {
+              item.el.scrollTo({
+                top: item.scrollTop,
+                left: item.scrollLeft,
+                behavior: "instant",
+              })
+            }
+          }
+        })
+      } finally {
+        await modalState.dispose()
+      }
+    }
   }
   const { violations, passes, incomplete } = result
   if (violations.length > 0) {
