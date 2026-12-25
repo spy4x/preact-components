@@ -116,7 +116,7 @@ import {
   type TimelineItem,
 } from "@spy4x/preact-ui"
 import { makeStorage } from "@spy4x/platform/browser/storage"
-import { useSignal } from "@preact/signals"
+import { batch, useSignal } from "@preact/signals"
 import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
 import { type } from "arktype"
 import type { ComponentChildren } from "preact"
@@ -1323,16 +1323,21 @@ function AuthFormInteractiveDemo() {
  * off with an error, as an app's own round trip would. The login `nobody` gets a field error on the
  * login, anything else the form-level one, so a check can see where focus lands after each. A login
  * that starts with `late` (`late@example.com`, `late-nobody`) gets the same answer in two renders,
- * as some apps send it: `busy` turns off first, and the error comes 1500 ms later.
+ * as some apps send it: `busy` turns off first, and the error comes 1500 ms later. The login `code`
+ * moves to `"one-time-code"` in the same render that `busy` ends with no error; submitting on that
+ * step returns to `"credentials"` in the same render that `busy` ends with a `password` field error
+ * for `000000`, a `code` field error (not rendered on `"credentials"`) for `111111`, or a
+ * form-level error for any other code.
  */
 function AuthFormRoundTripDemo() {
+  const step = useSignal<AuthStep>("credentials")
   const busy = useSignal(false)
   const error = useSignal<string | AuthFormError | null>(null)
   return (
     <div class="max-w-sm" data-e2e="auth-form-round-trip">
       <AuthForm
         mode="sign-in"
-        step="credentials"
+        step={step.value}
         busy={busy.value}
         error={error.value}
         ariaLabel="Sign in, refused submit"
@@ -1341,9 +1346,33 @@ function AuthFormRoundTripDemo() {
           busy.value = true
           const answer = login.endsWith("nobody") ? FIELD_ERROR : FORM_ERROR
           setTimeout(() => {
+            if (login === "code") {
+              batch(() => {
+                step.value = "one-time-code"
+                busy.value = false
+                error.value = null
+              })
+              return
+            }
             busy.value = false
             if (!login.startsWith("late")) error.value = answer
             else setTimeout(() => error.value = answer, 1500)
+          }, 300)
+        }}
+        onOneTimeCode={(code) => {
+          error.value = null
+          busy.value = true
+          const answer: string | AuthFormError = code === "000000"
+            ? { message: "Session expired — re-enter your password.", field: "password" }
+            : code === "111111"
+            ? { message: "That code expired. Sign in again.", field: "code" }
+            : "That code expired. Sign in again."
+          setTimeout(() => {
+            batch(() => {
+              step.value = "credentials"
+              busy.value = false
+              error.value = answer
+            })
           }, 300)
         }}
       />

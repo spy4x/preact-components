@@ -526,17 +526,24 @@ component take focus on its own initiative** — the same rule `Calendar` follow
 it makes without a key press behind it. Mounting on `"credentials"` moves no focus; mounting on
 `"one-time-code"` focuses the code field. Moving to `"one-time-code"` focuses the code field,
 moving back to `"credentials"` focuses the login field, and re-renders on the same step leave focus
-alone. Each step branch carries its own `key`, so Preact mounts fresh inputs instead of carrying the
-typed value across steps.
+alone. When a step change and `busy` ending happen in the same render, an error hand-off wins over
+the new step's first field; without an error, the step change wins over returning focus to the
+submit button. Each step branch carries its own `key`, so Preact mounts fresh inputs instead of
+carrying the typed value across steps.
 
 **When `busy` ends, focus the submit button lost is handed on.** `busy` disables the submit button,
 and a disabled button drops the focus of the reader who pressed it to the page body. So when `busy`
 turns off while focus is on the body or still on that button, it moves to the error the answer
-brought: the named field for a field error, the message (`auth-form-error`) for a form-level one,
-and back to the submit button when there is no error. Focus the reader put anywhere else stays. An
-app that clears `busy` first and sets the error in a later render gets the same hand-off: when
-focus went back to the submit button, the next change of the error moves it on from there or the
-body, and that next change, or `busy` turning on, ends the wait.
+brought: the named field (if rendered in the current step) for a field error, the message
+(`auth-form-error`) for a form-level one or one naming a field absent from the current step, and
+back to the submit button when there is no error and the step did not change. When the step changed
+in the same render, the error hand-off still wins over the new step's first field; without an
+error, focus moves to the new step's first field instead of the submit button, and no late hand-off
+is kept waiting. Focus the reader put anywhere else stays there (unless the step changed, in which
+case the new step's first field takes focus). An app that clears `busy` first and sets the error in
+a later render gets the same hand-off: when focus went back to the submit button, the next change
+of the error moves it on from there or the body, and that next change, a step change, or `busy`
+turning on ends the wait.
 
 **`error` accepts a plain string or `{ message, field? }`.** Most auth errors — a wrong password, a
 network the app could not reach — are not more about one field than the other, so a string is the

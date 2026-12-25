@@ -1293,7 +1293,9 @@ async function authFormErrorContrastCheck(devtools: Devtools): Promise<void> {
 }
 
 /**
- * The one-time-code step moves the focus to its field, and no other transition does.
+ * Moving to the one-time-code step focuses its field, and returning to credentials focuses the
+ * login field (except when `busy` ends with an error in the same render, where the error hand-off
+ * wins).
  *
  * Read before and after, never asserted from the end state alone: "focus is on the code field" is
  * equally true of a page that loaded there already, so the check also confirms focus was
