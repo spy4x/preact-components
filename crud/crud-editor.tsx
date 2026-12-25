@@ -548,14 +548,6 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     { addTitle: ["entity"], editTitle: ["entity"], notFoundLabel: ["entity"] },
   )
 
-  /** An edit save in flight, so our own store echo is not mistaken for a conflict. */
-  interface InFlightSave {
-    key: string
-    sent: M
-    lastVm: M
-    conflicted: boolean
-  }
-
   const vm = useSignal<M>(structuredClone(blank))
   const vl = useSignal<ValidationModel<M>>({})
   const initialized = useSignal(false)
@@ -564,7 +556,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   const blocked = useSignal<DeletionDependency[]>([])
   const baseline = useRef<M | null>(null)
   const changedElsewhere = useSignal(false)
-  const inFlightSave = useRef<InFlightSave | null>(null)
+  const savingInFlight = useRef(false)
   const formIssueId = useId()
 
   /** Copy the row out of the store into the form. Runs once, and again after a successful update. */
@@ -614,7 +606,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     blocked.value = []
     baseline.current = null
     changedElsewhere.value = false
-    inFlightSave.current = null
+    savingInFlight.current = false
     initialized.value = false
   }, [rowKey])
 
@@ -631,35 +623,22 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   /**
    * Merge a newer store row into the open draft and advance `baseline`.
    *
-   * Reads `vm.peek()` so typing in the form does not re-trigger the signal effect. While our own
-   * edit save is in flight, a field matching `sent` is treated as our own echo instead of a
-   * conflict so typing again mid-save never raises a false warning.
+   * Reads `vm.peek()` so typing in the form does not re-trigger the signal effect.
    */
   function reconcileWith(row: M): ReconcileResult<M> {
     const current = vm.peek()
     if (baseline.current === null) return { value: current, changed: false, conflicts: [] }
     const reconciled = reconcileRemoteRow(baseline.current, current, row)
     baseline.current = structuredClone(row)
-    const inFlight = inFlightSave.current?.key === loadedKey.current ? inFlightSave.current : null
-    if (reconciled.changed) {
-      vm.value = reconciled.value
-      if (inFlight !== null && current === inFlight.lastVm) inFlight.lastVm = reconciled.value
-    }
-    const remoteRec = row as Record<string, unknown>
-    const sentRec = inFlight?.sent as Record<string, unknown> | undefined
-    const conflicts = sentRec === undefined
-      ? reconciled.conflicts
-      : reconciled.conflicts.filter((key) => !sameFieldValue(remoteRec[key], sentRec[key]))
-    if (conflicts.length > 0) {
-      changedElsewhere.value = true
-      if (inFlight !== null) inFlight.conflicted = true
-    }
-    return { ...reconciled, conflicts }
+    if (reconciled.changed) vm.value = reconciled.value
+    if (reconciled.conflicts.length > 0) changedElsewhere.value = true
+    return reconciled
   }
 
   // Load once per row, then reconcile later store updates into the open form. `one.byId` is a
   // computed over the collection, so a row that has not arrived yet or changes elsewhere re-runs
-  // this effect; `reconcileWith` peeks `vm` so typing never triggers it.
+  // this effect; `reconcileWith` peeks `vm` so typing never triggers it. Read `one.byId` before
+  // checking `savingInFlight` so an echo arriving mid-save never drops the subscription.
   useSignalEffect(() => {
     if (!initialized.value) {
       loadFromStore()
@@ -667,6 +646,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     }
     if (props.mode !== "edit") return
     const row = store.one.byId(props.editId).value
+    if (savingInFlight.current) return
     if (row !== undefined && baseline.current !== null) reconcileWith(row)
   })
 
@@ -795,20 +775,16 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     const savedKey = loadedKey.current
     // Read now, not after the await: by then the props may name another row.
     const savedId = props.mode === "edit" ? props.editId : undefined
-    // The fields stay editable while the save is in flight. `setField` writes a new object, so a
-    // form that still holds `inFlight.lastVm` had no edit since; one that does not keeps the newer
-    // text. Reconcile against the store's latest row before sending so an untouched remote change
-    // is never reverted.
+    // The fields stay editable while the save is in flight. Reconcile against the store's latest
+    // row before sending so an untouched remote change is never reverted, and pause
+    // `useSignalEffect` until the save settles so our own echo cannot conflict with mid-save edits.
     const latest = savedId === undefined ? undefined : store.one.byId(savedId).peek()
     const sent = latest !== undefined && baseline.current !== null
       ? reconcileWith(latest).value
       : vm.value
-    const inFlight: InFlightSave | null = savedId === undefined
-      ? null
-      : { key: savedKey, sent, lastVm: sent, conflicted: false }
-    inFlightSave.current = inFlight
 
     let outcome: CrudSubmitOutcome<M>
+    if (savedId !== undefined) savingInFlight.current = true
     try {
       outcome = savedId === undefined
         ? await submitEditor({ mode: "add", store, value: sent })
@@ -820,17 +796,16 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
           blocked: blocked.value.length,
         })
     } finally {
-      if (inFlightSave.current === inFlight) inFlightSave.current = null
+      if (savedKey === loadedKey.current) savingInFlight.current = false
     }
 
-    const formUnchanged = inFlight === null ? vm.peek() === sent : vm.peek() === inFlight.lastVm
     const action = routeSaveOutcome({
       savedKey,
       currentKey: loadedKey.current,
       savedId,
       sent,
       mounted: mounted.current,
-      formUnchanged,
+      formUnchanged: vm.peek() === sent,
       outcome,
     })
     if (action.kind === "created") onCreated?.(action.row)
@@ -839,13 +814,19 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       saveError.value = action.error.message ? `${label}: ${action.error.message}` : label
     }
     if (action.kind === "report-error") onSaveError?.(action.failure)
-    if (
-      outcome.error === null && outcome.updated && savedKey === loadedKey.current &&
-      inFlight?.conflicted !== true
-    ) {
-      changedElsewhere.value = false
+    if (savedId !== undefined && savedKey === loadedKey.current && mounted.current) {
+      if (action.kind === "reload") {
+        loadFromStore()
+      } else if (outcome.error === null && outcome.updated) {
+        baseline.current = structuredClone(sent)
+        changedElsewhere.value = false
+        const after = store.one.byId(savedId).peek()
+        if (after !== undefined) reconcileWith(after)
+      } else if (outcome.error !== null) {
+        const after = store.one.byId(savedId).peek()
+        if (after !== undefined) reconcileWith(after)
+      }
     }
-    if (action.kind === "reload" && inFlight?.conflicted !== true) loadFromStore()
   }
 
   // English lowercases a common noun inside a title; German keeps it capitalised.

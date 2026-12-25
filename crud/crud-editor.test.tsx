@@ -659,6 +659,35 @@ describe("reconcileRemoteRow", () => {
     expect(result.conflicts).toEqual([])
     expect(result.value).toBe(draft)
   })
+
+  it("keeps continued edits, reverted edits, and unticked archive when baseline advances to sent", () => {
+    const archivedAt = new Date("2026-03-01T10:00:00.000Z")
+    const sent = detailed({ name: "New", deletedAt: archivedAt })
+    const savedRow = detailed({ name: "New", deletedAt: new Date(archivedAt.getTime()) })
+
+    const continued = reconcileRemoteRow(
+      sent,
+      detailed({ name: "Newer", deletedAt: archivedAt }),
+      savedRow,
+    )
+    expect(continued.changed).toBe(false)
+    expect(continued.conflicts).toEqual([])
+    expect(continued.value.name).toBe("Newer")
+
+    const reverted = reconcileRemoteRow(
+      sent,
+      detailed({ name: "Old", deletedAt: archivedAt }),
+      savedRow,
+    )
+    expect(reverted.changed).toBe(false)
+    expect(reverted.conflicts).toEqual([])
+    expect(reverted.value.name).toBe("Old")
+
+    const unticked = reconcileRemoteRow(sent, detailed({ name: "New", deletedAt: null }), savedRow)
+    expect(unticked.changed).toBe(false)
+    expect(unticked.conflicts).toEqual([])
+    expect(unticked.value.deletedAt).toBeNull()
+  })
 })
 
 describe("CrudEditor remote changes", () => {

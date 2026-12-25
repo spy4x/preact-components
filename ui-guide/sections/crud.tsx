@@ -793,10 +793,8 @@ function CrudEditorArchiveDemo() {
         canChange={() => !readOnly.value}
         archive={{
           blockedLabel: worded.value ? "Move these out of the team first:" : undefined,
-          dependencies: () => [{
-            kind: "Teams",
-            values: [{ title: "Support", url: "#crud" }],
-          }],
+          dependencies: (row) =>
+            row.id === 1 ? [{ kind: "Teams", values: [{ title: "Support", url: "#crud" }] }] : [],
         }}
       >
         {({ vm, vl }) => (

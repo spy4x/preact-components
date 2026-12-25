@@ -1207,6 +1207,84 @@ export const specs: readonly Spec[] = [
       return violations
     },
   },
+  {
+    name:
+      "CrudEditor: remote changes during an in-flight save keep continued edits, reverted edits, and unticked archive without a warning",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const archive = demo.getByRole("checkbox")
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const waitFrames = () =>
+        page.evaluate(() =>
+          new Promise((done) =>
+            setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 0)
+          )
+        )
+      const expectNoAlert = async (step: string) => {
+        const count = await form.getByRole("alert").count()
+        if (count !== 0) throw new Error(`${step}: expected no alert, saw ${count}`)
+      }
+
+      // 1. Continue typing while a save is in flight: keep "Draft 2" with no false warning.
+      await waitForValue(page, name, "Design")
+      await name.fill("Draft 1")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Draft 2")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Draft 1")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Draft 2")
+      await expectNoAlert("continued typing mid-save")
+
+      // Commit "Draft 2" so the next case starts with store and baseline both at "Draft 2".
+      await save.click()
+      await stored.filter({ hasText: `team #1 in the store: "Draft 2"` }).waitFor()
+
+      // 2. Undo a text edit while a save is in flight: keep "Draft 2" instead of reverting to "Temp".
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Temp")
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Draft 2")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Draft 2" → "Temp")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Draft 2")
+      await expectNoAlert("reverted text edit mid-save")
+
+      // 3. Switch to Support (#2, no archive blockers), tick Archive, save, then untick mid-save.
+      await demo.locator(`[data-e2e="other-row"]`).click()
+      await waitForValue(page, name, "Support")
+      await archive.check()
+      await archive.and(page.locator(":checked")).waitFor()
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await archive.uncheck()
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `team #2 in the store: "Support"` }).filter({
+        hasText: ", archived",
+      }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      if (await archive.isChecked()) {
+        throw new Error("unticked archive mid-save: checkbox was re-ticked after save resolved")
+      }
+      await expectNoAlert("unticked archive mid-save")
+    },
+  },
   ...loadingAndNarrowSpecs(),
   ...stringIdAndNumberSpecs(),
   {
