@@ -80,7 +80,7 @@ function dateRangePickerFlipSpecs(): Spec[] {
     const precondition = up ? below < needed && result.triggerTop >= needed : below >= needed
     const placed = up
       ? result.hasAttr && result.panelBottom <= result.triggerTop
-      : !result.hasAttr && result.panelTop >= result.triggerBottom
+      : !result.hasAttr && Math.abs(result.panelTop - (result.triggerBottom + 8)) <= 1
     const onScreen = result.panelTop >= 0 && result.panelBottom <= result.viewport
     if (!precondition || !placed || !onScreen) {
       throw new Error(
@@ -119,6 +119,96 @@ function dateRangePickerFlipSpecs(): Spec[] {
         )
         await page.keyboard.press("Escape")
         await down.panel.waitFor({ state: "hidden" })
+      },
+    },
+    {
+      name:
+        "DateRangePicker at 390×844: documented phone sheet stays flush and bottom-full keeps height",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const trigger = page.locator(`[data-e2e="guide-date-range"]`)
+        const panel = trigger.locator("xpath=..").locator(`[role="group"]`)
+        await page.evaluate(async () => {
+          document.documentElement.style.scrollBehavior = "auto"
+          await document.fonts.ready
+        })
+
+        const measure = async (scroll: { edge: "top" | "bottom"; offset: number }) => {
+          await trigger.scrollIntoViewIfNeeded()
+          await trigger.evaluate(async (el, pos) => {
+            const view = document.documentElement.clientHeight
+            const rect = el.getBoundingClientRect()
+            globalThis.scrollBy({
+              top: pos.edge === "bottom" ? rect.bottom - view + pos.offset : rect.top - pos.offset,
+              behavior: "instant",
+            })
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+          }, scroll)
+          await trigger.click()
+          await panel.waitFor()
+          return await panel.evaluate((el, triggerEl) => {
+            if (!triggerEl) throw new Error("missing trigger")
+            const p = el.getBoundingClientRect()
+            const t = triggerEl.getBoundingClientRect()
+            return {
+              position: getComputedStyle(el).position,
+              hasAttr: el.hasAttribute("data-opens-up"),
+              panelTop: p.top,
+              panelBottom: p.bottom,
+              panelHeight: p.height,
+              triggerTop: t.top,
+              triggerBottom: t.bottom,
+              viewport: document.documentElement.clientHeight,
+            }
+          }, await trigger.elementHandle())
+        }
+
+        const sheetClasses = [
+          "max-sm:fixed",
+          "max-sm:inset-x-0",
+          "max-sm:bottom-0",
+          "max-sm:w-auto",
+        ]
+        try {
+          await panel.evaluate((el, classes) => el.classList.add(...classes), sheetClasses)
+          for (
+            const [label, scroll] of [
+              ["near top", { edge: "top", offset: 120 }],
+              ["near bottom", { edge: "bottom", offset: 16 }],
+            ] as const
+          ) {
+            const res = await measure(scroll)
+            const ok = res.position === "fixed" &&
+              !res.hasAttr &&
+              res.panelTop >= 0 &&
+              Math.abs(res.panelBottom - res.viewport) <= 1 &&
+              res.panelHeight > 150
+            await page.keyboard.press("Escape")
+            await panel.waitFor({ state: "hidden" })
+            if (!ok) {
+              throw new Error(`phone sheet (${label}) mispositioned: ${JSON.stringify(res)}`)
+            }
+          }
+        } finally {
+          await panel.evaluate((el, classes) => el.classList.remove(...classes), sheetClasses)
+        }
+
+        const upClasses = ["bottom-full", "mb-2"]
+        try {
+          await panel.evaluate((el, classes) => el.classList.add(...classes), upClasses)
+          const res = await measure({ edge: "top", offset: 400 })
+          const ok = !res.hasAttr &&
+            res.panelHeight > 150 &&
+            res.panelBottom <= res.triggerTop
+          await page.keyboard.press("Escape")
+          await panel.waitFor({ state: "hidden" })
+          if (!ok) {
+            throw new Error(`forced bottom-full panel broken: ${JSON.stringify(res)}`)
+          }
+        } finally {
+          await panel.evaluate((el, classes) => el.classList.remove(...classes), upClasses)
+        }
       },
     },
     {

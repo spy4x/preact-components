@@ -460,8 +460,9 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     }
     const trigger = triggerRef.current
     const panel = panelRef.current
-    if (!trigger || !panel) {
+    if (!trigger || !panel || getComputedStyle(panel).position === "fixed") {
       autoOpensUp.value = false
+      panelRef.current?.removeAttribute("data-opens-up")
       return
     }
     const up = dropdownOpensUp(
@@ -622,7 +623,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
 
   return (
     <div
-      class={cn("relative inline-flex text-start", showsKey && "max-w-full", className)}
+      class={cn("relative inline-block text-start", showsKey && "max-w-full", className)}
       ref={rootRef}
       onFocusOut={handleFocusOut}
       onKeyDown={handleKeyDown}
@@ -633,7 +634,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         class={buttonClasses(
           "outline",
           "sm",
-          cn("min-w-48 justify-between! truncate", triggerClass),
+          cn("flex min-w-48 justify-between! truncate", triggerClass),
         )}
         onClick={togglePanel}
         aria-expanded={isOpen.value}
@@ -677,7 +678,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         data-opens-up={autoOpensUp.value || undefined}
         class={cn(
           panelClasses,
-          autoOpensUp.value ? "bottom-full mb-2" : "top-full mt-2",
+          autoOpensUp.value ? "bottom-full mb-2" : "mt-2",
           panelClass,
         )}
       >

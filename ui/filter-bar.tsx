@@ -604,8 +604,8 @@ function FilterDateRange(
       formatRange={() => label}
       class="shrink-0"
       triggerClass={cn("min-w-0", triggerClasses(picker.range !== null))}
-      // `DateRangePicker` sets `top-full` / `bottom-full` itself so it can flip upward on desktop;
-      // `sheetPanel` overrides both to pin the panel to the bottom on `< sm`.
+      // `DateRangePicker` uses static downward placement (`mt-2`) or `bottom-full mb-2` when
+      // flipped upward on desktop; `sheetPanel` pins the panel to the bottom on `< sm`.
       panelClass={cn("start-0", sheetPanel)}
       scrimClass={sheetScrim}
       dataE2E={`filter-${id}`}
