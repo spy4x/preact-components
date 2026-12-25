@@ -240,9 +240,10 @@ export interface EnhancedFormProps {
  * it happen. Focus goes to the shown slot's wrapper when a slot is on screen, else to the region;
  * both take `tabIndex={-1}`, so they hold focus without joining the tab order, and the next Tab
  * from the wrapper reaches the slot's own first link or button. A region hidden from sighted
- * people — `sr-only` behind a slot, or a caller's class such as `SubscribeForm`'s while sending — is
- * never focused: the flag stays set, so the next status recovers focus instead. The form reads that
- * off the region's box (one pixel or less each way), so a caller needs no prop to say it. Focus the
+ * people — `sr-only` behind a slot, a caller's class such as `SubscribeForm`'s while sending, or an
+ * empty region whose height is zero — is never focused: the flag stays set, so the next status
+ * recovers focus instead. The form reads that off the region's box (one pixel or less either way),
+ * so a caller needs no prop to say it. Focus the
  * form put on the region moves to the slot once a slot hides the region, and a slot removed while
  * it holds focus sets the flag again, as disabling the pressed button does. Clearing the flag is
  * what keeps a visitor who has since clicked on plain text — which also lands focus on `<body>` —
@@ -360,7 +361,8 @@ export function EnhancedForm(
     // on <body> right now — a visitor who tabbed to a specific control on purpose, inside or outside
     // this form, is left exactly there.
     // Focus goes to text a sighted visitor can see: the shown slot, else the region when it takes
-    // up room. A region hidden by `sr-only` or a caller's class is a 1 px box.
+    // up room. A region hidden by `sr-only` or a caller's class is a 1 px box, and an empty one is
+    // 0 px tall.
     const region = regionRef.current
     const box = region?.getBoundingClientRect()
     const active = globalThis.document?.activeElement
@@ -369,7 +371,7 @@ export function EnhancedForm(
       onBody: active === globalThis.document?.body,
       onRegion: region !== null && active === region,
       slotShown: slotRef.current !== null,
-      regionVisible: box !== undefined && (box.width > 1 || box.height > 1),
+      regionVisible: box !== undefined && box.width > 1 && box.height > 1,
     })
     if (move === "slot") slotRef.current?.focus()
     else if (move === "region") region?.focus()

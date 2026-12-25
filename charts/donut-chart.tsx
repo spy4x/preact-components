@@ -366,7 +366,7 @@ export function DonutChart({
 /**
  * A slice's colour: its own, else the palette's. The palette wraps, so a last slice that would take
  * the first slice's colour, right next to it on the ring, takes the palette's middle step instead: with
- * the default palette that is magenta, which colour-blind readers tell apart from olive before it
+ * the standalone palette that is magenta, which colour-blind readers tell apart from olive before it
  * and blue after it, where the next step, orange, looks like olive to them.
  */
 function sliceColor(

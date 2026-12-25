@@ -33,12 +33,16 @@ the axis and data helpers behind them.
   with an inline fallback, so a chart picks up `theme/` when it is loaded and still renders
   standalone. They are applied through `style`, because `var()` does not resolve inside SVG
   presentation attributes such as `fill="…"`.
-- **A series palette for both themes.** `DEFAULT_CHART_PALETTE` is eight colours — blue, orange,
+- **KPI cards.** `Kpi` shares the `WidgetCard` radius and title style. Pass a sentence-case label.
+  It keeps your casing and shows up to two lines.
+- **A series palette for both themes.** Pass `colors` to choose the palette, or override individual
+  slots with `--color-chart-1` … `--color-chart-8`. By default the first series uses the app's
+  accent tone (`--color-primary-muted`). `DEFAULT_CHART_PALETTE` has eight fallback colours — blue, orange,
   green, violet, magenta, amber, teal, olive — with a light and a dark step each. A chart's root sets
   them as `--chart-1` … `--chart-8`, switching to the dark steps under a `.dark` ancestor. Every
   step reaches 3:1 against its page (white and gray-50 light; gray-800, gray-900 and the ink
-  palette's card and page dark), and neighbours stay apart for colour-blind readers. An app recolours a slot with
-  `--color-chart-1` … `--color-chart-8`, or passes `colors`. Past the end of the palette the colours
+  palette's card and page dark), and neighbours stay apart for colour-blind readers. Check both
+  properties again with your accent or custom colours. Past the end of the palette the colours
   repeat, so a donut's last slice that would take the first slice's palette colour takes the palette's middle
   step instead, and a
   line chart dashes every series past the palette unless the series sets `dashed`.
