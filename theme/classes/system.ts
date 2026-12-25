@@ -66,7 +66,6 @@ export const CLASSES: readonly string[] = [
   "border-warning",
   "bottom-0",
   "bottom-1",
-  "break-all",
   "break-normal",
   "break-words",
   "container",

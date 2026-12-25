@@ -55,6 +55,7 @@ import {
   focusRing,
   iconsCell,
   iconsCellLabel,
+  isEmptySlot,
   RailCell,
   sectionRule,
 } from "./rail-parts.tsx"
@@ -171,6 +172,8 @@ export interface AppShellLabels {
   accountMenu?: Omit<AccountMenuLabels, "trigger">
   /** The words a key shortcut's hint shows in a tooltip, as `RailLabels.kbd`. */
   kbd?: Partial<KbdLabels>
+  /** The heading over the switcher in the phone sheet. Defaults to `"Workspace"`. */
+  switcher?: string
 }
 
 /** Everything `AppShell` draws comes from here. */
@@ -189,7 +192,8 @@ export interface AppShellProps {
   navigate?: (href: string) => void
   /**
    * The workspace switcher: a 40 px tile with its menu in the column (`"rail"`), the group list in
-   * the sheet (`"sheet"`). Left out, the column's top zone is empty.
+   * the sheet (`"sheet"`), under a "Workspace" heading (`labels.switcher`) unless it draws nothing
+   * there. Left out, the column's top zone is empty.
    */
   switcher?: (place: RailPlace) => ComponentChildren
   /** The bell. Left out, there is none. */
@@ -417,6 +421,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
       ((name: string, tag?: string, email?: string) =>
         defaultTrigger(translator, name, tag, email)))(user.name, tag, user.email)
   const themeId = useId()
+  const switcherId = useId()
   const languageOpen = useSignal(false)
   // The menu draws the keys only on a linked header row. Without keys the menu fits its content
   // from 240 up to 320 px, the cap `AccountMenu` sets; with keys up to 448 px, so a long name
@@ -576,7 +581,8 @@ export function AppShell(props: AppShellProps): JSX.Element {
                         onChange={() => account.onThemeChange?.(value)}
                         data-e2e={`app-shell-theme-${value}`}
                       />
-                      {label}
+                      {/* Painted above the transparent radio so axe reads its contrast; clicks still hit the input. */}
+                      <span class="pointer-events-none relative">{label}</span>
                     </label>
                   )
                 })}
@@ -603,7 +609,18 @@ export function AppShell(props: AppShellProps): JSX.Element {
         currentKey={currentKey}
         currentPath={currentPath}
         navigate={navigate}
-        top={switcher}
+        top={switcher && ((place) => {
+          const content = switcher(place)
+          if (place === "rail" || isEmptySlot(content)) return content
+          return (
+            <div role="group" aria-labelledby={switcherId}>
+              <h3 id={switcherId} class="px-3 pt-2 pb-1 text-xs font-medium text-muted">
+                {labels?.switcher ?? translate(translator, "AppShell.switcher", "Workspace")}
+              </h3>
+              {content}
+            </div>
+          )
+        })}
         bottom={(place) => place === "rail" ? railBottom : sheetBottom}
         moreTab={{
           icon: user
