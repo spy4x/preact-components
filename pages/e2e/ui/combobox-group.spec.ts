@@ -158,12 +158,17 @@ function comboboxGroupSpecs(): Spec[] {
               `expected ${expectMatches ? "> 1" : "1"} options for "${query}", got ${count}`,
             )
           }
-          const borderTopWidth = await create.evaluate((element) =>
-            getComputedStyle(element).borderTopWidth
-          )
-          if (borderTopWidth !== "0px") {
+          const borders = await create.evaluate((element) => ({
+            top: getComputedStyle(element).borderTopWidth,
+            prevBottom: element.previousElementSibling
+              ? getComputedStyle(element.previousElementSibling).borderBottomWidth
+              : "0px",
+          }))
+          if (borders.top !== "0px" || borders.prevBottom !== "0px") {
             throw new Error(
-              `expected Create “${query}” borderTopWidth "0px", got "${borderTopWidth}"`,
+              `expected Create “${query}” borderTopWidth "0px" and previous borderBottomWidth "0px", got ${
+                JSON.stringify(borders)
+              }`,
             )
           }
           await field(page).press("Escape")

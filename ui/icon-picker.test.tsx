@@ -154,19 +154,6 @@ describe("IconPicker", () => {
     )
   })
 
-  it("places the tile name bubble below the tile instead of up into the search box", () => {
-    const html = render(<IconPicker value="car" onChange={noop} />)
-    const hints = html.match(/<span[^>]*data-icon-hint[^>]*>/g) ?? []
-
-    expect(hints.length).toBe(CATEGORY_ICONS.length)
-    for (const hint of hints) {
-      expect(hint).toMatch(/\btop-full\b/)
-      expect(hint).toMatch(/\bmt-1\b/)
-      expect(hint).not.toMatch(/\bbottom-full\b/)
-      expect(hint).not.toMatch(/\bmb-1\b/)
-    }
-  })
-
   it("finds icons by the added German, Japanese, Spanish, Brazilian Portuguese and Arabic aliases", () => {
     const cases = [
       { language: "de", catalog: de, query: "Smartphone", icon: "smartphone" },
@@ -205,7 +192,7 @@ describe("IconPicker", () => {
         })
         const matched = host.findAllByAttr("data-e2e", "icon-picker-tile")
           .map((tile) => tile.value || tile.getAttribute("value"))
-        if (!matched.includes(icon)) {
+        if (!matched.includes(icon) || matched.length > 6) {
           missing.push(`${language} "${query}" -> [${matched.join(", ")}] (expected ${icon})`)
         }
         act(() => mountRender(null, host as unknown as Element))

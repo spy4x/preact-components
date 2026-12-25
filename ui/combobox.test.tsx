@@ -1670,18 +1670,6 @@ describe("Combobox groups, aliases and Create", () => {
     expect(html.indexOf(">Gift<")).toBeLessThan(html.indexOf("Create “gi”"))
   })
 
-  it("draws no top border on Create with or without matching rows", () => {
-    for (const query of ["gi", "Gym"]) {
-      const html = grouped({ query, onCreate: () => {} })
-      const createTag = html.match(
-        new RegExp(`<li\\b[^>]*role="option"[^>]*>(?:(?!<li\\b)[\\s\\S])*Create “${query}”`),
-      )?.[0]
-      expect(createTag, `Create row for "${query}"`).toBeDefined()
-      const openingTag = createTag!.slice(0, createTag!.indexOf(">") + 1)
-      expect(openingTag, `Create row opening tag for "${query}"`).not.toMatch(/\bborder-t\b/)
-    }
-  })
-
   it("offers no Create for a query that is already an item's name, in any case", () => {
     expect(grouped({ query: "  food ", onCreate: () => {} })).not.toContain("Create “")
   })
