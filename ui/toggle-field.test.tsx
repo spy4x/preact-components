@@ -240,6 +240,66 @@ describe("ToggleField", () => {
     expect(html).not.toContain('aria-describedby="')
   })
 
+  it("marks the switch invalid while an error shows (#2137)", () => {
+    const cases: {
+      name: string
+      props: Pick<ToggleFieldProps, "description" | "error" | "disabled">
+      describedBy: string[]
+    }[] = [
+      {
+        name: "error alone",
+        props: { error: "The plan does not include archiving" },
+        describedBy: ["archive-error"],
+      },
+      {
+        name: "error with description",
+        props: {
+          description: "Hidden from the active list",
+          error: "The plan does not include archiving",
+        },
+        describedBy: ["archive-error", "archive-hint"],
+      },
+      {
+        name: "error while disabled",
+        props: { error: "The plan does not include archiving", disabled: true },
+        describedBy: ["archive-error"],
+      },
+    ]
+
+    for (const testCase of cases) {
+      const html = render(
+        <ToggleField id="archive" label="Archive" value onChange={onChange} {...testCase.props} />,
+      )
+      const [button] = buttonTags(html)
+
+      expect(button, testCase.name).toContain('aria-invalid="true"')
+      expect(describedIds(html), testCase.name).toEqual([testCase.describedBy])
+      if (testCase.props.disabled) {
+        expect(button, testCase.name).toMatch(/\sdisabled(\s|>|$)/)
+      }
+    }
+  })
+
+  it("omits aria-invalid on the switch when error is absent, null or empty (#2137)", () => {
+    for (const error of [undefined, null, ""]) {
+      for (const description of [undefined, "Hidden from the active list"]) {
+        const html = render(
+          <ToggleField
+            id="archive"
+            label="Archive"
+            value
+            onChange={onChange}
+            description={description}
+            error={error}
+          />,
+        )
+        const [button] = buttonTags(html)
+
+        expect(button).not.toMatch(/\saria-invalid\b/)
+      }
+    }
+  })
+
   it("disables the switch itself and dims the label", () => {
     const html = render(
       <ToggleField id="archive" label="Archive" value onChange={onChange} disabled />,
