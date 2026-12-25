@@ -79,8 +79,13 @@ export default {
   "MailedCodeStep.invalid": "That doesn't look like the code we sent. Check it and try again.",
   "MailedCodeStep.resend": "Send a new code",
   "MailedCodeStep.resent": "A new code is on its way.",
+  "MailedCodeStep.spam": "Not there? Check your spam folder.",
   "MailedCodeStep.submit": "Continue",
   "MailedCodeStep.title": "Check your inbox",
+  "MailedCodeStep.waiting": {
+    "one": "You can send it again in {count} second.",
+    "other": "You can send it again in {count} seconds.",
+  },
   "MailedCodeStep.wrongEmail": "Wrong email?",
   "PushSettings.blocked":
     "Notifications are blocked for this app. To allow them, open your browser's settings for this site (or your device's notification settings), set Notifications to Allow, and come back here.",
@@ -102,6 +107,7 @@ export default {
   "PushSettings.unavailable": "Notifications aren't set up for this app yet.",
   "PushSettings.unsupported": "This browser can't show notifications.",
   "Rail.close": "Close",
+  "Rail.countedName": "{label}, {counter}",
   "Rail.more": "More",
   "Rail.nav": "Main navigation",
   "Rail.sidebar": "Sidebar",

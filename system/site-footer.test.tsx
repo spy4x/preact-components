@@ -92,6 +92,15 @@ describe("SiteFooter", () => {
     expect(linkTo(html, "/docs")).not.toContain("sr-only")
   })
 
+  it("says no link is the current page, so a renderer that marks links leaves them alone", () => {
+    const links = [...render(<SiteFooter groups={groups} />).matchAll(/<a [^>]*>/g)].map((m) =>
+      m[0]
+    )
+
+    expect(links).toHaveLength(3)
+    for (const link of links) expect(link).toContain('aria-current="false"')
+  })
+
   it("draws no icon on a link that is not external", () => {
     const html = render(<SiteFooter groups={groups} />)
 
@@ -205,5 +214,29 @@ describe("SiteFooter", () => {
     const html = render(<SiteFooter groups={tracked} />)
     expect(html).toMatch(/<a [^>]*data-umami-event="footer-pricing"[^>]*href="\/pricing"/)
     expect(html.match(/data-umami-event/g)?.length).toBe(1)
+  })
+
+  it("gives every link the house focus ring with rounded corners (#1729)", () => {
+    const html = render(<SiteFooter groups={groups} />)
+    for (const href of ["/pricing", "/changelog", "https://code.example/acme"]) {
+      const classes = linkTo(html, href).match(/class="([^"]*)"/)?.[1]?.split(" ") ?? []
+      expect(classes).toContain("rounded-sm")
+      expect(classes).toContain("focus-visible:outline-2")
+      expect(classes).toContain("focus-visible:outline-offset-2")
+      expect(classes).toContain(
+        "focus-visible:outline-[color:var(--color-ring,var(--color-accent-900,oklch(0.381_0.176_304.987)))]",
+      )
+      expect(classes).not.toContain("outline-none")
+      expect(classes).not.toContain("focus-visible:outline-none")
+    }
+  })
+
+  it("sizes link columns to their content with a steady gap from lg up (#1729)", () => {
+    const html = render(<SiteFooter groups={groups} />)
+    for (const column of navs(html)) {
+      const classes = column.match(/<nav[^>]*class="([^"]*)"/)?.[1]?.split(" ") ?? []
+      expect(classes).not.toContain("lg:flex-1")
+    }
+    expect(html).toMatch(/class="[^"]*\blg:flex\b[^"]*\blg:flex-wrap\b[^"]*\blg:gap-x-12\b/)
   })
 })

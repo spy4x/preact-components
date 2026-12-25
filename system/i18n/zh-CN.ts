@@ -73,8 +73,12 @@ export default {
   "MailedCodeStep.invalid": "这看起来不像我们发送的验证码。请检查后重试。",
   "MailedCodeStep.resend": "获取新验证码",
   "MailedCodeStep.resent": "新验证码已发出。",
+  "MailedCodeStep.spam": "没收到？请检查垃圾邮件文件夹。",
   "MailedCodeStep.submit": "继续",
   "MailedCodeStep.title": "查看你的邮箱",
+  "MailedCodeStep.waiting": {
+    "other": "{count} 秒后可以重新发送。",
+  },
   "MailedCodeStep.wrongEmail": "邮箱填错了？",
   "PushSettings.blocked":
     "此应用的通知已被屏蔽。如需开启，请打开浏览器中此网站的设置（或设备的通知设置），将“通知”设为“允许”，然后回到这里。",
@@ -96,6 +100,7 @@ export default {
   "PushSettings.unavailable": "此应用尚未配置通知。",
   "PushSettings.unsupported": "此浏览器无法显示通知。",
   "Rail.close": "关闭",
+  "Rail.countedName": "{label}，{counter}",
   "Rail.more": "更多",
   "Rail.nav": "主导航",
   "Rail.sidebar": "侧边栏",

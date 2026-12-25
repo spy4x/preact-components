@@ -43,6 +43,7 @@ import {
   rule,
   sectionRule,
   surface,
+  tabLabel,
 } from "./rail-parts.tsx"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
@@ -55,7 +56,10 @@ export { RailCell, type RailCellProps } from "./rail-parts.tsx"
  */
 export const railFocusRing: string = focusRing
 
-/** {@link RailProps.variant}: icon cells with tooltips, or cells with a label under the icon. */
+/**
+ * {@link RailProps.variant}: `"icons"` (48 px icon cells with tooltips) or `"labels"` (80 px
+ * cells with a label under the icon).
+ */
 export type RailVariant = "icons" | "labels"
 
 /**
@@ -64,7 +68,10 @@ export type RailVariant = "icons" | "labels"
  */
 export type RailCurrent = "page" | "true"
 
-/** One destination in {@link RailProps.items}, or the {@link RailProps.primary} action. */
+/**
+ * One `Rail` destination or primary action: `key`, `label`, optional `href` (renders a link;
+ * else a button), `Icon`, `counter`, `ariaLabel`, `attributes`, `sheetOnly`, and `keyshortcuts`.
+ */
 export interface RailItem {
   /** Stable identity: compared with {@link RailProps.currentKey} and handed to the ports. */
   key: string
@@ -110,7 +117,7 @@ export interface RailItem {
    * such as `["mod+k", "/"]` for a search the app opens from anywhere. The rail does not bind them:
    * the app does. The entry announces them all in `aria-keyshortcuts`, and the icons variant's
    * tooltip shows the first one after the label as the platform writes it: "Search (Ctrl+K)", or
-   * "Search (⌘K)" on Apple platforms. A sequence such as `"g x"` is shown, "Transactions (G X)",
+   * "Search (⌘K)" on Apple platforms. A sequence such as `"g x"` is shown, "Transactions (G then X)",
    * but not announced: the attribute has no syntax for one. The labels variant's column draws the
    * first under the label with `Kbd` instead, only where the main pointer is fine, and hidden from
    * screen readers. The phone's tab and sheet row show no hint, since a touch screen has no keys to
@@ -120,8 +127,8 @@ export interface RailItem {
 }
 
 /**
- * Where a caller slot is being drawn: the desktop column, or the phone sheet. Each slot is called
- * once per place, because one element can only be mounted once.
+ * Where a `Rail` caller slot is drawn: `"rail"` (desktop column) or `"sheet"` (phone modal
+ * sheet). Each slot is called once per place, because one element can only be mounted once.
  */
 export type RailPlace = "rail" | "sheet"
 
@@ -139,7 +146,10 @@ export interface RailMoreTab {
   counter?: number
 }
 
-/** Every string `Rail` prints that is not data the caller supplied. */
+/**
+ * Optional `Rail` copy overrides: `nav`, `sidebar`, `more`, `moreDialog`, `close`,
+ * `skipToContent`, `counter`, and `kbd`.
+ */
 export interface RailLabels {
   /** `aria-label` of the column's and the tab bar's `<nav>`. Defaults to `"Main navigation"`. */
   nav?: string
@@ -161,7 +171,10 @@ export interface RailLabels {
    * number, so "Notifications, 3"; `(count) => \`${count} unread\`` gives "Notifications, 3 unread".
    */
   counter?: (count: number) => string
-  /** The words a key shortcut's hint shows in a tooltip, such as "Ctrl"; see `KBD_LABELS`. */
+  /**
+   * The words a key shortcut's hint shows in a tooltip, such as "Ctrl" or "then"; see
+   * `KBD_LABELS`. Left out, each comes from the `Kbd.*` catalog keys, as in `Kbd`.
+   */
   kbd?: Partial<KbdLabels>
 }
 
@@ -239,10 +252,13 @@ export interface RailProps {
   class?: string
 }
 
-/** The tab bar's slot count, the sheet's slot included. */
+/** Maximum slot count in `Rail`'s phone tab bar (`5`), including the sheet trigger slot. */
 export const TAB_BAR_SLOTS = 5
 
-/** What {@link tabBarSlots} decides for the phone bar. */
+/**
+ * Result of {@link tabBarSlots} for `Rail`'s phone tab bar: visible `tabs` (primary action
+ * centred) and overflow `more` items.
+ */
 export interface TabBarSplit {
   /** Entries drawn as tabs, in order, the primary action among them in the centre. */
   tabs: RailItem[]
@@ -251,7 +267,9 @@ export interface TabBarSplit {
 }
 
 /**
- * Split the entries between the phone tab bar and its sheet.
+ * Split `Rail` entries into visible phone `tabs` and overflow `more` items within
+ * {@link TAB_BAR_SLOTS} (5), reserving the last slot when `reserveMore` is true or entries exceed
+ * the limit.
  *
  * Every entry is a tab when the items plus the primary action number {@link TAB_BAR_SLOTS} or
  * fewer and `reserveMore` is off; then there is no sheet slot. Otherwise the last slot opens the
@@ -349,8 +367,20 @@ function isEmptySlot(node: ComponentChildren): boolean {
 const TIPS_HIDDEN = "data-tips-hidden"
 
 /**
- * The frame: a skip link, the desktop column from `md` up, the page in `<main>`, the phone tab bar
- * below `md`, and the sheet.
+ * A tab's `<li>`, More's included. Tabs share the bar equally while every label fits; with no
+ * `min-w-0`, a tab is never narrower than its label's word, so a long word such as "Transactions"
+ * widens its tab and takes the room from its neighbours. `max-w-2/5` caps that minimum, so a
+ * longer label takes at most 2/5 of the bar and truncates; the other tabs of a five-slot bar on a
+ * 320 px phone keep 44 px each. A tab of a two-slot bar may take half the bar (the first of two,
+ * or the second and last), and a bar's only tab keeps the whole bar.
+ */
+const tabSlot =
+  "flex-1 max-w-2/5 first:nth-last-2:max-w-1/2 last:nth-2:max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
+
+/**
+ * Apps draw `AppShell`; this is its building block (personal sites draw it directly with
+ * `variant="labels"`): a skip link, desktop rail column from `md` up, `<main>` page, phone tab bar
+ * below `md`, and modal sheet.
  *
  * **The column has three zones** inside an `<aside>` named by `labels.sidebar`: `top`, then the
  * primary action and the items in the `<nav>`, then `bottom`. Only the `<nav>` scrolls, on its own,
@@ -372,21 +402,24 @@ const TIPS_HIDDEN = "data-tips-hidden"
  * included when its sheet holds the page.
  *
  * **The tab bar** sticks to the bottom but keeps its place in the flow, pads itself by the device's
- * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`, so a
- * control a person tabs to near the bottom scrolls into view above it. A 24 px band above it, where
+ * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`
+ * (`scroll-padding-bottom: var(--pc-tab-bar-room)`), so a control a person tabs to near the bottom
+ * scrolls into view above it. That `:root:has(...)` rule overrides any `scroll-padding-bottom` the
+ * app set on `html` below `md`. Without a `footer`, a 24 px band above it, where
  * the page fades into the bar, takes taps for neither, so a link the dock half covers is never a
- * tap away from a tab.
+ * tap away from a tab. With a `footer`, which ends the page right above the bar, there is no band.
  *
  * **The sheet is a modal `<dialog>`** holding `top`, the items that did not fit and the
  * `sheetOnly` ones, and `bottom`, with a hairline between them. The last slot opens it with
  * `showModal()`; Escape closes it natively, and a backdrop click closes it natively too where the
  * browser honours `closedby="any"` (Chrome and Edge 134+, Firefox 141+, no shipping Safari) and
  * here otherwise. Choosing an entry, the close button, a plain click on any link inside it, or a
- * click on any element marked `data-rail-close` closes it as well. Every way of closing ends in the
+ * click on any element marked `data-rail-close` closes it as well; a link inside an element marked
+ * `data-keep-open` leaves it open. Every way of closing ends in the
  * `close` event, which returns focus to the last slot. With no JavaScript, the last slot and the
  * close button still work in a browser that supports `command`/`commandfor` invokers, and every
- * entry with an `href` is a link. The last slot is marked current while one of the sheet's items
- * is.
+ * entry with an `href` is a link. The last slot is marked current, filled and with
+ * `aria-current="true"`, while one of the sheet's items is.
  *
  * **A slot that renders nothing draws nothing:** no empty zone in the column and no empty section
  * in the sheet. **`footer`** is drawn after `<main>`, under the page in the content column.
@@ -538,10 +571,15 @@ export function Rail(props: RailProps): JSX.Element {
               {railTop}
             </div>
           )}
+          {
+            // The list's 4 px padding keeps the first and last cells' focus rings inside its scroll
+            // box; `-mt-1` takes it back out of the column's spacing, so the first cell sits 12 px
+            // from the column's top, or 16 px under the top zone.
+          }
           <nav
             aria-label={navLabel}
             class={cn(
-              "flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:thin]",
+              "-mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:thin]",
               zonePad,
             )}
             // A shown tooltip follows its cell when the list scrolls, as it does when focus moves
@@ -599,14 +637,18 @@ export function Rail(props: RailProps): JSX.Element {
         {
           // A 24 px band where a tap reaches neither the page nor a tab, so a page link partly
           // under the dock is never a tap away from a tab, which axe's `target-size` asks for. The
-          // page fades into the bar through it, showing that the dock covers what lies behind.
+          // page fades into the bar through it, showing that the dock covers what lies behind. A
+          // footer ends the page right above the bar, so with one the band would only draw a
+          // stripe of the page's colour between them.
         }
-        <div
-          // The bar's own surface class, faded in by a mask, so the band and the bar share a source.
-          class={cn("h-6 [mask-image:linear-gradient(transparent,#000)]", surface)}
-          aria-hidden="true"
-          data-e2e="rail-shell-dock-fade"
-        />
+        {isEmptySlot(footer) && (
+          <div
+            // The bar's own surface class, faded in by a mask: the band and the bar share a source.
+            class={cn("h-6 [mask-image:linear-gradient(transparent,#000)]", surface)}
+            aria-hidden="true"
+            data-e2e="rail-shell-dock-fade"
+          />
+        )}
         {tabBarNotice}
         <nav
           aria-label={navLabel}
@@ -617,7 +659,7 @@ export function Rail(props: RailProps): JSX.Element {
             {tabs.map((item, index) => (
               <li
                 key={`${index}-${item.key}`}
-                class="min-w-0 flex-1 px-px py-1 first:ps-1 last:pe-1"
+                class={tabSlot}
               >
                 <Entry
                   item={item}
@@ -629,13 +671,15 @@ export function Rail(props: RailProps): JSX.Element {
               </li>
             ))}
             {hasSheet && (
-              <li class="min-w-0 flex-1 px-px py-1 first:ps-1 last:pe-1">
+              <li class={tabSlot}>
                 <button
                   ref={moreRef}
                   type="button"
                   aria-haspopup="dialog"
                   aria-controls={dialogId}
-                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords)}
+                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords, translator)}
+                  // The page sits behind this slot: said in words, not by the fill alone.
+                  aria-current={moreHoldsCurrent ? "true" : undefined}
                   command="show-modal"
                   commandfor={dialogId}
                   class={cn(
@@ -659,7 +703,7 @@ export function Rail(props: RailProps): JSX.Element {
                       {moreTab.icon}
                     </span>
                   )}
-                  <span class="min-w-0 max-w-full truncate tracking-tight">{moreLabel}</span>
+                  <span class={tabLabel}>{moreLabel}</span>
                   {hasCount(moreTab?.counter) && (
                     <CounterBadge count={moreTab.counter} place="tab" />
                   )}
@@ -687,8 +731,10 @@ export function Rail(props: RailProps): JSX.Element {
             if (event.target === dialogRef.current) return close()
             const target = event.target as Element
             // A link leaves this page as an entry does, so the sheet closes; a modified click opens
-            // elsewhere and leaves it open. A caller's own control asks with `data-rail-close`.
+            // elsewhere and leaves it open. A caller's own control asks with `data-rail-close`, and
+            // one whose press starts work it shows, such as a busy sign-out, with `data-keep-open`.
             if (target.closest?.("[data-rail-close]")) return close()
+            if (target.closest?.("[data-keep-open]")) return
             const link = target.closest?.("a[href]")
             if (link && isPlainClick(event)) close()
           }}

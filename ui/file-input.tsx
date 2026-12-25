@@ -9,7 +9,9 @@ import { translate, useT } from "./i18n.tsx"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { isolate } from "./bdi.tsx"
 import { classifyFiles, matchesAccept, resolveLabels } from "./file-input-internals.ts"
+import { FieldError } from "./field-error.tsx"
 import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
+import { useFocusAfterRemoval } from "./use-focus-after-removal.ts"
 
 export { matchesAccept }
 
@@ -66,8 +68,8 @@ export interface FileInputProps {
    * to `onFiles` (the accepted files of that choice, only when there are any) and `onReject`, and
    * the input is emptied so the same file can be chosen again. The button's text is `label`, else
    * `labels.browse`. Inside a `Field`, `id` is the button's, so `Field`'s label names the button
-   * and the button still shows its own text. `hint`, `error`, `required` and `previews` do nothing
-   * in this mode, and it shows no refusal text: the caller words refusals from `onReject`.
+   * and the button still shows its own text. `name`, `hint`, `error`, `required` and `previews` do
+   * nothing in this mode, and it shows no refusal text: the caller words refusals from `onReject`.
    */
   appearance?: "zone" | "button"
   /** The button's variant with `appearance="button"`. Defaults to `"secondary"`. */
@@ -76,7 +78,10 @@ export interface FileInputProps {
   busy?: boolean
   /** With `appearance="button"`, the button's text while `busy`, such as `"Uploading…"`. */
   busyLabel?: ComponentChildren
-  /** `name` of the native input, so a plain form post carries the chosen files under this key. */
+  /**
+   * `name` of the native input, so a plain form post carries the chosen files under this key. Only
+   * with `appearance="zone"`: button mode empties its input after each choice, so it posts no file.
+   */
   name?: string
   /**
    * What the browser's own file chooser offers, and what a drop or a programmatic selection is
@@ -212,6 +217,11 @@ const dropZoneDisabled = "cursor-not-allowed opacity-50"
  * A preview the browser cannot decode gives way to an image icon. Previews exist only in the
  * browser, so no server-rendered one can fail before hydration.
  *
+ * **Removing a file keeps focus in the list.** Each file's remove button is a 44 px target. After
+ * a removal through it, focus moves to the next file's remove button, else the previous file's,
+ * else the file input itself (`useFocusAfterRemoval`). A new choice that replaces files moves
+ * nothing.
+ *
  * **Works inside `Field`.** The native `<input type="file">` is a labelable element, so `Field`'s
  * ordinary element-child clone works unmodified:
  *
@@ -275,6 +285,18 @@ export function FileInput(
   const failedPreviews = useSignal<ReadonlySet<string>>(new Set())
   const rejectionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [, forceRender] = useState(0)
+  const list = useRef<HTMLUListElement>(null)
+  // The key of the file a remove button just took out, so only that removal moves focus.
+  const removing = useSignal<string | null>(null)
+
+  // The list is not drawn without files, so the input takes focus when the last one goes.
+  useFocusAfterRemoval(list, files.map(fileKey), removing.value, {
+    fallback: () => inputRef.current,
+  })
+  // Cleared once the move is done, so removing the same file again after choosing it moves focus.
+  useEffect(() => {
+    if (removing.value !== null) removing.value = null
+  }, [removing.value])
 
   // Creates a preview for every image newly in `files`, revokes one for every file that left it.
   // `previews={false}` leaves the map empty, so nothing here creates a URL to revoke either.
@@ -376,6 +398,8 @@ export function FileInput(
 
   const removeFile = (file: File) => {
     const next = files.filter((candidate) => candidate !== file)
+    // Set with `files`, so the row leaves in the render that names the removal.
+    removing.value = fileKey(file)
     setFiles(next)
     syncInputFiles(next)
     onFiles?.(next)
@@ -435,7 +459,6 @@ export function FileInput(
           ref={inputRef}
           type="file"
           id={`${id}-input`}
-          name={name}
           accept={accept}
           multiple={multiple}
           disabled={disabled}
@@ -496,11 +519,11 @@ export function FileInput(
         <span class="text-xs text-muted">{resolvedDropHint}</span>
       </div>
       {files.length > 0 && (
-        <ul class="mt-3 space-y-2">
+        <ul ref={list} class="mt-3 space-y-2">
           {files.map((file) => (
             <li
               key={fileKey(file)}
-              class="flex items-center gap-3 rounded-md border border-subtle px-3 py-2"
+              class="flex items-center gap-3 rounded-md border border-subtle py-1 ps-3 pe-1"
             >
               {previews && previewUrls.current.has(file) && (
                 <Preview
@@ -516,7 +539,7 @@ export function FileInput(
               </span>
               <button
                 type="button"
-                class="shrink-0 rounded p-1 text-placeholder hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                class="inline-flex size-11 shrink-0 items-center justify-center rounded text-placeholder hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus disabled:pointer-events-none disabled:opacity-50"
                 aria-label={removeFileLabel(file.name)}
                 disabled={disabled}
                 onClick={() => removeFile(file)}
@@ -530,9 +553,7 @@ export function FileInput(
       <p id={rejectionId} role="status" aria-live="polite" class={fieldErrorClass}>
         {rejectionMessage}
       </p>
-      {message !== undefined && (
-        <p id={errorId} class={fieldErrorClass} aria-live="polite">{message}</p>
-      )}
+      <FieldError id={errorId} message={message} />
       {hintId !== undefined && <p id={hintId} class={fieldHintClass}>{hint}</p>}
     </div>
   )
@@ -568,7 +589,10 @@ function dedupeFiles(files: File[]): File[] {
 function Preview({ src, failed }: { src: string; failed: Signal<ReadonlySet<string>> }) {
   if (failed.value.has(src)) {
     return (
-      <span class="flex size-10 shrink-0 items-center justify-center rounded bg-hover text-muted">
+      <span
+        data-e2e="file-input-icon"
+        class="flex size-10 shrink-0 items-center justify-center rounded bg-hover text-muted"
+      >
         <IconImage class="size-5" aria-hidden="true" />
       </span>
     )

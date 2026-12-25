@@ -11,9 +11,9 @@ import { buildModelStore, createToastStore } from "@spy4x/preact-signals"
 
 ## Why it exists
 
-`buildModelStore` is one factory that replaced eleven hand-rolled CRUD stores, and
-`build-model-store` here is that factory rewritten for arktype. The other modules each collapse a
-per-app copy of the same idea: one source application's `theme`/`toast`/`clipboard` singletons.
+`buildModelStore` is a single factory for CRUD stores over REST collections, validated with arktype.
+The other modules replace per-app state singletons such as theme and toast stores with reusable
+factories.
 
 Table sort rules (`SortRule`, `toggleSort`, `sortRows`, `parseSort`, `serializeSort`) used to live
 here as `table-state`. They are framework-free, and an API has to read the same `?sort=` a page
@@ -24,6 +24,7 @@ writes, so they now live in spy4x/ts-libs: import them from `@spy4x/platform/uni
 | Module              | Exports                                                                                                                                                                                                                                                                                                                           |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `build-model-store` | `buildModelStore` — CRUD over one REST collection, arktype-validated                                                                                                                                                                                                                                                              |
+| `guarded-read`      | `createReadGuard` — tells a read whether a newer one has started since, so it can drop a stale answer; `createListState` — a filtered list from the server, with its pending and error state, where only the newest read's answer lands                                                                                           |
 | `theme`             | `createThemeStore` — light/dark/system, persistence, `matchMedia`; `ThemeValue`, the choice; `themeBootstrapScript` — the inline `<head>` script that paints it before the first paint; `syncThemeWithSettings` — the theme follows a `settings` store across devices                                                             |
 | `settings`          | `createSettingsStore` — one person's versioned settings from the server, saved optimistically, with conflicts rolled back to the record that won                                                                                                                                                                                  |
 | `toast`             | `createToastStore` — the list behind `Toastr`; runs no timers                                                                                                                                                                                                                                                                     |
@@ -104,31 +105,38 @@ import { createToastStore } from "@spy4x/preact-signals/toast"
 const toast = createToastStore()
 const dateSchema = type("Date | string.date.iso.parse")
 
-const zoneSchema = type({
+const articleSchema = type({
   id: "number",
   createdAt: dateSchema,
   updatedAt: dateSchema,
   deletedAt: dateSchema.or("null"),
-  name: "1 <= string <= 255",
+  title: "1 <= string <= 255",
+  published: "boolean",
 })
-const zoneCreateSchema = zoneSchema.omit("id", "createdAt", "updatedAt", "deletedAt")
-const zoneUpdateSchema = zoneCreateSchema.partial()
+const articleCreateSchema = articleSchema.omit(
+  "id",
+  "createdAt",
+  "updatedAt",
+  "deletedAt",
+  "published",
+)
+const articleUpdateSchema = articleCreateSchema.partial()
 
-export const zone = buildModelStore({
-  model: "zone",
-  endpoint: "/api/zones",
-  schemas: { full: zoneSchema, create: zoneCreateSchema, update: zoneUpdateSchema },
+export const article = buildModelStore({
+  model: "article",
+  endpoint: "/api/articles",
+  schemas: { full: articleSchema, create: articleCreateSchema, update: articleUpdateSchema },
   toast,
-  sort: (a, b) => a.name.localeCompare(b.name),
+  sort: (a, b) => a.title.localeCompare(b.title),
   session: () => currentUser.value !== null,
   extraOps: ({ request, setUpdateOp, pathFor }) => ({
-    turn: async (id: string | number, isOn: boolean) => {
+    publish: async (id: string | number, published: boolean) => {
       setUpdateOp(id, { inProgress: true, error: null, result: null })
-      const outcome = await request(`${pathFor(id)}/turn`, {
+      const outcome = await request(`${pathFor(id)}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isOn }),
-      }, zoneSchema)
+        body: JSON.stringify({ published }),
+      }, articleSchema)
       if (outcome.error) {
         setUpdateOp(id, { inProgress: false, error: outcome.error, result: null })
         return false
@@ -139,15 +147,15 @@ export const zone = buildModelStore({
   }),
 })
 
-zone.list.nonDeleted.value // rows with no deletedAt
-zone.one.byId(3).value // Zone | undefined; the same signal on every call, until reset()
-zone.op.update(3).value?.error // per-row operation state
-await zone.create({ name: "North" })
-await zone.delete(3) // soft delete: the row keeps its place in the list
-await zone.undelete(3)
-zone.remove(3) // local eviction, no request
-await zone.onWs(message.p, RemoteEvent.CREATED)
-zone.init() // one session watch, with a disposer
+article.list.nonDeleted.value // rows with no deletedAt
+article.one.byId(3).value // Article | undefined; the same signal on every call, until reset()
+article.op.update(3).value?.error // per-row operation state
+await article.create({ title: "Hello" })
+await article.delete(3) // soft delete: the row keeps its place in the list
+await article.undelete(3)
+article.remove(3) // local eviction, no request
+await article.onWs(message.p, RemoteEvent.CREATED)
+article.init() // one session watch, with a disposer
 ```
 
 ### Endpoints it calls
@@ -304,7 +312,7 @@ event, because that is not weighed against anything.
 
 ### Translating the toasts
 
-The store's toasts are English until told otherwise. `messages` takes any of the ten functions
+The store's toasts are English until told otherwise. `messages` takes any of the eleven functions
 of `ModelStoreMessages`; each receives the config's `model` name, and any you leave out keeps its
 default from `DEFAULT_MODEL_STORE_MESSAGES`. `created`, `updated`, `deleted` and `restored` return
 the body of a toast with no title (the title comes from `createToastStore({ titles })`).
@@ -312,11 +320,13 @@ the body of a toast with no title (the title comes from `createToastStore({ titl
 toast, whose body is the request error's message. `malformedUpdate(model, issue)` returns the
 message of a remote row that failed its schema (it is also the list's `listOp.error`), and
 `malformedResponse(model, detail)` returns the message of a server answer that is not JSON or
-fails its schema.
+fails its schema. `connectionFailed(model)` returns the message of a request that never reached the
+server, in place of the browser's own text ("Failed to fetch", "Load failed"), which the console
+still logs. That error shows no toast; a form such as `CrudEditor` shows its message.
 
 ```ts
 buildModelStore({
-  model: "Zone",
+  model: "Article",
   // ...
   messages: {
     created: (model) => `${model} erstellt`,
@@ -325,8 +335,8 @@ buildModelStore({
 })
 ```
 
-The messages of errors that come from elsewhere are not touched: the server's own text, network
-failures, and input validation (`Provided data doesn't seem valid…`, from `@spy4x/platform`).
+The messages of errors that come from elsewhere are not touched: the server's own text and input
+validation (`Provided data doesn't seem valid…`, from `@spy4x/platform`).
 
 ### Extension points
 
@@ -745,7 +755,7 @@ socket.on(`settings`, (record) => settings.apply(record))
   every few runs as `pages/e2e/signals.spec.ts` does, or assert on what the filters drive.
 - **A `number | null` filter needs a `parser`.** Without one, only a field whose `initialValue` is
   a number is parsed with `parseInt`; any other, one that starts as `null` included, gets the
-  parameter as a string, so `?zone=5` gives `"5"` and `zone === row.zoneId` is never true.
+  parameter as a string, so `?category=5` gives `"5"` and `category === row.categoryId` is never true.
   `parser: (value) => /^\d+$/.test(value) ? Number(value) : null` reads it. A parser is called
   only with a parameter the address has; an absent one means `initialValue`.
 - **`useUrlFilters` needs a DOM and a wouter router**, so what can be tested here is what it does to
@@ -948,10 +958,12 @@ language can change after the store is made passes a function instead,
 `buildModelStore({ model: "note", translator })` takes each toast from the app's own catalog, one
 full message per model and event: `note.created`, `note.createFailed` and the rest of
 `ModelStoreMessages`' fields, with `{issue}` in `note.malformedUpdate` and `{detail}` in
-`note.malformedResponse`. A translation is then a whole sentence, never "{model}" glued into one. An
-event the app's catalog lacks keeps its English default, and `messages` still wins over the catalog.
-The model store looks every key up when it is built: the translator's `onMissing` fires then for
-each key the catalog lacks, and the messages stay in that language. The `malformedUpdate` and
-`malformedResponse` messages are filled in again each time their toast shows, so `onMissing` can
-fire again for those two keys. To switch language, build the model stores again with the new
-translator. Without a translator both stores say exactly what they always have.
+`note.malformedResponse`. A lost connection without `note.connectionFailed` takes
+`ModelStore.connectionFailed` from this package's catalog. A translation is then a whole sentence,
+never "{model}" glued into one. An event the app's catalog lacks keeps its English default, and
+`messages` still wins over the catalog. The model store looks every key up when it is built: the
+translator's `onMissing` fires then for each key the catalog lacks, and the messages stay in that
+language. The `malformedUpdate` and `malformedResponse` messages are filled in again each time
+their toast shows, so `onMissing` can fire again for those two keys. To switch language, build the
+model stores again with the new translator. Without a translator both stores use their English
+defaults.

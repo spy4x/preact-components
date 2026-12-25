@@ -1,7 +1,9 @@
 import type { Page } from "playwright-core"
+import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, skipTransientCatalogue } from "./shared.ts"
+import { observeTimelineEnd } from "./timeline-end.ts"
 import { TIMELINE_ANNOUNCE_MS } from "../../../ui/timeline.tsx"
 import {
   LIVE_TIMELINE_KEEP,
@@ -52,7 +54,7 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       realClear(id)
     }) as typeof globalThis.clearInterval
   }, LIVE_TIMELINE_TICK_MS)
-  await page.reload()
+  await skipTransientCatalogue(page, () => page.reload())
   await page.locator(`html[data-hydrated="true"]`).waitFor()
   const card = page.locator("#demo-Timeline")
   const box = card.locator(`[data-e2e="timeline-live-box"]`)
@@ -75,17 +77,10 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
   // The timeline sets its observer up in an effect, which may wait for the paused clock's next
   // frame; then the end, on screen at load, must be reported in view before the first step.
   await page.clock.runFor(100)
-  await box.evaluate((element) =>
-    new Promise<void>((resolve) => {
-      const end = element.querySelector("[data-timeline-end]")
-      if (!end) throw new Error("the live timeline has no end marker")
-      new IntersectionObserver(([entry], observer) => {
-        if (!entry.isIntersecting) return
-        observer.disconnect()
-        resolve()
-      }).observe(end)
-    })
-  )
+  await box.evaluate(observeTimelineEnd)
+  const endIs = (state: "in" | "out") =>
+    box.and(page.locator(`[data-e2e-end="${state}"]`)).waitFor()
+  await endIs("in")
   /** The demo adds one step; the clock moves a frame or two, so the timeline's effects run. */
   const step = async () => {
     const held = await page.evaluate(() => {
@@ -101,10 +96,8 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
     // The batching timer of these steps fires before the probes start listening.
     await page.clock.runFor(TIMELINE_ANNOUNCE_MS)
     // Following scrolled the box smoothly: let that scroll land, so it cannot undo the spec's.
-    const deadline = Date.now() + 5_000
-    while (!await box.evaluate(ENDS_IN_BOX)) {
-      if (Date.now() > deadline) throw new Error("the filled demo never showed its end")
-      await new Promise((resolve) => setTimeout(resolve, 50))
+    if (!await poll(() => box.evaluate(ENDS_IN_BOX), 5_000)) {
+      throw new Error("the filled demo never showed its end")
     }
     if (await box.evaluate((element) => element.scrollHeight <= element.clientHeight)) {
       throw new Error(`${FILLED} entries fit the box without scrolling`)
@@ -142,12 +135,6 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       if (id !== undefined) timers.delete(id)
       realClear(id)
     }) as typeof globalThis.clearTimeout
-    // Whether the end of the list is on screen, as the timeline's own observer sees it.
-    const end = document.querySelector(`#demo-Timeline [data-timeline-end]`)
-    if (!end) throw new Error("the live timeline has no end marker")
-    new IntersectionObserver(([entry]) => {
-      document.body.dataset.e2eEnd = entry.isIntersecting ? "in" : "out"
-    }).observe(end)
     const region = document.querySelector(`#demo-Timeline [data-timeline-announcer]`)
     if (!region) throw new Error("the live timeline has no live region")
     probe.e2eSpoken = []
@@ -155,7 +142,6 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       if (region.textContent) probe.e2eSpoken?.push(region.textContent)
     }).observe(region, { childList: true, characterData: true, subtree: true })
   }, TIMELINE_ANNOUNCE_MS)
-  const endIs = (state: "in" | "out") => page.locator(`body[data-e2e-end="${state}"]`).waitFor()
   const scrolls = () => page.evaluate(() => [...((globalThis as Probe).e2eScrolls ?? [])])
   return {
     run,
@@ -337,7 +323,7 @@ export const specs: readonly Spec[] = [
       await tl.step()
       await page.waitForFunction(ENDS_IN_BOX, await tl.box.elementHandle())
       // A real pause, so a smooth scroll of the page would have moved it by now.
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      await hold(500)
       same("the scrolls after the step", await tl.scrolls(), ["smooth"])
       same("the page's scroll position after the step", await page.evaluate(() => scrollY), before)
       return `the box followed; the page stayed at ${before} px`
@@ -353,8 +339,8 @@ export const specs: readonly Spec[] = [
       await tl.endIs("in")
       await tl.toolbar.filter({ hasText: "Pause" }).click()
       await tl.stateIs("Paused")
-      // A real pause after each step, so the observer has reported where the end is.
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 500))
+      // A real pause after each step, long enough for a wrong jump button to have appeared.
+      const settle = () => hold(500)
 
       await tl.step()
       await tl.list.locator("li").nth(LIVE_TIMELINE_START).waitFor()

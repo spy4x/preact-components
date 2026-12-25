@@ -2,6 +2,7 @@ import type { JSX } from "preact"
 import { useId } from "preact/hooks"
 import { join } from "@spy4x/preact-cn/join"
 import { useLabels, useT } from "@spy4x/preact-ui/i18n"
+import { isSafeHref } from "./safe-href.ts"
 import { DEFAULT_TEXT_COLOR } from "./colors.ts"
 import type { KpiTone } from "./kpi.tsx"
 
@@ -11,7 +12,10 @@ export interface GraphNode {
   id: string
   /** The text in the box, on up to two lines, cut with an ellipsis after them; in full on hover. */
   label: string
-  /** Makes the box a link, and a Tab stop. */
+  /**
+   * Makes the box a link, and a Tab stop. Only a relative URL, a `#fragment`, or an `http:`,
+   * `https:` or `mailto:` URL is linked; any other scheme, such as `javascript:`, is ignored.
+   */
   href?: string
   /** The outline's and the dot's colour, the same tones as `Kpi`. Defaults to `"neutral"`. */
   tone?: KpiTone
@@ -179,7 +183,8 @@ export function layoutGraph(
     }
   }
 
-  const columns = count === 0 ? 0 : Math.max(...column) + 1
+  // A reduce, not `Math.max(...column)`: a spread past the engine's argument limit throws.
+  const columns = count === 0 ? 0 : column.reduce((most, place) => Math.max(most, place), 0) + 1
   const byColumn: number[][] = Array.from({ length: columns }, () => [])
   for (let node = 0; node < count; node++) byColumn[column[node]].push(node)
   const row = new Array<number>(count).fill(0)
@@ -449,15 +454,24 @@ export function DependencyGraph({
         aria-label={label}
         tabIndex={0}
         data-graph=""
-        class="max-w-full overflow-x-auto rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+        class="grid max-w-full overflow-x-auto rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
       >
+        {/* Clip the sticky shades where the drawing ends, leaving the SVG untouched. */}
+        <div
+          aria-hidden="true"
+          dir="ltr"
+          class="pointer-events-none col-start-1 row-start-1 flex justify-between [clip-path:inset(0_--spacing(3))]"
+        >
+          <div class="sticky start-0 w-3 bg-linear-to-r from-current/24 to-transparent" />
+          <div class="sticky end-0 w-3 bg-linear-to-l from-current/24 to-transparent" />
+        </div>
         {chain && <style dangerouslySetInnerHTML={{ __html: highlightCss(layout.nodes.length) }} />}
         {/* Mirrored right to left: the first step sits where the frame's scroll starts. */}
         <svg
           width={width}
           height={height}
           viewBox={`0 0 ${width} ${height}`}
-          class="max-w-none [&:dir(rtl)]:-scale-x-100"
+          class="relative col-start-1 row-start-1 max-w-none [&:dir(rtl)]:-scale-x-100"
         >
           <defs aria-hidden="true">
             {TONES.map((tone) => (
@@ -557,7 +571,7 @@ export function DependencyGraph({
               "data-node": index,
               "data-chain": chain?.nodes[index].join(" "),
             }
-            return node.href
+            return isSafeHref(node.href)
               ? (
                 <a
                   {...common}

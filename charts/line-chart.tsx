@@ -1,10 +1,11 @@
 import type { JSX } from "preact"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks"
-import { twMerge } from "tailwind-merge"
+import { join } from "@spy4x/preact-cn/join"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 import {
   CHART_PALETTE_CLASS,
   DEFAULT_AXIS_COLOR,
+  DEFAULT_CHART_PALETTE,
   DEFAULT_GRID_COLOR,
   DEFAULT_SURFACE_COLOR,
   DEFAULT_TEXT_COLOR,
@@ -47,7 +48,10 @@ export interface LineSeries {
   color?: string
   /** Draw a dot at every point. Defaults to `true`. */
   showPoints?: boolean
-  /** Draw the line dashed — a comparison or a forecast next to the real series. */
+  /**
+   * Draw the line dashed — a comparison or a forecast next to the real series. Defaults to `true`
+   * for a series past the end of the palette, whose colour repeats an earlier one's.
+   */
   dashed?: boolean
 }
 
@@ -124,6 +128,10 @@ export interface LineChartProps {
   dataTable?: boolean
   /** Heading of the hidden table's first column, the X positions. Defaults to `"Point"`. */
   xLabel?: string
+  /**
+   * Added after the chart's own classes, not merged over them (`join`, so an island that renders
+   * it carries no tailwind-merge). To replace one of its own, mark yours important: `gap-4!`.
+   */
   class?: string
 }
 
@@ -131,10 +139,11 @@ export interface LineChartProps {
 const SPAN = 1000
 
 /**
- * The X axis width, in pixels, the labels are chosen for before the browser measures it: a phone's
- * axis, so a chart seen with no JavaScript never draws two labels on top of each other there.
+ * The X axis width, in pixels, the labels are chosen for before the browser measures it: a narrow
+ * phone's axis inside a padded card, so a chart seen with no JavaScript never draws two labels on
+ * top of each other there.
  */
-const ASSUMED_LABEL_WIDTH = 280
+const ASSUMED_LABEL_WIDTH = 200
 
 /** The tooltip box; hidden with `invisible` while no point is active. */
 const TOOLTIP_CLASSES =
@@ -234,17 +243,6 @@ export function LineChart({
   const [interactive, setInteractive] = useState(false)
   const [chosen, setActive] = useState<number | null>(null)
   useEffect(() => setInteractive(true), [])
-  useEffect(() => {
-    const row = labelRowRef.current
-    if (!row || typeof ResizeObserver === "undefined") return
-    const measure = () => {
-      if (row.clientWidth > 0) setLabelWidth(row.clientWidth)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(row)
-    return () => observer.disconnect()
-  }, [])
 
   const isDefined = (value: number | null | undefined): value is number =>
     typeof value === "number" && Number.isFinite(value) && !(ignoreZeroes && value === 0)
@@ -256,6 +254,8 @@ export function LineChart({
     [series, xAxis, xFormat, timeZone, locale],
   )
   const Heading = `h${headingLevel}` as "h3"
+  // `seriesColor` falls back to the default palette for an empty one, and so does this.
+  const paletteSize = colors?.length || DEFAULT_CHART_PALETTE.length
   const lines: Line[] = series.map((entry, index) => {
     const values: Line["values"] = slots.map(() => undefined)
     const hollow = slots.map(() => false)
@@ -269,7 +269,8 @@ export function LineChart({
     return {
       name: entry.name,
       color: entry.color ?? seriesColor(index, colors),
-      dashed: entry.dashed ?? false,
+      // Past the palette a colour repeats an earlier series', so the dash tells them apart.
+      dashed: entry.dashed ?? index >= paletteSize,
       showPoints: entry.showPoints ?? true,
       values,
       hollow,
@@ -280,6 +281,20 @@ export function LineChart({
   const hasReference = referenceValue !== undefined && Number.isFinite(referenceValue)
   const bounds = extent(hasReference ? [...plotted, referenceValue] : plotted)
   const label = ariaLabel ?? title ?? chartLabel(series.length)
+  // The plot, and with it the label row, is drawn only once there is data or while loading.
+  const hasPlot = (Boolean(bounds) && plotted.length > 0) || isLoading
+  // Measure the label row whenever it appears: a chart that mounted empty has none to measure yet.
+  useEffect(() => {
+    const row = labelRowRef.current
+    if (!row || typeof ResizeObserver === "undefined") return
+    const measure = () => {
+      if (row.clientWidth > 0) setLabelWidth(row.clientWidth)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [hasPlot])
 
   const y = resolveYDomain(yDomain, bounds ?? [0, 1], yTicks)
   const toFraction = (value: number) => y.max === y.min ? 0.5 : (y.max - value) / (y.max - y.min)
@@ -327,9 +342,9 @@ export function LineChart({
     })
   })
 
-  if ((!bounds || plotted.length === 0) && !isLoading) {
+  if (!hasPlot) {
     return (
-      <div class={twMerge("flex flex-col gap-2", className)}>
+      <div class={join("flex flex-col gap-2", className)}>
         {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
         <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
       </div>
@@ -341,7 +356,7 @@ export function LineChart({
   return (
     <div
       ref={rootRef}
-      class={twMerge("relative flex flex-col gap-2", CHART_PALETTE_CLASS, className)}
+      class={join("relative flex flex-col gap-2", CHART_PALETTE_CLASS, className)}
       data-chart="line"
       aria-busy={isLoading ? "true" : undefined}
     >
@@ -454,9 +469,10 @@ export function LineChart({
                       <span
                         key={`dot-${lineIndex}-${slotIndex}`}
                         class={[
-                          "absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full",
+                          "absolute -translate-x-1/2 -translate-y-1/2 rounded-full",
                           interactive ? "pointer-events-none" : "",
-                          line.hollow[slotIndex] ? "border-2" : "",
+                          // A ring's border eats its inside: 10 px keeps it as visible as an 8 px dot.
+                          line.hollow[slotIndex] ? "size-2.5 border-2" : "size-2",
                         ].filter(Boolean).join(" ")}
                         style={{
                           left: percent(slots[slotIndex].position),
@@ -555,7 +571,7 @@ export function LineChart({
               ? (
                 <span class="inline-flex items-center gap-1">
                   <span
-                    class="inline-block w-4 border-t-2 border-dashed"
+                    class="inline-block w-6 border-t-2 border-dashed"
                     style={{ borderColor: textColor }}
                   />
                   {missingValuesLabel}

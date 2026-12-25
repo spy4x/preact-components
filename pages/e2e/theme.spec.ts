@@ -1,10 +1,12 @@
 /** Playwright specs for the `theme/` classes, on the guide's theme page. */
-import { AxeBuilder } from "@axe-core/playwright"
 import { THEME_AUTO_ATTRIBUTE } from "@spy4x/preact-signals/theme"
 import type { Page } from "playwright-core"
+import { linearChannel, pixelContrast } from "../checks/harness.ts"
+import { ACCENTS } from "../src/accent-switch.tsx"
+import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { axeClean, contrast, paintedRgb, RING_PALETTES } from "./ui/shared.ts"
+import { contrast, paintedRgb, RING_PALETTES } from "./ui/shared.ts"
 
 /** The outline a form control draws, and the colour `--color-ring` resolves to beside it. */
 interface Outline {
@@ -21,13 +23,23 @@ interface Outline {
  *
  * @param what The control, as the spec's name says it.
  * @param selector The control on the theme page; the first match is the one tabbed to.
+ * @param colorScheme The palette to open and verify.
  */
-function focusRingSpec(what: string, selector: string): Spec {
+function focusRingSpec(
+  what: string,
+  selector: string,
+  colorScheme: "light" | "dark" = "light",
+): Spec {
   return {
     name: `${what} reached with Tab draws the components' focus ring, and no outline before`,
     pageId: "theme",
+    colorScheme,
     run: async (page) => {
       const box = page.locator(selector).first()
+      const scheme = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).colorScheme
+      )
+      if (scheme !== colorScheme) throw new Error(`expected ${colorScheme}, got ${scheme}`)
       const outline = () =>
         box.evaluate((element): Outline => {
           const probe = document.createElement("span")
@@ -355,6 +367,7 @@ export const specs: readonly Spec[] = [
   focusRingSpec("a square `.pc-checkbox`", "#demo-class-checkbox input.pc-checkbox"),
   focusRingSpec("a `.pc-radio`", "#demo-class-radio input.pc-radio"),
   focusRingSpec("a `.pc-input`", "#demo-class-input input.pc-input"),
+  focusRingSpec("a `.pc-input` in dark mode", "#demo-class-input input.pc-input", "dark"),
   focusRingSpec("a `.pc-select`", "#demo-class-select select.pc-select"),
   focusRingSpec("a plain link under `.theme-base`", `[data-e2e="plain-link"]`),
   {
@@ -382,6 +395,87 @@ export const specs: readonly Spec[] = [
       }
       if (drawn.outline !== "none") throw new Error(`it also draws a ${drawn.outline} outline`)
       return drawn.shadow
+    },
+  },
+  {
+    name: "a plain link under `.theme-base` reached with Tab rounds its ring's corners as a " +
+      "`.pc-link`'s",
+    pageId: "theme",
+    run: async (page) => {
+      const radius = async (selector: string) => {
+        const link = page.locator(selector)
+        await link.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus-visible")).waitFor()
+        return await link.evaluate((element) => getComputedStyle(element).borderTopLeftRadius)
+      }
+      const plain = await radius(`[data-e2e="plain-link"]`)
+      const pcLink = await radius(`[data-e2e="pc-link"]`)
+      if (plain !== pcLink || parseFloat(plain) <= 0) {
+        throw new Error(`a focused plain link's corners are ${plain}; a .pc-link's are ${pcLink}`)
+      }
+      return `both ${plain}`
+    },
+  },
+  {
+    name: "in light, a `.btn` button, a `.btn-primary` and a `.btn` link reached with Tab draw " +
+      "--color-ring, a tone button keeps its own ring, and the `.btn` link keeps `.btn`'s corners",
+    pageId: "theme",
+    run: async (page) => {
+      await page.evaluate(() => {
+        const probe = document.createElement("div")
+        probe.dataset.e2e = "btn-ring-probe"
+        probe.innerHTML = `<button type="button" class="btn" data-probe="button">Button</button>` +
+          `<button type="button" class="btn btn-primary" data-probe="primary">Primary</button>` +
+          `<a class="btn" href="#surfaces" data-probe="link">Link</a>` +
+          `<button type="button" class="btn btn-danger" data-probe="danger">Danger</button>`
+        document.body.append(probe)
+      })
+      const read = async (name: string) => {
+        const element = page.locator(`[data-e2e="btn-ring-probe"] [data-probe="${name}"]`)
+        await element.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await element.and(page.locator(":focus-visible")).waitFor()
+        // `.btn` transitions every property for 75 ms, its outline colour included.
+        await element.evaluate((node) =>
+          Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {})))
+        )
+        return await element.evaluate((node) => {
+          const resolve = (value: string) => {
+            const probe = document.createElement("span")
+            probe.style.color = value
+            node.after(probe)
+            const color = getComputedStyle(probe).color
+            probe.remove()
+            return color
+          }
+          const style = getComputedStyle(node)
+          return {
+            color: style.outlineColor,
+            radius: style.borderTopLeftRadius,
+            ring: resolve("var(--color-ring)"),
+            danger: resolve("var(--color-red-700)"),
+          }
+        })
+      }
+      const button = await read("button")
+      const primary = await read("primary")
+      const link = await read("link")
+      const danger = await read("danger")
+      const wrong = [
+        button.color !== button.ring && `the .btn button draws ${button.color}, not ${button.ring}`,
+        primary.color !== button.ring &&
+        `the .btn-primary draws ${primary.color}, not ${button.ring}`,
+        link.color !== button.ring && `the .btn link draws ${link.color}, not ${button.ring}`,
+        danger.color !== danger.danger &&
+        `the danger button draws ${danger.color}, not ${danger.danger}`,
+        link.radius !== button.radius &&
+        `the .btn link's corners are ${link.radius}, the button's ${button.radius}`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(wrong.join("; "))
+      return `button and link ${button.color}, danger ${danger.color}, corners ${link.radius}`
     },
   },
   {
@@ -600,16 +694,7 @@ export const specs: readonly Spec[] = [
       })
       await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
       const probe = `[data-e2e="ink-hover-probe"]`
-      const { violations, passes } = await new AxeBuilder({ page }).include(probe)
-        .withRules(["color-contrast"]).analyze()
-      if (violations.length > 0) {
-        throw new Error(
-          violations.map((rule) => rule.nodes.map((n) => n.failureSummary)).join("; "),
-        )
-      }
-      if (!passes.some((rule) => rule.id === "color-contrast")) {
-        throw new Error("axe did not measure the hovered row's colour contrast")
-      }
+      await axeCleanIn(page, probe)
       return await page.locator(probe).evaluate((row) => getComputedStyle(row).backgroundColor)
     },
   },
@@ -632,12 +717,7 @@ export const specs: readonly Spec[] = [
         `the heading's word-break is ${seen.headingWordBreak}, not normal`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(wrong.join("; "))
-      const axe = await new AxeBuilder({ page }).analyze()
-      if (axe.violations.length > 0) {
-        throw new Error(
-          `axe: ${axe.violations.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`,
-        )
-      }
+      await axeCleanIn(page, "html")
       return `face ${seen.arabicFace.join(", ")}, line ${seen.bodyLineHeight}, tracking ` +
         `${seen.headingTracking}, axe clean`
     },
@@ -677,16 +757,15 @@ export const specs: readonly Spec[] = [
         !seen.headingLines[1]?.startsWith("もう") && `the second line does not start with もう`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(`${wrong.join("; ")}: ${lines}`)
-      const axe = await new AxeBuilder({ page }).analyze()
-      if (axe.violations.length > 0) {
-        throw new Error(
-          `axe: ${axe.violations.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`,
-        )
-      }
+      await axeCleanIn(page, "html")
       return `word-break ${seen.headingWordBreak}, lines ${lines}, axe clean`
     },
   },
   ...primaryMutedSpecs(),
+  accentGamutSpec("orange800", "oklch(0.47 0.157 37.304)"),
+  accentGamutSpec("rose", ACCENTS.rose.color),
+  accentGamutSpec("blue", ACCENTS.blue.color),
+  accentGamutSpec("green", ACCENTS.green.color),
   ...btnFocusRingSpecs(),
 ]
 
@@ -762,12 +841,9 @@ function contrastOnWhite([r, g, b]: number[]): number {
   return 1.05 / (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05)
 }
 
-/** The OKLCH hue, in degrees, of sRGB bytes (Björn Ottosson's OKLab matrices). */
-function hueOf([r, g, b]: number[]): number {
-  const linear = [r, g, b].map((byte) => {
-    const v = byte / 255
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  })
+/** sRGB bytes in OKLab, using Björn Ottosson's matrices. */
+function oklabOf(pixel: number[]): number[] {
+  const linear = pixel.map(linearChannel)
   const [l, m, s] = [
     [0.4122214708, 0.5363325363, 0.0514459929],
     [0.2119034982, 0.6806995451, 0.1073969566],
@@ -775,7 +851,87 @@ function hueOf([r, g, b]: number[]): number {
   ].map((row) => Math.cbrt(row[0] * linear[0] + row[1] * linear[1] + row[2] * linear[2]))
   const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
   const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, a, bb]
+}
+
+/** The OKLCH hue, in degrees, of sRGB bytes. */
+function hueOf(pixel: number[]): number {
+  const [, a, bb] = oklabOf(pixel)
   return (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360
+}
+
+/** Compare each computed step with its sRGB pixel and the Button label with both fills. */
+function accentGamutSpec(name: string, colour: string | undefined): Spec {
+  return {
+    name:
+      `accent gamut: ${name} renders every step and keeps 4.5:1 Button contrast in light and dark`,
+    pageId: "ui",
+    run: async (page) => {
+      if (!colour) throw new Error(`missing ${name} accent colour`)
+      await page.addStyleTag({
+        content: brandOnRoot(colour) + "#demo-Button button { transition: none !important; }",
+      })
+      const { steps, fills } = await page.locator("#demo-Button button").first().evaluate(
+        (button) => {
+          const probe = document.createElement("span")
+          document.body.append(probe)
+          const resolve = (token: string) => {
+            probe.style.color = `var(--color-${token})`
+            return getComputedStyle(probe).color
+          }
+          const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 950].map((step) => ({
+            step,
+            specified: resolve(`accent-${step}`),
+          }))
+          // Read the resting Button itself and the hover token, without moving the pointer.
+          const fills = ["light", "dark"].flatMap((mode) => {
+            document.documentElement.classList.toggle("dark", mode === "dark")
+            const { color: text, backgroundColor } = getComputedStyle(button)
+            return [
+              { where: `${mode} fill`, text, fill: backgroundColor },
+              {
+                where: `${mode} hover step ${mode === "dark" ? 400 : 800}`,
+                text,
+                fill: resolve("primary-fill-hover"),
+              },
+            ]
+          })
+          probe.remove()
+          return { steps, fills }
+        },
+      )
+
+      const pixels = await paintedRgb(page, steps.map(({ specified }) => [specified]))
+      const failures: string[] = []
+      let worst = { distance: -Infinity, label: "" }
+      for (const [i, { step, specified }] of steps.entries()) {
+        if (!specified.startsWith("oklch(")) {
+          throw new Error(`${name} ${step}: expected oklch(), got ${specified}`)
+        }
+        const [l, c, h] = (specified.match(/-?[0-9.]+(?:e-?[0-9]+)?/g) ?? []).map(Number)
+        const angle = h * Math.PI / 180
+        const [lightness, a, b] = oklabOf(pixels[i])
+        const distance = Math.hypot(l - lightness, c * Math.cos(angle) - a, c * Math.sin(angle) - b)
+        const label = `${name} ${step} ${specified} → ${distance.toFixed(3)} OKLab`
+        if (distance > worst.distance) worst = { distance, label }
+        if (!(distance < 0.02)) failures.push(`clipped (expected < 0.02): ${label}`)
+      }
+
+      const pairs = await paintedRgb(
+        page,
+        fills.flatMap(({ text, fill }) => [["white", text], ["white", fill]]),
+      )
+      let lowest = { ratio: Infinity, label: "" }
+      for (const [i, { where, fill }] of fills.entries()) {
+        const ratio = pixelContrast(pairs[2 * i], pairs[2 * i + 1])
+        const label = `${name} ${where} ${fill} → ${ratio.toFixed(2)}:1`
+        if (ratio < lowest.ratio) lowest = { ratio, label }
+        if (!(ratio >= 4.5)) failures.push(`below 4.5:1: ${label}`)
+      }
+      if (failures.length) throw new Error(failures.join("; "))
+      return `worst step ${worst.label}, lowest ${lowest.label} (drawn and read back)`
+    },
+  }
 }
 
 /** How far apart two hues are, in degrees, the short way round. */
@@ -1001,7 +1157,7 @@ const BTN_FOCUS_CLASSES = [
 /**
  * Specs proving a keyboard-focused `.btn` draws the house ring (`--color-ring` in light,
  * `--color-focus-ring` / `--color-primary-muted` under `.dark`), tone buttons keep their own tone
- * ring, every ring clears 3:1 on both the page and a card, and the buttons pass axe (#297, #1728).
+ * ring, every ring clears 3:1 on both the page and a card, and the buttons pass axe.
  *
  * @returns One spec per palette (`light`, `dark`, `ink`).
  */
@@ -1036,7 +1192,7 @@ function btnFocusRingSpecs(): Spec[] {
         document.body.prepend(card)
       }, BTN_FOCUS_CLASSES)
 
-      await axeClean(page, `[data-e2e="btn-focus-probe"]`)
+      await axeCleanIn(page, `[data-e2e="btn-focus-probe"]`)
 
       const lead = page.locator(`[data-e2e="btn-focus-lead"]`)
       await lead.focus()

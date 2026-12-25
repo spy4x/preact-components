@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** What the home hero demo can hold, by its chip's label. */
 type HeroMedia = "Demo video" | "Loop" | "Screenshot" | "Portrait screenshot"
@@ -127,7 +128,7 @@ function noShiftSpecs(): Spec[] {
           })
         })
       )
-      await page.waitForTimeout(2_000)
+      await hold(2_000)
       const { sum, shifts } = await page.evaluate(() => {
         const record = globalThis as typeof globalThis & { e2eShifts?: string[]; e2eShift?: number }
         return { sum: record.e2eShift ?? -1, shifts: record.e2eShifts ?? [] }
@@ -304,7 +305,7 @@ function motionAndPosterSpecs(): Spec[] {
         await page.locator(`html[data-hydrated="true"]`).waitFor()
         const { media } = await homeHero(page, "Loop")
         await media.getByRole("button", { name: "Play animation: Test loop" }).waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const paused = await media.locator("video").evaluate((clip) =>
           (clip as HTMLVideoElement).paused
         )
@@ -317,7 +318,7 @@ function motionAndPosterSpecs(): Spec[] {
       run: async (page) => {
         const { media } = await homeHero(page, "Demo video")
         await media.getByRole("link", { name: "Play video: A test pattern" }).waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const videos = await media.locator("video").count()
         if (videos > 0) throw new Error("a video started before the press")
       },
@@ -344,22 +345,31 @@ function motionAndPosterSpecs(): Spec[] {
 
 /** axe on the page hero and both home placements, in light and dark. */
 function axeSpecs(): Spec[] {
-  return (["light", "dark"] as const).map((colorScheme): Spec => ({
-    name: `PageHero page and home, below and side: axe finds no violation, ${colorScheme}`,
-    pageId: "ui",
-    colorScheme,
-    run: async (page) => {
-      await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-      const card = "#demo-PageHero"
-      await page.locator(card).scrollIntoViewIfNeeded()
-      const results = [await axePasses(page, [card])]
-      for (const media of ["Demo video", "Portrait screenshot"] as const) {
-        await homeHero(page, media)
-        results.push(await axePasses(page, [card]))
-      }
-      return results.join(", ")
-    },
-  }))
+  const layouts = [
+    ["page", null],
+    ["home below", "Demo video"],
+    ["home side", "Portrait screenshot"],
+  ] as const
+  return (["light", "dark"] as const).flatMap((colorScheme) =>
+    layouts.map(([layout, media]): Spec => ({
+      name: `PageHero ${layout}: axe finds no violation, ${colorScheme}`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page, operation) => {
+        operation("removing the demo background")
+        await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
+        const card = "#demo-PageHero"
+        operation("scrolling to PageHero")
+        await page.locator(card).scrollIntoViewIfNeeded()
+        if (media) {
+          operation(`selecting ${media}`)
+          await homeHero(page, media)
+        }
+        operation("running axe")
+        return axeCleanIn(page, [card])
+      },
+    }))
+  )
 }
 
 export const specs: readonly Spec[] = [

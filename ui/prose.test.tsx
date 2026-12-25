@@ -10,6 +10,18 @@ const presetCss = await Deno.readTextFile(new URL("../theme/preset.css", import.
 /** The body of the `pc-prose` utility, up to the next top-level rule. */
 const proseCss = /@utility pc-prose \{([\s\S]*?)\n\}/.exec(presetCss)?.[1] ?? ""
 
+describe("Prose with several headings before tables", () => {
+  it("names each table's region by the heading right before it, not the first heading", () => {
+    const table = "<table><tr><td>A</td></tr></table>"
+    const html = render(
+      <Prose html={`<h2 id="limits">Limits</h2>${table}<h2 id="prices">Prices</h2>${table}`} />,
+    )
+    const names = [...html.matchAll(/role="region" tabindex="0" aria-labelledby="([^"]+)"/g)]
+      .map(([, id]) => id)
+    expect(names).toEqual(["limits", "prices"])
+  })
+})
+
 describe("Prose", () => {
   it("renders the article HTML it is given inside one wrapper with the prose class", () => {
     const html = render(<Prose html='<h2 id="why">Why</h2><p>Because.</p>' />)
@@ -79,10 +91,32 @@ describe("Prose", () => {
         html={`<p>ثبّت <code>@spy4x/billing</code> ثم <code class="x" dir="auto">POST /api/call/&lt;name&gt;</code></p><pre><code>deno task check</code></pre>`}
       />,
     )
-    expect(html).toContain('<code dir="ltr">@spy4x/billing</code>')
+    expect(html).toContain('<code dir="ltr">@spy4x/<wbr class="sm:hidden">billing</code>')
     expect(html).toContain('<code class="x" dir="auto">POST')
     expect(html).toContain('<pre dir="ltr" tabindex="0"><code>deno task check</code></pre>')
     expect(render(<Prose html={`<p><codex>x</codex></p>`} />)).toContain(`<codex>x</codex>`)
+  })
+
+  it("offers inline code breaks only on phones in tables and anchored headings", () => {
+    const html = render(
+      <Prose
+        anchors
+        html={`<h2 id="path"><code title="a > b">jobs/run.test.ts</code></h2>
+<table><tr><td><code dir="auto">JOB_KEEP_DAYS</code></td></tr></table>`}
+      />,
+    )
+    const br = '<wbr class="sm:hidden">'
+    expect(html).toContain(`<code title="a > b" dir="ltr">jobs/${br}run.${br}test.${br}ts</code>`)
+    expect(html).toContain(`<code dir="auto">JOB_${br}KEEP_${br}DAYS</code>`)
+  })
+
+  it("keeps markup, existing breaks, empty code, entities and block code intact", () => {
+    for (const text of ["a_b<em>c.d</em>", "a_<wbr>b_c", "", "&lt;a&amp;b&gt;", "a_ b/ c."]) {
+      expect(render(<Prose html={`<code>${text}</code>`} />))
+        .toContain(`<code dir="ltr">${text}</code>`)
+    }
+    expect(render(<Prose html="<pre><code>a_b/c.d</code></pre>" />))
+      .toContain("<code>a_b/c.d</code>")
   })
 
   it("draws no copy button without copyCode", () => {
@@ -131,7 +165,7 @@ describe("Prose", () => {
   })
 
   it("keeps a code block's room for its copy button while scripts run, hidden or not", () => {
-    const rule = /@media \(scripting: enabled\) \{\s*& :where\(([^)]*\)[^)]*)\) \{\s*@apply pt-12;/
+    const rule = /@media \(scripting: enabled\) \{\s*& :where\(([^)]*\)[^)]*)\) \{\s*@apply pe-12;/
     expect(rule.exec(proseCss)?.[1]).toBe("[data-prose-code]:has(> [data-prose-copy]) > pre")
     expect(proseCss).not.toContain("[data-prose-copy]:not([hidden])")
   })
@@ -186,5 +220,101 @@ describe("Prose", () => {
     expect(proseCss).toMatch(
       /@media \(hover: none\) \{\s*& \[data-prose-anchor\] \{\s*@apply opacity-100/,
     )
+  })
+
+  it("makes a heading's anchor a 44 px touch target under a coarse pointer, in the line", () => {
+    const anchor = /\n {2}& \[data-prose-anchor\] \{\s*@apply ([^;]*);/.exec(proseCss)?.[1] ?? ""
+    for (
+      const utility of [
+        "inline-flex",
+        "items-center",
+        "justify-center",
+        "pointer-coarse:min-h-11",
+        "pointer-coarse:min-w-11",
+        "pointer-coarse:-my-2",
+      ]
+    ) expect(anchor.split(/\s+/)).toContain(utility)
+  })
+
+  describe("table region names", () => {
+    const table = "<table><tr><td>A</td></tr></table>"
+    /** The naming attribute of every table region in `article`, in order. */
+    const names = (article: string, anchors = false) =>
+      [
+        ...render(<Prose html={article} anchors={anchors} />).matchAll(
+          /<div data-prose-table="" role="region" tabindex="0" (aria-[^>]*)>/g,
+        ),
+      ].map(([, name]) => name)
+
+    it("takes a heading's id only from its own id attribute, never from data-id", () => {
+      expect(names(`<h2 data-id="x" id="real">A</h2>${table}`)).toEqual(['aria-labelledby="real"'])
+      const article = `<h2 data-id="x">B</h2>${table}`
+      expect(names(article)).toEqual(['aria-label="B"'])
+      expect(render(<Prose html={article} anchors />)).not.toContain("data-prose-anchor")
+    })
+
+    it("names a table by its caption's cleaned text before any heading", () => {
+      const caption = `<caption> Plan <em>"A"</em>\n  &amp; B </caption>`
+      expect(names(`<h2 id="limits">Limits</h2><table>${caption}<tr><td>A</td></tr></table>`))
+        .toEqual(['aria-label="Plan &quot;A&quot; &amp; B"'])
+    })
+
+    it("ignores an empty caption and names the table by its heading", () => {
+      expect(names(`<h2 id="limits">Limits</h2><table><caption> <b></b> </caption></table>`))
+        .toEqual(['aria-labelledby="limits"'])
+    })
+
+    it("names a table inside details by its summary's text when the summary has no heading", () => {
+      expect(
+        names(
+          `<h2 id="limits">Limits</h2><details open><summary> Raw <b>"data"</b> </summary>${table}</details>`,
+        ),
+      ).toEqual(['aria-label="Raw &quot;data&quot;"'])
+    })
+
+    it("names a table by a heading inside its summary, which keeps its anchor", () => {
+      const article =
+        `<details><summary><h3 id="evidence">Evidence</h3></summary>${table}</details>`
+      expect(names(article, true)).toEqual(['aria-labelledby="evidence"'])
+      expect(render(<Prose html={article} anchors />)).toContain(
+        '<summary><div data-prose-heading=""><h3 id="evidence">Evidence</h3><a data-prose-anchor="" href="#evidence"',
+      )
+    })
+
+    it("names a table by the nearest heading inside the details body over the summary", () => {
+      expect(names(`<details><summary>Evidence</summary><h3>Raw data</h3>${table}</details>`))
+        .toEqual(['aria-label="Raw data"'])
+    })
+
+    it("names a table by the text of the nearest heading when that heading has no id", () => {
+      expect(names(`<h2 id="a">A</h2><h3>Plain <code>"x"</code></h3>${table}`))
+        .toEqual(['aria-label="Plain &quot;x&quot;"'])
+    })
+
+    it("names a table after a details block by the heading from before the block", () => {
+      const article = `<h2 id="limits">Limits</h2><details><summary>Evidence</summary>` +
+        `<details><summary>Inner</summary>${table}</details>${table}</details>${table}`
+      expect(names(article)).toEqual([
+        'aria-label="Inner"',
+        'aria-label="Evidence"',
+        'aria-labelledby="limits"',
+      ])
+    })
+
+    it("keeps the outer name for an empty summary and after a stray closing details tag", () => {
+      expect(names(`<h2 id="limits">Limits</h2><details><summary> </summary>${table}</details>`))
+        .toEqual(['aria-labelledby="limits"'])
+      expect(names(`<h2 id="limits">Limits</h2></details>${table}`))
+        .toEqual(['aria-labelledby="limits"'])
+    })
+
+    it("numbers a repeated region name from the second region on", () => {
+      expect(names(`<h2 id="limits">Limits</h2>${table}${table}${table}`)).toEqual([
+        'aria-labelledby="limits"',
+        'aria-label="Limits 2"',
+        'aria-label="Limits 3"',
+      ])
+      expect(names(`${table}${table}`)).toEqual(['aria-label="Table"', 'aria-label="Table 2"'])
+    })
   })
 })

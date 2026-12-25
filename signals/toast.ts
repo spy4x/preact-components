@@ -33,11 +33,11 @@ export type { ToastAction, ToastId } from "./types.ts"
  */
 
 /**
- * A toast as the store holds it.
+ * Toast entry held in {@link ToastStore.list}, assignable to `ToastItem` for
+ * `<Toastr toasts={store.list.value} onDismiss={store.remove} />` in `@spy4x/preact-ui`.
  *
- * Assignable to `ToastItem` in `@spy4x/preact-ui` as it stands — same `duration`, same `title`,
- * same `type`, same `id` — which is what lets `Toastr toasts={store.list.value}` be the wiring both
- * READMEs show.
+ * It carries the same `duration`, `title`, `type`, `id`, `dataE2E`, and `action` fields as
+ * `ToastItem` in `@spy4x/preact-ui`.
  */
 export interface ToastEntry {
   id: string
@@ -63,7 +63,7 @@ export interface ToastEntry {
   action?: ToastAction
 }
 
-/** A toast store. `list` is what `Toastr` renders; the four shorthands are what callers use. */
+/** Reactive toast queue holding `ToastEntry[]` in `list`, wired to `<Toastr toasts={store.list.value} onDismiss={store.remove} />` from `@spy4x/preact-ui`, with `add`, `remove`, `clear`, and variant helpers. */
 export interface ToastStore {
   /** Newest last. */
   list: ReadonlySignal<ToastEntry[]>
@@ -91,7 +91,7 @@ export interface ToastStore {
   warning(message: ToastMessage): string
 }
 
-/** Injected collaborators and labels, all optional. */
+/** Optional `createToastStore` config: `nextId` generator, per-variant default `titles` shown by `Toastr` in `@spy4x/preact-ui`, and a `translator`. */
 export interface ToastOptions {
   /** Id source. Defaults to a UUID version 7, so no two toasts share an id by chance. */
   nextId?: () => string
@@ -124,7 +124,9 @@ const defaultTitles: Record<ToastVariant, string> = {
 }
 
 /**
- * Create a toast store.
+ * Create a reactive toast store holding `ToastEntry[]` to render with
+ * `<Toastr toasts={store.list.value} onDismiss={store.remove} />` from `@spy4x/preact-ui`; satisfies
+ * {@link ToastPort}.
  *
  * @example
  * ```ts

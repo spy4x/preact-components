@@ -63,8 +63,10 @@ MailedCodeStep.expires	20de5fe5c139ec79
 MailedCodeStep.invalid	a78941c8770f3c34
 MailedCodeStep.resend	9200fc2f31ae11ab
 MailedCodeStep.resent	8f5c29c43ffff22e
+MailedCodeStep.spam	dce7c220bc73f5dc
 MailedCodeStep.submit	31fbef162594de01
 MailedCodeStep.title	4ee2c02184f0fe62
+MailedCodeStep.waiting	431044bf5933912d
 MailedCodeStep.wrongEmail	1692f08a161ebdb0
 PushSettings.blocked	1e3d1ef911346f0d
 PushSettings.checking	cf10577f82e2c5eb
@@ -84,6 +86,7 @@ PushSettings.turnedOn	f42e2d852afc0f84
 PushSettings.unavailable	ca73538f898e462b
 PushSettings.unsupported	bc0e2fee64e9f5a0
 Rail.close	7d9eb7acb13e2462
+Rail.countedName	ab2d48bbc899847f
 Rail.more	d47d7cb0e4f8fd2b
 Rail.nav	eb355944b92d1058
 Rail.sidebar	f7efa7bc1fc535ab

@@ -13,7 +13,10 @@ import { dataAttributes } from "@spy4x/preact-ui/data-attributes"
 import type { ComponentChildren, JSX } from "preact"
 import { barFocusOffset } from "./mobile-panel.ts"
 
-/** One link of a {@link SiteFooterGroup}. */
+/**
+ * One link in a {@link SiteFooterGroup}: `label`, `href`, optional `external`, `externalHint`, and
+ * `data-*` attributes.
+ */
 export interface SiteFooterLink {
   /** Any `data-*` attribute, such as an analytics event name, put on the link's `<a>`. */
   [dataAttribute: `data-${string}`]: string | undefined
@@ -32,7 +35,9 @@ export interface SiteFooterLink {
   externalHint?: string
 }
 
-/** One column of the footer: a titled list of links. */
+/**
+ * One `SiteFooter` column: heading `title` (also the `<nav>` label) and `links` array.
+ */
 export interface SiteFooterGroup {
   /** The column's heading, and the accessible name of its `<nav>`. */
   title: string
@@ -43,7 +48,10 @@ export interface SiteFooterGroup {
 export interface SiteFooterProps {
   /** Any `data-*` attribute, such as an analytics event name, put on the root `<footer>`. */
   [dataAttribute: `data-${string}`]: string | undefined
-  /** The link columns, in display order. Two per row on a phone, all in one row from `lg` up. */
+  /**
+   * The link columns, in display order. Two per row on a phone; sized to their content with a
+   * steady gap in a wrapping row from `lg` up.
+   */
   groups: readonly SiteFooterGroup[]
   /** Shown above the groups, e.g. the logo and a one-line pitch. Nothing is drawn without it. */
   brand?: ComponentChildren
@@ -67,6 +75,9 @@ export interface SiteFooterProps {
  *
  * **Colours come from the theme's tokens** (`bg-surface`, `dark:bg-canvas`, `border-subtle`,
  * `text-muted`), the same as `SiteHeader`'s bar, so it follows the light, dark and ink palettes.
+ *
+ * **No link is ever current.** Each says `aria-current="false"`, so a renderer that marks a link to
+ * the open page itself, as Fresh does, leaves it alone: the page's navigation holds that mark.
  */
 export function SiteFooter(props: SiteFooterProps): JSX.Element {
   const { groups, brand, aside, bottom, class: className } = props
@@ -84,10 +95,10 @@ export function SiteFooter(props: SiteFooterProps): JSX.Element {
       <div class="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-12 sm:px-6 lg:px-8">
         {isGiven(brand) && <div>{brand}</div>}
 
-        <div class="grid gap-8 lg:grid-cols-3">
+        <div class="grid gap-8 lg:grid-cols-3 lg:gap-x-12">
           <div
             class={cn(
-              "grid grid-cols-2 gap-8 lg:flex",
+              "grid grid-cols-2 gap-8 lg:flex lg:flex-wrap lg:gap-x-12",
               hasAside ? "lg:col-span-2" : "lg:col-span-3",
             )}
           >
@@ -95,7 +106,7 @@ export function SiteFooter(props: SiteFooterProps): JSX.Element {
               <nav
                 key={`${index}-${group.title}`}
                 aria-label={group.title}
-                class="flex min-w-0 flex-col gap-2 lg:flex-1"
+                class="flex min-w-0 flex-col gap-2"
               >
                 <h2 class="text-sm font-semibold text-balance text-foreground">{group.title}</h2>
                 <ul class="flex flex-col">
@@ -104,7 +115,8 @@ export function SiteFooter(props: SiteFooterProps): JSX.Element {
                       <a
                         {...dataAttributes(link)}
                         href={link.href}
-                        class="flex items-center gap-1 py-3 text-sm text-muted wrap-anywhere hover:text-foreground lg:py-1"
+                        aria-current="false"
+                        class="flex items-center gap-1 rounded-sm py-3 text-sm text-muted wrap-anywhere hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-ring,var(--color-accent-900,oklch(0.381_0.176_304.987)))] lg:py-1"
                       >
                         {link.label}
                         {link.external && <IconExternalLink class="size-4" aria-hidden="true" />}

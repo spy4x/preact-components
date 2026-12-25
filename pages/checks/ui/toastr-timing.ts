@@ -471,7 +471,15 @@ export async function pointerPauseCheck(devtools: Devtools): Promise<void> {
   // stopped moving in between — the same reason `strayClickCheck` waits above. The *stack* is what
   // gets centred, not the card: the card is taller than the viewport, and centring it left the
   // stack below the fold with no point to aim at.
-  await centreInView(devtools, `globalThis.__verifyToastr?.region ?? null`)
+  if (!await centreInView(devtools, `globalThis.__verifyToastr?.region ?? null`)) {
+    check(
+      "the pointer over the Toastr stack holds the timer of a toast that came out of the store, " +
+        "and leaving resumes it",
+      false,
+      "the Toastr live area never came to rest in view",
+    )
+    return
+  }
 
   const pushed = await pushAutoToast(devtools)
   const spot = await devtools.evaluate<Point>(`(() => {

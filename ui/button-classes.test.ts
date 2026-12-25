@@ -20,10 +20,11 @@ const CALLER_CLASSES = [undefined, "mt-2", "px-8", "size-12 text-lg"]
 /**
  * SHA-256 of `buttonClasses` for every variant, size and caller class above, one per line, as
  * `ui/button.tsx` composed them before the tables moved to `button-classes.ts` (#1367), recomputed
- * for the 44 px phone height of the md and lg sizes (#757) and for one height across variants
- * (#825). Recompute it only for a deliberate change to a button's look.
+ * for the 44 px phone height of the md and lg sizes (#757), for one height across variants (#825),
+ * for the primary fill tokens (#1797) and for the pressed toggle's look (#1747). Recompute it only
+ * for a deliberate change to a button's look.
  */
-const CLASSES_BEFORE_THE_MOVE = "8f6ffbca628f4b57869e375390491f89cb5a93bf33ed622f40415da546ef8e98"
+const CLASSES_BEFORE_THE_MOVE = "21604a463ed4e0b6b27b9c6131fdb1ad89e02ba44dc0f810085ba519c08dcb6f"
 
 describe("buttonClasses", () => {
   it("composes every variant, size and caller class as it did before the move", async () => {
@@ -56,7 +57,7 @@ describe("buttonClassesJoined", () => {
   it("defaults to the primary variant at the md size", () => {
     expect(buttonClassesJoined()).toBe(buttonClassesJoined("primary", "md"))
     expect(buttonClassesJoined().split(" ")).toEqual(
-      expect.arrayContaining(["bg-accent-900", "px-3", "text-sm", "gap-2"]),
+      expect.arrayContaining(["bg-primary-fill", "px-3", "text-sm", "gap-2"]),
     )
   })
 
@@ -91,6 +92,20 @@ describe("buttonClassesJoined", () => {
     const classes = buttonClassesJoined("outline", "md").split(" ")
     expect(classes).toContain("border-button")
     expect(classes).not.toContain("border-control")
+  })
+
+  it("tints the fill and edge of a pressed outline toggle", () => {
+    expect(buttonClassesJoined("outline", "md").split(" ")).toEqual(expect.arrayContaining([
+      "aria-pressed:bg-selected-soft",
+      "aria-pressed:border-selected",
+    ]))
+  })
+
+  it("leaves the other variants unchanged when pressed", () => {
+    for (const variant of VARIANTS) {
+      if (variant === "outline") continue
+      expect(buttonClassesJoined(variant, "md")).not.toContain("aria-pressed:")
+    }
   })
 
   it("gives the icon variant a square box instead of padding", () => {

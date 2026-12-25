@@ -17,7 +17,7 @@ import {
   type EnhancedFormStatus,
   Field,
   Grid,
-  honeypotField,
+  honeypotInput,
   Input,
   RadioChips,
   RadioGroup,
@@ -28,6 +28,8 @@ import {
   type SubscribeStatus,
   TagInput,
   Textarea,
+  Turnstile,
+  turnstileField,
   useFocusOnChange,
   useFocusOnError,
 } from "@spy4x/preact-ui"
@@ -169,7 +171,7 @@ function ContactDemoForm(
         <Field id={`${id}-message`} label="Message" required>
           <Textarea name="message" rows={4} required />
         </Field>
-        {honeypotField(HONEYPOT_FIELD_NAME, "Leave this field blank")}
+        {honeypotInput(HONEYPOT_FIELD_NAME, "Leave this field blank")}
         <Cluster>
           <Button type="submit">Send</Button>
         </Cluster>
@@ -196,7 +198,7 @@ function StartOver({ e2e, onPress }: { e2e: string; onPress: () => void }) {
  * `SubscribeForm`, which `EnhancedForm` drives, as the sign-up form. Every sign-up check in
  * `pages/checks/ui.ts` starts by pressing "Start over", which remounts the form through `key` and
  * zeroes the counter: a real double click, two `form.requestSubmit()` calls in one turn, focus moved
- * elsewhere while sending, a blur to the page while sending, and a filled honeypot. Those checks
+ * elsewhere while sending, and a filled honeypot. Those checks
  * wait for an announcement starting "You're subscribed", which the `sentTitle` label gives.
  */
 function SignUpDemo() {
@@ -357,6 +359,40 @@ function ControlledDemo() {
   )
 }
 
+/**
+ * A form whose caller sets every status by hand from a group outside it, so the form re-renders
+ * many times after one submit without focus moving. `onSubmit` only sets `"sending"`.
+ */
+function StatusDemo() {
+  const status = useSignal<EnhancedFormStatus>("idle")
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="status-form">
+      <RadioGroup
+        legend="Status the caller passes"
+        name="guide-status-form-status"
+        value={status.value}
+        onChange={(value) => status.value = value as EnhancedFormStatus}
+        options={(["idle", "sending", "done", "failed"] as const).map((value) => ({
+          value,
+          label: value,
+        }))}
+      />
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        status={status.value}
+        onSubmit={() => void (status.value = "sending")}
+        sending={<p class="text-sm text-muted">Saving…</p>}
+        done={<p class="text-sm text-muted">Saved.</p>}
+        failed={<p class="text-sm text-danger">Not saved.</p>}
+      >
+        <Cluster>
+          <Button type="submit">Submit</Button>
+        </Cluster>
+      </EnhancedForm>
+    </Stack>
+  )
+}
+
 /** What the focus demo's address field says is wrong, or `null` when it takes the address. */
 function addressError(email: string): string | null {
   if (!email.trim()) return "Enter your address."
@@ -490,6 +526,30 @@ function RequiredDemo() {
   )
 }
 
+/** Two submit buttons: `onSubmit` receives the pressed one's `name` and `value`, as a post does. */
+function SubmitterDemo() {
+  const intent = useSignal("nothing yet")
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="submitter-form">
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        onSubmit={(data) => void (intent.value = String(data.get("intent")))}
+      >
+        <Stack gap="md">
+          <Field id="guide-submitter-title" label="Title">
+            <Input name="title" />
+          </Field>
+          <Cluster>
+            <Button type="submit" name="intent" value="draft" variant="outline">Save draft</Button>
+            <Button type="submit" name="intent" value="publish">Publish</Button>
+          </Cluster>
+        </Stack>
+      </EnhancedForm>
+      <Count e2e="submitter-form-last">last: {intent.value}</Count>
+    </Stack>
+  )
+}
+
 /**
  * The card: the raw building block first, then the two forms an app most often builds from it — a
  * sign-up form, shipped as `SubscribeForm`, and a contact form written here from `Field`, `Input`
@@ -507,6 +567,12 @@ function EnhancedFormCard() {
       </Stack>
       <Stack gap="md">
         <DemoNote>
+          Pick a status to see what the form shows in each; the caller owns the status.
+        </DemoNote>
+        <StatusDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
           Focus on error and on a step change: a refused address puts focus on the field, an
           accepted one on the next step's line.
         </DemoNote>
@@ -518,6 +584,13 @@ function EnhancedFormCard() {
           browser's.
         </DemoNote>
         <RequiredDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
+          Two submit buttons: the data holds the one pressed, also when Enter in a field presses the
+          first.
+        </DemoNote>
+        <SubmitterDemo />
       </Stack>
       <Grid minColumnWidth="md" gap="xl">
         <Stack gap="md">
@@ -549,17 +622,29 @@ function previewEmail(state: SubscribeStatus): string | undefined {
   return state === "invalid" ? "ana@example" : "ana@example.com"
 }
 
+/** The demo server's own message for a refused address, rendered back and resolved alike. */
+const SUBSCRIBE_SERVER_ERROR = "Check the part after the @: it needs a dot, as in example.com."
+
+/** The field message a server renders back with each previewed state: only `invalid` has one. */
+function previewError(state: SubscribeStatus): string | undefined {
+  return state === "invalid" ? SUBSCRIBE_SERVER_ERROR : undefined
+}
+
 /**
- * The demo's subscribe call: an address with no dot after the `@` is refused, `throw@…` throws
- * before any promise exists, `fail@…` rejects, and anything else is sent after a moment, long
- * enough for a second click to land while sending.
+ * The demo's subscribe call: an address with no dot after the `@` is refused with the server's
+ * message, `throw@…` throws before any promise exists, `fail@…` rejects, `already@…` is already
+ * subscribed, and anything else is sent after a moment, long enough for a second click to land
+ * while sending.
  */
 function demoSubscribe(data: FormData): Promise<SubscribeResult> {
   const email = String(data.get("email") ?? "")
   if (email.startsWith("throw@")) throw new SimulatedFailure("The demo threw on purpose.")
-  return delay(400).then(() => {
+  return delay(400).then((): SubscribeResult => {
     if (email.startsWith("fail@")) throw new SimulatedFailure("The demo failed on purpose.")
-    return { status: email.split("@")[1]?.includes(".") ? "sent" : "invalid" }
+    if (!email.split("@")[1]?.includes(".")) {
+      return { status: "invalid", error: SUBSCRIBE_SERVER_ERROR }
+    }
+    return { status: email.startsWith("already@") ? "already" : "sent" }
   })
 }
 
@@ -590,29 +675,213 @@ function SubscribeFormDemo() {
           onChange={(value) => state.value = value as SubscribeStatus}
         />
         <DemoNote>
-          Or submit: an address with no dot after the @ is refused, fail@example.com fails and
-          throw@example.com throws.
+          Or submit: an address with no dot after the @ is refused with the server's message,
+          fail@example.com fails, throw@example.com throws and already@example.com is already
+          subscribed.
         </DemoNote>
       </Stack>
-      {(["inline", "stacked"] as const).map((layout) => (
-        <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
-          <DemoNote>{layout === "inline" ? "Inline, the default" : "Stacked"}</DemoNote>
-          <SubscribeForm
-            key={state.value}
-            id={`guide-subscribe-${layout}`}
-            action={FORM_DEMO_ACTION}
-            layout={layout}
-            status={state.value}
-            email={previewEmail(state.value)}
-            privacyHref="https://example.com/privacy"
-            onSubmit={onSubmit}
-          />
-        </Stack>
-      ))}
+      <Stack gap="xl">
+        {(["inline", "stacked"] as const).map((layout) => (
+          <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
+            <DemoNote>
+              {layout === "inline"
+                ? "Inline, the default"
+                : "Stacked: the button keeps the height of any form's button; only the inline row stretches it to the field"}
+            </DemoNote>
+            <SubscribeForm
+              key={state.value}
+              id={`guide-subscribe-${layout}`}
+              action={FORM_DEMO_ACTION}
+              layout={layout}
+              status={state.value}
+              email={previewEmail(state.value)}
+              error={previewError(state.value)}
+              privacyHref="https://example.com/privacy"
+              onSubmit={onSubmit}
+            />
+          </Stack>
+        ))}
+      </Stack>
       <Count e2e="subscribe-form-subscribes">subscribes: {subscribes.value}</Count>
     </Stack>
   )
 }
+
+/** Cloudflare's public test site key: the check always passes, and the widget is visible. */
+const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA"
+
+/** Global callback name demonstrated by the server-rendered Turnstile field. */
+const TURNSTILE_FIELD_CALLBACK = "guideTurnstileFieldCallback"
+
+/**
+ * Two widgets, light and dark, with no site key until the visitor asks for one: the guide page
+ * makes no request to Cloudflare on load, so its own checks never depend on a third party. The
+ * browser spec stubs Cloudflare's script after pressing the button.
+ */
+function TurnstileDemo() {
+  const siteKey = useSignal("")
+  const resets = useSignal(0)
+  const tokens = useSignal<Record<string, boolean>>({})
+  const refused = useSignal(false)
+  const spanish = useSignal(false)
+  const fieldKey = useSignal("")
+  const fieldToken = useSignal(false)
+  useEffect(() => {
+    Reflect.set(globalThis, TURNSTILE_FIELD_CALLBACK, (token: string) => {
+      fieldToken.value = token.length > 0
+    })
+    return () => {
+      Reflect.deleteProperty(globalThis, TURNSTILE_FIELD_CALLBACK)
+    }
+  }, [])
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="turnstile-demo">
+      <DemoNote>
+        Without a site key it renders nothing and loads nothing. The button gives both widgets
+        Cloudflare's test key, which always passes. The light widget can show a server refusal, and
+        a new language draws both again.
+      </DemoNote>
+      <Cluster>
+        <Button
+          variant="secondary"
+          disabled={siteKey.value !== ""}
+          onClick={() => siteKey.value = TURNSTILE_TEST_SITE_KEY}
+          data-e2e="turnstile-load"
+        >
+          Use the test key
+        </Button>
+        <Button variant="secondary" onClick={() => resets.value++} data-e2e="turnstile-reset">
+          Reset
+        </Button>
+        <Button
+          variant="secondary"
+          aria-pressed={refused.value}
+          onClick={() => refused.value = !refused.value}
+          data-e2e="turnstile-refuse"
+        >
+          Show a server refusal
+        </Button>
+        <Button
+          variant="secondary"
+          aria-pressed={spanish.value}
+          onClick={() => spanish.value = !spanish.value}
+          data-e2e="turnstile-spanish"
+        >
+          Draw in Spanish
+        </Button>
+      </Cluster>
+      {(["light", "dark"] as const).map((theme) => (
+        <Stack gap="sm" key={theme} data-e2e={`turnstile-${theme}`}>
+          <Turnstile
+            siteKey={siteKey.value}
+            theme={theme}
+            language={spanish.value ? "es" : "auto"}
+            error={refused.value && theme === "light"
+              ? "The server refused the bot check. Wait for a new check to finish."
+              : undefined}
+            action="guide-demo"
+            resetKey={resets.value}
+            onToken={(token) =>
+              tokens.value = { ...tokens.value, [theme]: token !== null }}
+          />
+          <Count e2e={`turnstile-token-${theme}`}>
+            {theme} token: {tokens.value[theme] ? "received" : "none"}
+          </Count>
+        </Stack>
+      ))}
+      <DemoNote>
+        The server-rendered field loads Cloudflare's own script tag. With the script blocked, its
+        box stays empty and, after 5 seconds, shows the load error.
+      </DemoNote>
+      <Button
+        variant="secondary"
+        disabled={fieldKey.value !== ""}
+        onClick={() => fieldKey.value = TURNSTILE_TEST_SITE_KEY}
+        data-e2e="turnstile-field-load"
+      >
+        Draw the server-rendered field
+      </Button>
+      <div data-e2e="turnstile-field">
+        {turnstileField(fieldKey.value, { callback: TURNSTILE_FIELD_CALLBACK })}
+      </div>
+      <Count e2e="turnstile-field-token">
+        field token: {fieldToken.value ? "received" : "none"}
+      </Count>
+    </Stack>
+  )
+}
+
+const turnstileCard = {
+  summary:
+    "Cloudflare's bot check for a public form that mails a typed address: the widget puts a token in the form, and the server verifies it before sending.",
+  props: [
+    {
+      name: "siteKey",
+      type: "string",
+      description: "The site key. Missing or empty renders nothing and loads no script.",
+    },
+    {
+      name: "onToken",
+      type: "(token: string | null) => void",
+      description:
+        "Gets the token on success, and `null` on expiry, error, reset or a failed load. `turnstileField` takes `callback`, the name of a global function Cloudflare calls with the token (`data-callback`).",
+    },
+    {
+      name: "resetKey",
+      type: "unknown",
+      description: "A new value resets the widget, as after a submit the server refused.",
+    },
+    {
+      name: "theme / language",
+      type: `"auto" | "light" | "dark" / string`,
+      default: `"auto" / "auto"`,
+      description: "The widget's palette and language; `auto` follows the visitor.",
+    },
+    {
+      name: "action",
+      type: "string",
+      description:
+        "The form's name, which siteverify returns, so the server can refuse a token solved on another form.",
+    },
+    {
+      name: "error",
+      type: "string",
+      description:
+        "The page's message on the widget's problem line, such as the server's refusal. Wins over the widget's own.",
+    },
+    {
+      name: "label / loadError",
+      type: "string",
+      description:
+        "The group's accessible name, and the alert shown when the script does not load. `turnstileField` takes both too: its `loadError` shows over the empty box after 5 seconds.",
+    },
+    {
+      name: "failedMessage / expiredMessage",
+      type: "string",
+      description:
+        "The problem line after Cloudflare reports an error, or after an expired token is not renewed within 3 seconds. A new token or a reset empties it.",
+    },
+    { name: "class", type: "string", description: "Classes on the group." },
+  ],
+  snippet: `<Turnstile
+  siteKey={env.TURNSTILE_SITE_KEY}
+  action="subscribe"
+  theme={theme}
+  resetKey={attempt}
+  error={serverRefusal}
+  onToken={(token) => turnstileToken.value = token}
+/>
+
+// A server-rendered page: one per page. The message shows if the script is blocked.
+{turnstileField(siteKey, {
+  action: "subscribe",
+  callback: "onTurnstileToken",
+  label: t("Turnstile.label"),
+  loadError: t("Turnstile.loadError"),
+})}`,
+  wide: false,
+  render: () => <TurnstileDemo />,
+} satisfies DemoFragment[string]
 
 export const enhancedFormDemos = {
   SubscribeForm: {
@@ -655,7 +924,8 @@ export const enhancedFormDemos = {
       {
         name: "labels",
         type: "Partial<SubscribeFormLabels>",
-        description: "Every word, including the sent and already messages, which take the address.",
+        description:
+          "Every word. The sent and already messages are functions of the address; the catalogs translate them in every language.",
       },
     ],
     snippet: `<SubscribeForm
@@ -663,6 +933,7 @@ export const enhancedFormDemos = {
   action="/subscribe"
   status={result?.status}
   email={result?.email}
+  error={result?.error}
   privacyHref="/privacy"
   onSubmit={(data) => api.subscribe(data)}
 />`,
@@ -731,4 +1002,5 @@ export const enhancedFormDemos = {
 </EnhancedForm>`,
     render: () => <EnhancedFormCard />,
   },
+  Turnstile: turnstileCard,
 } satisfies DemoFragment

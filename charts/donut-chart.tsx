@@ -1,14 +1,16 @@
 import type { JSX } from "preact"
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
-import { twMerge } from "tailwind-merge"
+import { join } from "@spy4x/preact-cn/join"
 import {
   CHART_PALETTE_CLASS,
   DEFAULT_AXIS_COLOR,
+  DEFAULT_CHART_PALETTE,
   DEFAULT_SURFACE_COLOR,
   DEFAULT_TEXT_COLOR,
   DEFAULT_TRACK_COLOR,
   seriesColor,
 } from "./colors.ts"
+import { isSafeHref } from "./safe-href.ts"
 import { stepIndex } from "./keys.ts"
 import { positionTooltip, TOOLTIP_TEXT_COLOR } from "./tooltip.ts"
 import { formatDecimal } from "@spy4x/platform/universal/format-number"
@@ -26,19 +28,6 @@ export interface DonutDatum {
    * plain text.
    */
   href?: string
-}
-
-/** Schemes a legend row may link to; a relative URL resolves against an `https:` base. */
-const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"])
-
-/** Whether `href` is a relative URL or uses an allowed scheme, so it can go into a link. */
-function isSafeHref(href: string | undefined): href is string {
-  if (!href) return false
-  try {
-    return SAFE_PROTOCOLS.has(new URL(href, "https://example.invalid").protocol)
-  } catch {
-    return false
-  }
 }
 
 /** One slice as `donutGeometry` lays it out: its colour, its share and its arc on the ring. */
@@ -95,7 +84,7 @@ export function donutGeometry(
       segments: data.map((datum, index) => ({
         label: datum.label,
         value: values[index],
-        color: datum.color ?? seriesColor(index, options.colors),
+        color: sliceColor(data, index, options.colors),
         share: 0,
         percent: "0.0%",
         startPercent: 0,
@@ -113,7 +102,7 @@ export function donutGeometry(
     const startPercent = roundPercent(offset * 100)
     offset += share
     const endPercent = roundPercent(offset * 100)
-    const color = datum.color ?? seriesColor(index, options.colors)
+    const color = sliceColor(data, index, options.colors)
 
     stops.push(`${color} ${startPercent}% ${endPercent}%`)
     segments.push({
@@ -155,6 +144,10 @@ export interface DonutChartProps {
   valueFormat?: (value: number) => string
   /** Added to the accessible name once the ring responds to keys. */
   keyboardHint?: string
+  /**
+   * Added after the chart's own classes, not merged over them (`join`, so an island that renders
+   * it carries no tailwind-merge). To replace one of its own, mark yours important: `gap-4!`.
+   */
   class?: string
 }
 
@@ -232,7 +225,7 @@ export function DonutChart({
 
   if (data.length === 0) {
     return (
-      <div class={twMerge("flex flex-col gap-2", className)}>
+      <div class={join("flex flex-col gap-2", className)}>
         {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
         <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
       </div>
@@ -272,7 +265,7 @@ export function DonutChart({
   return (
     <div
       ref={rootRef}
-      class={twMerge("relative flex flex-wrap items-center gap-6", CHART_PALETTE_CLASS, className)}
+      class={join("relative flex flex-wrap items-center gap-6", CHART_PALETTE_CLASS, className)}
       data-chart="donut"
     >
       {title ? <Heading class="w-full text-sm font-medium">{title}</Heading> : null}
@@ -368,6 +361,26 @@ export function DonutChart({
       </div>
     </div>
   )
+}
+
+/**
+ * A slice's colour: its own, else the palette's. The palette wraps, so a last slice that would take
+ * the first slice's colour, right next to it on the ring, takes the palette's middle step instead: with
+ * the default palette that is magenta, which colour-blind readers tell apart from olive before it
+ * and blue after it, where the next step, orange, looks like olive to them.
+ */
+function sliceColor(
+  data: readonly DonutDatum[],
+  index: number,
+  colors: readonly string[] | undefined,
+): string {
+  const own = data[index].color
+  if (own !== undefined) return own
+  const color = seriesColor(index, colors)
+  const isLast = index > 0 && index === data.length - 1
+  return isLast && color === (data[0].color ?? seriesColor(0, colors))
+    ? seriesColor(index + Math.floor((colors?.length || DEFAULT_CHART_PALETTE.length) / 2), colors)
+    : color
 }
 
 /** Percentages rounded to two decimals, so the gradient string is stable across renders. */

@@ -24,8 +24,10 @@ export interface RowCursorRowProps {
 
 /** The cursor {@link useRowCursor} returns. */
 export interface RowCursor {
-  /** The highlighted row's index, or `-1` before the first `j` or `k`. */
+  /** The highlighted row's index, or `-1` before the first move. */
   index: number
+  /** Highlight and scroll to a row without opening or focusing it. Ignores invalid indexes. */
+  moveTo: (index: number) => void
   /** The props of row `index`: its highlight, its `aria-current` and a ref. */
   rowProps: (index: number) => RowCursorRowProps
 }
@@ -60,9 +62,9 @@ export function stepRowCursor(from: number, step: number, count: number): number
 /**
  * A keyboard cursor over a list of rows, card rows or a table's: `j` highlights the next row and
  * `k` the one before, scrolling it into view, and Enter opens the highlighted row through `onOpen`.
- * Nothing is highlighted until the first `j` or `k`, which both start on the first row; the cursor
- * stops at either end, and an empty list ignores every key. When the list shrinks, the cursor moves
- * up to its new last row.
+ * `moveTo(index)` highlights a row even with keys disabled. From no highlight, both keys start
+ * on the first row. The cursor stops at either end, and an empty list ignores every key. When
+ * the list shrinks, the cursor moves up to its new last row.
  *
  * The keys go through `useHotkeys`, so they match the physical key too (`j` on a Cyrillic layout is
  * `о`), and a press with Control, Command, Alt or Shift, a press in a text field, a select or
@@ -77,16 +79,15 @@ export function useRowCursor({ count, onOpen, enabled = true }: RowCursorOptions
   const rows = useRef<(HTMLElement | null)[]>([])
   const index = Math.min(cursor.value, count - 1)
 
-  const move = (step: number) => {
-    const next = stepRowCursor(cursor.peek(), step, count)
-    if (next < 0) return
+  const moveTo = (next: number) => {
+    if (!Number.isInteger(next) || next < 0 || next >= count) return
     cursor.value = next
     rows.current[next]?.scrollIntoView({ block: "nearest" })
   }
 
   useHotkeys([
-    { keys: "j", handler: () => move(1) },
-    { keys: "k", handler: () => move(-1) },
+    { keys: "j", handler: () => moveTo(stepRowCursor(cursor.peek(), 1, count)) },
+    { keys: "k", handler: () => moveTo(stepRowCursor(cursor.peek(), -1, count)) },
     {
       keys: "enter",
       preventDefault: false,
@@ -102,6 +103,7 @@ export function useRowCursor({ count, onOpen, enabled = true }: RowCursorOptions
 
   return {
     index,
+    moveTo,
     rowProps: (row) => ({
       "aria-current": row === index ? "true" : undefined,
       class: row === index ? rowCursorClass : undefined,

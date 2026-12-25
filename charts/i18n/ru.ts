@@ -24,6 +24,6 @@ export default {
   "LineChart.loadingLabel": "Загружаем…",
   "LineChart.missingValuesLabel": "Серым пунктиром отмечены пропуски в данных.",
   "LineChart.xLabel": "Точка",
-  "changeText.delta": "{change} к периоду «{period}»",
-  "changeText.none": "Без изменений к периоду «{period}»",
+  "changeText.delta": "{change} относительно {period}",
+  "changeText.none": "Без изменений относительно {period}",
 }

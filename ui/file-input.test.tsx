@@ -214,11 +214,22 @@ describe("FileInput", () => {
     expect(html).toContain("Up to 5 files")
   })
 
-  it("renders no error paragraph and no aria-invalid for an empty error", () => {
-    const html = render(<FileInput id="attachments" error="" />)
+  // #2039: a live region that arrives already holding its text is commonly not announced.
+  it("keeps an empty error region with no id, no description and no aria-invalid without an error", () => {
+    for (const error of [undefined, ""]) {
+      const html = render(<FileInput id="attachments" error={error} />)
+      expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
+      expect(html).not.toContain("attachments-error")
+      expect(html).not.toContain("aria-invalid")
+    }
+  })
 
-    expect(html).not.toContain("attachments-error")
-    expect(html).not.toContain("aria-invalid")
+  it("puts its error in the live region", () => {
+    const html = render(<FileInput id="attachments" error="Something is wrong" />)
+
+    expect(html).toContain(
+      '<p id="attachments-error" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">Something is wrong</p>',
+    )
   })
 
   it("appends the caller's own aria-describedby alongside its own ids", () => {
@@ -309,7 +320,7 @@ describe("FileInput appearance button", () => {
 
   it("keeps the native input out of reach, under its own id, with the same checks", () => {
     const html = render(
-      <FileInput id="attach" appearance="button" accept="image/*" multiple name="files" />,
+      <FileInput id="attach" appearance="button" accept="image/*" multiple />,
     )
 
     expect(html).toMatch(/<input[^>]*type="file"/)
@@ -317,7 +328,12 @@ describe("FileInput appearance button", () => {
     expect(html).toMatch(/<input[^>]*\shidden(\s|>|=)/)
     expect(html).toMatch(/<input[^>]*tabindex="-1"/)
     expect(html).toContain('accept="image/*"')
-    expect(html).toContain('name="files"')
+  })
+
+  it("gives the native input no name, since it is emptied after each choice and posts no file", () => {
+    const html = render(<FileInput id="attach" appearance="button" name="files" />)
+
+    expect(html).not.toContain("name=")
   })
 
   it("says Choose files on the button when no label is given, and labels.browse overrides it", () => {

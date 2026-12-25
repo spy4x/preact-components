@@ -177,4 +177,122 @@ export const specs: readonly Spec[] = [
       return "points down"
     },
   },
+  {
+    name: "A caller's scale keeps a mirrored glyph flipped on a right-to-left page",
+    pageId: "icons",
+    run: async (page) => {
+      // Every gallery glyph carries `group-hover:scale-125` (`ui-guide/icons.tsx`), which writes
+      // CSS `scale` through `--tw-scale-x`. `MIRROR_CLASS` uses `transform: scaleX(-1)` instead of
+      // `-scale-x-100` so hovering in `dir="rtl"` scales to 1.25 on both axes and still flips
+      // (#1765).
+      const selector = "#icons button[data-icon='IconArrowRight']"
+      const cell = page.locator(selector)
+      await cell.waitFor()
+      await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"))
+      await cell.hover()
+      // Both the flip and `group-hover:scale-125` run `transition-transform` for 300 ms. Wait until
+      // the caller's vertical scale reaches 1.25 and every transition on the glyph has settled.
+      await page.waitForFunction((sel) => {
+        const svg = document.querySelector(`${sel} svg`)
+        if (!svg) return false
+        const { scale } = getComputedStyle(svg)
+        if (scale === "none") return false
+        const parts = scale.trim().split(/\s+/).map(Number)
+        const sy = parts[1] ?? parts[0]
+        return Math.abs(sy - 1.25) < 0.01 &&
+          svg.getAnimations().every((animation) => !(animation instanceof CSSTransition))
+      }, selector)
+
+      const state = await cell.locator("svg").evaluate((svg) => {
+        const { scale, transform } = getComputedStyle(svg)
+        const parts = scale === "none" ? [1, 1] : scale.trim().split(/\s+/).map(Number)
+        const sx = parts[0]
+        const sy = parts[1] ?? parts[0]
+        const flip = transform === "none" ? new DOMMatrix() : new DOMMatrix(transform)
+        const matrix = new DOMMatrix().scale(sx, sy).multiply(flip)
+        return { scale, transform, a: matrix.a, b: matrix.b, c: matrix.c, d: matrix.d }
+      })
+      if (
+        Math.abs(state.a + 1.25) >= 0.01 || Math.abs(state.d - 1.25) >= 0.01 ||
+        Math.abs(state.b) >= 0.01 || Math.abs(state.c) >= 0.01
+      ) {
+        throw new Error(
+          `expected effective scale (-1.25, 1.25), got (${state.a}, ${state.d}) ` +
+            `from scale "${state.scale}", transform "${state.transform}"`,
+        )
+      }
+      return `scale ${state.scale}, transform ${state.transform}`
+    },
+  },
+  {
+    name: "The direction sample keeps each row's label and eight glyphs on one line at 390 px, " +
+      "and its glyphs together at 360 px",
+    pageId: "icons",
+    run: async (page) => {
+      // At 390 px the eighth glyph used to wrap onto a line of its own (#1769). At 360 px the row
+      // is too narrow for the label and the glyphs, so the glyphs move under the label as one line.
+      const found: string[] = []
+      for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 844 })
+        const rows = await page.locator("[data-direction-sample] [data-dir]").evaluateAll((rows) =>
+          rows.map((row) => {
+            const centre = (element: Element) => {
+              const { top, bottom } = element.getBoundingClientRect()
+              return Math.round((top + bottom) / 2)
+            }
+            const glyphs = [...row.querySelectorAll("svg")].map(centre)
+            return {
+              dir: row.getAttribute("data-dir"),
+              label: centre(row.querySelector("code")!),
+              glyphs,
+            }
+          })
+        )
+        if (rows.length !== 2) throw new Error(`found ${rows.length} direction rows, not 2`)
+        for (const { dir, label, glyphs } of rows) {
+          const lines = new Set(glyphs).size
+          if (glyphs.length !== 8 || lines !== 1) {
+            throw new Error(
+              `at ${width} px the ${dir} row draws ${glyphs.length} glyphs on ${lines} lines`,
+            )
+          }
+          const beside = Math.abs(label - glyphs[0]) <= 2
+          if (width === 390 && !beside) {
+            throw new Error(`at 390 px the ${dir} row's label is not on its glyphs' line`)
+          }
+          found.push(`${width} px ${dir}: label ${beside ? "beside" : "above"}`)
+        }
+      }
+      return found.join(", ")
+    },
+  },
+  {
+    name: "The gallery's English sentences run left to right on a right-to-left page, " +
+      "and its glyph grid stays right to left",
+    pageId: "icons",
+    run: async (page) => {
+      // The guide's own sentences keep their full stop on the right (#1769); the grid is the demo.
+      await page.goto(new URL("?dir=rtl#/icons", page.url()).href)
+      await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+      const direction = (selector: string) =>
+        page.locator(selector).first().evaluate((element) => getComputedStyle(element).direction)
+      const found = {
+        status: await direction(`#icons p[aria-live="polite"]`),
+        "direction sample": await direction(`[data-direction-sample] > p`),
+        deprecated: await direction(`[data-deprecated-icons]`),
+        grid: await direction(`#icons button[data-icon]`),
+        "no match": "",
+      }
+      await page.locator(`#icons input[name="icon-search"]`).fill("no-such-glyph")
+      await page.locator(`#icons button[data-icon]`).first().waitFor({ state: "detached" })
+      found["no match"] = await direction(`[data-direction-sample] + p`)
+      const wrong = Object.entries(found).filter(([part, value]) =>
+        value !== (part === "grid" ? "rtl" : "ltr")
+      )
+      if (wrong.length > 0) {
+        throw new Error(wrong.map(([part, value]) => `${part} is ${value}`).join(", "))
+      }
+      return Object.entries(found).map(([part, value]) => `${part} ${value}`).join(", ")
+    },
+  },
 ]

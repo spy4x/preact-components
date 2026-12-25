@@ -1,6 +1,8 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
+import { hold } from "../../checks/harness.ts"
 
 /** The standalone `Lightbox` card's default dialog, while it is open. */
 const DIALOG = "#demo-Lightbox dialog:modal"
@@ -52,7 +54,111 @@ async function expectOpaqueBackdrop(page: Page): Promise<string> {
   return `backdrop ${colour}`
 }
 
+/** The card's count of `onClose` calls, as the demo prints it. */
+async function closeRequests(page: Page): Promise<number> {
+  return Number(
+    await page.locator(`#demo-Lightbox [data-e2e="lightbox-close-requests"]`).innerText(),
+  )
+}
+
+/** Waits until the element matching `selector` has focus, and throws naming what has it instead. */
+async function waitFocus(page: Page, selector: string, what: string) {
+  const ok = await page.waitForFunction(
+    (wanted) => document.activeElement?.matches(wanted) === true,
+    selector,
+    { timeout: 5_000 },
+  ).then(() => true, () => false)
+  if (!ok) {
+    const actual = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))
+    throw new Error(`${what} does not have focus; ${actual} does`)
+  }
+}
+
+/**
+ * Presses the card's preview button `end` (`close` or `unmount`), waits for the preview to open and
+ * for the demo to end it three seconds later, and throws unless focus is back on the button and
+ * the count of `onClose` calls has not moved.
+ */
+async function previewEndsQuietly(page: Page, end: "close" | "unmount"): Promise<string> {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const before = await closeRequests(page)
+  const button = `#demo-Lightbox [data-e2e="lightbox-preview-${end}"]`
+  // Under load the demo's three-second timer can expire before Playwright sees the modal.
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 60_000)
+  await page.locator(button).click()
+  const open = page.locator(`#demo-Lightbox [data-e2e="lightbox-preview"] dialog:modal`)
+  await open.waitFor()
+  await page.clock.resume()
+  await open.waitFor({ state: "detached", timeout: 10_000 })
+  await waitFocus(page, button, `the "${end}" preview's button`)
+  // A dialog's `close` event comes a task after `close()`, and `onClose` a render after that.
+  await hold(300)
+  const after = await closeRequests(page)
+  if (after !== before) throw new Error(`onClose ran ${after - before} time(s)`)
+  return `focus back on the button, onClose still at ${after}`
+}
+
+/** One way a person closes the open default dialog, as the card's `onClose` count should see it. */
+interface CloseWay {
+  name: string
+  close: (page: Page, dialog: Locator) => Promise<void>
+}
+
+const closeWays: readonly CloseWay[] = [
+  { name: "Escape", close: (page) => page.keyboard.press("Escape") },
+  {
+    name: "the close button",
+    close: (_page, dialog) => dialog.getByRole("button", { name: "Close", exact: true }).click(),
+  },
+  {
+    name: "a click on the backdrop",
+    close: async (page, dialog) => {
+      // The first point down the left edge where the dialog itself, not its content, is hit.
+      const point = await dialog.evaluate((element) => {
+        for (let y = 4; y < innerHeight; y += 8) {
+          if (document.elementFromPoint(4, y) === element) return { x: 4, y }
+        }
+        return null
+      })
+      if (point === null) throw new Error("no point on the left edge hits the dialog itself")
+      await page.mouse.click(point.x, point.y)
+    },
+  },
+]
+
 export const specs: readonly Spec[] = [
+  {
+    name: "Lightbox: a caller that sets open to false gets no onClose, and focus goes back to " +
+      "the trigger",
+    pageId: "ui",
+    run: (page) => previewEndsQuietly(page, "close"),
+  },
+  {
+    name: "Lightbox: unmounted while open, it calls no onClose and focus goes back to the trigger",
+    pageId: "ui",
+    run: (page) => previewEndsQuietly(page, "unmount"),
+  },
+  {
+    name: "Lightbox: Escape, the close button and a backdrop click each call onClose once",
+    pageId: "ui",
+    run: async (page) => {
+      const counts: string[] = []
+      for (const way of closeWays) {
+        const before = await closeRequests(page)
+        const dialog = await openLightbox(page, `Open "A purple rectangle"`, 1440, 900)
+        await way.close(page, dialog)
+        await dialog.waitFor({ state: "detached" })
+        await page.locator(`#demo-Lightbox [data-e2e="lightbox-close-requests"]`)
+          .filter({ hasText: String(before + 1) }).waitFor()
+        await hold(300)
+        const after = await closeRequests(page)
+        if (after !== before + 1) throw new Error(`${way.name} ran onClose ${after - before} times`)
+        counts.push(`${way.name} once`)
+      }
+      return counts.join(", ")
+    },
+  },
   {
     name: "Lightbox: at 390 px in light mode the backdrop is opaque, so the page does not show " +
       "through",
@@ -147,6 +253,36 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Lightbox: Alt+ArrowLeft keeps the image and is not prevented, so the browser's Back " +
+      "still works; a plain ArrowLeft then shows the previous image (#1926)",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openLightbox(page, `Open "A purple rectangle"`, 1440, 900)
+      await dialog.locator("p", { hasText: "1 of 3" }).waitFor()
+      // Records what reached the window, then cancels it, so an unprevented Alt+Left cannot
+      // navigate the page away in the middle of the spec.
+      await page.evaluate(() => {
+        const seen: boolean[] = []
+        Object.assign(globalThis, { altArrowSeen: seen })
+        addEventListener("keydown", (event) => {
+          if (event.key !== "ArrowLeft" || !event.altKey) return
+          seen.push(event.defaultPrevented)
+          event.preventDefault()
+        })
+      })
+      await page.keyboard.press("Alt+ArrowLeft")
+      const seen = await page.evaluate(() =>
+        (globalThis as unknown as { altArrowSeen: boolean[] }).altArrowSeen
+      )
+      if (JSON.stringify(seen) !== "[false]") {
+        throw new Error(`Alt+ArrowLeft reached the window prevented: ${JSON.stringify(seen)}`)
+      }
+      await page.keyboard.press("ArrowLeft")
+      await dialog.locator("p", { hasText: "3 of 3" }).waitFor()
+      return "Alt+ArrowLeft passed through; ArrowLeft wrapped to 3 of 3"
+    },
+  },
+  {
     name: "Lightbox: in a right-to-left page the English counter still reads left to right",
     pageId: "ui",
     run: async (page) => {
@@ -156,6 +292,114 @@ export const specs: readonly Spec[] = [
       const direction = await chip.evaluate((element) => getComputedStyle(element).direction)
       if (direction !== "ltr") throw new Error(`the counter "1 of 3" lays out ${direction}`)
       return "ltr inside a rtl card"
+    },
+  },
+  {
+    name: "Lightbox: video item pauses on slide change and close, passes arrows when focused, " +
+      "renders header actions opposite Close, and recovers from load errors",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator("#demo-Lightbox")
+      await card.scrollIntoViewIfNeeded()
+      const trigger = card.locator(`[data-e2e="lightbox-video-open"]`)
+      await trigger.click()
+
+      const dialog = page.locator(DIALOG)
+      const video = dialog.locator("video")
+      await video.waitFor()
+
+      // Header action sits opposite Close at top-start.
+      const starBtn = dialog.locator(`[data-e2e="lightbox-header-star"]`)
+      await starBtn.waitFor()
+      const starBox = await box(starBtn)
+      const closeBox = await box(dialog.getByRole("button", { name: "Close", exact: true }))
+      if (starBox.left >= closeBox.left) {
+        throw new Error(`header action (${starBox.left}) is not left of Close (${closeBox.left})`)
+      }
+
+      // Play video, verify ArrowRight passes through when <video> is focused.
+      await video.evaluate(async (el) => {
+        const v = el as HTMLVideoElement
+        Object.assign(globalThis, { __videoPauseCalls: 0 })
+        const origPause = v.pause.bind(v)
+        v.pause = () => {
+          ;(globalThis as unknown as { __videoPauseCalls: number }).__videoPauseCalls++
+          origPause()
+        }
+        v.muted = true
+        await v.play()
+        v.focus()
+      })
+      await page.keyboard.press("ArrowRight")
+      await dialog.locator("p", { hasText: "1 of 3" }).waitFor()
+
+      // Focus Close button: ArrowRight now steps to slide 2 and pauses the video.
+      await dialog.getByRole("button", { name: "Close", exact: true }).focus()
+      await page.keyboard.press("ArrowRight")
+      await dialog.locator("img[alt='A blue rectangle']").waitFor()
+      await dialog.locator("p", { hasText: "2 of 3" }).waitFor()
+      const pausedOnStep = await page.evaluate(() =>
+        (globalThis as unknown as { __videoPauseCalls: number }).__videoPauseCalls
+      )
+      if (pausedOnStep < 1) throw new Error(`video.pause() was not called on index change`)
+
+      // Step to slide 3 (unplayable video): fallback message and Open file link appear.
+      await page.keyboard.press("ArrowRight")
+      await dialog.locator("p", { hasText: "Could not play this video" }).waitFor()
+      const openLink = dialog.getByRole("link", { name: "Open file", exact: true })
+      await openLink.waitFor()
+
+      // Step back to slide 1: error state resets and video renders again.
+      await page.keyboard.press("ArrowRight")
+      await video.waitFor()
+
+      // Touch swipe inside bottom 56px scrub bar is ignored; swipe above steps slide.
+      const vBox = await box(video)
+      const cdp = await page.context().newCDPSession(page)
+      const swipeAt = async (y: number) => {
+        const x0 = Math.round((vBox.left + vBox.right) / 2) + 80
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: x0, y }],
+        })
+        for (const step of [0.25, 0.5, 0.75, 1]) {
+          await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: Math.round(x0 - 140 * step), y }],
+          })
+        }
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      }
+      await swipeAt(vBox.bottom - 20)
+      await hold(150)
+      await dialog.locator("p", { hasText: "1 of 3" }).waitFor()
+      await swipeAt(Math.round((vBox.top + vBox.bottom) / 2))
+      await dialog.locator("p", { hasText: "2 of 3" }).waitFor()
+
+      // Step back to slide 1, arm pause spy, and verify Escape pauses video and restores focus.
+      await page.keyboard.press("ArrowLeft")
+      await video.waitFor()
+      await video.evaluate((el) => {
+        const v = el as HTMLVideoElement
+        Object.assign(globalThis, { __videoClosePauseCalls: 0 })
+        const origPause = v.pause.bind(v)
+        v.pause = () => {
+          ;(globalThis as unknown as { __videoClosePauseCalls: number }).__videoClosePauseCalls++
+          origPause()
+        }
+      })
+
+      // Escape closes and restores focus to trigger; axe is clean before close.
+      await axeCleanIn(page, DIALOG)
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      const pausedOnClose = await page.evaluate(() =>
+        (globalThis as unknown as { __videoClosePauseCalls: number }).__videoClosePauseCalls
+      )
+      if (pausedOnClose < 1) throw new Error(`video.pause() was not called on Escape close`)
+      await waitFocus(page, `#demo-Lightbox [data-e2e="lightbox-video-open"]`, "video trigger")
+      return "video lifecycle, focus/touch guards, error fallback, header actions, Escape & focus"
     },
   },
 ]

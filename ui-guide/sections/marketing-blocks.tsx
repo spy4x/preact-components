@@ -57,8 +57,8 @@ const DARK_MEDIA = "(prefers-color-scheme: dark)"
 
 /**
  * The `DemoVideo` card's clip: a four-second silent test pattern `pages/build.ts` copies into
- * `video-demo/`, beside its poster. Relative, as `form-demo/` is, so it resolves under the guide's
- * base path.
+ * `video-demo/`, beside its poster and its English captions. Relative, as `form-demo/` is, so it
+ * resolves under the guide's base path.
  */
 const DEMO_CLIP = {
   poster: {
@@ -71,6 +71,7 @@ const DEMO_CLIP = {
     { src: "video-demo/clip.webm", type: "video/webm" },
     { src: "video-demo/clip.mp4", type: "video/mp4" },
   ],
+  tracks: [{ src: "video-demo/clip.vtt", srclang: "en", label: "English", default: true }],
 } as const
 
 /**
@@ -106,14 +107,15 @@ const STEPS = [
  * swap is visible.
  *
  * @param hue The screen's hue, `0`-`360`.
- * @param phone Draw a tall phone screen instead of a wide browser one.
+ * @param phone A phone screen's `[width, height]`, instead of a wide browser one.
  */
-function tourScreen(hue: number, phone = false): string {
-  const [width, height] = phone ? [390, 844] : [1280, 800]
+function tourScreen(hue: number, phone?: [number, number]): string {
+  const [width, height] = phone ?? [1280, 800]
   const block = (x: number, y: number, w: number, h: number, light: number) =>
     `<rect x='${x}' y='${y}' width='${w}' height='${h}' rx='12' fill='hsl(${hue} 60% ${light}%)'/>`
   const body = phone
-    ? block(24, 120, 342, 220, 80) + block(24, 364, 342, 120, 88) + block(24, 508, 342, 120, 88)
+    ? block(24, 120, width - 48, 220, 80) + block(24, 364, width - 48, 120, 88) +
+      block(24, 508, width - 48, 120, 88)
     : block(32, 96, 240, 672, 88) + block(304, 96, 944, 360, 80) + block(304, 488, 456, 280, 88) +
       block(792, 488, 456, 280, 88)
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'>` +
@@ -158,24 +160,38 @@ const TOUR_PAGES: ScreenTourStep[] = [
   },
 ]
 
-/** The phone tour: three steps a person follows in order. */
+/**
+ * The phone tour: three steps a person follows in order, with a shot shorter than the phone's 9:19,
+ * a 9:19 one and a taller one, each of which shows whole. The tallest comes last, so the phone
+ * keeping its height from the start shows.
+ */
 const TOUR_STEPS: ScreenTourStep[] = [
   {
     id: "guide-tour-pick",
     label: "Pick a template",
-    image: { src: tourScreen(30, true), alt: "A list of templates", width: 390, height: 844 },
+    image: {
+      src: tourScreen(30, [390, 781]),
+      alt: "A list of templates",
+      width: 390,
+      height: 781,
+    },
   },
   {
     id: "guide-tour-record",
     label: "Record",
     text: "One scene at a time, with the script on screen.",
-    image: { src: tourScreen(190, true), alt: "The camera with a script", width: 390, height: 844 },
+    image: {
+      src: tourScreen(190, [360, 760]),
+      alt: "The camera with a script",
+      width: 360,
+      height: 760,
+    },
   },
   {
     id: "guide-tour-watch",
     label: "Watch",
     image: {
-      src: tourScreen(320, true),
+      src: tourScreen(320, [390, 844]),
       alt: "The finished clip playing",
       width: 390,
       height: 844,
@@ -323,9 +339,22 @@ export const marketingBlockDemos: DemoFragment = {
           "The clip's files, WebM before MP4. The first is where the link goes without JavaScript.",
       },
       {
+        name: "tracks",
+        type: "{ src, srclang, label, kind?, default? }[]",
+        default: "[]",
+        description:
+          "WebVTT captions, one `<track>` each; `kind` defaults to `captions`. Serve them from the page's origin. Without JavaScript the link opens the clip with no captions.",
+      },
+      {
         name: "title",
         type: "string",
-        description: "What the clip shows; the link is named `Play video: {title}`.",
+        description: "What the clip shows. It names the play link and the video.",
+      },
+      {
+        name: "playLabel",
+        type: "string",
+        default: `"Play video"`,
+        description: "Words before the title in the play link's name.",
       },
       {
         name: "eager",
@@ -346,6 +375,17 @@ export const marketingBlockDemos: DemoFragment = {
         description: "Shown in the clip's box, with a link to the file, when no source can play.",
       },
       {
+        name: "openFileLabel",
+        type: "string",
+        default: `"Open the video file"`,
+        description: "The link to the first source under `errorLabel`.",
+      },
+      {
+        name: "class",
+        type: "string",
+        description: "Utilities for the root, joined after its own.",
+      },
+      {
         name: "...rest",
         type: "anchor attributes",
         description:
@@ -360,16 +400,18 @@ export const marketingBlockDemos: DemoFragment = {
       { src: "/demo.webm", type: "video/webm" },
       { src: "/demo.mp4", type: "video/mp4" },
     ]}
+    tracks={[{ src: "/demo.en.vtt", srclang: "en", label: "English", default: true }]}
     data-umami-event="play-demo"
   />
 </WindowFrame>`,
     render: () => (
       <div class="grid gap-6">
-        <WindowFrame variant="plain" caption="A four-second test clip">
+        <WindowFrame variant="plain" caption="A four-second test clip, with English captions">
           <DemoVideo
             title="A test pattern"
             poster={DEMO_CLIP.poster}
             sources={DEMO_CLIP.sources}
+            tracks={DEMO_CLIP.tracks}
             loop
           />
         </WindowFrame>
@@ -444,6 +486,13 @@ export const marketingBlockDemos: DemoFragment = {
         description: "Load the poster at once, at high priority, for a loop on the first screen.",
       },
       {
+        name: "buttonPlacement",
+        type: `"over" | "below"`,
+        default: `"over"`,
+        description:
+          "Where the button sits: over the clip's bottom-end corner, or below it, at the end of a 44 px row, for a full-bleed clip with content in every corner.",
+      },
+      {
         name: "class",
         type: "string",
         description: "Utilities for the root, joined after its own.",
@@ -478,6 +527,19 @@ export const marketingBlockDemos: DemoFragment = {
             poster={DEMO_LOOP.poster}
             sources={DEMO_LOOP.sources}
             darkSources={DEMO_LOOP.darkSources}
+          />
+        </WindowFrame>
+        <WindowFrame
+          variant="plain"
+          caption={`buttonPlacement="below": the button sits under the clip, off its corners`}
+        >
+          <LoopVideo
+            name="Loop with the button below"
+            title="The same square and bar, with the button under the clip."
+            poster={DEMO_LOOP.poster}
+            sources={DEMO_LOOP.sources}
+            darkSources={DEMO_LOOP.darkSources}
+            buttonPlacement="below"
           />
         </WindowFrame>
         <WindowFrame
@@ -777,20 +839,26 @@ export const marketingBlockDemos: DemoFragment = {
         description:
           "The radios' name (generated by default), a screen-reader-only legend, and utilities.",
       },
+      {
+        name: "inputAttributes",
+        type: `Partial<Record<"dark" | "light", Record<string, string>>>`,
+        description:
+          "Extra attributes on each radio, such as an analytics event; the radio's own `data-preview-theme` wins.",
+      },
     ],
     snippet: `// The app's stylesheet imports the palettes after tokens.css:
 // @import "@spy4x/preact-theme/theme-preview.css";
 <ThemePreview>
   <Button variant="primary">Save</Button>
-  <Badge text="Live" tone="success" />
+  <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
 </ThemePreview>`,
     render: () => (
       <ThemePreview name="ui-guide-theme-preview">
         <div class="flex flex-col gap-4">
           <div class="flex flex-wrap items-center gap-3">
-            <Button variant="primary">Save</Button>
-            <Button variant="secondary">Cancel</Button>
-            <Badge text="Live" tone="success" />
+            <Button variant="primary" class="transition-none">Save</Button>
+            <Button variant="secondary" class="transition-none">Cancel</Button>
+            <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
           </div>
           <Field id="theme-preview-email" label="Email">
             <Input type="email" placeholder="you@example.com" />
@@ -828,6 +896,12 @@ export const marketingBlockDemos: DemoFragment = {
         name: "fetchPriority",
         type: `"high" | "low" | "auto"`,
         description: "Set on the first screenshot, when the tour is the page's main image.",
+      },
+      {
+        name: "lazy",
+        type: "boolean",
+        default: "false",
+        description: "Load the first screenshot lazily, for a tour below the page's first screen.",
       },
       {
         name: "onSelect",

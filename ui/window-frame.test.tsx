@@ -41,7 +41,16 @@ describe("WindowFrame", () => {
     )
   })
 
-  it("hides the phone's speaker from assistive tech and keeps a fixed aspect", () => {
+  it("carries the scroll-fade mask classes on the terminal output with no fade set on the server", () => {
+    const html = render(<WindowFrame variant="terminal" title="Install">$ echo hi</WindowFrame>)
+    const scroller = html.match(/<div role="group"[^>]*class="([^"]*)"/)?.[1] ?? ""
+    expect(scroller).toContain("data-[fade=left]:[mask-image:")
+    expect(scroller).toContain("data-[fade=right]:[mask-image:")
+    expect(scroller).toContain("data-[fade=both]:[mask-image:")
+    expect(html).not.toContain("data-fade=")
+  })
+
+  it("hides the phone's speaker from assistive tech and keeps its 9:19 shape", () => {
     const html = render(<WindowFrame variant="phone">x</WindowFrame>)
     expect(html).toContain("aspect-[9/19]")
     expect(html).toMatch(/<span aria-hidden="true" class="[^"]*rounded-full bg-track"/)
@@ -53,7 +62,7 @@ describe("WindowFrame", () => {
     const html = render(<WindowFrame variant="phone">x</WindowFrame>)
     // The speaker is the bezel's child, before the screen, not inside the screen with the content.
     expect(html).toMatch(
-      /class="relative [^"]*\bpt-4\b[^"]*"><span aria-hidden="true"[^>]*><\/span><div class="[^"]*overflow-hidden[^"]*">x<\/div>/,
+      /class="relative [^"]*\bpt-4\b[^"]*"><span aria-hidden="true"[^>]*><\/span><div class="[^"]*overflow-hidden[^"]*">/,
     )
   })
 
@@ -66,9 +75,15 @@ describe("WindowFrame", () => {
 
   it("rounds the phone's screen at the card radius, so a heading in its top corner stays whole", () => {
     const html = render(<WindowFrame variant="phone">x</WindowFrame>)
-    const screen = html.match(/<div class="([^"]*overflow-hidden[^"]*)">x<\/div>/)![1].split(" ")
+    const screen = html.match(/<div class="([^"]*overflow-hidden[^"]*)">/)![1].split(" ")
     // A phone-sized radius (2rem) cut the "N" off a "Notes" heading at 160 px wide (spy4x/seed#384).
     expect(screen.filter((name) => name.startsWith("rounded"))).toEqual(["rounded-xl"])
+  })
+
+  it("rounds the phone's body at the bezel radius, one step above the screen's", () => {
+    const html = render(<WindowFrame variant="phone">x</WindowFrame>)
+    const body = html.match(/<div class="(relative [^"]*\bpt-4\b[^"]*)"><span aria-hidden/)![1]
+    expect(body.split(" ").filter((name) => name.startsWith("rounded"))).toEqual(["rounded-2xl"])
   })
 
   it("draws the plain frame as the browser's rounded border and surface with no bar", () => {

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** The gap, in pixels, between the dock and the window's bottom and end edges from `md` up. */
 const EDGE_GAP = 16
@@ -46,8 +46,8 @@ function near(actual: number, expected: number, what: string): void {
 }
 
 /**
- * Puts focus on the dock's toggle and waits until the item's keys listen: the item draws its `1`
- * hint in the render focus causes, and Preact attaches the key listener after the next frame.
+ * Focusing the toggle enables the item's shortcuts. Preact attaches the key listener after the
+ * next frame following the aria-keyshortcuts update.
  */
 async function focusInside(page: Page, toggle: Locator): Promise<void> {
   await toggle.focus()
@@ -66,20 +66,20 @@ export const specs: readonly Spec[] = [
   {
     name:
       "Dock: collapsed it is one toggle named Decisions: 3, expanded a region named Decisions; " +
-      "Escape on a button or in an empty field collapses it and focuses the toggle, Escape in a " +
-      "field with text does not; axe passes both ways",
+      "direct focus on a choice survives Escape before a second Escape collapses the dock; " +
+      "Escape in a note collapses the dock only if empty; axe passes both ways",
     pageId: "ui",
     run: async (page) => {
       const { dock, toggle, region, expanded, focusIsOn } = await showDock(page)
       await page.getByRole("button", { name: "Decisions: 3" }).waitFor()
       await region.waitFor()
-      const open = await axePasses(page, [`[data-e2e="dock"]`])
+      const open = await axeCleanIn(page, [`[data-e2e="dock"]`])
 
       await toggle.click()
       await expanded(false)
       await region.waitFor({ state: "detached" })
       near((await boxOf(toggle, "the collapsed toggle")).height, 44, "the collapsed bar's height")
-      const closed = await axePasses(page, [`[data-e2e="dock"]`])
+      const closed = await axeCleanIn(page, [`[data-e2e="dock"]`])
 
       await toggle.click()
       await expanded(true)
@@ -95,11 +95,38 @@ export const specs: readonly Spec[] = [
 
       await toggle.click()
       await expanded(true)
-      await dock.getByRole("button", { name: /Release today/ }).focus()
+      await page.mouse.move(0, 0)
+      const choice = dock.getByRole("button", { name: /Release today/ })
+      const hint = dock.getByRole("tooltip")
+      await blur(page)
+      await dock.locator("[aria-keyshortcuts='1']").waitFor({ state: "detached" })
+      await choice.focus()
+      if (!await choice.evaluate((button) => button.matches(":focus"))) {
+        throw new Error("Enabling shortcuts moved focus off Release today")
+      }
+      await dock.locator("[aria-keyshortcuts='1']").waitFor()
+      await hint.filter({ hasText: /^1$/ }).waitFor()
+      await page.keyboard.press("Escape")
+      await hint.waitFor({ state: "hidden" })
+      await focusIsOn(choice)
+      await expanded(true)
       await page.keyboard.press("Escape")
       await expanded(false)
       await focusIsOn(toggle)
       return `expanded: ${open}; collapsed: ${closed}`
+    },
+  },
+  {
+    name: "Dock: clicking a choice from outside the dock answers on the first click",
+    pageId: "ui",
+    run: async (page) => {
+      const { dock, last } = await showDock(page)
+      await blur(page)
+      await dock.getByRole("button", { name: /Release today/ }).click()
+      const answer = await last.textContent()
+      if (answer !== "Last answer: Release today") {
+        throw new Error(`Expected Last answer: Release today after one click, got ${answer}`)
+      }
     },
   },
   {

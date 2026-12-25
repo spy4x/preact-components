@@ -103,6 +103,8 @@ function PushCase({ name, answer }: { name: string; answer: "granted" | "denied"
   const browser = useRef(fakeBrowser(answer)).current
   const stored = useSignal(0)
   const failNext = useSignal(false)
+  // Pressed, the block gets no `onTest`, as from an app whose server stopped offering a test.
+  const dropTest = useSignal(false)
   // Read by the state line; changed so the line is drawn again after the browser's side moved.
   const tick = useSignal(0)
   /** A server call that fails once after "Fail the next server call" was pressed. */
@@ -127,7 +129,11 @@ function PushCase({ name, answer }: { name: string; answer: "granted" | "denied"
   })
   return (
     <Stack gap="sm" data-e2e={`push-${name}`}>
-      <PushSettings {...push} class="pc-card p-4" />
+      <PushSettings
+        {...push}
+        onTest={dropTest.value ? undefined : push.onTest}
+        class="pc-card p-4"
+      />
       <p class="text-xs text-muted" data-e2e="push-state" data-tick={tick.value}>
         prompts shown: {browser.prompts()}, browser subscribed:{" "}
         {browser.subscribed() ? "yes" : "no"}, server has: {stored.value}
@@ -151,6 +157,15 @@ function PushCase({ name, answer }: { name: string; answer: "granted" | "denied"
               onClick={browser.blockWhileAway}
             >
               Block in browser settings, then return
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              data-e2e="push-drop-test"
+              aria-pressed={dropTest.value}
+              onClick={() => (dropTest.value = !dropTest.value)}
+            >
+              Take away onTest
             </Button>
           </Cluster>
         )
@@ -280,6 +295,12 @@ export const pushSettingsDemos = {
         name: "labels",
         type: "Partial<PushSettingsLabels>",
         description: "Every sentence and button name, each with an English default.",
+      },
+      {
+        name: "sent",
+        type: "boolean",
+        description:
+          "`true` once a test notification was sent: shows and announces `labels.testSent`.",
       },
     ],
     snippet: `const push = usePushSubscription({

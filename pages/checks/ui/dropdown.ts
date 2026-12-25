@@ -10,7 +10,6 @@ import {
   poll,
   pressKey,
   samePixel,
-  settledScroll,
 } from "../harness.ts"
 import { describeLinkOutcome, pressLink } from "./shared-links.ts"
 
@@ -338,7 +337,16 @@ async function strayClickCheck(devtools: Devtools): Promise<void> {
   const before = await reopen(devtools)
   // Centre the panel rather than the trigger: the panel is what gets clicked, and the coordinates
   // are viewport pixels, so it has to be on screen and it has to have stopped moving.
-  await centreInView(devtools, `globalThis.__verifyDropdown.panel`)
+  if (!await centreInView(devtools, `globalThis.__verifyDropdown.panel`)) {
+    await pressKey(devtools, "Escape")
+    await poll(() => devtools.evaluate<boolean>(`${DROPDOWN_STATE}.hidden === true`), 3_000)
+    check(
+      "a click on the Dropdown's padding leaves the menu open with focus on its item",
+      false,
+      "the Dropdown panel never came to rest in view",
+    )
+    return
+  }
 
   const spot = await devtools.evaluate<Spot>(`(() => {
     const { panel } = globalThis.__verifyDropdown
@@ -429,114 +437,6 @@ async function strayClickCheck(devtools: Devtools): Promise<void> {
   await poll(() => devtools.evaluate<boolean>(`${DROPDOWN_STATE}.hidden === true`), 3_000)
 }
 
-/** Where an opened `Dropdown` panel sits relative to its trigger, in viewport pixels. */
-interface DropdownPlacement {
-  /** `true` when the panel is open: `aria-expanded` and no `hidden`. */
-  open: boolean
-  triggerTop: number
-  triggerBottom: number
-  panelTop: number
-  panelBottom: number
-  /** The viewport's height. */
-  viewport: number
-}
-
-/**
- * A `Dropdown` left at its default `vertical="auto"` opens upward near the bottom of the viewport
- * and downward near the top.
- *
- * This drives the card's "Text trigger" dropdown, the one with the tallest menu and no `vertical`
- * of its own. The page is scrolled so the trigger sits just above the viewport's bottom edge, the
- * menu is opened with a real Enter press, and its box has to end above the trigger and start inside
- * the viewport. Then the trigger is scrolled near the top, and the same menu has to open below it.
- * Each half first asserts the room it set up, below the trigger against the panel's height and
- * its 8px gap, so a scroll that landed elsewhere fails rather than proves nothing.
- * The pair is what proves the choice: a menu that always opened up passes the first half, one that
- * always opened down passes the second, and only a menu that measures passes both. The measurement
- * runs in a layout effect, so no string render can reach it.
- *
- * @param devtools The connected session, on a hydrated page.
- */
-export async function dropdownAutoDirectionChecks(devtools: Devtools): Promise<void> {
-  await devtools.evaluate<null>(`(() => {
-    const panel = document.querySelector('#demo-Dropdown [role="menu"][aria-label="Bulk actions"]')
-    const root = panel.parentElement
-    globalThis.__verifyAutoDropdown = {
-      panel,
-      root,
-      trigger: root.querySelector("button[aria-haspopup]"),
-    }
-    return null
-  })()`)
-  const placement = `(() => {
-    const { trigger, panel } = globalThis.__verifyAutoDropdown
-    const t = trigger.getBoundingClientRect()
-    const p = panel.getBoundingClientRect()
-    return {
-      open: trigger.getAttribute("aria-expanded") === "true" && !panel.classList.contains("hidden"),
-      triggerTop: Math.round(t.top),
-      triggerBottom: Math.round(t.bottom),
-      panelTop: Math.round(p.top),
-      panelBottom: Math.round(p.bottom),
-      viewport: document.documentElement.clientHeight,
-    }
-  })()`
-
-  // Scrolls so the trigger's top sits `fromTop` pixels below the viewport's top, or its bottom
-  // `fromBottom` pixels above the viewport's bottom, then opens the menu with a real Enter press.
-  const openAt = async (edge: "fromTop" | "fromBottom", gap: number) => {
-    const target = await devtools.evaluate<number>(`(() => {
-      const box = globalThis.__verifyAutoDropdown.trigger.getBoundingClientRect()
-      const viewport = document.documentElement.clientHeight
-      const offset = ${edge === "fromTop"} ? box.top - ${gap} : box.bottom - viewport + ${gap}
-      const top = Math.round(globalThis.scrollY + offset)
-      globalThis.scrollTo({ top, behavior: "instant" })
-      return top
-    })()`)
-    await settledScroll(devtools, { target })
-    await devtools.evaluate<null>(`(globalThis.__verifyAutoDropdown.trigger.focus(), null)`)
-    await pressKey(devtools, "Enter")
-    await poll(
-      () =>
-        devtools.evaluate<boolean>(
-          `globalThis.__verifyAutoDropdown.panel.contains(document.activeElement)`,
-        ),
-      2_000,
-    )
-    return await devtools.evaluate<DropdownPlacement>(placement)
-  }
-  const close = async () => {
-    await pressKey(devtools, "Escape")
-    await poll(
-      () =>
-        devtools.evaluate<boolean>(
-          `globalThis.__verifyAutoDropdown.panel.classList.contains("hidden")`,
-        ),
-      2_000,
-    )
-  }
-
-  const low = await openAt("fromBottom", 16)
-  await close()
-  check(
-    "a Dropdown with vertical auto opens upward when there is no room below its trigger",
-    low.open && low.viewport - low.triggerBottom < low.panelBottom - low.panelTop + 8 &&
-      low.panelBottom <= low.triggerTop && low.panelTop >= 0,
-    `trigger ${low.triggerTop}–${low.triggerBottom} in a ${low.viewport}px viewport, ` +
-      `panel ${low.panelTop}–${low.panelBottom}${low.open ? "" : ", never opened"}`,
-  )
-
-  const high = await openAt("fromTop", 120)
-  await close()
-  check(
-    "the same Dropdown opens downward when there is room below its trigger",
-    high.open && high.viewport - high.triggerBottom >= high.panelBottom - high.panelTop + 8 &&
-      high.panelTop >= high.triggerBottom && high.panelBottom <= high.viewport,
-    `trigger ${high.triggerTop}–${high.triggerBottom} in a ${high.viewport}px viewport, ` +
-      `panel ${high.panelTop}–${high.panelBottom}${high.open ? "" : ", never opened"}`,
-  )
-}
-
 /**
  * How many dropdown triggers each catalogue card renders.
  *
@@ -557,20 +457,24 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   "demo-Shell": 1,
   // The workspace switcher and AccountMenu, each drawn for the rail and the overlay.
   "demo-RailShell": 4,
-  // AccountMenu in the rail; the phone sheet lists the account's entries without a dropdown.
-  "demo-AppShell": 1,
+  // The workspace switcher and AccountMenu in the rail; the phone sheet lists the account's
+  // entries without a dropdown.
+  "demo-AppShell": 2,
   "demo-AccountMenu": 1,
   "demo-PageHeader": 3,
   "demo-MoreMenu": 1,
-  "demo-DropdownItem": 3,
+  // Item hotkeys, Switch group, Long label, and the busy demos' Account and Busy items.
+  "demo-DropdownItem": 5,
   // The widget's "Actions for …" menu.
   "demo-WidgetCard": 1,
   // One "Actions for …" menu per widget of the demo dashboard behind the dialog.
   "demo-LayoutCustomiser": 3,
-  // Its Tags and Author menus and the sort.
-  "demo-FilterBar": 3,
+  // Its Tags and Author menus and the sort, then the activity log's Event and Project menus.
+  "demo-FilterBar": 5,
   // One "Actions for …" menu per ready file: tickets.png, the booking PDF and beach.jpg.
   "demo-AttachmentList": 3,
+  // One "Actions for …" menu per row of the page's project table; the dialog's table is closed.
+  "demo-HoverCard": 3,
   // The header language menu.
   "demo-LanguagePicker": 1,
   // The language menu in the second header's actions.

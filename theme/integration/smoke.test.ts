@@ -6,7 +6,7 @@ import { AUTO_DARK_ATTRIBUTE } from "../auto-dark.ts"
 import { stylesheetLoader } from "./load-stylesheet.ts"
 
 /** Must stay in step with the `tailwindcss` pin in the repo root `deno.jsonc`. */
-const TAILWIND_VERSION = "4.1.12"
+const TAILWIND_VERSION = "4.1.18"
 
 const THEME_DIRECTORY = fileURLToPath(new URL("../", import.meta.url))
 
@@ -1515,7 +1515,7 @@ describe("theme preset", () => {
     )
     expect(declarationsOf(css, ".text-primary")).toContain("var(--color-primary-muted, ")
     expect(declarationsOf(css, ".pc-card")).toContain("var(--color-surface, oklch(1 0 0))")
-    expect(declarationsOf(css, ".pc-input")).toContain("var(--color-border-control, ")
+    expect(declarationsOf(css, ".pc-input")).toContain("var(--color-border-strong, ")
   })
 
   it("composes select from the input atom", async () => {
@@ -1589,7 +1589,7 @@ describe("theme preset", () => {
     })
   }
 
-  it("emits the disabled and focus-visible states of a button, including the light house ring (#1728)", async () => {
+  it("emits the disabled and focus-visible states of a button, including the light house ring", async () => {
     const css = await preset()
     const btn = css.slice(css.indexOf(".btn {"))
     const lightBtn = btn.slice(0, btn.indexOf(`&${DARK_VARIANT_LISTS[0]}`))
@@ -2049,14 +2049,17 @@ describe("theme preset", () => {
     const withoutTokens = await compilePreset(
       `@import "tailwindcss/theme.css";\n@import "tailwindcss/preflight.css";\n` +
         `@import "./preset.css";\n@import "tailwindcss/utilities.css";\n`,
-      ["bg-primary", "btn"],
+      ["bg-primary", "border-button", "btn"],
       ["preset.css"],
     )
     expect(declarationsOf(withoutTokens, ".bg-primary")).toContain(
       "var(--color-primary, oklch(0.381 0.176 304.987))",
     )
+    expect(declarationsOf(withoutTokens, ".border-button")).toContain(
+      "border-color: var(--color-border-button, oklch(0.64 0.025 264.364))",
+    )
     // `.btn`'s focus rings read tokens nothing sets without tokens.css or ink.css; with no
-    // fallback they would draw the browser's own ring or the button's text colour (#297, #1728).
+    // fallback they would draw the browser's own ring or the button's text colour.
     const button = withoutTokens.slice(withoutTokens.indexOf(".btn {"))
     const lightButton = button.slice(0, button.indexOf(`&${DARK_VARIANT_LISTS[0]}`))
     expect(lightButton).toMatch(

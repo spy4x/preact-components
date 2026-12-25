@@ -19,52 +19,34 @@ export const specs: readonly Spec[] = [
       if (violations.length > 0) {
         throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
       }
-      /** The textarea's selected text and how far it is scrolled. */
-      const selection = () =>
-        draft.evaluate((el: HTMLTextAreaElement) => ({
-          text: el.value.slice(el.selectionStart, el.selectionEnd),
-          scrollTop: el.scrollTop,
-          hiddenBelow: el.scrollHeight - el.clientHeight - el.scrollTop,
-        }))
       await panel.getByRole("button", { name: "Line 5", exact: true }).click()
       await draft.and(page.locator(":focus")).waitFor()
-      const first = await selection()
-      if (first.text !== "<CostCalc users={500} />") {
-        throw new Error(`Line 5 selected ${JSON.stringify(first.text)}`)
-      }
-      // The draft fits its 12 rows, so axe can read every line. A long paragraph that wraps over
-      // many rows, then the problem, then 30 more lines make it scroll, with the problem in the
-      // middle: a scroll that counts lines and not rows, or one that goes to the end, misses it.
-      await draft.fill(
-        `${await draft.inputValue()}${"word ".repeat(400)}\n<Bad />\n${"filler\n".repeat(30)}`,
+      const first = await draft.evaluate((el: HTMLTextAreaElement) =>
+        el.value.slice(el.selectionStart, el.selectionEnd)
       )
-      await panel.getByRole("button", { name: "Line 13", exact: true }).click()
-      await draft.and(page.locator(":focus")).waitFor()
-      const middle = await selection()
-      if (middle.text !== "<Bad />") {
-        throw new Error(`Line 13 selected ${JSON.stringify(middle.text)}`)
+      if (first !== "<CostCalc users={500} />") {
+        throw new Error(`Line 5 selected ${JSON.stringify(first)}`)
       }
-      // Where the selected row sits in the textarea's content, measured on a copy with its font
-      // and width, and whether the textarea's visible part holds all of it.
-      const row = await draft.evaluate((el: HTMLTextAreaElement) => {
-        const style = getComputedStyle(el)
-        const copy = document.createElement("div")
-        copy.style.cssText =
-          `position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;` +
-          `box-sizing:${style.boxSizing};width:${style.width};padding:${style.padding};` +
-          `border:${style.border};font:${style.font};line-height:${style.lineHeight}`
-        copy.textContent = el.value.slice(0, el.selectionStart)
-        document.body.append(copy)
-        const top = copy.scrollHeight
-        copy.remove()
-        const bottom = top + parseFloat(style.lineHeight)
-        return { top, bottom, scrollTop: el.scrollTop, clientHeight: el.clientHeight }
-      })
-      if (row.top < row.scrollTop || row.bottom > row.scrollTop + row.clientHeight) {
-        throw new Error(`line 13 is not in view: ${JSON.stringify(row)}`)
-      }
-      if (middle.hiddenBelow <= 0) {
-        throw new Error("the textarea scrolled to its end, not to line 13")
+      // Two words cannot fit together, but break-all can fill the remaining space.
+      await draft.fill(`${"abcdefg ".repeat(60)}\n<Bad />\n${"x\n".repeat(100)}`)
+      for (const mode of ["normal", "off", "break-all"]) {
+        await draft.evaluate((el: HTMLTextAreaElement, mode) => {
+          el.wrap = mode === "off" ? "off" : "soft"
+          el.style.cssText = "font:16px/20px monospace;width:12ch;box-sizing:content-box;" +
+            "padding:0;word-break:" + (mode === "break-all" ? mode : "normal")
+        }, mode)
+        await panel.getByRole("button", { name: "Line 2", exact: true }).click()
+        await draft.and(page.locator(":focus")).waitFor()
+        const row = await draft.evaluate((el: HTMLTextAreaElement) => ({
+          text: el.value.slice(el.selectionStart, el.selectionEnd),
+          // The textarea itself measures every wrap. After the target come 100 short
+          // rows and the empty row after the last newline.
+          expected: Math.max(0, el.scrollHeight - 101 * 20 - el.clientHeight / 2),
+          actual: el.scrollTop,
+        }))
+        if (row.text !== "<Bad />" || Math.abs(row.actual - row.expected) > 1) {
+          throw new Error(`Line 2 with ${mode} wrapping: ${JSON.stringify(row)}`)
+        }
       }
       await draft.fill("# Pricing, explained\n\n<Chart year={2026} />\n")
       await panel.waitFor({ state: "detached" })

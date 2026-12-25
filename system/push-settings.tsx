@@ -16,7 +16,8 @@ import { useEffect, useId, useRef } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
 /**
- * What the block shows.
+ * Device notification state shown by {@link PushSettings}: `"checking"`, `"unsupported"`,
+ * `"needs-install"`, `"unavailable"`, `"blocked"`, `"off"`, or `"on"`.
  *
  * - `checking`: nothing is known yet; no button.
  * - `unsupported`: this browser has no push notifications.
@@ -35,7 +36,7 @@ export type PushSettingsStatus =
   | "off"
   | "on"
 
-/** The three things a person can ask for here. */
+/** Action requested from {@link PushSettings}: `"enable"`, `"disable"`, or `"test"`. */
 export type PushSettingsAction = "enable" | "disable" | "test"
 
 /** Every word {@link PushSettings} shows or announces, each with an English default. */
@@ -187,6 +188,13 @@ export function PushSettings(
       ? words.turnedOff
       : words[DESCRIPTIONS[status]]
   }, [status])
+
+  // `movedFocus` speaks only for the commit that moved focus. Effects run in order, so the one above
+  // has read it by now; a button that left without a change of status (`onTest` taken away) must
+  // not silence the next change.
+  useEffect(() => {
+    movedFocus.current = false
+  })
 
   useEffect(() => {
     // Emptied when an action starts, so the same failure twice in a row is announced twice.

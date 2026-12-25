@@ -1,5 +1,6 @@
 /**
- * Sets one new version in every published package's `deno.json`, the first step of a release
+ * Sets one new version in every published package's `deno.json`, and on a major release in every
+ * doc version example that names an older major, the first step of a release
  * (`docs/publishing.md`). The background lead runs it from `.ringmaster/release.json`.
  *
  * ```bash
@@ -9,14 +10,16 @@
  * @module
  */
 import { greaterThan, parse } from "@std/semver"
+import { readDocs, rewriteStaleVersions } from "./docs-claims.ts"
 import { PUBLISHED_PACKAGES } from "./private-names.ts"
 import { checkReleaseTag } from "./release-tag.ts"
-import { memberConfig, readConfig } from "./workspace.ts"
+import { memberConfig, readConfig, ROOT } from "./workspace.ts"
+import { VERSION_LINE } from "./version-only.ts"
+
+export { VERSION_LINE }
 
 /** A plain `X.Y.Z` version: no prefix, pre-release or build part, no leading zeros. */
 const PLAIN_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
-/** A config's `"version"` line, its value captured. */
-const VERSION_LINE = /^(\s*"version"\s*:\s*")([^"]*)(")/gm
 
 /** Throws unless `version` is a plain `X.Y.Z`. */
 function assertPlainVersion(version: string): void {
@@ -68,6 +71,24 @@ export async function plannedBumps(version: string): Promise<Map<URL, string>> {
   return planned
 }
 
+/**
+ * The new text of every doc that names an older major than `version` of a published package
+ * (see {@link rewriteStaleVersions}), so a major release passes the docs-claims check without a
+ * hand edit. A minor or patch release plans nothing.
+ *
+ * @param version The new version, a plain `X.Y.Z`.
+ * @returns Each changed doc's URL with its new text.
+ */
+export async function plannedDocBumps(version: string): Promise<Map<URL, string>> {
+  const versions = new Map(PUBLISHED_PACKAGES.map((pkg) => [pkg, version]))
+  const planned = new Map<URL, string>()
+  for (const [file, text] of await readDocs()) {
+    const bumped = rewriteStaleVersions(text, versions)
+    if (bumped !== text) planned.set(new URL(file, ROOT), bumped)
+  }
+  return planned
+}
+
 if (import.meta.main) {
   if (Deno.args.length !== 1) {
     console.error(`Usage: deno task release:bump <X.Y.Z>`)
@@ -76,7 +97,7 @@ if (import.meta.main) {
   const version = Deno.args[0]
   let planned: Map<URL, string>
   try {
-    planned = await plannedBumps(version)
+    planned = new Map([...await plannedBumps(version), ...await plannedDocBumps(version)])
   } catch (error) {
     console.error(`Version bump refused: ${(error as Error).message}`)
     Deno.exit(1)

@@ -1,3 +1,4 @@
+import { signal } from "@preact/signals"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
@@ -42,7 +43,7 @@ describe("Button", () => {
     const html = render(<Button>Save</Button>)
 
     expect(html).toContain('type="button"')
-    expect(html).toContain("bg-accent-900")
+    expect(html).toContain("bg-primary-fill")
     expect(html).toContain("Save")
   })
 
@@ -104,9 +105,9 @@ describe("Button", () => {
       '<button type="button" class="inline-flex items-center justify-center gap-2 rounded-md ' +
         "font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus " +
         "focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden " +
-        "disabled:pointer-events-none disabled:opacity-50 bg-accent-900 text-accent-foreground " +
-        "hover:bg-accent-800 dark:bg-accent-600 dark:hover:bg-accent-700 min-h-11 px-3 py-1 text-sm sm:min-h-9" +
-        '">Save</button>',
+        "disabled:pointer-events-none disabled:opacity-50 bg-primary-fill " +
+        "text-primary-fill-foreground hover:bg-primary-fill-hover min-h-11 px-3 py-1 text-sm " +
+        'sm:min-h-9">Save</button>',
     )
   })
 
@@ -121,7 +122,7 @@ describe("Button", () => {
     const html = render(<Button class="w-full">Wide</Button>)
 
     expect(html).toContain("w-full")
-    expect(html).toContain("bg-accent-900")
+    expect(html).toContain("bg-primary-fill")
   })
 
   it("lets a caller's conflicting class win over the size's padding", () => {
@@ -297,7 +298,7 @@ describe("Button hotkey", () => {
     const html = render(<Button hotkey="n">New note</Button>)
     expect(html).toContain('aria-keyshortcuts="N"')
     expect(html).toMatch(
-      /New note<span aria-hidden="true" data-hotkey-hint class="hidden pointer-fine:inline-flex"><kbd[^>]*>N<\/kbd><\/span><\/button>/,
+      /New note<span aria-hidden="true" data-hotkey-hint[^>]*><kbd[^>]*>N<\/kbd><\/span><\/button>/,
     )
   })
 
@@ -451,6 +452,65 @@ describe("Button keyshortcuts", () => {
 
     expect(html).toContain('aria-keyshortcuts="Alt+N"')
     expect(html).not.toContain('aria-keyshortcuts="N"')
+  })
+})
+
+describe("Button that cannot be pressed", () => {
+  /** The two props that announce a key; each test tries both. */
+  const keyProps = [{ hotkey: "n" }, { keyshortcuts: ["n"] }]
+
+  it("announces no key while disabled", () => {
+    for (const keys of keyProps) {
+      expect(render(<Button {...keys} disabled>New</Button>)).not.toContain("aria-keyshortcuts")
+    }
+  })
+
+  it("announces its key with disabled={false}", () => {
+    for (const keys of keyProps) {
+      expect(render(<Button {...keys} disabled={false}>New</Button>))
+        .toContain('aria-keyshortcuts="N"')
+    }
+  })
+
+  it("announces its key only while a disabled signal is false", () => {
+    const disabled = signal(true)
+    for (const keys of keyProps) {
+      disabled.value = true
+      expect(render(<Button {...keys} disabled={disabled}>New</Button>))
+        .not.toContain("aria-keyshortcuts")
+      disabled.value = false
+      expect(render(<Button {...keys} disabled={disabled}>New</Button>))
+        .toContain('aria-keyshortcuts="N"')
+    }
+  })
+
+  it("announces no key while busy", () => {
+    for (const keys of keyProps) {
+      expect(render(<Button {...keys} busy>New</Button>)).not.toContain("aria-keyshortcuts")
+    }
+  })
+
+  it("announces no key as a disabled link", () => {
+    for (const keys of keyProps) {
+      expect(render(<Button {...keys} href="/new" disabled>New</Button>))
+        .not.toContain("aria-keyshortcuts")
+    }
+  })
+
+  it("keeps the hint, so the button does not change width", () => {
+    for (const keys of keyProps) {
+      expect(render(<Button {...keys} disabled>New</Button>)).toContain("data-hotkey-hint")
+      expect(render(<Button {...keys} busy>New</Button>)).toContain("data-hotkey-hint")
+      expect(render(<Button {...keys} href="/new" disabled>New</Button>))
+        .toContain("data-hotkey-hint")
+    }
+  })
+
+  it("keeps a caller's own aria-keyshortcuts while disabled", () => {
+    for (const keys of keyProps) {
+      expect(render(<Button {...keys} disabled aria-keyshortcuts="Alt+N">New</Button>))
+        .toContain('aria-keyshortcuts="Alt+N"')
+    }
   })
 })
 

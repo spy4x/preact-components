@@ -101,6 +101,8 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   // canvas; the fills below keep the steps the text tokens used to have.
   "--color-danger": "oklch(0.505 0.213 27.518)",
   "--color-danger-foreground": "oklch(0.971 0.013 17.38)",
+  // #758: danger text on a hovered or focused row.
+  "--color-danger-on-hover": "oklch(0.505 0.213 27.518)",
   "--color-warning": "oklch(0.553 0.195 38.402)",
   // #431: a dark label, because orange-50 read 3.37:1 on the orange-600 fill.
   "--color-warning-foreground": "oklch(0.13 0.028 261.692)",
@@ -116,6 +118,11 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   // read the accent-foreground and danger-fill ones, and their defaults draw the colours the
   // Button drew before (white on red-600, its hover red-700, a white label on the purple accent).
   "--color-accent-foreground": `oklch(1 0 0)`, // the fallback where the luminance probe cannot run
+  // #1797: the primary button fill, hover and label — step 900/800 in light, step 500/400 with
+  // near-black in dark, so it reads 3:1 on a card as well as the page.
+  "--color-primary-fill": `var(--color-accent-900)`,
+  "--color-primary-fill-hover": `var(--color-accent-800)`,
+  "--color-primary-fill-foreground": `var(--color-accent-foreground)`,
   "--color-selected": `var(--color-accent-900)`,
   "--color-selected-foreground": `var(--color-accent-foreground)`,
   "--color-selected-soft": `var(--color-accent-50)`,
@@ -129,9 +136,9 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   "--color-scrim": `oklch(0 0 0 / 0.5)`,
   "--color-scrim-strong": `oklch(0 0 0 / 0.9)`,
   "--color-scrim-foreground": `oklch(1 0 0)`,
-  "--color-border-strong": `oklch(0.707 0.022 261.325)`,
-  // spy4x/seed#172, #1728: a secondary button's edge, lightest neutral at 3:1 against the page.
-  "--color-border-button": `oklch(0.64 0.025 264.364)`,
+  "--color-border-strong": `oklch(0.64 0.025 264.364)`,
+  // A secondary or outline button's edge shares the strong border, clearing 3:1 in every palette.
+  "--color-border-button": `var(--color-border-strong)`,
   "--color-danger-fill": `oklch(0.577 0.245 27.325)`,
   "--color-danger-fill-hover": `oklch(0.505 0.213 27.518)`,
   "--color-danger-fill-foreground": `oklch(1 0 0)`,
@@ -164,6 +171,8 @@ const EXPECTED_DARK_TOKENS: Record<string, string> = {
   "--color-danger": "oklch(0.704 0.191 22.216)",
   // #695: a dark label on that colour as a fill, where red-50 read 2.65:1.
   "--color-danger-foreground": "oklch(0.258 0.092 26.042)",
+  // #758: red-300 on the gray-700 of a hovered row, where red-400 read 3.56:1.
+  "--color-danger-on-hover": "oklch(0.808 0.114 19.571)",
   "--color-warning": "oklch(0.75 0.183 55.934)",
   "--color-success": "oklch(0.792 0.209 151.711)",
   "--color-warning-fill": "oklch(0.646 0.222 41.116)",
@@ -173,6 +182,10 @@ const EXPECTED_DARK_TOKENS: Record<string, string> = {
   "--color-border-strong": `oklch(0.551 0.027 264.364)`,
   "--color-border-button": `var(--color-border-strong)`,
   "--color-border-frame": `var(--color-border-subtle)`,
+  // #1797: the primary button fill stands 3:1 off the dark surface as well as the canvas.
+  "--color-primary-fill": `var(--color-accent-500)`,
+  "--color-primary-fill-hover": `var(--color-accent-400)`,
+  "--color-primary-fill-foreground": `oklch(0.1 0 0)`,
   // #434, #1487: the selected fill and the focus ring stand off the dark page and the dark card.
   "--color-selected": `var(--color-accent-500)`,
   "--color-selected-foreground": `oklch(0.1 0 0)`,
@@ -231,11 +244,14 @@ describe("preset.css border-frame, after #978", () => {
   })
 })
 
-describe("preset.css border-button, after #1728", () => {
-  it("falls back to tokens.css's light --color-border-button", () => {
+describe("preset.css border-button", () => {
+  it("falls back to tokens.css's resolved light --color-border-button", () => {
+    const root = parseBlock(TOKENS_CSS, ":root")
     const rule = PRESET_CSS.match(/@utility border-button \{([^}]*)\}/)?.[1] ?? ""
-    const button = parseBlock(TOKENS_CSS, ":root")["--color-border-button"]
+    const token = root["--color-border-button"]
+    const match = token?.match(/^var\((--[^)]+)\)$/)
+    const value = match ? root[match[1]] : token
 
-    expect(rule.trim()).toBe(`border-color: var(--color-border-button, ${button});`)
+    expect(rule.trim()).toBe(`border-color: var(--color-border-button, ${value});`)
   })
 })

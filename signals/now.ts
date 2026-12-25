@@ -15,13 +15,13 @@ import { addDays, isoDateInTz, isValidTimeZone, resolveWallClock } from "@spy4x/
  * It does not tick every second: a view that shows a running clock needs its own interval.
  */
 
-/** Timer port. `globalThis` satisfies it. */
+/** Timeout port providing `setTimeout` and `clearTimeout`, satisfied by `globalThis`. */
 export interface NowTimers {
   setTimeout(callback: () => void, ms: number): number
   clearTimeout(id: number): void
 }
 
-/** Page-visibility port. `document` satisfies it. */
+/** Page-visibility port exposing `visibilityState` and `visibilitychange` listeners, satisfied by `document`. */
 export interface NowVisibility {
   readonly visibilityState: string
   addEventListener(type: "visibilitychange", listener: () => void): void
@@ -74,8 +74,9 @@ function nextDayStart(ms: number, zone: string): number {
 }
 
 /**
- * Create a store holding the current time. It reads the clock once for its first value and sets
- * no timer until {@link NowStore.start} runs. In a component, {@link useNow} does both.
+ * Create a signal store holding the current `Date`, refreshing at midnight in a time zone and on
+ * `visibilitychange`. It reads the clock once for its first value and sets no timer until
+ * {@link NowStore.start} runs. In a component, {@link useNow} does both.
  *
  * @example
  * ```ts
