@@ -212,6 +212,20 @@ function statsPieceSpecs(): Spec[] {
         const shows = (name: string) =>
           filter.getByText(`Chart shows: ${name}`, { exact: true }).waitFor()
         await ranked.scrollIntoViewIfNeeded()
+        const isolations = await ranked.locator("table").evaluateAll((tables) =>
+          tables.map((table) => ({
+            label: table.getAttribute("aria-label") ?? "(unlabelled)",
+            isolation: getComputedStyle(table).isolation,
+          }))
+        )
+        if (isolations.length === 0) throw new Error("RankedBars rendered no table")
+        for (const { label, isolation } of isolations) {
+          if (isolation !== "isolate") {
+            throw new Error(
+              `RankedBars table "${label}" isolation is "${isolation}", expected "isolate"`,
+            )
+          }
+        }
         const zalo = ranked.getByRole("button", { name: "Zalo group A", exact: true })
         await zalo.focus()
         await page.keyboard.press("Enter")
