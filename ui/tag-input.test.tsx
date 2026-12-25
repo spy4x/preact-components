@@ -329,4 +329,15 @@ describe("TagInput", () => {
       '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>',
     )
   })
+
+  it("wraps the field and suggestions together inside relative below the label so flipping up clears only the field", () => {
+    const html = render(
+      <TagInput id="t" label="Tags" value={[]} onChange={() => {}} suggestions={["work"]} />,
+    )
+    const labelEnd = html.indexOf("</label>")
+    const listboxStart = html.indexOf('role="listbox"')
+    expect(labelEnd).toBeGreaterThan(-1)
+    expect(listboxStart).toBeGreaterThan(labelEnd)
+    expect(html.slice(labelEnd)).toMatch(/^<\/label><div class="relative">/)
+  })
 })
