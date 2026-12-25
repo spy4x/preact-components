@@ -1,3 +1,4 @@
+import { IconSpinner } from "@spy4x/preact-icons"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
@@ -377,7 +378,13 @@ describe("PaletteTrigger busy state", () => {
 
   for (const shape of ["field", "icon"] as const) {
     it(`marks the ${shape} button busy with a spinner and keeps it enabled`, () => {
-      const html = render(<PaletteTrigger {...base} shape={shape} busy />)
+      const html = render(
+        <PaletteTrigger
+          {...base}
+          shape={shape}
+          busyIcon={(className) => <IconSpinner class={className} />}
+        />,
+      )
       expect(html).toContain(`aria-busy="true"`)
       expect(html).toContain("animate-spin")
       expect(html).toContain("motion-reduce:animate-none")

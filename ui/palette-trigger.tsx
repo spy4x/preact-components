@@ -5,7 +5,7 @@
  */
 
 import { join } from "@spy4x/preact-cn/join"
-import { IconSearch, IconSpinner } from "@spy4x/preact-icons"
+import { IconSearch } from "@spy4x/preact-icons"
 import type { JSX, RefObject } from "preact"
 import { useSignal } from "@preact/signals"
 import { useEffect, useRef } from "preact/hooks"
@@ -36,8 +36,8 @@ export interface PaletteTriggerProps {
   class?: string
   /** Until hydration the trigger is a link to this address; see `CommandPalette`'s `triggerHref`. */
   href?: string
-  /** Whether an explicit open is waiting for the palette to load. */
-  busy?: boolean
+  /** Renders the busy icon while an explicit open waits for the palette; also sets `aria-busy`. */
+  busyIcon?: (className: string) => JSX.Element
   /** The button's ref, for the focus that goes back to it. */
   button: RefObject<HTMLButtonElement>
   /** Opens the palette. */
@@ -132,7 +132,7 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
   const iconClass = field ? "size-4 shrink-0" : iconOnly ? "size-5" : "size-5 shrink-0 sm:size-4"
   const triggerBody = (
     <>
-      {props.busy ? <IconSpinner class={iconClass} /> : <IconSearch class={iconClass} />}
+      {props.busyIcon ? props.busyIcon(iconClass) : <IconSearch class={iconClass} />}
       {!iconOnly && (
         <span
           class={field
@@ -177,7 +177,7 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
         onClick={props.onClick}
         onKeyDown={props.onKeyDown}
         aria-haspopup="dialog"
-        aria-busy={props.busy ? "true" : undefined}
+        aria-busy={props.busyIcon ? "true" : undefined}
         aria-label={label}
         aria-keyshortcuts={props.shortcuts}
         data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-open`}

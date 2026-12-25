@@ -1,3 +1,4 @@
+import { IconSpinner } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { useSignal } from "@preact/signals"
 import { useEffect, useRef } from "preact/hooks"
@@ -321,7 +322,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
         dataE2E={props.dataE2E}
         class={props.class}
         href={searchPage}
-        busy={busy.value}
+        busyIcon={busy.value ? (className) => <IconSpinner class={className} /> : undefined}
         button={button}
         onClick={() => open()}
         onKeyDown={(event) => {
