@@ -612,6 +612,7 @@ export {
   type SearchPageLabels,
   type SearchPageLink,
   type SearchPageOptions,
+  SITE_SEARCH_BUSY_EVENT,
   SITE_SEARCH_PAGE,
   SiteSearch,
   type SiteSearchCommand,

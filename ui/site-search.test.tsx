@@ -3,9 +3,11 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { createIndex } from "@spy4x/search"
 import { CommandPalette } from "./command-palette.tsx"
+import { PaletteTrigger } from "./palette-trigger.tsx"
 import {
   defaultSiteSearchLabels,
   openSiteSearch,
+  SITE_SEARCH_BUSY_EVENT,
   SITE_SEARCH_OPEN_EVENT,
   SiteSearch,
 } from "./site-search.tsx"
@@ -354,4 +356,38 @@ describe("CommandPalette trigger", () => {
     expect(html).toContain(`<button type="button"`)
     expect(html).not.toContain("<a ")
   })
+})
+
+describe("SITE_SEARCH_BUSY_EVENT", () => {
+  it("names the busy state event", () => {
+    expect(SITE_SEARCH_BUSY_EVENT).toBe("site-search:busy")
+  })
+})
+
+describe("PaletteTrigger busy state", () => {
+  const base = {
+    placeholder: "Search…",
+    hotkey: "mod+k",
+    shortcuts: "Control+K",
+    apple: false,
+    button: { current: null },
+    onClick: () => {},
+    onKeyDown: () => {},
+  }
+
+  for (const shape of ["field", "icon"] as const) {
+    it(`marks the ${shape} button busy with a spinner and keeps it enabled`, () => {
+      const html = render(<PaletteTrigger {...base} shape={shape} busy />)
+      expect(html).toContain(`aria-busy="true"`)
+      expect(html).toContain("animate-spin")
+      expect(html).toContain("motion-reduce:animate-none")
+      expect(html).not.toContain("disabled")
+    })
+
+    it(`leaves aria-busy and the spinner off the idle ${shape} button`, () => {
+      const html = render(<PaletteTrigger {...base} shape={shape} />)
+      expect(html).not.toContain("aria-busy")
+      expect(html).not.toContain("animate-spin")
+    })
+  }
 })

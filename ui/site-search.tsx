@@ -10,7 +10,7 @@ import type {
 import { ariaKeyShortcuts, hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import type { KbdLabels } from "./kbd-keys.tsx"
-import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
+import { PALETTE_PLACEHOLDER, PaletteTrigger, pendingKey, typedKey } from "./palette-trigger.tsx"
 import type { SiteSearchPalette } from "./site-search-palette.tsx"
 import { defaultSearchPageLabels, SITE_SEARCH_PAGE } from "./site-search-page.tsx"
 
@@ -54,6 +54,12 @@ export const defaultSiteSearchLabels: Readonly<Pick<SiteSearchLabels, "empty" | 
  * `detail` the query. The first mounted {@link SiteSearch} cancels it and opens.
  */
 export const SITE_SEARCH_OPEN_EVENT = "site-search:open"
+
+/**
+ * The type of the `CustomEvent` {@link SiteSearch} dispatches on `document` when an explicit open
+ * starts or stops waiting for its palette to load, with `detail` set to `true` or `false`.
+ */
+export const SITE_SEARCH_BUSY_EVENT = "site-search:busy"
 
 /**
  * Opens the page's {@link SiteSearch} palette with `query` in its field, from anywhere on the page,
@@ -169,37 +175,51 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
   const bound = useRef<{ api: CommandPaletteTrigger; warm: () => void } | null>(null)
   /** An opening asked for before the palette loaded, with the text typed meanwhile. */
   const pending = useRef<{ query?: string } | null>(null)
+  /** Whether an explicit open is waiting for the palette module to load. */
+  const busy = useSignal(false)
   /** Removes the page-wide key listener {@link keepKeys} added, while an opening waits. */
   const stopKeeping = useRef<(() => void) | null>(null)
 
-  /** Stops keeping the keys typed on the page: the opening happened, failed, or the trigger left. */
-  const stopKeepingKeys = () => {
+  const setBusy = (next: boolean) => {
+    if (busy.value === next) return
+    busy.value = next
+    document.dispatchEvent(new CustomEvent(SITE_SEARCH_BUSY_EVENT, { detail: next }))
+  }
+
+  /** Stops keeping keys, clears the pending open, and clears busy. */
+  const clearPending = () => {
     stopKeeping.current?.()
     stopKeeping.current = null
+    pending.current = null
+    setBusy(false)
   }
 
   /**
-   * While an opening waits for the palette, keeps every key typed anywhere on the page, by the
-   * trigger's rule plus spaces: after a hotkey, focus is still on the page, so those keys reach no trigger.
+   * While an opening waits for the palette, keeps every key typed anywhere on the page, swallows
+   * Enter, deletes with Backspace, and cancels on Escape: after a hotkey, focus is still on the
+   * page, so those keys reach no trigger.
    * Listens in the capture phase and takes the key from the page; the trigger then skips it.
    */
   const keepKeys = () => {
     if (stopKeeping.current !== null) return
     const keep = (event: KeyboardEvent) => {
-      // A space types too, unlike on the trigger, which it presses: queries have words.
-      const space = event.key === " " && !event.ctrlKey && !event.metaKey && !event.altKey &&
-        !event.isComposing
-      const typed = space ? " " : typedKey(event, hotkeys)
-      if (typed === undefined) return
+      const next = pendingKey(pending.current?.query, event, hotkeys)
+      if (next.kind === "ignore") return
       event.preventDefault()
-      open(typed)
+      if (next.kind === "cancel") return clearPending()
+      if (next.kind === "keep") return
+      if (bound.current === null) pending.current = { query: next.query }
+      else {
+        clearPending()
+        bound.current.api.open(next.query)
+      }
     }
     document.addEventListener("keydown", keep, true)
     stopKeeping.current = () => document.removeEventListener("keydown", keep, true)
   }
 
   // A trigger that leaves the page while an opening waits leaves no listener behind.
-  useEffect(() => stopKeepingKeys, [])
+  useEffect(() => clearPending, [])
 
   /** Loads the palette module, or once it has loaded fetches the index (again after a failure). */
   const reach = () => {
@@ -210,9 +230,8 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
       },
       () => {
         importing.current = null
-        stopKeepingKeys()
         const asked = pending.current
-        pending.current = null
+        clearPending()
         // Chromium keeps a failed module fetch for the page's life: the next `import()` fails at
         // once, without a request. An opening goes where the link went before hydration instead.
         if (asked !== null) {
@@ -247,12 +266,12 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
     if (bound.current === null) {
       pending.current = { query }
       keepKeys()
+      setBusy(true)
       return reach()
     }
     // The palette binds while it renders, before the effect below opens it: a key landing between
     // the two joins the keys kept meanwhile and opens it now, so the effect finds nothing waiting.
-    stopKeepingKeys()
-    pending.current = null
+    clearPending()
     bound.current.api.open(query)
   }
   /** The latest {@link open}, for the page-wide listener added once below. */
@@ -277,8 +296,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
   useEffect(() => {
     const asked = pending.current
     if (palette.value === null || asked === null) return
-    stopKeepingKeys()
-    pending.current = null
+    clearPending()
     bound.current?.api.open(asked.query)
   }, [palette.value])
 
@@ -303,6 +321,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
         dataE2E={props.dataE2E}
         class={props.class}
         href={searchPage}
+        busy={busy.value}
         button={button}
         onClick={() => open()}
         onKeyDown={(event) => {
