@@ -22,7 +22,15 @@ import {
 } from "./time-ticks.ts"
 import { stepIndex } from "./keys.ts"
 import { barText } from "./bar-parts.tsx"
-import { positionTooltip } from "./tooltip.ts"
+import {
+  FILL_CLASS,
+  leaveTooltip,
+  paint,
+  positionTooltip,
+  styleProps,
+  TOOLTIP_DOT_CLASS,
+  tooltipBox,
+} from "./tooltip.ts"
 
 /** A point's place on the X axis: a label, or — on a time axis — an instant. */
 export type LineX = string | number | Date
@@ -150,9 +158,7 @@ const TOP_CLASS = "top-[attr(data-top_type(<percentage>))]"
 const LEFT_CLASS = "left-[attr(data-left_type(<percentage>))]"
 const WIDTH_CLASS = "w-[attr(data-width_type(<length-percentage>),8rem)]"
 const HEIGHT_CLASS = "h-[attr(data-height_type(<length-percentage>),240px)]"
-const FILL_CLASS = "absolute inset-0 -z-10 size-full"
 const FULL_BG_CLASS = `${FILL_CLASS} bg-current`
-const ROUND_MD_CLASS = `${FILL_CLASS} rounded-md`
 const DOT_CLASS = "block size-full rounded-full"
 const DOT_BG_CLASS = `${DOT_CLASS} bg-current`
 const DOT_RING_CLASS = `${DOT_CLASS} border-2 border-current`
@@ -164,40 +170,6 @@ const DASH_LINE_CLASS = `${SOLID_LINE_CLASS} border-dashed`
 const DASH_SWATCH_CLASS = `inline-block w-6 ${DASH_LINE_CLASS}`
 const TEXT_XS_CLASS = `text-xs ${barText}`
 const X_LABEL_CLASS = `absolute top-0 whitespace-nowrap ${LEFT_CLASS}`
-
-/** An aria-hidden `<svg>` coloured via presentation attribute, resolving `var()` under strict CSP. */
-function paint(color: string, cls: string): JSX.Element {
-  return <svg aria-hidden="true" {...{ color }} class={cls} />
-}
-
-/** The tooltip box; hidden with `invisible` while no point is active. */
-const TOOLTIP_CLASSES =
-  "pointer-events-none absolute top-0 left-0 z-10 flex max-w-64 flex-col gap-1 rounded-md px-2 py-1 text-xs shadow-sm text-[var(--color-foreground,oklch(0.13_0.028_261.692))]"
-
-interface StyleAttrs {
-  top?: string
-  left?: string
-  width?: string
-  height?: string
-  color?: string
-}
-
-/**
- * Typed `attr()` attributes for no-JS renders plus CSSOM writes so `var()` colours and dynamic
- * updates work under `style-src 'self'`.
- */
-function styleProps(styles: StyleAttrs) {
-  return {
-    "data-top": styles.top,
-    "data-left": styles.left,
-    "data-width": styles.width,
-    "data-height": styles.height,
-    "data-text": styles.color,
-    ref(element: HTMLElement | SVGElement | null) {
-      if (element) Object.assign(element.style, styles)
-    },
-  }
-}
 
 /** One X position: its key, where it sits (`0…1`), and how it is printed. */
 interface Slot {
@@ -392,6 +364,7 @@ export function LineChart({
     })
   })
 
+  const onPointer = (event: PointerEvent) => setActive(pick(event.clientX))
   const textP = styleProps({ color: textColor })
   const gutterPx = `${gutter}px`
   const heightPx = `${height}px`
@@ -441,11 +414,9 @@ export function LineChart({
           aria-label={interactive ? `${label}. ${keyboardHint}` : label}
           tabIndex={interactive && slots.length > 0 ? 0 : undefined}
           data-chart-plot=""
-          onPointerMove={(event) => setActive(pick(event.clientX))}
-          onPointerDown={(event) => setActive(pick(event.clientX))}
-          onPointerLeave={(event) => {
-            if (event.pointerType !== "touch") setActive(null)
-          }}
+          onPointerMove={onPointer}
+          onPointerDown={onPointer}
+          onPointerLeave={leaveTooltip(setActive)}
           onFocus={() => setActive((current) => current ?? 0)}
           onBlur={() => setActive(null)}
           onKeyDown={onKeyDown}
@@ -661,15 +632,13 @@ export function LineChart({
           </div>
         )
         : null}
-      <div
-        ref={tooltipRef}
-        class={activeSlot === undefined ? `invisible ${TOOLTIP_CLASSES}` : TOOLTIP_CLASSES}
-        role="status"
-        data-chart-tooltip=""
-      >
-        {paint(surfaceColor, `${ROUND_MD_CLASS} bg-current`)}
-        {paint(axisColor, `${ROUND_MD_CLASS} border border-current`)}
-        {activeSlot
+      {tooltipBox(
+        tooltipRef,
+        activeSlot !== undefined,
+        "left-0",
+        surfaceColor,
+        axisColor,
+        activeSlot
           ? (
             <>
               <strong class="font-medium">{activeSlot.label}</strong>
@@ -677,7 +646,7 @@ export function LineChart({
                 const value = line.values[active as number]
                 return (
                   <span key={lineIndex} class="flex items-center gap-2">
-                    {paint(line.color, "size-2 shrink-0 rounded-full bg-current")}
+                    {paint(line.color, TOOLTIP_DOT_CLASS)}
                     <span class="flex-1">{line.name}</span>
                     <span class="tabular-nums">{isDefined(value) ? yFormat(value) : "–"}</span>
                   </span>
@@ -685,8 +654,8 @@ export function LineChart({
               })}
             </>
           )
-          : null}
-      </div>
+          : null,
+      )}
     </div>
   )
 }

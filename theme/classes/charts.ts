@@ -201,6 +201,7 @@ export const CLASSES: readonly string[] = [
   "top-0",
   "top-1/2",
   "top-[attr(data-top_type(<percentage>))]",
+  "transform",
   "truncate",
   "w-3",
   "w-4",
