@@ -3562,7 +3562,7 @@ const rows = [
   },
   SortableList: {
     summary:
-      "A list a reader reorders by dragging a handle, by touch or mouse, or from the keyboard; it reports each move through `onMove` and never reorders the data itself.",
+      "A list a reader reorders by dragging a handle, by touch or mouse, through each row's Move menu, or from the keyboard; it reports each move through `onMove` and never reorders the data itself.",
     wide: false,
     props: [
       {
@@ -3573,18 +3573,20 @@ const rows = [
       {
         name: "onMove",
         type: "(from: number, to: number) => void",
-        description: "Called once per drop that changes the order, with the old and new index.",
+        description:
+          "Called once per drop or menu move that changes the order, with the old and new index.",
       },
       {
         name: "itemLabel",
         type: "(item) => string",
         description:
-          "An item's name: its handle reads `Reorder <name>`, and so do the announcements.",
+          "An item's name: its handle reads `Reorder <name>`, its menu reads `Move <name>`, and so do the announcements.",
       },
       {
         name: "labels",
         type: "Partial<SortableListLabels>",
-        description: "Overrides for the handle name, the instructions and every announcement.",
+        description:
+          "Overrides for the handle name, the Move menu, the instructions and every announcement.",
       },
     ],
     snippet: `<SortableList

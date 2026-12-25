@@ -560,7 +560,10 @@ export default {
   "SortableList.dropped": "{item} auf Position {position} von {total} abgelegt.",
   "SortableList.handle": "{item} verschieben",
   "SortableList.instructions":
-    "Drücke die Leertaste oder Enter, um den Eintrag aufzunehmen. Verschiebe ihn mit den Pfeiltasten, lege ihn mit der Leertaste oder Enter ab, oder brich mit Escape ab.",
+    "Drücke die Leertaste oder Enter, um den Eintrag aufzunehmen. Verschiebe ihn mit den Pfeiltasten, lege ihn mit der Leertaste oder Enter ab, oder brich mit Escape ab. Du kannst auch sein Verschieben-Menü nutzen.",
+  "SortableList.moveDown": "Nach unten",
+  "SortableList.moveMenu": "{item} verschieben",
+  "SortableList.moveUp": "Nach oben",
   "SortableList.moved": "{item} auf Position {position} von {total} verschoben.",
   "SortableList.pickedUp": "{item} aufgenommen, Position {position} von {total}.",
   "StatusMark.archived": "Archiviert",
