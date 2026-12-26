@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { nextStepIndex, ScreenTour, type ScreenTourStep } from "./screen-tour.tsx"
+import { screenTourNextIndex } from "./screen-tour-internals.ts"
 
 const steps: ScreenTourStep[] = [
   {
@@ -246,5 +247,25 @@ describe("nextStepIndex", () => {
     expect(nextStepIndex("End", 0, 3)).toBe(2)
     expect(nextStepIndex("Enter", 1, 3)).toBeUndefined()
     expect(nextStepIndex("a", 1, 3)).toBeUndefined()
+  })
+})
+
+describe("screenTourNextIndex", () => {
+  const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
+
+  it("moves on plain arrows, Home and End in both LTR and RTL", () => {
+    expect(screenTourNextIndex(key("ArrowRight"), 0, 3, false)).toBe(1)
+    expect(screenTourNextIndex(key("ArrowLeft"), 0, 3, true)).toBe(1)
+    expect(screenTourNextIndex(key("Home"), 2, 3, false)).toBe(0)
+    expect(screenTourNextIndex(key("End"), 0, 3, false)).toBe(2)
+  })
+
+  it("leaves Alt, Ctrl and Meta chords to the browser", () => {
+    for (const name of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]) {
+      for (const modifier of ["altKey", "ctrlKey", "metaKey"] as const) {
+        expect(screenTourNextIndex({ ...key(name), [modifier]: true }, 1, 3, false))
+          .toBeUndefined()
+      }
+    }
   })
 })

@@ -1034,4 +1034,39 @@ export const specs: readonly Spec[] = [
       return `English: ${before.checked}, then ${after.checked}`
     },
   },
+  {
+    name: "Dropdown: Escape and ArrowDown from an input method leave the menu open (#2457)",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-Dropdown [role="menu"][aria-label="Bulk actions"]`)
+      const trigger = menu.locator("..").locator("button[aria-haspopup]")
+      await trigger.click()
+      const focused = menu.locator(`[role="menuitem"]:focus`)
+      await focused.waitFor()
+      const firstLabel = await focused.textContent()
+      const prevented = await focused.evaluate((item) => {
+        const send = (init: KeyboardEventInit) =>
+          !item.dispatchEvent(
+            new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+          )
+        return {
+          escapeComposing: send({ key: "Escape", isComposing: true }),
+          escape229: send({ key: "Escape", keyCode: 229 }),
+          arrowComposing: send({ key: "ArrowDown", isComposing: true }),
+        }
+      })
+      await hold(300)
+      if (prevented.escapeComposing || prevented.escape229 || prevented.arrowComposing) {
+        throw new Error(`IME key press was prevented: ${JSON.stringify(prevented)}`)
+      }
+      if (await trigger.getAttribute("aria-expanded") !== "true") {
+        throw new Error("IME Escape closed the dropdown")
+      }
+      if (await focused.textContent() !== firstLabel) {
+        throw new Error("IME ArrowDown moved focus in the dropdown")
+      }
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+    },
+  },
 ]
