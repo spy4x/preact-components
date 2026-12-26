@@ -1008,6 +1008,18 @@ function barsReferenceSpecs(): Spec[] {
   }))
 }
 
+/** Intercepts stylesheets to remove typed CSS `attr()` declarations, simulating older browsers. */
+async function stripTypedAttr(demo: Page) {
+  await demo.route(/\.css(\?|$)/, async (route) => {
+    const response = await route.fetch()
+    const css = (await response.text()).replace(
+      /(^|[;{\s])(--?[a-z-]+|[a-z][a-z-]*)(?<!\\):([^;{}]*attr\([^;{}]*type\([^;{}]*\)[^;{}]*)(?=[;}])/gi,
+      "$1$2:initial",
+    )
+    await route.fulfill({ response, body: css })
+  })
+}
+
 /** Compare painted bars in the server document and the interactive guide, with and without CSP. */
 async function barPolicy(page: Page) {
   const browser = page.context().browser()
@@ -1018,6 +1030,7 @@ async function barPolicy(page: Page) {
       const context = await browser.newContext({ javaScriptEnabled })
       try {
         const demo = await context.newPage()
+        if (!javaScriptEnabled) await stripTypedAttr(demo)
         if (strict) {
           await demo.addInitScript(() => {
             document.addEventListener("securitypolicyviolation", ({ target }) => {
@@ -1079,7 +1092,9 @@ async function barPolicy(page: Page) {
           const legend = [...document.querySelectorAll("#demo-Bars [data-bars-legend] svg")].map(
             paint,
           )
-          const segments = [...bars[1].querySelectorAll("[data-series]")].map(paint)
+          const segments = [...bars[1].querySelectorAll("[data-series]")].map((node) =>
+            getComputedStyle(node).fill
+          )
           if (new Set(fills).size !== 4 || segments.some((color, i) => color !== legend[i % 3])) {
             throw new Error("missing palette or inconsistent segment and legend colours")
           }
@@ -1502,6 +1517,7 @@ async function dotPlotPolicy(page: Page) {
       const context = await browser.newContext({ javaScriptEnabled })
       try {
         const demo = await context.newPage()
+        if (!javaScriptEnabled) await stripTypedAttr(demo)
         if (strict) {
           await demo.addInitScript(() => {
             document.addEventListener("securitypolicyviolation", ({ target }) => {
@@ -1535,14 +1551,15 @@ async function dotPlotPolicy(page: Page) {
           const rows = [...root.querySelectorAll<HTMLElement>("li[data-dot-row]")].map((li) => {
             const label = li.firstElementChild!.firstElementChild!.textContent ?? ""
             const value = li.lastElementChild!.textContent ?? ""
-            const track = li.querySelector("span[aria-hidden='true']")!
+            const track = li.querySelector("svg[aria-hidden='true']")!
             const trackBox = track.getBoundingClientRect()
-            const band = track.querySelector("[data-fill]")!
+            const band = track.querySelector("[data-band]")!
             const bandBox = band.getBoundingClientRect()
             const bandStyle = getComputedStyle(band)
             const dot = track.querySelector("[data-dot]")
             const dotBox = dot?.getBoundingClientRect()
             const dotStyle = dot ? getComputedStyle(dot) : null
+            const halo = track.querySelector("[data-dot-halo]")
             return {
               label,
               value,
@@ -1551,16 +1568,16 @@ async function dotPlotPolicy(page: Page) {
               bandPct: {
                 start: round(100 * (bandBox.left - trackBox.left) / trackBox.width),
                 width: round(100 * bandBox.width / trackBox.width),
-                bg: bandStyle.backgroundColor,
+                fill: bandStyle.fill,
               },
               dot: dot && dotBox && dotStyle
                 ? {
                   center: round(dotBox.left + dotBox.width / 2 - trackBox.left),
                   expected: round((parseFloat(value) - 5) / 4 * trackBox.width),
                   size: round(dotBox.width),
-                  bg: dotStyle.backgroundColor,
-                  border: dotStyle.borderTopColor,
-                  shadow: dotStyle.boxShadow,
+                  fill: dotStyle.fill,
+                  stroke: dotStyle.stroke,
+                  halo: halo ? getComputedStyle(halo).fill : null,
                 }
                 : null,
             }
@@ -1588,12 +1605,14 @@ async function dotPlotPolicy(page: Page) {
             rows.some((row) =>
               Math.abs(row.bandPct.start - 50) > 0.5 ||
               Math.abs(row.bandPct.width - 50) > 0.5 ||
-              row.bandPct.bg === "rgba(0, 0, 0, 0)" ||
-              row.bandPct.bg !== swatchBg
+              row.bandPct.fill === "rgba(0, 0, 0, 0)" ||
+              row.bandPct.fill !== swatchBg
             ) ||
-            regularDot.dot!.bg === mutedDot.dot!.bg ||
-            regularDot.dot!.border === mutedDot.dot!.border ||
-            mutedDot.dot!.shadow === "none"
+            regularDot.dot!.fill === mutedDot.dot!.fill ||
+            regularDot.dot!.stroke === mutedDot.dot!.stroke ||
+            regularDot.dot!.halo !== null ||
+            mutedDot.dot!.halo === null ||
+            mutedDot.dot!.halo === "rgba(0, 0, 0, 0)"
           ) {
             throw new Error(
               `unexpected DotPlot geometry or paint: ${JSON.stringify({ scale, swatchBg, rows })}`,

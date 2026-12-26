@@ -266,26 +266,81 @@ describe("barTotal", () => {
 })
 
 describe("Bars, stacked", () => {
-  it("scales each stacked row by its total against the largest total", () => {
+  it("scales each stacked row by its total against the largest total with SVG geometry", () => {
     const html = render(<Bars data={stacked} />)
-    expect(html).toContain('data-fill="100%"')
-    expect(html).toContain('data-fill="50%"')
-    expect(html).toMatch(/data-series="Rent" width="75%/)
-    expect(html).toMatch(/data-series="Food" width="25%/)
+    expect(html).toContain(
+      '<svg width="100%" height="100%" data-fill="100%" class="h-full min-w-0 [&amp;:dir(rtl)]:-scale-x-100">',
+    )
+    expect(html).toContain(
+      '<svg width="50%" height="100%" data-fill="50%" class="h-full min-w-0 [&amp;:dir(rtl)]:-scale-x-100">',
+    )
+    expect(html).toMatch(/<rect data-series="Rent" x="0%" width="75%" height="100%"/)
+    expect(html).toMatch(/<rect data-series="Food" x="75%" width="25%" height="100%"/)
     // April's total is 4: its segments split its own half-length bar, 3 to 1.
     const april = html.slice(html.indexOf("April"))
-    expect(april).toMatch(/data-series="Food" width="75%/)
-    expect(april).toMatch(/data-series="Fun" width="25%/)
+    expect(april).toMatch(/<rect data-series="Food" x="0%" width="75%" height="100%"/)
+    expect(april).toMatch(/<rect data-series="Fun" x="75%" width="25%" height="100%"/)
+  })
+
+  it("renders stacked bars without typed attr() or inline styles", () => {
+    const html = render(<Bars data={stacked} colors={["red", "green", "blue"]} />)
+    expect(html).not.toMatch(/style=|<style|data-fill_type/)
+  })
+
+  it("handles zero total, negative/NaN segments, single segment, and total above max", () => {
+    const dirty = render(
+      <Bars
+        data={[
+          { label: "Empty", segments: [{ series: "A", value: 0 }] },
+          {
+            label: "Dirty",
+            segments: [
+              { series: "A", value: -2 },
+              { series: "B", value: NaN },
+              { series: "C", value: 4 },
+            ],
+          },
+          { label: "Single", segments: [{ series: "A", value: 4 }] },
+        ]}
+      />,
+    )
+    const empty = dirty.slice(dirty.indexOf("Empty")).split("</tr>")[0]
+    expect(empty).toContain('<svg width="0%" height="100%" data-fill="0%"')
+    expect(empty).toMatch(/<rect data-series="A" x="0%" width="0%" height="100%"/)
+    const bad = dirty.slice(dirty.indexOf("Dirty")).split("</tr>")[0]
+    expect(bad).toMatch(/<rect data-series="A" x="0%" width="0%" height="100%"/)
+    expect(bad).toMatch(/<rect data-series="B" x="0%" width="0%" height="100%"/)
+    expect(bad).toMatch(/<rect data-series="C" x="0%" width="100%" height="100%"/)
+    const single = dirty.slice(dirty.indexOf("Single")).split("</tr>")[0]
+    expect(single).toMatch(/<rect data-series="A" x="0%" width="100%" height="100%"/)
+
+    const over = render(
+      <Bars
+        data={[{ label: "Over", segments: [{ series: "A", value: 6 }, { series: "B", value: 2 }] }]}
+        max={4}
+      />,
+    )
+    expect(over).toContain('<svg width="100%" height="100%" data-fill="100%"')
+    expect(over).toMatch(/<rect data-series="A" x="0%" width="75%" height="100%"/)
+    expect(over).toMatch(/<rect data-series="B" x="75%" width="25%" height="100%"/)
   })
 
   it("keeps one colour per series across rows, in order of first appearance", () => {
     const html = render(<Bars data={stacked} colors={["red", "green", "blue"]} />)
-    expect(count(html, 'data-series="Food" width="25%" color="green"'))
-      .toBe(1)
-    expect(count(html, 'data-series="Food" width="75%" color="green"'))
-      .toBe(1)
+    expect(
+      count(
+        html,
+        '<rect data-series="Food" x="75%" width="25%" height="100%" color="green" class="fill-current"></rect>',
+      ),
+    ).toBe(1)
+    expect(
+      count(
+        html,
+        '<rect data-series="Food" x="0%" width="75%" height="100%" color="green" class="fill-current"></rect>',
+      ),
+    ).toBe(1)
     expect(html).toContain(
-      'data-series="Fun" width="25%" color="blue"',
+      '<rect data-series="Fun" x="75%" width="25%" height="100%" color="blue" class="fill-current"></rect>',
     )
   })
 
