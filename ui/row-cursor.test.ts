@@ -272,6 +272,20 @@ describe("useRowCursor on a list that changes", () => {
     expect(page.scrolled).toEqual(["a", "c"])
   })
 
+  it("keeps its row, or none, when rowKeys is left out later", () => {
+    page.show(["a", "b", "c"])
+    page.press("j")
+    page.show(["new", "a", "b", "c"])
+    page.showUnkeyed(["new", "a", "b", "c"])
+    expect(page.marked).toEqual(["a"])
+    page.show(["new", "a", "b", "c"])
+    act(() => page.cursor.moveTo(1))
+    page.show(["new", "b", "c"])
+    page.showUnkeyed(["new", "b", "c"])
+    expect(page.marked).toEqual([])
+    expect(page.press("Enter")).toBe(false)
+  })
+
   it("without rowKeys, keeps its position when a row is added above", () => {
     page.showUnkeyed(["a", "b"])
     page.press("j")

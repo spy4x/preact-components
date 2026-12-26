@@ -97,9 +97,12 @@ export function useRowCursor(
       : Math.min(cursor.value, count - 1)
   const index = current()
 
-  // Forget a row that left the list, so it is not highlighted again if it comes back.
+  // Forget a row that left the list, so it is not highlighted again if it comes back. The position
+  // follows the key, so a list that stops giving `rowKeys` keeps its row, or none.
   useEffect(() => {
-    if (current() < 0) cursorKey.value = undefined
+    if (!rowKeys) return
+    cursor.value = current()
+    if (cursor.value < 0) cursorKey.value = undefined
   })
 
   const moveTo = (next: number) => {
