@@ -386,7 +386,7 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
-      const save = demo.getByRole("button", { name: "Save" })
+      const save = demo.getByRole("button", { name: "Save the team", exact: true })
       const archive = demo.getByRole("checkbox")
       const cancel = demo.getByRole("link", { name: "Cancel" })
 
@@ -1328,6 +1328,67 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name:
+      "CrudEditor: retry a failed load, keep an unavailable draft and recover from a save exception",
+    pageId: "crud",
+    run: async (page) => {
+      const selector = '#demo-CrudEditor [data-e2e="archive-demo"]'
+      const demo = page.locator(selector)
+      const name = demo.getByLabel("Name", { exact: true })
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const hold = demo.locator('[data-e2e="hold-list"]')
+      await waitForValue(page, name, "Design")
+      await demo.locator('[data-e2e="fail-load"]').click()
+      await demo.locator("form").waitFor({ state: "detached" })
+      if (!(await demo.innerText()).includes("Couldn't load this record.")) {
+        throw new Error("failed load did not explain that the record could not load")
+      }
+      const retry = demo.getByRole("button", { name: "Try loading the team again" })
+      for (const width of [360, 390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        for (const dir of ["ltr", "rtl"]) {
+          await demo.evaluate((root, dir) => root.setAttribute("dir", dir), dir)
+          for (const item of [retry, demo.getByText("Couldn't load this record.")]) {
+            const clipped = await item.evaluate((node) => {
+              const rect = node.getBoundingClientRect()
+              return rect.left < 0 || rect.right > innerWidth ||
+                node.scrollWidth > node.clientWidth ||
+                node.scrollHeight > node.clientHeight
+            })
+            if (clipped) throw new Error(`Clipped recovery controls at ${width}px in ${dir}`)
+          }
+        }
+      }
+      await demo.evaluate((root) => root.removeAttribute("dir"))
+      await axeCleanIn(page, selector + " section")
+      await retry.press("Enter")
+      await waitForValue(page, name, "Support")
+      await name.fill("Support draft")
+      await hold.click()
+      await demo.getByText(/Copy your changes/).waitFor()
+      if (!await save.isDisabled() || !await name.isEditable()) {
+        throw new Error("an unavailable row needs a copyable draft and disabled Save")
+      }
+      await name.press("Enter")
+      await demo.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit())
+      const stored = demo.locator('[data-e2e="stored"]')
+      if (!(await stored.innerText()).includes("nothing yet")) throw new Error("saved absent row")
+      await hold.click()
+      await waitForValue(page, name, "Support draft")
+      const fail = demo.locator('[data-e2e="throw-save"]')
+      await fail.click()
+      await save.click()
+      await demo.getByRole("alert").filter({ hasText: "Couldn't save: Try again." }).waitFor()
+      if ((await demo.innerText()).includes("internal details")) {
+        throw new Error("exposed exception")
+      }
+      await axeCleanIn(page, selector + " form")
+      await fail.click()
+      await save.click()
+      await stored.filter({ hasText: 'team #2 in the store: "Support draft"' }).waitFor()
+    },
+  },
+  {
     name: "CrudEditor: an edit link opened while the list loads says nothing is missing",
     pageId: "crud",
     run: async (page) => {
@@ -1740,7 +1801,7 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
-      const save = demo.getByRole("button", { name: "Save" })
+      const save = demo.getByRole("button", { name: "Save the team", exact: true })
       const cancel = demo.getByRole("link", { name: "Cancel" })
       const archive = demo.locator("label").filter({ has: page.getByRole("checkbox") })
       const footer = save.locator("xpath=..")

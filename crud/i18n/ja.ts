@@ -18,9 +18,14 @@ export default {
   "CrudEditor.changedElsewhereLabel":
     "このレコードは別の場所で変更されました。編集内容は保持されています。",
   "CrudEditor.editTitle": "{entity}を編集",
+  "CrudEditor.loadErrorLabel": "このレコードを読み込めませんでした。",
   "CrudEditor.notFoundLabel": "この{entity}が見つかりませんでした",
+  "CrudEditor.retryLabel": "再試行",
   "CrudEditor.saveErrorLabel": "保存できませんでした",
   "CrudEditor.saveLabel": "保存",
+  "CrudEditor.saveRetryLabel": "もう一度お試しください。",
+  "CrudEditor.unavailableLabel":
+    "このレコードは利用できません。この画面を離れる前に編集内容をコピーしてください。",
   "CrudList.actionsLabel": "操作",
   "CrudList.addLabel": "新規追加",
   "CrudList.emptyTitle": "まだ何もありません",
