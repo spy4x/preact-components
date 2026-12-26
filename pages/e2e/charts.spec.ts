@@ -1668,11 +1668,12 @@ async function kpiGridPolicy(page: Page) {
             const trackWidths = template === "none"
               ? []
               : template.trim().split(/\s+/).map((track) => round(parseFloat(track)))
+            const gridBox = grid.getBoundingClientRect()
             const cards = [...grid.children].map((card) => {
               const box = card.getBoundingClientRect()
               return {
-                left: round(box.left),
-                top: round(box.top),
+                left: round(box.left - gridBox.left),
+                top: round(box.top - gridBox.top),
                 width: round(box.width),
                 height: round(box.height),
               }
