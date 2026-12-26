@@ -117,7 +117,7 @@ export interface LineChartProps {
   showLegend?: boolean
   /** A dashed horizontal marker, e.g. a target or a limit. Always inside the Y domain. */
   referenceValue?: number
-  /** Printed at the right end of the reference line. */
+  /** Printed at the end of the reference line. */
   referenceLabel?: string
   /** Defaults to `textColor`: a neutral line that no series colour is mistaken for. */
   referenceColor?: string
@@ -413,7 +413,7 @@ export function LineChart({
           {y.ticks.map((tick) => (
             <span
               key={tick}
-              class={`absolute right-0 -translate-y-1/2 whitespace-nowrap tabular-nums ${TOP_CLASS}`}
+              class={`absolute end-0 -translate-y-1/2 whitespace-nowrap tabular-nums ${TOP_CLASS}`}
               {...styleProps({ top: topOf(tick) })}
             >
               {yFormat(tick)}
@@ -456,7 +456,7 @@ export function LineChart({
                   {paint(referenceColor ?? textColor, `block w-full ${DASH_LINE_CLASS}`)}
                   {referenceLabel
                     ? (
-                      <span class={`absolute right-1 bottom-1 ${TEXT_XS_CLASS}`} {...textP}>
+                      <span class={`absolute end-1 bottom-1 ${TEXT_XS_CLASS}`} {...textP}>
                         {referenceLabel}
                       </span>
                     )
@@ -934,7 +934,6 @@ function LineChartTooltip({ hover, view }: HoverLayerProps): JSX.Element {
   return tooltipBox(
     tooltipRef,
     activeSlot !== undefined,
-    "left-0",
     surfaceColor,
     axisColor,
     activeSlot

@@ -32,7 +32,7 @@ export const FILL_CLASS = "absolute inset-0 -z-10 size-full"
 
 /** The tooltip box shared by `LineChart` and `DonutChart`; hidden with `invisible` when inactive. */
 export const TOOLTIP_CLASSES =
-  "pointer-events-none absolute top-0 z-10 flex max-w-64 flex-col gap-1 rounded-md px-2 py-1 text-xs shadow-sm text-[var(--color-foreground,oklch(0.13_0.028_261.692))]"
+  "pointer-events-none absolute top-0 start-0 z-10 flex max-w-64 flex-col gap-1 rounded-md px-2 py-1 text-xs shadow-sm text-[var(--color-foreground,oklch(0.13_0.028_261.692))]"
 
 const DOT_BASE = "shrink-0 rounded-full bg-current"
 
@@ -51,7 +51,6 @@ export function paint(color: string, cls: string): JSX.Element {
 export function tooltipBox(
   ref: { current: HTMLDivElement | null },
   shown: boolean,
-  edge: string,
   surfaceColor: string,
   axisColor: string,
   children: ComponentChildren,
@@ -61,7 +60,7 @@ export function tooltipBox(
     "div",
     {
       ref,
-      class: `${shown ? "" : "invisible "}${edge} ${TOOLTIP_CLASSES}`,
+      class: `${shown ? "" : "invisible "}${TOOLTIP_CLASSES}`,
       role: "status",
       "data-chart-tooltip": "",
     },
@@ -162,16 +161,21 @@ export function positionTooltip(
   anchor: { x: number; y: number },
 ): void {
   const box = root.getBoundingClientRect()
+  const width = tooltip.offsetWidth
   const viewport = {
     width: document.documentElement.clientWidth,
     height: document.documentElement.clientHeight,
   }
   const placed = placeTooltip(
     anchor,
-    { width: tooltip.offsetWidth, height: tooltip.offsetHeight },
+    { width, height: tooltip.offsetHeight },
     visibleBounds(box, viewport),
   )
-  tooltip.style.left = `${Math.round(placed.left - box.left)}px`
+  const rtl = typeof getComputedStyle === "function" &&
+    getComputedStyle(root).direction === "rtl"
+  tooltip.style.insetInlineStart = `${
+    Math.round(rtl ? box.right - placed.left - width : placed.left - box.left)
+  }px`
   tooltip.style.top = `${Math.round(placed.top - box.top)}px`
   tooltip.dataset.side = placed.side
 }
