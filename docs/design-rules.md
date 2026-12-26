@@ -63,10 +63,10 @@ Storefront, the Component patterns table, Taste.
 ## [Screen behaviour](./design-language.md#screen-behaviour)
 
 - The screen names its scope; the value that tells rows apart is prominent.
-- Items waiting for an answer: newest first, answered in place.
-- Next and Previous wrap around.
-- A shortcut's hint goes in the tooltip, never inside the button.
-- A passing message is a toast; it moves nothing.
+- Questions waiting for an answer: newest first, answered in place.
+- Stepping through items one at a time wraps around; pagination stops at the ends.
+- A button's shortcut hint goes in its tooltip; menu and palette rows show keys.
+- A passing message is a toast; it moves nothing and leaves in 5 s, 10 s with an action.
 
 ## [App shell](./design-language.md#app-shell)
 
