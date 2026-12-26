@@ -23,6 +23,13 @@ export interface VirtualListProps<T extends VirtualListItem = VirtualListItem> {
   listRef?: Ref<VirtualListHandle>
 }
 
+/** A component of its own, so a signal `renderItem` reads redraws this row and not the list. */
+function DrawnItem<T extends VirtualListItem>(
+  { item, renderItem }: Pick<VirtualListProps<T>, "renderItem"> & { item: T },
+) {
+  return renderItem(item)
+}
+
 /** Render the visible portion of a variable-height list, keeping its headings and keyboard focus. */
 export function VirtualList<T extends VirtualListItem>(
   { items, estimates, renderItem, listRef }: VirtualListProps<T>,
@@ -40,6 +47,20 @@ export function VirtualList<T extends VirtualListItem>(
     measured,
   ])
   const visible = layout.window(viewport.value.top, viewport.value.height, focused.value)
+  // Preact skips a child whose vnode is the one it drew last time.
+  const previous = useRef(new Map<T, JSX.Element>())
+  const drawn: typeof previous.current = new Map()
+  for (const i of visible) {
+    const item = items[i]
+    const kept = previous.current.get(item)
+    drawn.set(
+      item,
+      kept?.props.renderItem === renderItem
+        ? kept
+        : <DrawnItem item={item} renderItem={renderItem} />,
+    )
+  }
+  previous.current = drawn
 
   useLayoutEffect(() => {
     const node = root.current!
@@ -131,7 +152,7 @@ export function VirtualList<T extends VirtualListItem>(
               }
             }}
           >
-            {renderItem(item)}
+            {drawn.get(item)}
           </div>
         )
       })}

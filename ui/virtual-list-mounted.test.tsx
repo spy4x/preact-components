@@ -1,5 +1,6 @@
+import { signal } from "@preact/signals"
 import { expect } from "@std/expect"
-import { createRef, render } from "preact"
+import { type ComponentChildren, createRef, render } from "preact"
 import { act } from "preact/test-utils"
 import { VirtualList, type VirtualListHandle, type VirtualListItem } from "./virtual-list.tsx"
 
@@ -60,14 +61,17 @@ function mount(top = 0) {
   }
   Object.assign(globalThis, globals)
   const host = document.body
-  const draw = (data: VirtualListItem[]) =>
+  const draw = (
+    data: VirtualListItem[],
+    renderItem: (item: VirtualListItem) => ComponentChildren = () => null,
+  ) =>
     act(() =>
       render(
         <VirtualList
           listRef={listRef}
           items={data}
           estimates={{ heading: 40, row: 100 }}
-          renderItem={() => null}
+          renderItem={renderItem}
         />,
         host,
       )
@@ -178,4 +182,85 @@ Deno.test("removing a pending target does not revive the jump when it returns", 
   list.draw(items)
   list.measure()
   expect(list.top).toBe(position)
+})
+
+/** Rows 0 to 10 are in the window at the top; `calls` lists the keys drawn since it was emptied. */
+function mountCounted() {
+  const list = mount()
+  const calls: string[] = []
+  const picked = signal("none")
+  const renderItem = ({ key }: VirtualListItem) => {
+    calls.push(key)
+    return <p data-key={key === "5" ? picked.value : key} />
+  }
+  list.draw(items, renderItem)
+  calls.length = 0
+  return {
+    list,
+    calls,
+    picked,
+    renderItem,
+    content: (key: string) => list.row(key)?.children[0].dataset.key,
+    scroll(y: number) {
+      calls.length = 0
+      list.moveTo(-y)
+      act(() => {
+        dispatchEvent(new Event("scroll"))
+      })
+    },
+    [Symbol.dispose]: () => list[Symbol.dispose](),
+  }
+}
+
+const firstWindow = Array.from({ length: 11 }, (_, i) => String(i))
+
+Deno.test("scrolling by one row draws only the row that enters", () => {
+  using counted = mountCounted()
+  counted.scroll(100)
+  expect(counted.calls).toEqual(["11"])
+  expect(counted.content("11")).toBe("11")
+  expect(counted.content("4")).toBe("4")
+})
+
+Deno.test("a measurement moves the drawn rows without drawing them again", () => {
+  using counted = mountCounted()
+  expect(counted.list.rowTop("2")).toBe(140)
+  counted.list.measure()
+  expect(counted.list.rowTop("2")).toBe(80)
+  expect(counted.calls).toContain("11")
+  expect(counted.calls.filter((key) => firstWindow.includes(key))).toEqual([])
+})
+
+Deno.test("a new renderItem draws every visible row again", () => {
+  using counted = mountCounted()
+  counted.list.draw(items, ({ key }) => <p data-key={`new ${key}`} />)
+  expect(firstWindow.map(counted.content)).toEqual(firstWindow.map((key) => `new ${key}`))
+})
+
+Deno.test("replacing one item under the same key draws only that row again", () => {
+  using counted = mountCounted()
+  counted.list.draw(items.with(3, { ...items[3] }), counted.renderItem)
+  expect(counted.calls).toEqual(["3"])
+})
+
+Deno.test("a signal change draws only the row that reads it, and a scroll keeps the result", () => {
+  using counted = mountCounted()
+  act(() => {
+    counted.picked.value = "picked"
+  })
+  expect(counted.calls).toEqual(["5"])
+  expect(counted.content("5")).toBe("picked")
+  counted.scroll(100)
+  expect(counted.content("5")).toBe("picked")
+})
+
+Deno.test("a row that left the window is drawn again when it returns", () => {
+  using counted = mountCounted()
+  counted.scroll(5000)
+  expect(counted.list.row("5")).toBeUndefined()
+  counted.picked.value = "picked"
+  counted.scroll(0)
+  // The section heading stayed mounted.
+  expect(counted.calls).toEqual(firstWindow.slice(1))
+  expect(counted.content("5")).toBe("picked")
 })
