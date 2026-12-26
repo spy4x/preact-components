@@ -67,6 +67,38 @@ describe("LeafletMap", () => {
     expect(html).toContain('data-e2e="map-attribution"')
   })
 
+  it("anchors attribution with logical classes and wraps text in <bdi> for RTL", () => {
+    const html = render(
+      <LeafletMap
+        center={{ lat: 0, lng: 0 }}
+        zoom={3}
+        markers={[]}
+        onMarkerClick={() => {}}
+        tileUrl="https://tiles.example.com/{z}/{x}/{y}.png"
+        attribution="© Example tiles"
+      />,
+    )
+
+    const match = html.match(/<p class="([^"]*)" data-e2e="map-attribution">([\s\S]*?)<\/p>/)
+    expect(match).not.toBeNull()
+    const classes = match![1].split(/\s+/)
+    for (
+      const expected of [
+        "end-0",
+        "bottom-0",
+        "max-w-full",
+        "rounded-ss",
+        "text-end",
+        "wrap-anywhere",
+      ]
+    ) {
+      expect(classes).toContain(expected)
+    }
+    expect(classes).not.toContain("right-0")
+    expect(classes).not.toContain("rounded-tl")
+    expect(match![2]).toBe("<bdi>© Example tiles</bdi>")
+  })
+
   it("renders attribution containing markup as literal text, never as an element", () => {
     const html = render(
       <LeafletMap

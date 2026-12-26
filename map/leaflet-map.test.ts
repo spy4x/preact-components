@@ -186,16 +186,23 @@ describe("mountLeafletMap", () => {
   })
 })
 
+interface ZoomControlOptions {
+  position?: string
+  zoomInTitle?: string
+  zoomOutTitle?: string
+}
+
 interface FakeLeafletCalls {
   invalidateSize: number
   remove: number
+  zoomOptions: Array<ZoomControlOptions | undefined>
 }
 
 function fakeLeafletForCreate(options?: { layerGroupThrows?: Error }): {
   L: LeafletModule
   calls: FakeLeafletCalls
 } {
-  const calls: FakeLeafletCalls = { invalidateSize: 0, remove: 0 }
+  const calls: FakeLeafletCalls = { invalidateSize: 0, remove: 0, zoomOptions: [] }
   const map = {
     invalidateSize() {
       calls.invalidateSize++
@@ -208,7 +215,12 @@ function fakeLeafletForCreate(options?: { layerGroupThrows?: Error }): {
   const addable = { addTo: () => map }
   const L = {
     map: () => map,
-    control: { zoom: () => addable },
+    control: {
+      zoom: (zoomOptions?: ZoomControlOptions) => {
+        calls.zoomOptions.push(zoomOptions)
+        return addable
+      },
+    },
     tileLayer: () => addable,
     layerGroup: () => {
       if (options?.layerGroupThrows) throw options.layerGroupThrows
@@ -216,6 +228,24 @@ function fakeLeafletForCreate(options?: { layerGroupThrows?: Error }): {
     },
   } as unknown as LeafletModule
   return { L, calls }
+}
+
+async function withGetComputedStyle(
+  replacement: typeof getComputedStyle | undefined,
+  run: () => void | Promise<void>,
+): Promise<void> {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "getComputedStyle")
+  Object.defineProperty(globalThis, "getComputedStyle", {
+    value: replacement,
+    configurable: true,
+    writable: true,
+  })
+  try {
+    await run()
+  } finally {
+    if (original) Object.defineProperty(globalThis, "getComputedStyle", original)
+    else delete (globalThis as { getComputedStyle?: unknown }).getComputedStyle
+  }
 }
 
 interface FakeObserverRecord {
@@ -412,6 +442,86 @@ describe("createLeafletMap resize observer", () => {
         )
       ).toThrow(boom)
       expect(records.length).toBe(0)
+    })
+  })
+})
+
+describe("createLeafletMap zoom control position", () => {
+  it("places the zoom control at topleft in LTR by reading the container direction", async () => {
+    const { L, calls } = fakeLeafletForCreate()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+    const seen: Element[] = []
+    const stub = ((element: Element) => {
+      seen.push(element)
+      return { direction: "ltr" } as CSSStyleDeclaration
+    }) as typeof getComputedStyle
+
+    await withGetComputedStyle(stub, () => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      expect(seen).toEqual([container])
+      expect(calls.zoomOptions).toEqual([{
+        position: "topleft",
+        zoomInTitle: BASE.zoomLabels.zoomInLabel,
+        zoomOutTitle: BASE.zoomLabels.zoomOutLabel,
+      }])
+      handle.remove()
+    })
+  })
+
+  it("places the zoom control at topright in RTL by reading the container direction", async () => {
+    const { L, calls } = fakeLeafletForCreate()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+    const seen: Element[] = []
+    const stub = ((element: Element) => {
+      seen.push(element)
+      return { direction: "rtl" } as CSSStyleDeclaration
+    }) as typeof getComputedStyle
+
+    await withGetComputedStyle(stub, () => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      expect(seen).toEqual([container])
+      expect(calls.zoomOptions).toEqual([{
+        position: "topright",
+        zoomInTitle: BASE.zoomLabels.zoomInLabel,
+        zoomOutTitle: BASE.zoomLabels.zoomOutLabel,
+      }])
+      handle.remove()
+    })
+  })
+
+  it("defaults the zoom control to topleft when getComputedStyle is undefined", async () => {
+    const { L, calls } = fakeLeafletForCreate()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+
+    await withGetComputedStyle(undefined, () => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      expect(calls.zoomOptions).toEqual([{
+        position: "topleft",
+        zoomInTitle: BASE.zoomLabels.zoomInLabel,
+        zoomOutTitle: BASE.zoomLabels.zoomOutLabel,
+      }])
+      handle.remove()
     })
   })
 })

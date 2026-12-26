@@ -231,9 +231,10 @@ same container. Markers added later land inside the pane, earlier in the contain
 control the map already carries lands after it. Neither the order this package calls `addTo` in, nor
 `zoomControl: false` plus a hand-built control, changes that structural fact.
 
-The default zoom control is switched off and rebuilt by hand in `createLeafletMap` purely to reach
-its `zoomInTitle`/`zoomOutTitle` options — there is no way to pass those through `L.Map`'s own
-constructor options or to change them on the control after it is built.
+The default zoom control is switched off and rebuilt by hand in `createLeafletMap` to reach its
+`zoomInTitle`/`zoomOutTitle` options — there is no way to pass those through `L.Map`'s own
+constructor options or to change them on the control after it is built — and to place it at
+`topright` in RTL (`topleft` in LTR), diagonally opposite the credit line.
 
 ## The credit line's own pointer behaviour
 
