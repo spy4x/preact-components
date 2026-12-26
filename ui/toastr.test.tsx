@@ -396,6 +396,23 @@ describe("Toastr", () => {
     expect(toast.indexOf("Upload failed")).toBeLessThan(toast.indexOf("the file is too big"))
   })
 
+  it("lets long unbroken title and body words shrink and wrap inside the toast", () => {
+    const html = render(
+      <Toastr
+        toasts={[{ id: 1, title: "T".repeat(60), body: "B".repeat(60) }]}
+        onDismiss={() => {}}
+      />,
+    )
+    const content = /<div class="flex justify-between gap-4"><div class="([^"]*)"/.exec(html)?.[1]
+      .split(" ") ?? []
+    const textWrap = /<div class="([^"]*)"><p class="font-semibold">T{60}<\/p><p>B{60}<\/p>/
+      .exec(html)?.[1].split(" ") ?? []
+
+    expect(content).toContain("min-w-0")
+    expect(textWrap).toContain("min-w-0")
+    expect(textWrap).toContain("wrap-anywhere")
+  })
+
   it("renders no heading for a toast without a title, or with an empty one", () => {
     const html = render(
       <Toastr

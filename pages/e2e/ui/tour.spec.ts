@@ -5,7 +5,7 @@
  * its target, and Go to are in `coachmark.spec.ts`.
  */
 import type { Locator, Page } from "playwright-core"
-import { CONTRAST_HELPERS } from "../../checks/harness.ts"
+import { CONTRAST_HELPERS, hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { startedTour } from "./shared.ts"
@@ -89,9 +89,6 @@ export const specs: Spec[] = [
       "Next moves focus to the next heading beside its target, handing the first target back",
     pageId: "ui",
     run: async (page) => {
-      // Tab out of the step scrolls smoothly to the next control, and that scroll can win over the
-      // one that brings step 2's target into view.
-      await page.emulateMedia({ reducedMotion: "reduce" })
       const { step, next, newProject } = await startedTour(page)
       await onStep(step, "Search everything")
 
@@ -225,12 +222,11 @@ export const specs: Spec[] = [
       })
       if (!onBody) throw new Error("focus did not move to the page body")
       await page.keyboard.press("Escape")
+      await modal.waitFor({ state: "detached" })
       const outside = await tourUnderModal(page)
-      if (JSON.stringify(outside) !== JSON.stringify({ modal: true, ...kept })) {
+      if (JSON.stringify(outside) !== JSON.stringify({ modal: false, ...kept })) {
         throw new Error(`Escape with focus on the body: ${JSON.stringify(outside)}`)
       }
-      await modal.getByRole("button", { name: "Close", exact: true }).first().click()
-      await modal.waitFor({ state: "detached" })
     },
   },
   {
@@ -318,6 +314,156 @@ export const specs: Spec[] = [
       if (!isBottomSheet(phone) || phone.goTo !== "Go to Search") {
         throw new Error(`the step on a phone: ${JSON.stringify(phone)}`)
       }
+    },
+  },
+  {
+    name: "Tour: a step opened during a smooth scroll ends beside its target once the glide stops",
+    pageId: "ui",
+    run: async (page) => {
+      const { step } = await startedTour(page)
+      await onStep(step, "Search everything")
+      await page.evaluate(() => {
+        const card = document.querySelector("#demo-Tour")!
+        const next = [...card.querySelectorAll("button")].find((button) =>
+          button.textContent?.trim() === "Next"
+        )
+        if (!next) throw new Error("Next button not found")
+        const startY = scrollY
+        const maxY = document.documentElement.scrollHeight - innerHeight
+        const targetY = maxY >= startY + 1800 ? startY + 1800 : Math.max(0, startY - 1800)
+        return new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("smooth scroll did not end")), 10_000)
+          document.addEventListener("scrollend", () => {
+            clearTimeout(timer)
+            resolve()
+          }, { once: true, capture: true })
+          scrollTo({ top: targetY, behavior: "smooth" })
+          // Open step 2 while its target is still in view and the smooth scroll is underway.
+          next.click()
+        })
+      })
+      await onStep(step, "Start a project")
+      await twoFrames(page)
+      const state = await page.evaluate(() => {
+        const surface = document.querySelector("#demo-Tour [data-coachmark-mode]")!
+        const box = document.querySelector(`#demo-Tour [data-e2e="tour-new"]`)!
+          .getBoundingClientRect()
+        return {
+          mode: surface.getAttribute("data-coachmark-mode"),
+          inView: box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth,
+          top: Math.round(box.top),
+          bottom: Math.round(box.bottom),
+          height: innerHeight,
+          scrollY: Math.round(scrollY),
+        }
+      })
+      if (state.mode !== "measured" || !state.inView) {
+        throw new Error(
+          `step 2 did not end beside its target after the glide: ${JSON.stringify(state)}`,
+        )
+      }
+      return JSON.stringify(state)
+    },
+  },
+  {
+    name: "Tour: scrolling away by hand after a step opens leaves the target off-screen as a sheet",
+    pageId: "ui",
+    run: async (page) => {
+      const { step } = await startedTour(page)
+      await onStep(step, "Search everything")
+      await step.and(page.locator(`[data-coachmark-mode="measured"]`)).waitFor()
+      const deltaY = await page.evaluate(() =>
+        document.documentElement.scrollHeight - innerHeight >= scrollY + 1500 ? 1500 : -1500
+      )
+      const settled = page.evaluate(() =>
+        new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("wheel scroll did not end")), 10_000)
+          document.addEventListener("scrollend", () => {
+            clearTimeout(timer)
+            resolve()
+          }, { once: true, capture: true })
+        })
+      )
+      await page.mouse.wheel(0, deltaY)
+      await settled
+      await twoFrames(page)
+      await hold(250)
+      const state = await page.evaluate(() => {
+        const surface = document.querySelector("#demo-Tour [data-coachmark-mode]")!
+        const box = document.querySelector(`#demo-Tour [data-e2e="tour-search"]`)!
+          .getBoundingClientRect()
+        return {
+          mode: surface.getAttribute("data-coachmark-mode"),
+          inView: box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth,
+          top: Math.round(box.top),
+          bottom: Math.round(box.bottom),
+        }
+      })
+      if (state.mode !== "sheet" || state.inView) {
+        throw new Error(
+          `manual scroll snapped back instead of leaving a sheet: ${JSON.stringify(state)}`,
+        )
+      }
+      return JSON.stringify(state)
+    },
+  },
+  {
+    name: "Tour: user scroll input during a page glide stops the step from pulling the target back",
+    pageId: "ui",
+    run: async (page) => {
+      const { step } = await startedTour(page)
+      await onStep(step, "Search everything")
+      const sawInputBeforeEnd = await page.evaluate(() => {
+        const card = document.querySelector("#demo-Tour")!
+        const next = [...card.querySelectorAll("button")].find((button) =>
+          button.textContent?.trim() === "Next"
+        )
+        if (!next) throw new Error("Next button not found")
+        const startY = scrollY
+        const maxY = document.documentElement.scrollHeight - innerHeight
+        const targetY = maxY >= startY + 1800 ? startY + 1800 : Math.max(0, startY - 1800)
+        let ended = false
+        let sentBeforeEnd = false
+        return new Promise<boolean>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("smooth scroll did not end")), 10_000)
+          document.addEventListener("scroll", () => {
+            if (!ended) {
+              sentBeforeEnd = true
+              globalThis.dispatchEvent(
+                new WheelEvent("wheel", { bubbles: true, cancelable: true }),
+              )
+            }
+          }, { once: true, capture: true })
+          document.addEventListener("scrollend", () => {
+            ended = true
+            clearTimeout(timer)
+            resolve(sentBeforeEnd)
+          }, { once: true, capture: true })
+          scrollTo({ top: targetY, behavior: "smooth" })
+          next.click()
+        })
+      })
+      if (!sawInputBeforeEnd) throw new Error("wheel input arrived after scrollend")
+      await onStep(step, "Start a project")
+      await twoFrames(page)
+      await hold(250)
+      const state = await page.evaluate(() => {
+        const surface = document.querySelector("#demo-Tour [data-coachmark-mode]")!
+        const box = document.querySelector(`#demo-Tour [data-e2e="tour-new"]`)!
+          .getBoundingClientRect()
+        return {
+          mode: surface.getAttribute("data-coachmark-mode"),
+          inView: box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth,
+          top: Math.round(box.top),
+          bottom: Math.round(box.bottom),
+        }
+      })
+      if (state.mode !== "sheet" || state.inView) {
+        throw new Error(
+          `wheel input during a glide did not prevent snap-back: ${JSON.stringify(state)}`,
+        )
+      }
+      return JSON.stringify(state)
     },
   },
 ]

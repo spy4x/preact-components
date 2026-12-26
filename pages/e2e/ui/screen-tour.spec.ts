@@ -3,8 +3,8 @@ import { render as renderToString } from "preact-render-to-string"
 import type { Page } from "playwright-core"
 import { ScreenTour } from "@spy4x/preact-ui/screen-tour"
 import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
 
 /** The guide's browser `ScreenTour`, its tab named `name`, and the panel that tab controls. */
 function screenTourStep(page: Page, name: string) {
@@ -387,6 +387,29 @@ function screenTourSpecs(): Spec[] {
         if (covered.length > 0) throw new Error(`covered: ${covered.join("; ")}`)
       },
     },
+    ...(["ltr", "rtl"] as const).map((dir): Spec => ({
+      name: `ScreenTour in the phone frame at 1440 px (${dir.toUpperCase()}): ` +
+        "the tab column and phone sit gap-6 apart",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await page.evaluate((value) => document.documentElement.setAttribute("dir", value), dir)
+        const tour = page.locator("#demo-ScreenTour").getByRole("tablist", {
+          name: "Steps to a clip",
+        }).locator("xpath=..")
+        await tour.scrollIntoViewIfNeeded()
+        const gap = await tour.evaluate((root, value) => {
+          const list = root.querySelector(`[role="tablist"]`)!.getBoundingClientRect()
+          const phone = root.querySelector(`img[data-screen-tour-image]`)!
+            .closest(`[class*="max-w-xs"]`)!.getBoundingClientRect()
+          return value === "rtl" ? list.left - phone.right : phone.left - list.right
+        }, dir)
+        if (Math.abs(gap - 24) > 4) {
+          throw new Error(`gap between tab column and phone is ${gap}px in ${dir}, expected ~24px`)
+        }
+        return `${dir} gap ${gap.toFixed(1)}px`
+      },
+    })),
     {
       name: "ScreenTour in the phone frame at 1440 px: the caption and View full size start at " +
         "the phone's left edge",
@@ -436,14 +459,59 @@ function screenTourSpecs(): Spec[] {
         if (overflow.page > 0) throw new Error(`the page scrolls ${overflow.page}px sideways`)
         if (overflow.scrolled <= 0) throw new Error("the tab row does not scroll inside itself")
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        const narrow = await axePasses(page, ["#demo-ScreenTour"])
+        // At 390 px each tab row scrolls sideways so its last tab sits past the edge, where axe
+        // cannot decide contrast. Scan the panels, readout and visible tabs with each row at its
+        // start, then scroll each row to its end and scan its last tab.
+        const panels = await axeCleanIn(page, [
+          `#demo-ScreenTour [role="tabpanel"]`,
+          `#demo-ScreenTour [data-e2e="screen-tour-picked"]`,
+          `#demo-ScreenTour [role="tablist"] [role="tab"]:not(:last-of-type)`,
+        ])
+        await page.locator(`#demo-ScreenTour [role="tablist"]`).evaluateAll((lists) => {
+          for (const list of lists) list.scrollLeft = list.scrollWidth
+        })
+        const lastTabs = await axeCleanIn(page, [
+          "#guide-tour-users-tab",
+          "#guide-tour-watch-tab",
+        ])
+        await page.locator(`#demo-ScreenTour [role="tablist"]`).evaluateAll((lists) => {
+          for (const list of lists) list.scrollLeft = 0
+        })
         // From 1024 px the tabs are a column with the group labels showing.
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.locator(`#demo-ScreenTour [role="tablist"] [role="none"]`).first()
           .waitFor({ state: "visible" })
-        return `390 px: ${narrow}; 1440 px: ${await axePasses(page, ["#demo-ScreenTour"])}`
+        return `390 px: ${panels}, ${lastTabs}; 1440 px: ${await axeCleanIn(page, [
+          "#demo-ScreenTour",
+        ])}`
       },
     })),
+    {
+      name: "ScreenTour: Alt, Ctrl and Meta arrow chords do not change the step (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        const dashboard = screenTourStep(page, "Dashboard")
+        await dashboard.tab.click()
+        await dashboard.isSelectedAndFocused()
+        const prevented = await dashboard.tab.evaluate((tab) => {
+          const send = (modifier: "altKey" | "ctrlKey" | "metaKey") =>
+            !tab.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "ArrowLeft",
+                bubbles: true,
+                cancelable: true,
+                [modifier]: true,
+              }),
+            )
+          return { alt: send("altKey"), ctrl: send("ctrlKey"), meta: send("metaKey") }
+        })
+        await hold(300)
+        if (prevented.alt || prevented.ctrl || prevented.meta) {
+          throw new Error(`modified arrow was prevented: ${JSON.stringify(prevented)}`)
+        }
+        await dashboard.isSelectedAndFocused()
+      },
+    },
   ]
 }
 

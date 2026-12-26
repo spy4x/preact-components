@@ -15,6 +15,8 @@ export default {
   "CrudEditor.addTitle": "Добавить {entity}",
   "CrudEditor.archiveLabel": "В архиве",
   "CrudEditor.cancelLabel": "Отмена",
+  "CrudEditor.changedElsewhereLabel":
+    "Эту запись изменили в другом месте. Мы оставили ваши правки.",
   "CrudEditor.editTitle": "Изменить {entity}",
   "CrudEditor.notFoundLabel": "Не удалось найти {entity}",
   "CrudEditor.saveErrorLabel": "Не получилось сохранить",

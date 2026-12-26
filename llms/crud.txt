@@ -3,6 +3,7 @@ ArchiveToggleState	type	@spy4x/preact-crud	What the archive toggle changes: the 
 AssociationActions	type	@spy4x/preact-crud	The two writes an association editor performs outside the form's own submit.
 AssociationEditor	component	@spy4x/preact-crud	Add/edit form for a row that exists only to join two entities.
 AssociationEditorBaseProps	type	@spy4x/preact-crud	Everything an association editor needs, whatever the two entities are.
+AssociationOutcomeCheck	type	@spy4x/preact-crud	Inputs for `shouldApplyAssociationOutcome`.
 CONFLICT	constant	@spy4x/preact-crud	Issue type a duplicate association is reported under.
 CheckboxField	component	@spy4x/preact-crud	One labelled checkbox, on `ui`'s `Checkbox`: the label is the checkbox's own, after the box.
 ConflictInput	type	@spy4x/preact-crud	Everything `conflictIssue` needs to decide.
@@ -18,7 +19,7 @@ CrudListSource	type	@spy4x/preact-crud	Where a list reads its rows.
 CrudListStore	type	@spy4x/preact-crud	The slice `CrudList` reads.
 CrudModel	type	@spy4x/preact-crud	Minimum a row must have for the scaffold to manage it.
 CrudRow	type	@spy4x/preact-crud	A row the editor can load, archive and save.
-CrudSaveAction	type	@spy4x/preact-crud	What the editor does once the store answers a save: show the error in the form, hand it to `onSaveError`, call `onCreated` with the new row, reload the row from the store, or nothing.
+CrudSaveAction	type	@spy4x/preact-crud	What the editor does once the store answers a save: show the error in the form, hand it to `onSaveError`, call `onCreated` with the new row (and any newer `draft` typed during the save), reload the row from the store, or nothing.
 CrudSaveFailure	type	@spy4x/preact-crud	A save the store refused after its row left the screen, as `onSaveError` receives it.
 CrudSaveRouteInput	type	@spy4x/preact-crud	What `routeSaveOutcome` decides from.
 CrudStatus	type	@spy4x/preact-crud	Which slice of a collection a list shows.
@@ -35,6 +36,7 @@ ListPage	type	@spy4x/preact-crud	One page of a list: its rows, its number and ho
 NumberField	component	@spy4x/preact-crud	One labelled numeric input.
 OperationResult	type	@spy4x/preact-crud	Either a value or an error — never both, never neither.
 OperationState	type	@spy4x/preact-crud	Status of one in-flight store operation.
+ReconcileResult	type	@spy4x/preact-crud	What `reconcileRemoteRow` returned after comparing a draft against a baseline and a remote row.
 SelectField	component	@spy4x/preact-crud	One labelled select, on `ui`'s `Select`.
 SelectOption	type	@spy4x/preact-crud	One option of a `Select`.
 SoftDeletable	type	@spy4x/preact-crud	A row carrying the soft-delete column the editor toggles.
@@ -42,6 +44,7 @@ StatusFilterLabels	type	@spy4x/preact-crud	Wording of the status select.
 StoreErrorLike	type	@spy4x/preact-crud	An error a store operation settles with.
 TextField	component	@spy4x/preact-crud	One labelled text input.
 TextareaField	component	@spy4x/preact-crud	One labelled multi-line text input.
+archiveBlockers	helper	@spy4x/preact-crud	Entities blocking the archive of `row`, or `[]` when the row is not being newly archived.
 associationActions	helper	@spy4x/preact-crud	Bind the two module-level writes to a store.
 commitNumber	helper	@spy4x/preact-crud	Parse a numeric input's value: the number it holds, or `null` for the empty and half-typed boxes a browser reports.
 conflictIssue	helper	@spy4x/preact-crud	Fold the duplicate into the validation model.
@@ -49,11 +52,14 @@ editorState	helper	@spy4x/preact-crud	Derive the form's chrome from the store's 
 fieldText	helper	@spy4x/preact-crud	A model value as the text a control shows.
 isRestorable	helper	@spy4x/preact-crud	Whether a conflicting row is one that was removed and can be restored.
 listRows	helper	@spy4x/preact-crud	The rows a store-backed list renders: the status slice, filtered by the search term.
+mergeCreatedDraft	helper	@spy4x/preact-crud	Carry edits made while a create was in flight onto the row the server returned.
 pageOf	helper	@spy4x/preact-crud	Cut one page out of a list's rows.
+reconcileRemoteRow	helper	@spy4x/preact-crud	Merge a newer store row into an open form's draft using the last row loaded as the baseline.
 resultAnnouncement	helper	@spy4x/preact-crud	What a list's result region says once a search or a status change has happened.
 routeSaveOutcome	helper	@spy4x/preact-crud	Decide where a save's answer goes.
 rowsForStatus	helper	@spy4x/preact-crud	The status slice of a store's collection.
 setField	helper	@spy4x/preact-crud	Merge one field into a model signal.
+shouldApplyAssociationOutcome	helper	@spy4x/preact-crud	Whether a settled removal or restore may write its `deletedAt` back into the form.
 submitEditor	helper	@spy4x/preact-crud	Route a submit to the store operation the mode implies.
 toggleArchiveState	helper	@spy4x/preact-crud	The archive toggle's next state.
 typedNumber	helper	@spy4x/preact-crud	The number a keystroke may commit, or `undefined` while the box holds a half-typed value.

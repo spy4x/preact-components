@@ -44,12 +44,7 @@ export const CONTRAST_PARTS: Partial<Record<GuidePageId, readonly PagePart[]>> =
       // `Kbd` keys.
       known: { [OBSCURED]: [4, 4], [GLYPH]: [6, 6], [SHORT]: [1, 1] },
     },
-    {
-      what: "the inputs and fields sections",
-      sections: ["inputs", "fields"],
-      // The disabled `FileInput` zone's lines.
-      known: { [CONTRAST]: [2, 1] },
-    },
+    { what: "the inputs and fields sections", sections: ["inputs", "fields"] },
     { what: "the feedback and billing sections", sections: ["feedback", "billing"] },
   ],
 }

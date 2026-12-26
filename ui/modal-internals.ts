@@ -1,7 +1,8 @@
 /**
  * The decisions behind `Modal` and `Lightbox`: backdrop hit-tests, which event carries Escape on a
- * platform, and where focus goes back to on close. Apart from the component so they can be tested
- * without a browser. Not an entry point of the package: an app imports `./modal.tsx` alone.
+ * platform, Tab wrapping inside an open dialog, and where focus goes back to on close. Apart from
+ * the component so they can be tested without a browser. Not an entry point of the package: an app
+ * imports `./modal.tsx` alone.
  *
  * @module
  */
@@ -127,21 +128,27 @@ export const DISMISS_KEY = "Escape"
  * while an input method composes (its Escape cancels the word, not the dialog). Where the platform
  * honours `closedby`, its own Escape path is disabled by `closedby="none"` because the `cancel` event
  * is not cancelable — see the handler's comment — so this predicate plus `requestClose` *is* the
- * Escape behaviour there, not a decoration on top of the platform's. Where it does not, the platform
- * closes on Escape itself and `keydown` is not consulted at all; see {@link escapeCloseStrategy}.
+ * Escape behaviour there, not a decoration on top of the platform's. Where it does not, uncancelled
+ * Escape is handled by the platform's `cancel` event, while a `defaultPrevented` Escape that was not
+ * stopped (such as a closed `Combobox` or `TagInput`) never fires `cancel` and is handled here; see
+ * {@link escapeCloseStrategy}.
  *
  * @param event The keyboard event.
  * @param open Whether the dialog is still open; a dismissed dialog is not asked to close twice.
  * @param ownDialog Whether the event's target is this dialog or inside it with no other `<dialog>`
  *   between them; `false` for a target nested in another dialog, or one that is unknown.
+ * @param onlyPrevented When `true`, accepts only a `defaultPrevented` event so uncancelled Escape
+ *   stays with the platform's `cancel` listener. When `false`, `defaultPrevented` is ignored.
  * @returns `true` when the event should be routed through the close port.
  */
 export function isDismissKey(
-  event: { key: string; isComposing?: boolean },
+  event: { key: string; isComposing?: boolean; defaultPrevented?: boolean },
   open: boolean,
   ownDialog: boolean,
+  onlyPrevented = false,
 ): boolean {
   if (!open || !ownDialog || event.isComposing) return false
+  if (onlyPrevented && !event.defaultPrevented) return false
   return event.key === DISMISS_KEY
 }
 
@@ -179,11 +186,10 @@ export function supportsClosedBy(dialogPrototype: unknown): boolean {
  *
  * Where `closedby` is honoured, the attribute stops the platform's uncancellable close and the
  * component's own `keydown` listener is the whole Escape behaviour, so the port is *asked* before
- * anything closes and a refusal holds. Where it is not, the platform closes the dialog on Escape
- * itself; all that is left is to hear about it, so the `cancel` listener is registered and the port
- * is *told* with the close already under way. The two are mutually exclusive on purpose: registering
- * both would route one Escape through the port twice — a refused `keydown` would be followed by the
- * platform's `cancel` for the same keystroke.
+ * anything closes and a refusal holds. Where it is not, the platform closes the dialog on an
+ * uncancelled Escape itself, while a `defaultPrevented` Escape that was not stopped never fires
+ * `cancel`; both `keydown` and `cancel` are registered and partitioned by `defaultPrevented` so one
+ * Escape is still never routed through the port twice.
  */
 export interface EscapeCloseStrategy {
   /** Register a `keydown` listener: the port is consulted before anything has closed. */
@@ -191,7 +197,7 @@ export interface EscapeCloseStrategy {
   /** Register a `cancel` listener: the platform is closing already and the port is told after. */
   readonly listensForCancel: boolean
   /**
-   * Whether the close port's `false` keeps the dialog open on this path.
+   * Whether the close port's `false` keeps the dialog open on the uncancelled Escape path.
    *
    * `false` wherever {@link EscapeCloseStrategy.listensForCancel} is, and that is the difference that
    * matters: a refusal that cannot hold must not be reported as holding.
@@ -209,7 +215,7 @@ export function escapeCloseStrategy(closedBySupported: boolean): EscapeCloseStra
   if (closedBySupported) {
     return { listensForKeydown: true, listensForCancel: false, refusalHolds: true }
   }
-  return { listensForKeydown: false, listensForCancel: true, refusalHolds: false }
+  return { listensForKeydown: true, listensForCancel: true, refusalHolds: false }
 }
 
 /** The listener surface {@link bindEscapeClose} needs: a structural subset of `HTMLDialogElement`. */
@@ -225,40 +231,49 @@ export interface EscapeCloseTarget {
 
 /** The two handlers an {@link EscapeCloseStrategy} can ask for, keyed by the event they belong to. */
 export interface EscapeCloseHandlers {
-  /** Used where the platform honours `closedby`. */
+  /** Used for every Escape with `closedby`, and for `defaultPrevented` Escape without it. */
   keydown: (event: KeyboardEvent) => void
-  /** Used where it does not. */
+  /** Used for uncancelled Escape where `closedby` is ignored. */
   cancel: () => void
 }
 
 /**
- * Register the one Escape listener a strategy asks for, and hand back how to undo it.
+ * Register the Escape listeners a strategy asks for, and hand back how to undo them.
  *
- * Structurally typed so the decision "which event carries Escape here" is drivable and assertable
+ * Structurally typed so the decision "which events carry Escape here" is drivable and assertable
  * with a stub target — this repository has no DOM, and a listener left behind or registered twice is
  * exactly the kind of defect that would otherwise reach a browser unobserved.
  *
  * @param target The dialog element, or a stub that records what was registered.
  * @param strategy The plan; see {@link escapeCloseStrategy}.
- * @param handlers Both handlers, of which exactly one is registered.
- * @returns Removes the registered listener, and nothing else.
+ * @param handlers Both handlers; each is registered when its strategy flag is set.
+ * @param keydownTarget Where `keydown` is attached; defaults to `target`. `Modal` passes
+ *   `document` so Escape still closes the topmost dialog when focus falls to `document.body`.
+ * @returns Removes every registered listener, and nothing else.
  */
 export function bindEscapeClose(
   target: EscapeCloseTarget,
   strategy: EscapeCloseStrategy,
   handlers: EscapeCloseHandlers,
+  keydownTarget: EscapeCloseTarget = target,
 ): () => void {
+  const unbind: (() => void)[] = []
   if (strategy.listensForKeydown) {
     // The DOM types a listener's parameter as `Event`; this handler narrows to the event it is
     // registered for, which `keydown` always delivers. One cast, at the one place the DOM's typing is
     // wider than the port — same shape as the cast in `dialogHeldFocus`.
     const listener = handlers.keydown as (event: Event) => void
-    target.addEventListener("keydown", listener)
-    return () => target.removeEventListener("keydown", listener)
+    keydownTarget.addEventListener("keydown", listener)
+    unbind.push(() => keydownTarget.removeEventListener("keydown", listener))
   }
-  const listener = handlers.cancel
-  target.addEventListener("cancel", listener)
-  return () => target.removeEventListener("cancel", listener)
+  if (strategy.listensForCancel) {
+    const listener = handlers.cancel
+    target.addEventListener("cancel", listener)
+    unbind.push(() => target.removeEventListener("cancel", listener))
+  }
+  return () => {
+    for (const remove of unbind) remove()
+  }
 }
 
 /** What {@link platformCloseHandler} needs: the strategy's verdict, the port and the state setter. */
@@ -369,4 +384,271 @@ export function shouldRetryFocusReturn(
  */
 export function dialogTitleId(base: string): string {
   return `modal-title-${base}`
+}
+
+const CONTROL =
+  "a[href], button, input, select, textarea, summary, iframe, audio[controls], video[controls], [tabindex]"
+
+/** What Tab can stop on: controls that are neither disabled nor removed from the tab order. */
+export const TABBABLE = `:is(${CONTROL}, [contenteditable]:not([contenteditable="false"]))` +
+  `:not(:disabled, [tabindex^="-"])`
+
+/** Edge sentinel that received focus inside a dialog's Tab loop. */
+export type TabGuardEdge = "start" | "end"
+
+/** Which end of a dialog's Tab stop list a guard wraps focus to. */
+export type TabWrapDirection = "first" | "last"
+
+/**
+ * Choose which end of a dialog's Tab stops a `[data-tab-guard]` sentinel wraps focus to.
+ *
+ * The trailing sentinel always wraps to the first stop. The leading sentinel wraps to the first
+ * stop only when forward Tab stepped onto it from the `<dialog>` element itself; every other entry
+ * (such as Shift+Tab from the first stop or leaving a leading iframe) wraps to the last stop.
+ *
+ * @param edge Which sentinel received focus.
+ * @param fromDialog Whether `event.relatedTarget` was the `<dialog>` element.
+ * @param lastTabBackward Whether the most recent Tab keydown on the dialog carried Shift.
+ * @returns `"first"` or `"last"`.
+ */
+export function guardWrapDirection(
+  edge: TabGuardEdge,
+  fromDialog: boolean,
+  lastTabBackward: boolean,
+): TabWrapDirection {
+  if (edge === "end") return "first"
+  return fromDialog && !lastTabBackward ? "first" : "last"
+}
+
+/**
+ * Focus the first or last stop in `stops` that accepts focus.
+ *
+ * Iterates inward so a browser that refuses `.focus()` on a stop (such as an unfocusable overflow
+ * container) falls through to the next real stop instead of leaving focus on a guard sentinel.
+ *
+ * @param stops Ordered tabbable stops inside the dialog.
+ * @param direction End of `stops` to start from.
+ * @param getActive Reads the currently focused element (`() => document.activeElement`).
+ * @returns The stop that accepted focus, or `undefined` if none did.
+ */
+export function focusEdgeStop<T extends FocusableElement>(
+  stops: readonly T[],
+  direction: TabWrapDirection,
+  getActive: () => unknown,
+): T | undefined {
+  const start = direction === "first" ? 0 : stops.length - 1
+  const step = direction === "first" ? 1 : -1
+  for (let i = start; i >= 0 && i < stops.length; i += step) {
+    const stop = stops[i]
+    stop.focus()
+    if (getActive() === stop) return stop
+  }
+  return undefined
+}
+
+/** A stop shape {@link collapseRadioGroups} needs: only radio metadata, with no DOM global. */
+export interface RadioStop {
+  tagName?: string
+  type?: string
+  name?: string
+  checked?: boolean
+  form?: unknown
+}
+
+/**
+ * Collapse each named `<input type="radio">` group into its single Tab stop.
+ *
+ * Groups are keyed by `(form, name)` when `name` is non-empty; unnamed radios stay separate. A
+ * group with a checked radio keeps only the last checked one. An unchecked group keeps `active` if
+ * focus is already in the group, else the first radio when tabbing forward or the last when
+ * tabbing backward.
+ *
+ * @param stops Visible tabbable stops in DOM order.
+ * @param active Currently focused node (`document.activeElement`).
+ * @param backward `true` for Shift+Tab, `false` for forward Tab.
+ * @returns `stops` in DOM order with each named radio group reduced to one stop.
+ */
+export function collapseRadioGroups<T extends RadioStop>(
+  stops: readonly T[],
+  active: unknown,
+  backward: boolean,
+): readonly T[] {
+  const isNamedRadio = (stop: T) =>
+    stop.tagName === "INPUT" && stop.type === "radio" && Boolean(stop.name)
+  const groups = new Map<unknown, Map<string, T[]>>()
+  for (const stop of stops) {
+    if (!isNamedRadio(stop)) continue
+    const form = stop.form ?? null
+    let byName = groups.get(form)
+    if (!byName) {
+      byName = new Map()
+      groups.set(form, byName)
+    }
+    const name = stop.name!
+    const list = byName.get(name)
+    if (list) list.push(stop)
+    else byName.set(name, [stop])
+  }
+  if (groups.size === 0) return stops
+  const chosen = new Set<T>()
+  for (const byName of groups.values()) {
+    for (const group of byName.values()) {
+      const checked = group.findLast((radio) => radio.checked)
+      if (checked) chosen.add(checked)
+      else {
+        const focused = group.find((radio) => radio === active)
+        chosen.add(focused ?? (backward ? group.at(-1)! : group[0]))
+      }
+    }
+  }
+  return stops.filter((stop) => !isNamedRadio(stop) || chosen.has(stop))
+}
+
+const isScroll = (overflow: string) => overflow === "auto" || overflow === "scroll"
+
+function isOverflowingScroller(el: Element): boolean {
+  if (el.matches('[tabindex^="-"]')) return false
+  const scrollY = el.scrollHeight > el.clientHeight
+  const scrollX = el.scrollWidth > el.clientWidth
+  if (!scrollY && !scrollX) return false
+  const style = getComputedStyle(el)
+  return (scrollY && isScroll(style.overflowY)) || (scrollX && isScroll(style.overflowX))
+}
+
+function collectTabStops(container: Element): HTMLElement[] {
+  const raw: HTMLElement[] = []
+  const scrollers = new Set<Element>()
+  for (const el of container.querySelectorAll<HTMLElement>("*")) {
+    if (el.hasAttribute("data-tab-guard")) continue
+    const tabbable = el.matches(TABBABLE) &&
+      (!el.hasAttribute("contenteditable") || el.isContentEditable || el.matches(CONTROL))
+    const scroller = !tabbable && isOverflowingScroller(el)
+    if (!tabbable && !scroller) continue
+    if (
+      !el.checkVisibility({ visibilityProperty: true }) ||
+      el.closest("dialog") !== container ||
+      el.closest("[inert]")
+    ) continue
+    raw.push(el)
+    if (scroller) scrollers.add(el)
+  }
+  if (scrollers.size === 0) return raw
+  const ancestors = new Set<Element>()
+  const kept: HTMLElement[] = []
+  for (let i = raw.length - 1; i >= 0; i--) {
+    const el = raw[i]
+    if (scrollers.has(el) && ancestors.has(el)) continue
+    kept.push(el)
+    for (let p = el.parentElement; p && p !== container; p = p.parentElement) {
+      if (ancestors.has(p)) break
+      ancestors.add(p)
+    }
+  }
+  return kept.reverse()
+}
+
+/**
+ * Whether a keyboard event should be checked for Tab wrapping inside a dialog.
+ *
+ * Ignores closed dialogs, events from a nested `<dialog>` or open popover, IME composition,
+ * already-prevented events, and modified chords (`Ctrl+Tab`, `Meta+Tab`, `Alt+Tab`).
+ *
+ * @param event The keyboard event.
+ * @param open Whether the dialog is still open.
+ * @param ownDialog Whether the event target's nearest `<dialog>` is this dialog.
+ * @param insidePopover Whether the event target sits inside an open `:popover-open` element.
+ * @returns `true` when the dialog's Tab handler should track direction and block empty-modal Tab.
+ */
+export function isTabWrapEvent(
+  event: {
+    key: string
+    isComposing?: boolean
+    defaultPrevented?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+    altKey?: boolean
+  },
+  open: boolean,
+  ownDialog: boolean,
+  insidePopover = false,
+): boolean {
+  if (!open || !ownDialog || insidePopover) return false
+  if (event.isComposing || event.defaultPrevented) return false
+  if (event.ctrlKey || event.metaKey || event.altKey) return false
+  return event.key === "Tab"
+}
+
+/**
+ * Return visible tabbable stops belonging directly to `container`, with each named radio group
+ * collapsed to its single stop and `[data-tab-guard]` sentinels excluded.
+ *
+ * @param container The open `<dialog>` element.
+ * @param active Currently focused node (`document.activeElement`).
+ * @param backward `true` for Shift+Tab, `false` for forward Tab.
+ * @returns Ordered tabbable stops inside `container`.
+ */
+export function modalTabStops(
+  container: Element,
+  active: unknown,
+  backward: boolean,
+): readonly HTMLElement[] {
+  return collapseRadioGroups(collectTabStops(container), active, backward)
+}
+
+/**
+ * Whether a `keydown` event heard on `document` belongs to `dialog`.
+ *
+ * Returns `true` when the event target sits inside `dialog` with no closer `<dialog>`, or when the
+ * target sits outside every `<dialog>` while `dialog` is the topmost open `Modal` and every open
+ * `:modal` dialog is in `stack` (so a `Lightbox` or `CommandPalette` above a `Modal` is never
+ * bypassed).
+ */
+export function eventTargetsModal(
+  closestDialog: unknown,
+  dialog: unknown,
+  stack: readonly unknown[],
+  activeModals: readonly unknown[],
+): boolean {
+  if (closestDialog === dialog) return true
+  if (closestDialog !== null) return false
+  return stack.at(-1) === dialog && activeModals.every((el) => stack.includes(el))
+}
+
+/** Attributes synced onto a {@link Modal}'s body container while open. */
+export interface ModalBodyScrollAttrs {
+  readonly tabindex: "0" | null
+  readonly role: "region" | null
+  readonly "aria-labelledby": string | null
+  readonly "aria-label": string | null
+}
+
+/**
+ * Decide keyboard-focus and accessible-name attributes for a {@link Modal}'s body container.
+ *
+ * Sets `tabindex="0"` only while the body overflows so a non-scrolling dialog gains no extra Tab
+ * stop. Names the region after the dialog heading (`hasTitle` + `headingId`) or `ariaLabel`, and
+ * omits `role` and label attributes when neither is present so no dangling `aria-labelledby` is
+ * written.
+ */
+export function modalBodyScrollAttrs(input: {
+  overflows: boolean
+  headingId: string
+  hasTitle: boolean
+  ariaLabel?: string
+}): ModalBodyScrollAttrs {
+  if (!input.overflows) {
+    return { tabindex: null, role: null, "aria-labelledby": null, "aria-label": null }
+  }
+  if (input.hasTitle) {
+    return { tabindex: "0", role: "region", "aria-labelledby": input.headingId, "aria-label": null }
+  }
+  if (input.ariaLabel?.trim()) {
+    return {
+      tabindex: "0",
+      role: "region",
+      "aria-labelledby": null,
+      "aria-label": input.ariaLabel,
+    }
+  }
+  return { tabindex: "0", role: null, "aria-labelledby": null, "aria-label": null }
 }

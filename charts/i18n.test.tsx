@@ -52,6 +52,13 @@ describe("the charts under a translator", () => {
     expect(line).toContain("Liniendiagramm mit 1 Datenreihe")
     expect(line).toContain("Wird geladen …")
     expect(line).toContain(">Punkt<")
+    const withRef = inGerman(
+      <LineChart
+        referenceValue={5}
+        series={[{ name: "Runs", points: [{ x: "Jan", y: 1 }, { x: "Feb", y: 2 }] }]}
+      />,
+    )
+    expect(withRef).toContain('<tfoot><tr><th scope="row">Referenz</th><td>5</td></tr></tfoot>')
   })
 
   it("word a dependency graph's relations and its empty state", () => {

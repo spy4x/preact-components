@@ -1,7 +1,9 @@
 import { assert } from "@std/assert"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { render as mount } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import { LineChart, type LineSeries } from "./line-chart.tsx"
 
 const twoPoints: LineSeries[] = [
@@ -22,9 +24,11 @@ function dashedFlags(html: string): boolean[] {
 
 /** The class list of every legend swatch, in order. */
 function legendSwatches(html: string): string[] {
-  return [...html.matchAll(/<span class="(inline-block [^"]*border-t-2[^"]*)"/g)].map((
-    [, classes],
-  ) => classes)
+  return [
+    ...html.matchAll(
+      /<svg aria-hidden="true" color="[^"]*" class="(inline-block [^"]*border-t-2[^"]*)"><\/svg>/g,
+    ),
+  ].map(([, classes]) => classes)
 }
 
 function count(html: string, needle: string): number {
@@ -49,23 +53,292 @@ function expectInsidePlot(paths: string[]): void {
 /** The `left` of every X label, with its text. */
 function xLabels(html: string): string[] {
   const row = html.slice(html.lastIndexOf(`class="absolute inset-y-0 inset-x-3"`))
-  return [...row.matchAll(/style="left:([^;"]+);?">([^<]+)</g)].map(([, left, text]) =>
+  return [...row.matchAll(/data-left="([^"]+)">([^<]+)</g)].map(([, left, text]) =>
     `${left} ${text}`
   )
 }
 
 /** The text and `top` percentage of every Y label, top to bottom as rendered. */
 function yLabels(html: string): { text: string; top: number }[] {
-  return [...html.matchAll(/-translate-y-1\/2[^"]*" style="top:([-\d.]+)%;?">([^<]+)</g)]
+  return [...html.matchAll(/-translate-y-1\/2[^"]*" data-top="([-\d.]+)%">([^<]+)</g)]
     .map(([, top, text]) => ({ text, top: Number(top) }))
 }
 
 /** The `top` percentage of every grid line. */
 function gridTops(html: string): number[] {
-  return [...html.matchAll(/border-dashed" style="top:([-\d.]+)%/g)].map(([, top]) => Number(top))
+  return [...html.matchAll(/border-dashed border-current top-\[[^"]*" data-top="([-\d.]+)%"/g)]
+    .map(([, top]) => Number(top))
+}
+
+/** A minimal DOM node for mounting `LineChart` and counting DOM mutations in unit tests. */
+class FakeNode {
+  nodeType: number
+  tagName: string
+  #data = ""
+  childNodes: FakeNode[] = []
+  parentNode: FakeNode | null = null
+  attributes = new Map<string, string>()
+  style: Record<string, string> = {}
+  dataset: Record<string, string> = {}
+  className = ""
+  offsetWidth = 100
+  offsetHeight = 40
+  clientWidth = 200
+  clientHeight = 200
+  onfocus = null
+  listeners = new Map<string, ((event: unknown) => void)[]>()
+  onMutate?: (node: FakeNode, kind: string, detail?: string) => void
+
+  constructor(
+    tagName: string,
+    nodeType = 1,
+    onMutate?: (node: FakeNode, kind: string, detail?: string) => void,
+  ) {
+    this.tagName = tagName
+    this.nodeType = nodeType
+    this.onMutate = onMutate
+  }
+
+  get data(): string {
+    return this.#data
+  }
+  set data(value: string) {
+    this.#data = value
+    this.onMutate?.(this, "data")
+  }
+  get firstChild(): FakeNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get nextSibling(): FakeNode | null {
+    if (!this.parentNode) return null
+    const idx = this.parentNode.childNodes.indexOf(this)
+    return this.parentNode.childNodes[idx + 1] ?? null
+  }
+  get textContent(): string {
+    if (this.nodeType === 3) return this.#data
+    return this.childNodes.map((child) => child.textContent).join("")
+  }
+  appendChild(child: FakeNode): FakeNode {
+    return this.insertBefore(child, null)
+  }
+  insertBefore(child: FakeNode, before: FakeNode | null): FakeNode {
+    child.parentNode?.removeChild(child)
+    child.parentNode = this
+    const idx = before ? this.childNodes.indexOf(before) : -1
+    if (idx === -1) this.childNodes.push(child)
+    else this.childNodes.splice(idx, 0, child)
+    this.onMutate?.(this, "insertBefore")
+    return child
+  }
+  removeChild(child: FakeNode): FakeNode {
+    const idx = this.childNodes.indexOf(child)
+    if (idx >= 0) this.childNodes.splice(idx, 1)
+    child.parentNode = null
+    this.onMutate?.(this, "removeChild")
+    return child
+  }
+  setAttribute(name: string, value: string): void {
+    const str = String(value)
+    this.attributes.set(name, str)
+    if (name === "class") this.className = str
+    this.onMutate?.(this, "setAttribute", name)
+  }
+  setAttributeNS(_ns: string, name: string, value: string): void {
+    this.setAttribute(name, value)
+  }
+  removeAttribute(name: string): void {
+    this.attributes.delete(name)
+    if (name === "class") this.className = ""
+    this.onMutate?.(this, "removeAttribute", name)
+  }
+  removeAttributeNS(_ns: string, name: string): void {
+    this.removeAttribute(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null
+  }
+  addEventListener(name: string, handler: (event: unknown) => void): void {
+    const list = this.listeners.get(name) ?? []
+    list.push(handler)
+    this.listeners.set(name, list)
+  }
+  removeEventListener(name: string, handler: (event: unknown) => void): void {
+    const list = this.listeners.get(name) ?? []
+    this.listeners.set(name, list.filter((fn) => fn !== handler))
+  }
+  getBoundingClientRect(): {
+    left: number
+    top: number
+    right: number
+    bottom: number
+    width: number
+    height: number
+  } {
+    return { left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 }
+  }
+  findAll(predicate: (node: FakeNode) => boolean, out: FakeNode[] = []): FakeNode[] {
+    if (predicate(this)) out.push(this)
+    for (const child of this.childNodes) child.findAll(predicate, out)
+    return out
+  }
+}
+
+function isInsideTable(node: FakeNode): boolean {
+  let cursor: FakeNode | null = node
+  while (cursor) {
+    if (cursor.tagName === "table") return true
+    cursor = cursor.parentNode
+  }
+  return false
+}
+
+const TABLE_TAGS = new Set(["table", "tr", "th", "td"])
+
+interface MutationCounts {
+  pathUpdates: number
+  tableUpdates: number
+  styleAttrWrites: number
+  tooltipUpdates: number
+}
+
+/** Installs a fake `document` for one test, returning mutation counters and a `reset` function. */
+function withFakeDocument(
+  run: (ctx: {
+    body: FakeNode
+    counts: MutationCounts
+    resetCounts: () => void
+  }) => void,
+): void {
+  const counts: MutationCounts = {
+    pathUpdates: 0,
+    tableUpdates: 0,
+    styleAttrWrites: 0,
+    tooltipUpdates: 0,
+  }
+  const onMutate = (node: FakeNode, kind: string, detail?: string) => {
+    if (kind === "setAttribute" && detail === "style") counts.styleAttrWrites++
+    if (node.tagName === "path" && (kind === "setAttribute" || kind === "removeAttribute")) {
+      counts.pathUpdates++
+    }
+    if (isInsideTable(node)) counts.tableUpdates++
+    let cursor: FakeNode | null = node
+    while (cursor) {
+      if (cursor.getAttribute("data-chart-tooltip") !== null) {
+        counts.tooltipUpdates++
+        break
+      }
+      cursor = cursor.parentNode
+    }
+  }
+  const body = new FakeNode("body", 1, onMutate)
+  const savedDocument = (globalThis as { document?: unknown }).document
+  ;(globalThis as { document?: unknown }).document = {
+    body,
+    documentElement: { clientWidth: 800, clientHeight: 600 },
+    createElement: (tag: string) => {
+      if (TABLE_TAGS.has(tag)) counts.tableUpdates++
+      return new FakeNode(tag, 1, onMutate)
+    },
+    createElementNS: (_ns: string, tag: string) => {
+      if (tag === "path") counts.pathUpdates++
+      return new FakeNode(tag, 1, onMutate)
+    },
+    createTextNode: (text: string) => {
+      const node = new FakeNode("#text", 3, onMutate)
+      node.data = text
+      return node
+    },
+  }
+  const resetCounts = () => {
+    counts.pathUpdates = 0
+    counts.tableUpdates = 0
+    counts.styleAttrWrites = 0
+    counts.tooltipUpdates = 0
+  }
+  try {
+    run({ body, counts, resetCounts })
+  } finally {
+    ;(globalThis as { document?: unknown }).document = savedDocument
+  }
+}
+
+/** Dispatches a registered event on a `FakeNode`, failing if no matching listener exists. */
+function fire(
+  node: FakeNode,
+  names: readonly string[],
+  event: Record<string, unknown> = {},
+): void {
+  for (const name of names) {
+    const lower = name.toLowerCase()
+    const entry = [...node.listeners.entries()].find(([key]) => key.toLowerCase() === lower)
+    if (entry && entry[1].length > 0) {
+      act(() => {
+        for (const handler of entry[1]) handler.call(node, { type: entry[0], ...event })
+      })
+      return
+    }
+  }
+  throw new Error(
+    `no listener for ${names.join("/")}; got ${[...node.listeners.keys()].join(", ")}`,
+  )
+}
+
+/** `pointsPerSeries` points per series across two named series. */
+function largeDataset(pointsPerSeries: number): LineSeries[] {
+  return [
+    {
+      name: "Primary",
+      points: Array.from({ length: pointsPerSeries }, (_, i) => ({ x: `P${i}`, y: i })),
+    },
+    {
+      name: "Secondary",
+      points: Array.from({ length: pointsPerSeries }, (_, i) => ({
+        x: `P${i}`,
+        y: pointsPerSeries - i,
+      })),
+    },
+  ]
 }
 
 describe("LineChart", () => {
+  it("renders without inline styles under style-src 'self' across states and custom colours", () => {
+    const empty = render(<LineChart series={[]} textColor="plum" />)
+    const loading = render(
+      <LineChart series={[]} isLoading surfaceColor="ivory" textColor="plum" />,
+    )
+    const full = render(
+      <LineChart
+        series={[
+          {
+            name: "Actual",
+            color: "teal",
+            points: [
+              { x: "Jan", y: 2 },
+              { x: "Feb", y: null },
+              { x: "Mar", y: 8, hollow: true },
+            ],
+          },
+          {
+            name: "Forecast",
+            dashed: true,
+            points: [{ x: "Jan", y: 1 }, { x: "Feb", y: 5 }, { x: "Mar", y: 9 }],
+          },
+        ]}
+        axisColor="navy"
+        gridColor="silver"
+        textColor="plum"
+        surfaceColor="ivory"
+        referenceValue={6}
+        referenceLabel="Goal"
+        referenceColor="tomato"
+        showLegend
+      />,
+    )
+    expect(empty).not.toMatch(/ style=|<style/)
+    expect(loading).not.toMatch(/ style=|<style/)
+    expect(full).not.toMatch(/ style=|<style/)
+  })
+
   it("draws each series as a path across the plot, scaled to the Y domain", () => {
     const html = render(<LineChart series={twoPoints} yDomain={[0, 10]} title="Runs" />)
 
@@ -142,7 +415,7 @@ describe("LineChart", () => {
       <LineChart series={twoPoints} yDomain={[0, 10]} referenceValue={90} referenceLabel="Goal" />,
     )
 
-    const top = Number(html.match(/style="top:([-\d.]+)%;[^"]*" data-chart-reference/)?.[1])
+    const top = Number(html.match(/data-top="([-\d.]+)%" data-chart-reference/)?.[1])
     expect(top).toBeGreaterThanOrEqual(0)
     expect(top).toBeLessThanOrEqual(100)
     expect(top).toBe(10)
@@ -381,7 +654,7 @@ describe("LineChart", () => {
 
     expect(html).toMatch(/<path d="[^"]+"[^>]*stroke-dasharray="6 4"/)
     expect(count(html, 'stroke-dasharray="6 4"')).toBe(1)
-    expect(html).toContain("inline-block w-6 border-t-2 border-dashed")
+    expect(html).toContain("inline-block w-6 h-0 border-t-2 border-current border-dashed")
   })
 
   it("draws a dashed series' legend swatch 24 px wide so its dash shows, a solid one 12 px", () => {
@@ -390,15 +663,11 @@ describe("LineChart", () => {
       name: "Last year",
       dashed: true,
     }]
-    const swatches = [
-      ...render(<LineChart series={series} />).matchAll(
-        /<span class="(inline-block [^"]*border-t-2[^"]*)"/g,
-      ),
-    ].map(([, classes]) => classes)
+    const swatches = legendSwatches(render(<LineChart series={series} />))
 
     expect(swatches).toEqual([
-      "inline-block w-3 border-t-2",
-      "inline-block w-6 border-t-2 border-dashed",
+      "inline-block w-3 h-0 border-t-2 border-current",
+      "inline-block w-6 h-0 border-t-2 border-current border-dashed",
     ])
   })
 
@@ -406,7 +675,9 @@ describe("LineChart", () => {
     const html = render(<LineChart series={numbered(9)} />)
 
     expect(dashedFlags(html)).toEqual([...Array(8).fill(false), true])
-    expect(legendSwatches(html).at(-1)).toBe("inline-block w-6 border-t-2 border-dashed")
+    expect(legendSwatches(html).at(-1)).toBe(
+      "inline-block w-6 h-0 border-t-2 border-current border-dashed",
+    )
     expect(legendSwatches(html).filter((swatch) => swatch.includes("border-dashed")).length)
       .toBe(1)
   })
@@ -438,7 +709,7 @@ describe("LineChart", () => {
     }, twoPoints[0]]
     const dashed = [
       ...render(<LineChart series={series} />).matchAll(
-        /<span class="inline-block ([^"]*) border-t-2 border-dashed"/g,
+        /<svg aria-hidden="true" color="[^"]*" class="inline-block ([^"]*) h-0 border-t-2 border-current border-dashed"><\/svg>/g,
       ),
     ].map(([, width]) => width)
 
@@ -454,18 +725,20 @@ describe("LineChart", () => {
     }]
     const html = render(<LineChart series={series} />)
     const dots = [
-      ...html.matchAll(/<span class="([^"]*)" style="([^"]*)" title="([^"]*)"([^>]*)>/g),
-    ]
-      .map(([, classes, style, title, rest]) => ({ classes, style, title, rest }))
+      ...html.matchAll(
+        /<span class="([^"]*)" data-top="[^"]*" data-left="[^"]*" title="([^"]*)"([^>]*)><svg aria-hidden="true" color="([^"]*)" class="([^"]*)"><\/svg><\/span>/g,
+      ),
+    ].map(([, classes, title, rest, color, inner]) => ({ classes, title, rest, color, inner }))
 
     expect(dots.map((dot) => dot.title)).toEqual(["Runs Jan: 0", "Runs Feb: 10"])
-    expect(dots[0].style).toContain("background:teal")
-    expect(dots[0].classes).not.toContain("border-2")
+    expect(dots[0].color).toBe("teal")
+    expect(dots[0].inner).toContain("bg-current")
+    expect(dots[0].inner).not.toContain("border-2")
     expect(dots[0].classes.split(" ")).toContain("size-2")
     expect(dots[0].rest).not.toContain("data-chart-hollow")
-    expect(dots[1].style).toContain("border-color:teal")
-    expect(dots[1].style).toContain("background:none")
-    expect(dots[1].classes).toContain("border-2")
+    expect(dots[1].color).toBe("teal")
+    expect(dots[1].inner).toContain("border-2 border-current")
+    expect(dots[1].inner).not.toContain("bg-current")
     // The ring's 2 px border eats into its inside: 10 px keeps it as visible as a filled dot.
     expect(dots[1].classes.split(" ")).toContain("size-2.5")
     expect(dots[1].classes.split(" ")).not.toContain("size-2")
@@ -477,7 +750,7 @@ describe("LineChart", () => {
       <LineChart series={twoPoints} referenceValue={30} referenceLabel="Target" />,
     )
 
-    const top = html.match(/style="top:([\d.]+)%;[^"]*" data-chart-reference/)?.[1]
+    const top = html.match(/data-top="([\d.]+)%" data-chart-reference/)?.[1]
     // 30 sits in the top half of a domain padded around it, not above the plot at a negative top.
     expect(Number(top)).toBeGreaterThan(0)
     expect(Number(top)).toBeLessThan(50)
@@ -500,9 +773,9 @@ describe("LineChart", () => {
     ]
     const html = render(<LineChart series={series} colors={["tomato", "teal"]} />)
 
-    expect(html).toContain("stroke:tomato")
-    expect(html).toContain("stroke:teal")
-    expect(html).toContain("stroke:red")
+    expect(html).toMatch(/<path[^>]*color="tomato"/)
+    expect(html).toMatch(/<path[^>]*color="teal"/)
+    expect(html).toMatch(/<path[^>]*color="red"/)
   })
 
   it("shows a legend for several series, not for one, unless told otherwise", () => {
@@ -527,18 +800,41 @@ describe("LineChart", () => {
     const html = render(<LineChart series={twoPoints} />)
 
     expect(html).toMatch(
-      /class="[^"]*\binvisible\b[^"]*"[^>]*role="status" data-chart-tooltip><\/div>/,
+      /class="[^"]*\binvisible\b[^"]*"[^>]*role="status" data-chart-tooltip>(?:<svg[^>]*><\/svg>){2}<\/div>/,
     )
   })
 
-  it("takes its axis, grid and text colours from props", () => {
+  it("takes its axis, grid, surface, reference and text colours from props", () => {
     const html = render(
-      <LineChart series={twoPoints} axisColor="navy" gridColor="silver" textColor="plum" />,
+      <LineChart
+        series={twoPoints}
+        axisColor="navy"
+        gridColor="silver"
+        textColor="plum"
+        surfaceColor="ivory"
+        referenceValue={5}
+        referenceLabel="Goal"
+      />,
     )
 
-    expect(html).toContain("border-color:navy")
-    expect(html).toContain("border-color:silver")
-    expect(html).toContain("color:plum")
+    expect(html).toContain('color="navy"')
+    expect(html).toContain('color="silver"')
+    expect(html).toContain('color="ivory"')
+    expect(html).toContain('data-text="plum"')
+    expect(html).toMatch(
+      /data-chart-reference><svg aria-hidden="true" color="plum" class="block w-full h-0 border-t-2 border-current border-dashed"><\/svg>/,
+    )
+    const customRef = render(
+      <LineChart
+        series={twoPoints}
+        textColor="plum"
+        referenceValue={5}
+        referenceColor="tomato"
+      />,
+    )
+    expect(customRef).toMatch(
+      /data-chart-reference><svg aria-hidden="true" color="tomato"/,
+    )
   })
 
   it("prints Y values through valueFormat, and by default with no trailing zeros", () => {
@@ -577,7 +873,9 @@ describe("LineChart", () => {
 
     expect(html).toContain("[--chart-1:#2a78d6]")
     expect(html).toContain("dark:[--chart-1:#3987e5]")
-    expect(html).toContain("var(--color-chart-1, var(--chart-1, #2a78d6))")
+    expect(html).toContain(
+      "var(--color-chart-1, var(--color-primary-muted, var(--chart-1, #2a78d6)))",
+    )
   })
 
   it("titles the chart with a heading at the level asked for, with data and without", () => {
@@ -641,5 +939,421 @@ describe("LineChart", () => {
       <LineChart dataTable={false} series={[{ name: "A", points: [{ x: "a", y: 1 }] }]} />,
     )
     expect(html).not.toContain("<table")
+  })
+
+  it("lists the reference line in the hidden table's footer", () => {
+    const single = render(
+      <LineChart
+        valueFormat={(value) => `${value} km`}
+        referenceValue={0}
+        referenceLabel="Target"
+        series={[{ name: "Run", points: [{ x: "Mon", y: 3 }] }]}
+      />,
+    )
+    expect(single).toContain('<tfoot><tr><th scope="row">Target</th><td>0 km</td></tr></tfoot>')
+
+    const multi = render(
+      <LineChart
+        referenceValue={5}
+        series={[
+          { name: "This week", points: [{ x: "Mon", y: 3 }] },
+          { name: "Last week", points: [{ x: "Mon", y: 4 }] },
+        ]}
+      />,
+    )
+    expect(multi).toContain(
+      '<tfoot><tr><th scope="row">Reference</th><td colspan="2">5</td></tr></tfoot>',
+    )
+    const refMarker = multi.match(/data-chart-reference>.*?<\/div>/)?.[0] ?? ""
+    expect(refMarker).not.toContain("Reference")
+
+    const blankLabel = render(
+      <LineChart
+        referenceValue={5}
+        referenceLabel="   "
+        series={[{ name: "Run", points: [{ x: "Mon", y: 3 }] }]}
+      />,
+    )
+    expect(blankLabel).toContain('<tfoot><tr><th scope="row">Reference</th><td>5</td></tr></tfoot>')
+
+    for (const referenceValue of [undefined, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const html = render(<LineChart referenceValue={referenceValue} series={twoPoints} />)
+      expect(html).not.toContain("<tfoot")
+    }
+  })
+
+  it("never prints the same time-axis label twice in a row", () => {
+    const havana = render(
+      <LineChart
+        xAxis="time"
+        timeZone="America/Havana"
+        series={[{
+          name: "Orders",
+          points: [
+            { x: "2026-03-06T00:00:00Z", y: 1 },
+            { x: "2026-03-11T00:00:00Z", y: 5 },
+          ],
+        }]}
+      />,
+    )
+    const havanaLabels = xLabels(havana).map((entry) => entry.replace(/^[\d.]+% /, ""))
+    expect(havanaLabels.length).toBeGreaterThanOrEqual(2)
+    for (let index = 1; index < havanaLabels.length; index++) {
+      expect(havanaLabels[index]).not.toBe(havanaLabels[index - 1])
+    }
+
+    const collapsed = render(
+      <LineChart
+        xAxis="time"
+        xFormat={() => "Same"}
+        series={[{
+          name: "Orders",
+          points: [
+            { x: "2026-03-01T00:00:00Z", y: 1 },
+            { x: "2026-03-06T00:00:00Z", y: 5 },
+          ],
+        }]}
+      />,
+    )
+    expect(xLabels(collapsed).map((entry) => entry.replace(/^[\d.]+% /, ""))).toEqual(["Same"])
+
+    for (const end of ["2026-03-03T12:00:00Z", "2026-03-04T12:00:00Z"]) {
+      const noon = render(
+        <LineChart
+          xAxis="time"
+          series={[{
+            name: "Orders",
+            points: [
+              { x: "2026-03-01T12:00:00Z", y: 1 },
+              { x: end, y: 5 },
+            ],
+          }]}
+        />,
+      )
+      const labels = xLabels(noon).map((entry) => entry.replace(/^[\d.]+% /, ""))
+      expect(labels.length).toBeGreaterThanOrEqual(2)
+      for (let index = 1; index < labels.length; index++) {
+        expect(labels[index]).not.toBe(labels[index - 1])
+      }
+    }
+  })
+
+  it("writes CSSOM styles on mount, on prop changes, and for active crosshair, dots and tooltip", () => {
+    withFakeDocument(({ body }) => {
+      const host = document.body
+      act(() => {
+        mount(
+          <LineChart
+            series={twoPoints}
+            yDomain={[0, 10]}
+            height={200}
+            textColor="plum"
+            axisColor="navy"
+            gridColor="silver"
+            surfaceColor="ivory"
+            referenceValue={5}
+            referenceLabel="Goal"
+            colors={["teal"]}
+          />,
+          host,
+        )
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const refLine = body.findAll((node) => node.getAttribute("data-chart-reference") !== null)[0]
+      const yAxis = plot.parentNode!.childNodes[0]
+      const xSpacer = body.findAll((node) => node.getAttribute("aria-hidden") === "true")
+        .find((node) => node.tagName === "div" && node.childNodes.length === 2)!.childNodes[0]
+      const xRow = xSpacer.nextSibling!
+      const refLabel = refLine.findAll((node) => node.tagName === "span")[0]
+      const firstGutter = yAxis.style.width
+
+      expect(plot.style.height).toBe("200px")
+      expect(yAxis.style.height).toBe("200px")
+      expect(yAxis.style.color).toBe("plum")
+      expect(xRow.style.color).toBe("plum")
+      expect(refLabel.style.color).toBe("plum")
+      const yTick = yAxis.findAll((node) => node.tagName === "span")[0]
+      expect(yTick.className).toContain("end-0")
+      expect(yTick.className).not.toContain("right-0")
+      expect(refLabel.className).toContain("end-1")
+      expect(refLabel.className).not.toContain("right-1")
+      expect(refLine.style.top).toBe("50%")
+      expect(refLine.childNodes[0].getAttribute("color")).toBe("plum")
+
+      // Focus the plot to render crosshair, active dot and visible tooltip.
+      fire(plot, ["focusin", "focus"])
+      const crosshair = body.findAll((node) =>
+        node.getAttribute("data-chart-crosshair") !== null
+      )[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      const activeDot = crosshair.nextSibling!
+      expect(crosshair.style.left).toBe("0%")
+      expect(crosshair.getAttribute("color")).toBe("plum")
+      expect(activeDot.style.left).toBe("0%")
+      expect(activeDot.style.top).toBe("100%")
+      expect(activeDot.childNodes[0].getAttribute("color")).toBe("ivory")
+      expect(activeDot.childNodes[1].getAttribute("color")).toBe("teal")
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.className).toContain("start-0")
+      expect(tooltip.className).not.toContain("left-0")
+      expect(tooltip.style.insetInlineStart).toBe("12px")
+      expect(tooltip.style.left).toBeUndefined()
+      expect(tooltip.dataset.side).toBe("right")
+      expect(tooltip.childNodes[0].getAttribute("color")).toBe("ivory")
+      expect(tooltip.childNodes[1].getAttribute("color")).toBe("navy")
+
+      // Re-render with updated props while active.
+      act(() => {
+        mount(
+          <LineChart
+            series={[{ name: "Big", points: [{ x: "Jan", y: 0 }, { x: "Feb", y: 100000 }] }]}
+            yDomain={[0, 100000]}
+            height={320}
+            textColor="var(--ink)"
+            axisColor="var(--axis)"
+            gridColor="var(--grid)"
+            surfaceColor="var(--surface)"
+            referenceValue={25000}
+            referenceColor="tomato"
+            referenceLabel="Goal"
+            colors={["purple"]}
+            valueFormat={(value) => `$${value}`}
+          />,
+          host,
+        )
+      })
+      expect(plot.style.height).toBe("320px")
+      expect(yAxis.style.height).toBe("320px")
+      expect(parseFloat(yAxis.style.width)).toBeGreaterThan(parseFloat(firstGutter))
+      expect(xSpacer.style.width).toBe(yAxis.style.width)
+      expect(yAxis.style.color).toBe("var(--ink)")
+      expect(xRow.style.color).toBe("var(--ink)")
+      expect(refLabel.style.color).toBe("var(--ink)")
+      expect(refLine.style.top).toBe("75%")
+      expect(refLine.childNodes[0].getAttribute("color")).toBe("tomato")
+      expect(crosshair.getAttribute("color")).toBe("var(--ink)")
+      expect(activeDot.childNodes[0].getAttribute("color")).toBe("var(--surface)")
+      expect(activeDot.childNodes[1].getAttribute("color")).toBe("purple")
+      expect(tooltip.childNodes[0].getAttribute("color")).toBe("var(--surface)")
+      expect(tooltip.childNodes[1].getAttribute("color")).toBe("var(--axis)")
+      expect(tooltip.textContent).toContain("$0")
+      expect(plot.findAll((node) => node.getAttribute("color") === "var(--grid)").length)
+        .toBeGreaterThan(0)
+    })
+  })
+
+  it("does not re-render paths or the table when stepping the pointer across 1,000 points", () => {
+    withFakeDocument(({ body, counts, resetCounts }) => {
+      const series = largeDataset(500)
+      let formatCalls = 0
+      const valueFormat = (value: number) => {
+        formatCalls++
+        return `${value}`
+      }
+      act(() => {
+        mount(
+          <LineChart series={series} yDomain={[0, 500]} valueFormat={valueFormat} />,
+          document.body,
+        )
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const steps = 10
+      formatCalls = 0
+      resetCounts()
+
+      for (let i = 0; i < steps; i++) {
+        // Spread pointer steps across 10 distinct slots on the 300 px wide plot.
+        fire(plot, ["pointermove"], { clientX: 15 + i * 30 })
+      }
+      expect({
+        formatCallsPerStep: formatCalls / steps,
+        pathUpdates: counts.pathUpdates,
+        tableUpdates: counts.tableUpdates,
+        styleAttrWrites: counts.styleAttrWrites,
+      }).toEqual({
+        formatCallsPerStep: series.length,
+        pathUpdates: 0,
+        tableUpdates: 0,
+        styleAttrWrites: 0,
+      })
+
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.textContent).toContain("P474")
+    })
+  })
+
+  it("treats a pointer move within the same slot as a no-op", () => {
+    withFakeDocument(({ body, counts, resetCounts }) => {
+      let formatCalls = 0
+      const valueFormat = (value: number) => {
+        formatCalls++
+        return `${value}`
+      }
+      act(() => {
+        mount(<LineChart series={largeDataset(50)} valueFormat={valueFormat} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      fire(plot, ["pointermove"], { clientX: 60 })
+      formatCalls = 0
+      resetCounts()
+
+      fire(plot, ["pointermove"], { clientX: 60 })
+      expect({
+        formatCalls,
+        tooltipUpdates: counts.tooltipUpdates,
+        pathUpdates: counts.pathUpdates,
+        tableUpdates: counts.tableUpdates,
+      }).toEqual({
+        formatCalls: 0,
+        tooltipUpdates: 0,
+        pathUpdates: 0,
+        tableUpdates: 0,
+      })
+    })
+  })
+
+  it("keeps the active point on touch pointerleave and clears it on mouse pointerleave", () => {
+    withFakeDocument(({ body }) => {
+      act(() => {
+        mount(<LineChart series={twoPoints} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+
+      fire(plot, ["pointerdown"], { clientX: 300 })
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.textContent).toContain("Feb")
+
+      fire(plot, ["pointerleave"], { pointerType: "touch" })
+      expect(tooltip.className).not.toContain("invisible")
+      expect(body.findAll((node) => node.getAttribute("data-chart-crosshair") !== null))
+        .toHaveLength(
+          1,
+        )
+
+      fire(plot, ["pointerleave"], { pointerType: "mouse" })
+      expect(tooltip.className).toContain("invisible")
+      expect(body.findAll((node) => node.getAttribute("data-chart-crosshair") !== null))
+        .toHaveLength(
+          0,
+        )
+    })
+  })
+
+  it("steps through points with the keyboard without updating paths or the table", () => {
+    withFakeDocument(({ body, counts, resetCounts }) => {
+      const series: LineSeries[] = [{
+        name: "Runs",
+        points: ["a", "b", "c", "d"].map((x, y) => ({ x, y })),
+      }]
+      let formatCalls = 0
+      const valueFormat = (value: number) => {
+        formatCalls++
+        return `${value}`
+      }
+      act(() => {
+        mount(<LineChart series={series} valueFormat={valueFormat} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      formatCalls = 0
+      resetCounts()
+
+      const press = (key: string) => {
+        let prevented = false
+        fire(plot, ["keydown"], {
+          key,
+          preventDefault: () => {
+            prevented = true
+          },
+        })
+        expect(prevented).toBe(true)
+      }
+
+      fire(plot, ["focusin", "focus"])
+      expect(tooltip.textContent).toContain("a")
+      press("ArrowRight")
+      expect(tooltip.textContent).toContain("b")
+      press("ArrowDown")
+      expect(tooltip.textContent).toContain("c")
+      press("End")
+      expect(tooltip.textContent).toContain("d")
+      press("ArrowLeft")
+      expect(tooltip.textContent).toContain("c")
+      press("ArrowUp")
+      expect(tooltip.textContent).toContain("b")
+      press("Home")
+      expect(tooltip.textContent).toContain("a")
+      press("Escape")
+      expect(tooltip.className).toContain("invisible")
+      fire(plot, ["focusin", "focus"])
+      expect(tooltip.className).not.toContain("invisible")
+      fire(plot, ["focusout", "blur"])
+      expect(tooltip.className).toContain("invisible")
+      // 8 active steps (focus, 6 arrows/home/end, focus) format 1 series value each; Escape and
+      // blur format none.
+      expect({ formatCalls, pathUpdates: counts.pathUpdates, tableUpdates: counts.tableUpdates })
+        .toEqual({ formatCalls: 8, pathUpdates: 0, tableUpdates: 0 })
+    })
+  })
+
+  it("clamps the active point to none when the series shrinks past it", () => {
+    withFakeDocument(({ body }) => {
+      const five: LineSeries[] = [{
+        name: "Runs",
+        points: ["a", "b", "c", "d", "e"].map((x, y) => ({ x, y })),
+      }]
+      const two: LineSeries[] = [{
+        name: "Runs",
+        points: ["x", "y"].map((x, y) => ({ x, y })),
+      }]
+      act(() => {
+        mount(<LineChart series={five} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      fire(plot, ["focusin", "focus"])
+      fire(plot, ["keydown"], { key: "End", preventDefault: () => {} })
+      expect(tooltip.textContent).toContain("e")
+
+      act(() => {
+        mount(<LineChart series={two} />, document.body)
+      })
+      expect(tooltip.className).toContain("invisible")
+      expect(body.findAll((node) => node.getAttribute("data-chart-crosshair") !== null))
+        .toHaveLength(
+          0,
+        )
+
+      fire(plot, ["keydown"], { key: "ArrowRight", preventDefault: () => {} })
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.textContent).toContain("x")
+    })
+  })
+
+  it("updates the tooltip without a data table and across empty-to-data transitions", () => {
+    withFakeDocument(({ body, counts, resetCounts }) => {
+      act(() => {
+        mount(<LineChart series={[]} dataTable={false} />, document.body)
+      })
+      expect(body.textContent).toContain("No data")
+
+      act(() => {
+        mount(<LineChart series={twoPoints} dataTable={false} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      resetCounts()
+      fire(plot, ["pointermove"], { clientX: 300 })
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.textContent).toContain("Feb")
+      expect(counts.pathUpdates).toBe(0)
+
+      act(() => {
+        mount(<LineChart series={[]} dataTable={false} />, document.body)
+      })
+      expect(body.textContent).toContain("No data")
+    })
   })
 })

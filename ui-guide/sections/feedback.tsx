@@ -45,6 +45,7 @@ import {
   type ToastCorner,
   Toastr,
   type ToastVariant,
+  ToggleSwitch,
   Tooltip,
   UnsavedGuard,
   useFocusAfterRemoval,
@@ -428,6 +429,11 @@ function EmptyStateDemo() {
           headingLevel={4}
           title="No devices yet"
           description="Inset: no dashed box inside the card, and a card body's padding."
+          action={
+            <Button size="sm">
+              <IconPlus class="size-4" />Add device
+            </Button>
+          }
         />
       </Card>
       <EmptyState />
@@ -462,6 +468,8 @@ function ModalDemo() {
   // flag itself — so asking for another one means mounting another one.
   const [uncontrolled, setUncontrolled] = useState(0)
   const formOpen = useSignal(false)
+  const loadingOpen = useSignal(false)
+  const listOpen = useSignal(false)
 
   return (
     <Stack gap="sm">
@@ -491,6 +499,22 @@ function ModalDemo() {
           onClick={() => setUncontrolled(uncontrolled + 1)}
         >
           uncontrolled dialog
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="modal-loading-open"
+          onClick={() => loadingOpen.value = true}
+        >
+          loading dialog
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="modal-list-open"
+          onClick={() => listOpen.value = true}
+        >
+          scrolling list dialog
         </Button>
       </Cluster>
 
@@ -543,6 +567,10 @@ function ModalDemo() {
       )}
 
       {formOpen.value && <ModalFormDialog onClose={() => formOpen.value = false} />}
+
+      {loadingOpen.value && <ModalLoadingDialog onClose={() => loadingOpen.value = false} />}
+
+      {listOpen.value && <ModalListDialog onClose={() => listOpen.value = false} />}
 
       {uncontrolled > 0 && (
         <Modal
@@ -708,6 +736,82 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           }}
         />
       )}
+    </Modal>
+  )
+}
+
+/**
+ * A dialog that opens on a tall loading placeholder with nothing focusable in it, then swaps to
+ * short content so Escape can be checked after focus leaves the placeholder.
+ */
+function ModalLoadingDialog({ onClose }: { onClose: () => void }) {
+  const loaded = useSignal(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loaded.value = true
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Loaded content"
+      dataE2E="guide-modal-loading"
+      footer={loaded.value ? <Button onClick={onClose}>Close</Button> : undefined}
+    >
+      {loaded.value
+        ? <p class="text-sm text-muted">Content loaded. Press Escape to close.</p>
+        : (
+          <Stack gap="sm">
+            <p class="text-sm text-muted">Loading items…</p>
+            <LoadingSkeleton rows={12} />
+          </Stack>
+        )}
+    </Modal>
+  )
+}
+
+const shortcutRows = Array.from({ length: 30 }, (_, index) => ({
+  id: index + 1,
+  action: `Shortcut action ${index + 1}`,
+  keys: `Ctrl+${index + 1}`,
+}))
+
+/**
+ * A scrolling plain list with its only control in the footer, so the scrolling body must be
+ * keyboard-focusable and named for assistive technology.
+ */
+function ModalListDialog({ onClose }: { onClose: () => void }) {
+  const hints = useSignal(true)
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Keyboard shortcuts"
+      dataE2E="guide-modal-list"
+      footer={
+        <div class="flex items-center justify-between gap-4">
+          <span class="text-sm text-foreground">Show hints</span>
+          <ToggleSwitch
+            value={hints.value}
+            onChange={(next) => hints.value = next}
+            ariaLabel="Show hints"
+          />
+        </div>
+      }
+    >
+      <ul class="flex flex-col gap-2 text-sm text-foreground">
+        {shortcutRows.map((row) => (
+          <li key={row.id} class="flex items-center justify-between gap-4 py-1">
+            <span>{row.action}</span>
+            <span class="text-muted">{row.keys}</span>
+          </li>
+        ))}
+      </ul>
     </Modal>
   )
 }
@@ -992,6 +1096,7 @@ function UnsavedGuardAloneDemo() {
         when
         owns={ownsUnsavedDemo}
         navigate={(href) => outcome.value = `navigate("${href}")`}
+        labels={{ close: "Dismiss" }}
         onDiscard={() => {
           render(null, root)
           dirty.value = false
@@ -1134,6 +1239,40 @@ function DismissibleNoticeDemo() {
         Show the notice again
       </Button>
     )
+}
+
+/**
+ * A polite `Notice` with `keepRegion`, starting empty so its live region is already in the page
+ * before the text arrives.
+ */
+function LateNoticeDemo() {
+  const shown = useSignal(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Button
+        ref={triggerRef}
+        size="sm"
+        variant="outline"
+        class="self-start"
+        data-e2e="notice-late-show"
+        onClick={() => shown.value = !shown.value}
+      >
+        {shown.value ? "Hide late notice" : "Show late notice"}
+      </Button>
+      <Notice
+        keepRegion
+        tone="success"
+        data-e2e="notice-late"
+        onDismiss={() => {
+          shown.value = false
+          triggerRef.current?.focus()
+        }}
+      >
+        {shown.value ? "Changes saved to this device." : null}
+      </Notice>
+    </>
+  )
 }
 
 /**
@@ -1541,7 +1680,11 @@ export const feedbackDemos = {
 // An empty section inside a card, in place of its CardBody:
 <Card>
   <CardHeader title="Devices" />
-  <EmptyState inset title="No devices yet" />
+  <EmptyState
+    inset
+    title="No devices yet"
+    action={<Button size="sm">Add device</Button>}
+  />
 </Card>`,
     render: () => <EmptyStateDemo />,
   },
@@ -1688,10 +1831,17 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
           'A polite status (`role="status"`) that a screen reader reads out when it appears. `false` drops the role, for standing instructions that the reader should find while reading.',
       },
       {
+        name: "keepRegion",
+        type: "boolean",
+        default: `false`,
+        description:
+          "Keeps an empty `sr-only` live region in the page while title, body and action are all empty, so a notice that appears later is announced. Has no effect when `live` is `false` and `urgent` is `false`.",
+      },
+      {
         name: "onDismiss",
         type: "() => void",
         description:
-          "Draws a close button in the top-right corner and calls this when it is pressed. The caller hides the notice.",
+          "Draws a close button in the top corner at the inline end and calls this when it is pressed. The caller hides the notice.",
       },
       {
         name: "dismissLabel",
@@ -1726,6 +1876,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
 // Standing instructions that arrive after a fetch, found while reading:
 <Notice live={false} title="Public demo">
   Anyone can sign in with this account.
+</Notice>
+
+// A polite notice that appears after load, keeping its live region in the page while empty:
+<Notice keepRegion tone="success" onDismiss={() => saved.value = false}>
+  {saved.value ? "Changes saved to this device." : null}
 </Notice>
 
 // One the reader can close; the caller hides it and remembers that:
@@ -1770,6 +1925,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
           copy until then, with a note that newer changes wait.
         </Notice>
         <DismissibleNoticeDemo />
+        <LateNoticeDemo />
       </Stack>
     ),
   },

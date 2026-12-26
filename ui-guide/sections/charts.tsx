@@ -179,7 +179,11 @@ function RankedBarsDemo() {
         <RankedBars
           title="Where visits come from"
           columns={sourceColumns}
-          data={sourceRows.map((row) => ({ ...row, onSelect: () => source.value = row.label }))}
+          data={sourceRows.map((row) => ({
+            ...row,
+            color: source.value === row.label ? "var(--color-foreground)" : undefined,
+            onSelect: () => source.value = row.label,
+          }))}
         />
         <p class="text-xs text-muted" data-e2e="bars-ranked-filter">
           Chart shows: {source.value ?? "All sources"}
@@ -345,7 +349,7 @@ const launchLinks: GraphEdge[] = [
 export const chartsDemos = {
   Bars: {
     summary:
-      "A labelled bar chart drawn as a table of proportions: no d3, no client JavaScript, no width to measure.",
+      "A labelled table of proportional bars. It works without JavaScript under style-src 'self'. Stacked segments, reference marks and `labelWidth` need browser support for typed CSS `attr()` before JavaScript runs; other browsers apply them on hydration.",
     wide: false,
     props: [
       {
@@ -383,7 +387,7 @@ export const chartsDemos = {
         type: "string",
         default: "the canvas and muted text tokens",
         description:
-          "The track behind each bar, and the colour of the labels, numbers and reference line.",
+          "The track colour and the text colour for linked labels, numbers and the reference line.",
       },
       {
         name: "reference",
@@ -411,7 +415,7 @@ export const chartsDemos = {
   },
   DonutChart: {
     summary:
-      "A donut drawn with one CSS `conic-gradient` whose slices show their value and share on hover or by the arrow keys, and whose legend rows turn into links when a slice has an `href`.",
+      "A donut drawn with SVG ring circles under style-src 'self' whose slices show their value and share on hover or by the arrow keys, and whose legend rows turn into links when a slice has an `href`.",
     wide: false,
     props: [
       { name: "data", type: "DonutDatum[]", description: "The slices: a label and a value each." },
@@ -595,7 +599,7 @@ export const chartsDemos = {
   },
   LineChart: {
     summary:
-      "The line chart: drawn complete on the server, with a crosshair and a tooltip that follow the pointer or the arrow keys, over categories or over time.",
+      "The line chart: drawn complete on the server under style-src 'self', with a crosshair and a tooltip that follow the pointer or the arrow keys, over categories or over time.",
     wide: true,
     props: [
       { name: "series", type: "LineSeries[]", description: "Each line: a name and its points." },
@@ -659,7 +663,8 @@ export const chartsDemos = {
         name: "colors",
         type: "readonly string[]",
         default: "the shared chart palette",
-        description: "The series colours, in draw order.",
+        description:
+          "The series colours, in draw order. The first defaults to the app accent unless you set `--color-chart-1`.",
       },
       {
         name: "axisColor / gridColor / textColor / surfaceColor",
@@ -745,7 +750,12 @@ export const chartsDemos = {
       "One key figure with its label and caption, in five tones that say what the number is for, or with a change line that alone takes the tone.",
     wide: true,
     props: [
-      { name: "label", type: "string", description: "What the number counts." },
+      {
+        name: "label",
+        type: "string",
+        description:
+          "What the number counts, in sentence case. Shows up to two lines like a `WidgetCard` title.",
+      },
       { name: "value", type: "string | number", description: "The number, in tabular figures." },
       {
         name: "tone",
@@ -844,7 +854,7 @@ export const chartsDemos = {
         type: "string",
         default: "the canvas and muted text tokens",
         description:
-          "The track behind each bar, and the colour of the headers, the muted rows and the phone line.",
+          "The track colour and the text colour for headers, muted rows and phone summaries. Both work under style-src 'self'.",
       },
       {
         name: "navigate",

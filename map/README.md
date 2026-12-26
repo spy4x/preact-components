@@ -47,7 +47,7 @@ separate step from importing the component.
 | `label`            | `string`                       | `"Map"`                             | Accessible name of the map region.                                                                                         |
 | `listLabel`        | `string`                       | `"Places"`                          | Heading over the plain-text list.                                                                                          |
 | `listHeadingLevel` | `2 \| 3 \| 4 \| 5 \| 6`        | `3`                                 | That heading's level, so it fits the page's outline.                                                                       |
-| `statusLabels`     | `{ on?, off?, unknown? }`      | `"on"`, `"off"`, `"status unknown"` | The status word each pin's name and each list row say after the label. See "Keyboard and screen readers".                  |
+| `statusLabels`     | `{ on?, off?, unknown? }`      | `"on"`, `"off"`, `"status unknown"` | The status word each pin's tooltip and name and each list row say after the label. See "Keyboard and screen readers".      |
 | `zoomInLabel`      | `string`                       | `"Zoom in"`                         | Leaflet's zoom-in control's tooltip and accessible name.                                                                   |
 | `zoomOutLabel`     | `string`                       | `"Zoom out"`                        | Leaflet's zoom-out control's tooltip and accessible name.                                                                  |
 | `onLoadError`      | `(error: unknown) => void`     | logs to the console                 | Called if `import("leaflet")` fails. See "A failed Leaflet load" below.                                                    |
@@ -66,9 +66,12 @@ because the size comes from that one class and nothing else touches it.
 
 Once Leaflet has loaded, the mount effect creates the map, its tile layer, its zoom control and an
 empty marker layer group, and two more effects keep it live: one calls `setView` when `center` or
-`zoom` change, the other brings the pins in line with `markers` when it changes. The map is torn down on
-unmount — the mount effect's cleanup calls the handle's `remove()`, Leaflet's own teardown of every
-DOM node and listener it attached.
+`zoom` change, the other brings the pins in line with `markers` when it changes. When
+`ResizeObserver` is available, `createLeafletMap` observes the map container and calls
+`map.invalidateSize()` whenever it resizes to a non-zero box — so a map mounted in a hidden tab or
+widened after mount draws tiles across the full box. The map is torn down on unmount — the mount
+effect's cleanup calls the handle's `remove()`, which disconnects the observer and runs Leaflet's
+own teardown of every DOM node and listener it attached.
 
 ### A failed Leaflet load
 
@@ -94,9 +97,9 @@ Space press on a focused pin calls `onMarkerClick` — Space calls `preventDefau
 does not scroll. The plain list beside the map is **not** interactive: no row is a button, none has a
 click handler, and none is in the Tab order. It exists because the issue asks for "a plain list of
 the same places" as a second, always-visible overview — the same information the pins carry, laid
-out as ordinary text rather than as controls. Each row says its status in words too, as visually
-hidden text after the label, so neither path leaves the status to colour alone. `statusLabels`
-replaces the English words.
+out as ordinary text rather than as controls. Each row says its status in words too, visibly after
+the label, so neither path leaves the status to colour alone. `statusLabels` replaces the English
+words.
 
 Two things worth being precise about, because an earlier version of this package got both wrong:
 
@@ -108,17 +111,17 @@ Two things worth being precise about, because an earlier version of this package
    listener, added directly to the DOM element Leaflet created (`marker.getElement()`, read back
    after `addTo`), that calls `onMarkerClick` on Enter or Space.
 2. **A marker's `title` is a real accessible-name source, just not the one this package uses.**
-   Leaflet copies the `title` option onto the icon element, which does give assistive technology a
-   name — but this package sets `aria-label` explicitly as well, which browsers' accessible-name
-   computation prefers over `title` when both are present. `title` stays for what it is actually for:
-   a native tooltip on mouse hover. The pin's name a screen reader announces comes from `aria-label`.
+   Both `title` (for the native tooltip on mouse hover) and `aria-label` carry the label and the
+   status word (`"London depot, on"`), so the status never relies on colour alone. Browsers'
+   accessible-name computation still prefers `aria-label` over `title` when both are present, so
+   the name a screen reader announces comes from `aria-label`.
 
 `pages/checks/map.ts` proves in a real browser that Tab from the focused map reaches every pin, in
 marker order, that each pin's name comes from `aria-label` (read through the DevTools
 `Accessibility` domain, which computes the name the way a screen reader would), and that a real
 Space press and a real Enter press each call `onMarkerClick` with the focused pin's `id`.
-`pages/e2e/map.spec.ts` proves that each pin's name and each list row say the label and the status
-word, and that a focused pin keeps focus when `markers` changes.
+`pages/e2e/map.spec.ts` proves that each pin's `title` and accessible name and each list row visibly
+say the label and the status word, and that a focused pin keeps focus when `markers` changes.
 
 ## What a new `markers` identity costs
 

@@ -17,6 +17,7 @@ export default {
   "LineChart.keyboardHint": "矢印キーでデータポイント間を移動できます。",
   "LineChart.loadingLabel": "読み込み中…",
   "LineChart.missingValuesLabel": "グレーの破線はデータの欠けている区間を示します。",
+  "LineChart.reference": "基準値",
   "LineChart.xLabel": "ポイント",
   "changeText.delta": "{period}比{change}",
   "changeText.none": "{period}から変化なし",

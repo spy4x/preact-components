@@ -116,7 +116,7 @@ import {
   type TimelineItem,
 } from "@spy4x/preact-ui"
 import { makeStorage } from "@spy4x/platform/browser/storage"
-import { useSignal } from "@preact/signals"
+import { batch, useSignal } from "@preact/signals"
 import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
 import { type } from "arktype"
 import type { ComponentChildren } from "preact"
@@ -552,7 +552,8 @@ function installCycle(controlled: boolean, onUpdate: () => void): void {
 }
 
 /**
- * `watchForUpdate` driven through both races, with no browser and no service worker.
+ * `watchForUpdate` driven through its waiting and install paths, with no browser and no service
+ * worker.
  *
  * The demo's whole point is that this is *not* a mock of the component: it is the exact function
  * `SWUpdater` calls in its effect, given the same inputs a browser would give it, so the branch
@@ -1322,16 +1323,21 @@ function AuthFormInteractiveDemo() {
  * off with an error, as an app's own round trip would. The login `nobody` gets a field error on the
  * login, anything else the form-level one, so a check can see where focus lands after each. A login
  * that starts with `late` (`late@example.com`, `late-nobody`) gets the same answer in two renders,
- * as some apps send it: `busy` turns off first, and the error comes 1500 ms later.
+ * as some apps send it: `busy` turns off first, and the error comes 1500 ms later. The login `code`
+ * moves to `"one-time-code"` in the same render that `busy` ends with no error; submitting on that
+ * step returns to `"credentials"` in the same render that `busy` ends with a `password` field error
+ * for `000000`, a `code` field error (not rendered on `"credentials"`) for `111111`, or a
+ * form-level error for any other code.
  */
 function AuthFormRoundTripDemo() {
+  const step = useSignal<AuthStep>("credentials")
   const busy = useSignal(false)
   const error = useSignal<string | AuthFormError | null>(null)
   return (
     <div class="max-w-sm" data-e2e="auth-form-round-trip">
       <AuthForm
         mode="sign-in"
-        step="credentials"
+        step={step.value}
         busy={busy.value}
         error={error.value}
         ariaLabel="Sign in, refused submit"
@@ -1340,9 +1346,33 @@ function AuthFormRoundTripDemo() {
           busy.value = true
           const answer = login.endsWith("nobody") ? FIELD_ERROR : FORM_ERROR
           setTimeout(() => {
+            if (login === "code") {
+              batch(() => {
+                step.value = "one-time-code"
+                busy.value = false
+                error.value = null
+              })
+              return
+            }
             busy.value = false
             if (!login.startsWith("late")) error.value = answer
             else setTimeout(() => error.value = answer, 1500)
+          }, 300)
+        }}
+        onOneTimeCode={(code) => {
+          error.value = null
+          busy.value = true
+          const answer: string | AuthFormError = code === "000000"
+            ? { message: "Session expired — re-enter your password.", field: "password" }
+            : code === "111111"
+            ? { message: "That code expired. Sign in again.", field: "code" }
+            : "That code expired. Sign in again."
+          setTimeout(() => {
+            batch(() => {
+              step.value = "credentials"
+              busy.value = false
+              error.value = answer
+            })
           }, 300)
         }}
       />
@@ -1758,7 +1788,7 @@ function StateInitDemo() {
 const railShellItems: RailShellItem[] = [
   { key: "home", label: "Dashboard", href: "#rail-home", Icon: IconHome },
   { key: "projects", label: "Projects", href: "#rail-projects", Icon: IconFolder },
-  { key: "notes", label: "Notes", href: "#rail-notes", Icon: IconBookOpen, counter: 3 },
+  { key: "notes", label: "Notes", href: "#rail-notes", Icon: IconBookOpen, counter: 5 },
   { key: "stats", label: "Stats", href: "#rail-stats", Icon: IconChartPie },
   { key: "search", label: "Search", href: "#rail-search", Icon: IconSearch },
   { key: "alerts", label: "Alerts", href: "#rail-alerts", Icon: IconBell },
@@ -1847,7 +1877,7 @@ function AccountMenuDemo() {
   )
 }
 
-/** The rail shell demo's workspaces, for the switcher in `sidebarTop`. */
+/** The `AppShell` demo's workspaces, for its switcher. */
 const railShellWorkspaces = [
   { key: "acme", name: "Acme Studio", role: "Owner" },
   { key: "personal", name: "Personal", role: "Owner" },
@@ -1857,64 +1887,33 @@ const railShellWorkspaces = [
 const railShellUser = { name: "Uma Lee", email: "uma@example.com" }
 
 /**
- * The workspace switcher in the demo's `sidebarTop`: the workspace's mark and name, a menu of
- * workspaces, and in the 72 px rail the mark alone in a `RailCell`, whose tooltip names the
- * workspace as an entry's names its destination.
+ * The demo's `sidebarTop`: a plain brand link home, drawn as the mark alone in the 72 px rail.
+ * The workspace switcher demo lives in the `AppShell` card instead.
  */
-function RailShellDemoSwitcher(
-  { place, current, onChoose }: {
-    place: RailShellSidebarPlace
-    current: string
-    onChoose: (key: string) => void
-  },
-) {
-  const workspace = railShellWorkspaces.find((item) => item.key === current) ??
-    railShellWorkspaces[0]
+function RailShellDemoTop({ place }: { place: RailShellSidebarPlace }) {
+  const compact = place === "rail"
   const mark = (
     <span
       class="flex size-8 shrink-0 items-center justify-center rounded-card bg-primary text-sm font-semibold text-primary-foreground"
       aria-hidden="true"
     >
-      {workspace.name[0]}
+      A
     </span>
   )
-  const compact = place === "rail"
-  const menu = (
-    <Dropdown
-      trigger={compact ? mark : (
-        <>
-          {mark}
-          <span class="flex min-w-0 flex-1 flex-col text-start">
-            <span class="truncate text-sm font-medium text-foreground">{workspace.name}</span>
-            <span class="truncate text-xs text-muted">{workspace.role}</span>
-          </span>
-        </>
-      )}
-      triggerLabel={`Workspace: ${workspace.name}`}
-      triggerClasses={compact
-        ? `flex w-full cursor-pointer justify-center rounded-md py-2 hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
-        : "flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-hover"}
-      containerClasses="flex w-full"
-      triggerDataE2E={`rail-shell-demo-switcher-${place}`}
-      menuLabel="Switch workspace"
-      vertical="down"
-      horizontal="left"
-      panelClasses="z-30 min-w-full"
+  const link = (
+    <a
+      href="#rail-home"
+      aria-label={compact ? "Acme" : undefined}
+      data-e2e={`rail-shell-demo-top-${place}`}
+      class={compact
+        ? `flex size-12 items-center justify-center rounded-primary hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
+        : `flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 hover:bg-hover ${railFocusRing}`}
     >
-      {railShellWorkspaces.map((item) => (
-        <DropdownItem
-          key={item.key}
-          checked={item.key === workspace.key}
-          onClick={() => onChoose(item.key)}
-        >
-          {item.name}
-        </DropdownItem>
-      ))}
-    </Dropdown>
+      {mark}
+      {!compact && <span class="truncate text-sm font-medium text-foreground">Acme</span>}
+    </a>
   )
-  return compact
-    ? <RailCell tip={workspace.name} dataE2E="rail-shell-demo-switcher-cell">{menu}</RailCell>
-    : menu
+  return compact ? <RailCell tip="Acme">{link}</RailCell> : link
 }
 
 /**
@@ -1930,37 +1929,48 @@ function RailShellDemoAccount(
   },
 ) {
   const compact = place === "rail"
+  const notifications = (
+    <a
+      href="#rail-notifications"
+      class={compact
+        ? `relative flex size-12 items-center justify-center rounded-primary text-muted hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
+        : `flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover ${railFocusRing}`}
+      aria-label={`Notifications, ${unread} unread`}
+      data-e2e={`rail-shell-demo-notifications-${place}`}
+    >
+      <IconBell class="size-6 shrink-0" aria-hidden="true" />
+      <span class={compact ? "sr-only" : "min-w-0 flex-1 truncate"}>Notifications</span>
+      {/* The rail's own counter badge colours: `badge` in `system/rail-parts.tsx`. */}
+      <span
+        class={compact
+          ? "absolute top-1 end-1 h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground ring-2 ring-surface dark:bg-accent-400 dark:text-canvas"
+          : "h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground dark:bg-accent-400 dark:text-canvas"}
+        aria-hidden="true"
+      >
+        {unread}
+      </span>
+    </a>
+  )
+  const accountMenu = (
+    <AccountMenu
+      user={railShellUser}
+      display={compact ? "avatar" : "full"}
+      header={compact}
+      triggerClasses={compact
+        ? `flex size-12 cursor-pointer items-center justify-center rounded-primary hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
+        : undefined}
+      items={[{ label: "Profile", href: "#rail-profile" }]}
+      theme={theme}
+      onThemeChange={onTheme}
+      signOut={{ label: "Sign out", action: "#rail-sign-out", onClick: () => undefined }}
+      labels={{ trigger: `Account: ${railShellUser.name}` }}
+      dataE2E={`rail-shell-demo-account-menu-${place}`}
+    />
+  )
   return (
     <div class="flex flex-col gap-1">
-      <a
-        href="#rail-notifications"
-        class={compact
-          ? "relative flex justify-center rounded-md py-3 text-muted hover:bg-hover"
-          : "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover"}
-        aria-label={`Notifications, ${unread} unread`}
-        data-e2e={`rail-shell-demo-notifications-${place}`}
-      >
-        <IconBell class="size-6 shrink-0" aria-hidden="true" />
-        <span class={compact ? "sr-only" : "min-w-0 flex-1 truncate"}>Notifications</span>
-        <span
-          class={compact
-            ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"
-            : "h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"}
-          aria-hidden="true"
-        >
-          {unread}
-        </span>
-      </a>
-      <AccountMenu
-        user={railShellUser}
-        display={compact ? "avatar" : "full"}
-        items={[{ label: "Profile", href: "#rail-profile" }]}
-        theme={theme}
-        onThemeChange={onTheme}
-        signOut={{ label: "Sign out", action: "#rail-sign-out", onClick: () => undefined }}
-        labels={{ trigger: `Account: ${railShellUser.name}` }}
-        dataE2E={`rail-shell-demo-account-menu-${place}`}
-      />
+      {compact ? <RailCell tip="Notifications">{notifications}</RailCell> : notifications}
+      {compact ? <RailCell tip={railShellUser.name}>{accountMenu}</RailCell> : accountMenu}
     </div>
   )
 }
@@ -1972,8 +1982,9 @@ function RailShellDemoAccount(
  * the desktop column fills, so the frame is the scroll container the column and the tab bar stick
  * to. Which of them shows follows the viewport, not this frame: from `md` the 72 px icon rail, and
  * a phone-width window the tab bar, whose last slot is "Account" with the avatar and an unread
- * count. `sidebarTop` holds a workspace switcher; `sidebarBottom` holds a notifications link and
- * `AccountMenu`, each compact in the rail and full in the overlay.
+ * count. `sidebarTop` holds a brand link home (the workspace switcher demo lives in the `AppShell`
+ * card); `sidebarBottom` holds a notifications link and `AccountMenu`, each compact in the rail and
+ * full in the overlay.
  *
  * Every item is a link followed through the deprecated `navigateLink` port, so a plain click moves
  * the current marker and prints the key and `href` it was handed instead of following the link; the
@@ -1981,8 +1992,8 @@ function RailShellDemoAccount(
  * `href`, so it is a button reported through `onSelect`. The card keeps the old link port on
  * purpose: the browser checks of `pages/checks/system.ts` prove it through this card until the
  * next major removes it. The frame scrolls the shell, so it takes the tab
- * bar's scroll padding itself and takes it off the root, as the component's doc asks of such a
- * caller. A live `Timeline` of the page's activity, ending below the frame's bottom edge, gains an
+ * bar's scroll padding itself, and `pages/styles.css` takes it off the root while the demo frames
+ * stay bounded (`overflow-y-auto`). A live `Timeline` of the page's activity, ending below the frame's bottom edge, gains an
  * entry per press of "Add an event"; scrolled up, its "1 new event" button sits above the phone tab
  * bar. Only two paragraphs follow it, so little of the page sits out of view for axe.
  */
@@ -1990,13 +2001,12 @@ function RailShellDemo() {
   const current = useSignal("home")
   const via = useSignal("start")
   const routeLinks = useSignal(true)
-  const workspace = useSignal("acme")
   const theme = useSignal<AccountMenuTheme>("system")
   const activity = useSignal(Array.from({ length: 11 }, (_, index) => railShellEvent(index)))
   const unread = 3
   return (
     <div
-      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar max-md:[:root:has(&)]:scroll-pb-0!"
+      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar"
       data-e2e="rail-shell-demo"
     >
       <RailShell
@@ -2024,13 +2034,7 @@ function RailShellDemo() {
             via.value = `navigateLink ${href}`
           }
           : undefined}
-        sidebarTop={(place) => (
-          <RailShellDemoSwitcher
-            place={place}
-            current={workspace.value}
-            onChoose={(key) => workspace.value = key}
-          />
-        )}
+        sidebarTop={(place) => <RailShellDemoTop place={place} />}
         sidebarBottom={(place) => (
           <RailShellDemoAccount
             place={place}
@@ -2058,8 +2062,8 @@ function RailShellDemo() {
             Route link clicks through <code>navigateLink</code>
           </label>
           <p>
-            Workspace: <strong>{workspace.value}</strong>, theme:{" "}
-            <strong data-e2e="rail-shell-demo-theme">{theme.value}</strong>
+            Theme: <strong data-e2e="rail-shell-demo-theme">{theme.value}</strong> —{" "}
+            <span class="text-muted">for a workspace switcher, see the AppShell card.</span>
           </p>
           <Button
             variant="outline"
@@ -2167,7 +2171,7 @@ function RailDemo() {
   useHotkeys([{ keys: "w", handler: () => current.value = "writing" }])
   return (
     <div
-      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar max-md:[:root:has(&)]:scroll-pb-0!"
+      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar"
       data-e2e="rail-demo"
     >
       <Rail
@@ -2246,6 +2250,15 @@ function RailDemo() {
   )
 }
 
+/**
+ * The `AppShell` demo's signed-in person, with an e-mail too long for the menu's or the phone
+ * sheet's header, so it shows where the address breaks.
+ */
+const appShellUser = {
+  name: "Uma Lee",
+  email: "uma.lee.konstantinopoulou@accounts.northwindtraders.example.com",
+}
+
 /** The `AppShell` demo's two apps: a product's and its admin panel's destinations. */
 const appShellApps: Record<"product" | "admin", AppShellItem[]> = {
   product: [
@@ -2315,7 +2328,10 @@ function AppShellDemoSwitcher(
   const failed = state === "failed"
   const name = failed ? "Workspaces did not load" : `Workspace: ${workspace.name}`
   return (
-    <RailCell tip={failed ? "Workspaces did not load" : workspace.name}>
+    <RailCell
+      tip={failed ? "Workspaces did not load" : workspace.name}
+      dataE2E="app-shell-demo-switcher-cell"
+    >
       <Dropdown
         trigger={
           <span
@@ -2386,7 +2402,7 @@ function AppShellDemo() {
   return (
     <InDemoLanguage language={language}>
       <div
-        class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar max-md:[:root:has(&)]:scroll-pb-0!"
+        class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar"
         data-e2e="app-shell-demo"
       >
         <AppShell
@@ -2401,7 +2417,7 @@ function AppShellDemo() {
             keyshortcuts: ["g i"],
           }}
           account={{
-            user: railShellUser,
+            user: appShellUser,
             tag: admin ? "Admin" : undefined,
             headerHref: admin ? undefined : "#app-account",
             headerKeyshortcuts: admin ? undefined : ["g p"],
@@ -2682,18 +2698,25 @@ const sampleConflicts: ConflictItem[] = [
 /**
  * `ConflictChooser` inline and in a dialog. A choice removes the item and logs which callback ran,
  * the way an app removes an entry once its outbox settled it. "Fail the next choice" makes the next
- * callback return a rejected promise, as a failed outbox write would; "Save the next choice slowly"
- * hands over a new list while the next choice saves, then removes the item. The last chooser starts with
- * nothing to resolve, as an app shows it before any conflict arrives.
+ * callback return a rejected promise, as a failed outbox write would; "Throw on the next choice"
+ * makes it throw synchronously; "Save the next choice slowly" hands over a new list while the next
+ * choice saves, then removes the item. The last chooser starts with nothing to resolve, as an app
+ * shows it before any conflict arrives.
  */
 function ConflictChooserDemo() {
   const conflicts = useSignal<ConflictItem[]>(sampleConflicts)
   const log = useSignal<string[]>([])
   const dialog = useSignal(false)
   const failNext = useSignal(false)
+  const throwNext = useSignal(false)
   const slowNext = useSignal(false)
   const settle = (choice: string) => (id: string) => {
     const item = conflicts.value.find((entry) => entry.id === id)
+    if (throwNext.value) {
+      throwNext.value = false
+      log.value = [...log.value, `threw: ${item?.label}`]
+      throw new Error("The demo threw synchronously")
+    }
     if (failNext.value) {
       failNext.value = false
       log.value = [...log.value, `failed: ${item?.label}`]
@@ -2754,6 +2777,15 @@ function ConflictChooserDemo() {
           onClick={() => (failNext.value = !failNext.value)}
         >
           Fail the next choice
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="conflict-throw-next"
+          aria-pressed={throwNext.value}
+          onClick={() => (throwNext.value = !throwNext.value)}
+        >
+          Throw on the next choice
         </Button>
         <Button
           variant="outline"
@@ -3073,31 +3105,61 @@ function InstallCase(
 /**
  * The card on a caller's own store instead of `createInstallPrompt`. Install either reports that
  * there was no dialog to open, ending the offer, or, with "Keep the offer when Install fails"
- * pressed, rejects while the offer stays, so the card invites a second try.
+ * pressed, rejects while the offer stays, so the card invites a second try. "Hold Install while
+ * Not now finishes" keeps Install pending while an async Not now resolves.
  */
 function InstallCallerCase() {
   const mode = useSignal<"prompt" | "unavailable">("prompt")
   const keep = useSignal(false)
+  const hold = useSignal(false)
+  const pendingInstall = useSignal<(() => void) | null>(null)
+  const dismissSettled = useSignal(false)
   const stateLine = useRef<HTMLParagraphElement>(null)
   const install = () => {
+    if (hold.value) {
+      dismissSettled.value = false
+      return new Promise<void>((resolve) => {
+        pendingInstall.value = () => {
+          pendingInstall.value = null
+          resolve()
+        }
+      })
+    }
     if (keep.value) return Promise.reject(new Error("The demo's dialog did not open"))
     mode.value = "unavailable"
     return Promise.resolve("unavailable")
+  }
+  const dismiss = () => {
+    if (!hold.value) {
+      mode.value = "unavailable"
+      return
+    }
+    dismissSettled.value = false
+    return new Promise<void>((resolve) => {
+      resolve()
+      // Let InstallPrompt's chained `.finally()` run before reporting that Not now finished.
+      setTimeout(() => (dismissSettled.value = true), 0)
+    })
   }
   return (
     <Stack gap="sm" data-e2e="install-caller">
       <InstallPrompt
         mode={mode.value}
         onInstall={install}
-        onDismiss={() => {
-          mode.value = "unavailable"
-        }}
+        onDismiss={dismiss}
         returnFocus={() => stateLine.current}
         labels={{ title: "Install this app from your own store" }}
       />
       <p ref={stateLine} tabIndex={-1} class="text-sm text-muted" data-e2e="install-mode">
         mode: {mode.value}
       </p>
+      {dismissSettled.value
+        ? (
+          <p class="text-sm text-muted" data-e2e="install-dismiss-settled">
+            Not now finished
+          </p>
+        )
+        : null}
       <Cluster gap="sm">
         <Button
           variant="outline"
@@ -3109,6 +3171,31 @@ function InstallCallerCase() {
         >
           Keep the offer when Install fails
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="install-hold"
+          class={PRESSED}
+          aria-pressed={hold.value}
+          onClick={() => {
+            hold.value = !hold.value
+            dismissSettled.value = false
+          }}
+        >
+          Hold Install while Not now finishes
+        </Button>
+        {pendingInstall.value
+          ? (
+            <Button
+              variant="outline"
+              size="sm"
+              data-e2e="install-finish"
+              onClick={() => pendingInstall.value?.()}
+            >
+              Finish Install
+            </Button>
+          )
+          : null}
         <Button
           variant="outline"
           size="sm"
@@ -3318,7 +3405,7 @@ useEffect(() => {
         name: "top",
         type: "(place: RailPlace) => ComponentChildren",
         description:
-          'The column\'s top zone and the sheet\'s first section, called with `"rail"` or `"sheet"`. `RailEntry` draws a link there exactly like an entry, such as a portrait linking home; a place that renders nothing gets no wrapper.',
+          'The column\'s top zone and the sheet\'s first section, called with `"rail"` or `"sheet"`. `RailEntry` draws a link there exactly like an entry, such as a portrait linking home; a place that renders nothing gets no wrapper. For a workspace switcher in this slot, see the AppShell card.',
       },
       {
         name: "bottom",
@@ -3424,7 +3511,7 @@ useEffect(() => {
         name: "switcher",
         type: "(place: RailPlace) => ComponentChildren",
         description:
-          "The workspace switcher, in the column's top zone and the sheet. In the column, wrap its control in `RailCell` and give the control `railFocusRing`, so it gets the rail's tooltip and focus ring.",
+          "The workspace switcher, in the column's top zone and the sheet, where it sits under a \"Workspace\" heading (`labels.switcher`) unless it draws nothing there. In the column, wrap its control in `RailCell` and give the control `railFocusRing`, so it gets the rail's tooltip and focus ring.",
       },
       {
         name: "width",
@@ -3519,7 +3606,7 @@ useEffect(() => {
         name: "sidebarTop",
         type: "(place: RailShellSidebarPlace) => ComponentChildren",
         description:
-          'Drawn above the items, such as a workspace switcher; called with `"rail"` or `"overlay"`, so it can draw a compact form in the 72 px rail.',
+          'Drawn above the items, such as a brand link; called with `"rail"` or `"overlay"`, so it can draw a compact form in the 72 px rail. For a workspace switcher in this slot, see the AppShell card.',
       },
       {
         name: "sidebarBottom",
@@ -3543,13 +3630,17 @@ useEffect(() => {
   currentPath={location.pathname}
   primary={{ key: "compose", label: "Write", href: "/new", Icon: IconPencilSquare }}
   navigate={(href) => router.navigate(href)}
-  sidebarTop={(place) => <WorkspaceSwitcher compact={place === "rail"} />}
+  sidebarTop={(place) => <BrandLink compact={place === "rail"} />}
   sidebarBottom={(place) => (
     <>
       <NotificationsLink compact={place === "rail"} />
       <AccountMenu
         user={{ name: session.name, email: session.email }}
         display={place === "rail" ? "avatar" : "full"}
+        header={place === "rail"}
+        triggerClasses={place === "rail"
+          ? \`flex size-12 cursor-pointer items-center justify-center rounded-primary hover:bg-hover \${railFocusRing}\`
+          : undefined}
         theme={theme}
         onThemeChange={setTheme}
         signOut={{ label: "Sign out", action: "/sign-out" }}
@@ -3617,9 +3708,10 @@ useEffect(() => {
       },
       {
         name: "horizontal",
-        type: `"left" | "right"`,
-        default: `"left"`,
-        description: "Which edge of the trigger the menu lines up with.",
+        type: `"start" | "end" | "left" | "right"`,
+        default: `"start"`,
+        description:
+          'Which edge of the trigger the menu lines up with in the page\'s reading direction, so the menu mirrors in right-to-left pages. `"left"` and `"right"` are deprecated aliases of `"start"` and `"end"`, kept through this major.',
       },
       {
         name: "tag",

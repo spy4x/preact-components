@@ -159,6 +159,7 @@ export {
 export {
   type ContainerLike,
   DEFAULT_SW_UPDATER_LABELS,
+  DEFAULT_UPDATE_CHECK_INTERVAL_MS,
   DEFAULT_UPDATE_MESSAGE,
   type RegistrationLike,
   reloadOnControllerChange,
@@ -170,6 +171,7 @@ export {
   type SWUpdaterLabels,
   type SWUpdaterProps,
   type UpdateStart,
+  type UpdateVisibility,
   type UpdateWatcher,
   watchForUpdate,
   type WorkerLike,

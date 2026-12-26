@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -18,13 +17,12 @@ function dangerItemContrastSpecs(): Spec[] {
     run: async (page: Page) => {
       const item = page.locator(`[data-e2e="dropdown-item-danger"]`)
       const contrast = async (state: string) => {
-        const { violations } = await new AxeBuilder({ page })
-          .include(`[data-e2e="dropdown-item-danger"]`)
-          .withRules(["color-contrast"])
-          .analyze()
-        if (violations.length > 0) {
-          const nodes = violations.flatMap(({ nodes }) => nodes.map((node) => node.failureSummary))
-          throw new Error(`${state}: ${nodes.join("; ")}`)
+        try {
+          await axeCleanIn(page, `[data-e2e="dropdown-item-danger"]`)
+        } catch (error) {
+          throw new Error(`${state}: ${error instanceof Error ? error.message : String(error)}`, {
+            cause: error,
+          })
         }
       }
       await item.hover()
@@ -1034,6 +1032,77 @@ export const specs: readonly Spec[] = [
       const got = JSON.stringify({ before, after })
       if (got !== JSON.stringify(wanted)) throw new Error(got)
       return `English: ${before.checked}, then ${after.checked}`
+    },
+  },
+  {
+    name: "Dropdown: Escape and ArrowDown from an input method leave the menu open (#2457)",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-Dropdown [role="menu"][aria-label="Bulk actions"]`)
+      const trigger = menu.locator("..").locator("button[aria-haspopup]")
+      await trigger.click()
+      const focused = menu.locator(`[role="menuitem"]:focus`)
+      await focused.waitFor()
+      const firstLabel = await focused.textContent()
+      const prevented = await focused.evaluate((item) => {
+        const send = (init: KeyboardEventInit) =>
+          !item.dispatchEvent(
+            new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+          )
+        return {
+          escapeComposing: send({ key: "Escape", isComposing: true }),
+          escape229: send({ key: "Escape", keyCode: 229 }),
+          arrowComposing: send({ key: "ArrowDown", isComposing: true }),
+        }
+      })
+      await hold(300)
+      if (prevented.escapeComposing || prevented.escape229 || prevented.arrowComposing) {
+        throw new Error(`IME key press was prevented: ${JSON.stringify(prevented)}`)
+      }
+      if (await trigger.getAttribute("aria-expanded") !== "true") {
+        throw new Error("IME Escape closed the dropdown")
+      }
+      if (await focused.textContent() !== firstLabel) {
+        throw new Error("IME ArrowDown moved focus in the dropdown")
+      }
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+    },
+  },
+  {
+    name: "DropdownItem demo: Tab reaches the danger item and skips disabled items (#2500)",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      const first = menu.locator(`[role="menuitem"]`).first()
+      await first.scrollIntoViewIfNeeded()
+      await first.focus()
+      await first.and(page.locator(":focus")).waitFor()
+      const seen: string[] = []
+      let reachedDanger = false
+      for (let step = 0; step < 20; step++) {
+        await page.keyboard.press("Tab")
+        const state = await menu.evaluate((root) => {
+          const active = document.activeElement
+          return {
+            inside: active !== null && root.contains(active),
+            e2e: active?.getAttribute("data-e2e") ?? null,
+          }
+        })
+        if (!state.inside) break
+        if (state.e2e !== null) seen.push(state.e2e)
+        if (state.e2e === "dropdown-item-danger") reachedDanger = true
+        if (
+          state.e2e === "dropdown-item-disabled" ||
+          state.e2e === "dropdown-item-disabled-danger"
+        ) {
+          throw new Error(`Tab focused disabled item ${state.e2e}`)
+        }
+      }
+      if (!reachedDanger) {
+        throw new Error(`Tab did not reach dropdown-item-danger (saw: ${seen.join(", ")})`)
+      }
+      return `reached danger; skipped disabled (${seen.join(", ")})`
     },
   },
 ]

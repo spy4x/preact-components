@@ -455,8 +455,8 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   "demo-Dropdown": 4,
   "demo-CrudList": 3,
   "demo-Shell": 1,
-  // The workspace switcher and AccountMenu, each drawn for the rail and the overlay.
-  "demo-RailShell": 4,
+  // AccountMenu, drawn for the rail and the overlay.
+  "demo-RailShell": 2,
   // The workspace switcher and AccountMenu in the rail; the phone sheet lists the account's
   // entries without a dropdown.
   "demo-AppShell": 2,
@@ -479,6 +479,10 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   "demo-LanguagePicker": 1,
   // The language menu in the second header's actions.
   "demo-SiteHeader": 1,
+  // One "Move …" menu per card on the demo board.
+  "demo-KanbanBoard": 5,
+  // One "Move …" menu per row in the demo list.
+  "demo-SortableList": 5,
 }
 
 /** The part of a Chromium accessibility node the trigger check reads. */

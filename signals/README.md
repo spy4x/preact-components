@@ -533,8 +533,8 @@ install.watch()
 `PushSettings` in `@spy4x/preact-system` takes: `status`, `busy`, `failed`, `sent`, `onEnable`,
 `onDisable` and, when `sendTest` is given, `onTest`. `createPushSubscription(options)` is the same
 store outside a component, with `status`, `busy`, `failed` and `sent` as signals and `refresh()`,
-`enable()`, `disable()`, `test()` and `start()`; no action ever rejects, and `onError` hears what
-went wrong.
+`enable()`, `disable()`, `reset()`, `test()` and `start()`; no action ever rejects, and `onError`
+hears what went wrong.
 
 - `status` is `checking` until the browser was read, then `unsupported`, `needs-install` (an
   iPhone or iPad in a browser tab, where push exists only in the home-screen app; told apart with
@@ -558,6 +558,21 @@ went wrong.
   time the page becomes visible.
 - **Turning off** calls `remove(endpoint)`, then unsubscribes. A failed `remove` leaves both in
   place. `remove` must succeed for a subscription that is already gone.
+- **Sign-out** calls `await push.reset()` before ending the session: it waits for any in-flight
+  sync or action, calls `remove` and unsubscribes even when `remove` fails, and clears the store
+  and stored owner id. `usePushSubscription` returns `PushSettingsState` (no `reset`), so an app
+  that signs out creates one store with `createPushSubscription(() => ({ ... }))` (function options
+  so `userId` stays current), calls `push.start()` and re-reads with `push.refresh()` whenever the
+  signed-in user changes (for example in an `effect`, so a profile that loads after startup still
+  reads and repairs the subscription), passes its signals and actions to `PushSettings`, and calls
+  `await push.reset()` before ending the session. Pass `userId` (the signed-in person's id, or
+  `null` when signed out or while the profile loads — `undefined` turns owner scoping off) so a
+  subscription recorded for another person is reported `off` and never saved for the new one. An
+  existing browser subscription with no recorded owner shows `off` until the person turns
+  notifications on again or signs out with `reset()`. `storage` (defaults to `localStorage`, `null`
+  for memory only) and `storageKey` (defaults to `"push-subscription-owner"`) control where that
+  owner id is stored across reloads; readable storage is the source of truth across tabs, with
+  in-memory fallback only when storage is `null`, unavailable, or throws.
 - The permission is read again each time the page becomes visible, so a change made in the
   browser's settings shows when the person comes back. The browser drops the subscription itself
   then, and the store calls `remove` for the endpoint it last saved. That call, like the one after
@@ -578,14 +593,38 @@ went wrong.
 how it names the device, is the app's choice.
 
 ```tsx
-function NotificationSettings({ publicKey }: { publicKey: string | null | undefined }) {
-  const push = usePushSubscription({
-    publicKey,
-    save: (subscription) => server.savePushSubscription(subscription),
-    remove: (endpoint) => server.removePushSubscription(endpoint),
-    sendTest: () => server.sendTestPush(),
-  })
-  return <PushSettings {...push} />
+export const push = createPushSubscription(() => ({
+  publicKey: config.pushPublicKey ?? null,
+  userId: currentUser.value?.id ?? null,
+  save: (subscription) => server.savePushSubscription(subscription),
+  remove: (endpoint) => server.removePushSubscription(endpoint),
+  sendTest: () => server.sendTestPush(),
+}))
+// Start once, and re-read whenever the signed-in user changes so a profile that loads after
+// startup still repairs a lost subscription and reports `on`.
+push.start()
+effect(() => {
+  void currentUser.value?.id
+  void push.refresh()
+})
+
+async function signOut() {
+  await push.reset()
+  await server.signOut()
+}
+
+function NotificationSettings() {
+  return (
+    <PushSettings
+      status={push.status.value}
+      busy={push.busy.value}
+      failed={push.failed.value}
+      sent={push.sent.value}
+      onEnable={push.enable}
+      onDisable={push.disable}
+      onTest={push.test}
+    />
+  )
 }
 ```
 
@@ -600,16 +639,18 @@ works; when its socket delivers a record another device saved, it calls `apply(r
 - `record` is the last record the server confirmed; `value` is that record with every change still
   on its way applied on top, so a UI bound to `value` changes at once.
 - Changes go out one at a time, each on the version the answer before it confirmed.
-- A save refused as a conflict rolls back to the record that won, drops every change still waiting
-  and puts that record in `conflict`, so a UI can say "Updated on another device". A save the
-  transport could not deliver is dropped and `record` stays as it was.
+- A save refused as a conflict keeps whichever record has the higher version (the answer or the
+  one already held), drops every change still waiting and puts that record in `conflict`, so a UI
+  can say "Updated on another device". A save the transport could not deliver is dropped and
+  `record` stays as it was.
 - When a save fails for any reason other than a conflict (no network, invalid, too large), no
   signal says it failed: `value` goes back and `saving` turns false, just as after a success, so
   the person may not notice. The promise `save()` returns is the only place that says so, so an
   app shows that failure from it, and leaves a conflict to `conflict`:
   `const outcome = await settings.save(patch); if (!outcome.ok && outcome.reason !== "conflict") showError(outcome)`.
 - `apply` and `load` ignore a record no newer than the one held, so the echo of a device's own save
-  changes nothing. `reset()` is for sign-out: defaults, not loaded, and late answers ignored.
+  changes nothing. `apply` is also ignored until `load` has finished, including after `reset()`.
+  `reset()` is for sign-out: defaults, not loaded, and late answers ignored.
 
 `syncThemeWithSettings(theme, settings, key)` connects a `createThemeStore` to one key of such a
 store. The theme keeps its copy in storage, so it paints before sign-in and while offline. After

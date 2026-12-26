@@ -389,21 +389,41 @@ function CrudEditorDemo() {
     if (!next) heldCreates.splice(0).forEach((release) => release())
   }
   const editing = useSignal(false)
+  const switchToCreated = useSignal(false)
+  const createdId = useSignal<string | number | null>(null)
+  const unmounted = useSignal(false)
+  const creating = useSignal(false)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
+    op: {
+      ...store.op,
+      create: computed(() =>
+        creating.value ? { inProgress: true, result: null, error: null } : store.op.create.value
+      ),
+    },
     create: (data) => {
       const answer = () =>
         refusing.value
           ? Promise.resolve({ error: { message: "the server refused the row" }, result: null })
           : store.create(data)
-      return holdingCreate.value
-        ? new Promise((resolve) => heldCreates.push(() => resolve(answer())))
-        : answer()
+      if (!holdingCreate.value) return answer()
+      creating.value = true
+      return new Promise((resolve) =>
+        heldCreates.push(() => {
+          creating.value = false
+          resolve(answer())
+        })
+      )
     },
   }), [])
+  const modeProps = editing.value
+    ? { mode: "edit", editId: 1 } as const
+    : createdId.value !== null
+    ? { mode: "edit", editId: createdId.value } as const
+    : { mode: "add" } as const
 
   return (
-    <Stack>
+    <Stack data-e2e="add-demo">
       <Cluster>
         <Button
           variant="outline"
@@ -428,54 +448,82 @@ function CrudEditorDemo() {
           size="sm"
           aria-pressed={editing.value}
           data-e2e="edit-instead"
-          onClick={() => editing.value = !editing.value}
+          onClick={() => {
+            editing.value = !editing.value
+            createdId.value = null
+          }}
         >
           Edit team #1 in the same editor
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={switchToCreated.value}
+          data-e2e="switch-to-created"
+          onClick={() => switchToCreated.value = !switchToCreated.value}
+        >
+          Open the created team after saving
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={unmounted.value}
+          data-e2e="unmount-editor"
+          onClick={() => unmounted.value = !unmounted.value}
+        >
+          Unmount the editor
+        </Button>
       </Cluster>
-      <CrudEditor
-        // Not keyed: leaving add mode reloads the same mounted editor, as a router that keeps it does.
-        store={demoStore}
-        {...(editing.value ? { mode: "edit", editId: 1 } as const : { mode: "add" } as const)}
-        blank={blankTeam()}
-        schema={teamCrossFieldSchema}
-        entity="Team"
-        title={editing.value ? "Edit a team" : "Add a team"}
-        headingLevel={4}
-        cancelHref="#crud"
-        canChange={() => true}
-        saveErrorLabel="The team was not saved"
-        onCreated={(row) => created.value = `#${row.id} "${row.name}"`}
-        onSaveError={({ values, error }) =>
-          lateFailure.value = `"${values.name}" — ${error.message}`}
-        notice={() => (
-          // `notice` renders straight after the component's field grid, which leaves the gap to it.
-          <p class="mt-4 text-xs text-muted">
-            A <code>notice</code> slot sits between the fields and the footer.
-          </p>
-        )}
-        footerSlot={() => (
-          // `footerSlot` renders first in the component's footer row; `me-auto` pushes the buttons
-          // to the far end, as the footer's own layout expects.
-          <span class="me-auto text-xs text-muted">
-            <code>footerSlot</code> sits before Cancel and Save
-          </span>
-        )}
-      >
-        {({ vm, vl }) => (
-          <>
-            <TextField vm={vm} vl={vl} name="name" label="Name" />
-            <TextField
-              vm={vm}
-              vl={vl}
-              name="notes"
-              label="Notes"
-              hint="Must differ from Name"
-            />
-            <NumberField vm={vm} vl={vl} name="members" label="Members" />
-          </>
-        )}
-      </CrudEditor>
+      {!unmounted.value && (
+        <CrudEditor
+          // Not keyed: leaving add mode reloads the same mounted editor, as a router that keeps it does.
+          store={demoStore}
+          {...modeProps}
+          blank={blankTeam()}
+          schema={teamCrossFieldSchema}
+          entity="Team"
+          title={modeProps.mode === "edit" ? "Edit a team" : "Add a team"}
+          headingLevel={4}
+          cancelHref="#crud"
+          canChange={() => true}
+          saveErrorLabel="The team was not saved"
+          onCreated={(row, draft) => {
+            created.value = draft === undefined
+              ? `#${row.id} "${row.name}"`
+              : `#${row.id} "${row.name}" (draft: "${draft.name}")`
+            if (switchToCreated.value) createdId.value = row.id
+          }}
+          onSaveError={({ values, error }) =>
+            lateFailure.value = `"${values.name}" — ${error.message}`}
+          notice={() => (
+            // `notice` renders straight after the component's field grid, which leaves the gap to it.
+            <p class="mt-4 text-xs text-muted">
+              A <code>notice</code> slot sits between the fields and the footer.
+            </p>
+          )}
+          footerSlot={() => (
+            // `footerSlot` renders first in the component's footer row; `me-auto` pushes the buttons
+            // to the far end, as the footer's own layout expects.
+            <span class="me-auto text-xs text-muted">
+              <code>footerSlot</code> sits before Cancel and Save
+            </span>
+          )}
+        >
+          {({ vm, vl }) => (
+            <>
+              <TextField vm={vm} vl={vl} name="name" label="Name" />
+              <TextField
+                vm={vm}
+                vl={vl}
+                name="notes"
+                label="Notes"
+                hint="Must differ from Name"
+              />
+              <NumberField vm={vm} vl={vl} name="members" label="Members" />
+            </>
+          )}
+        </CrudEditor>
+      )}
       <Stack gap="xs" class="text-xs text-muted" data-e2e="model">
         <p>onCreated received: {created.value}</p>
         <p>onSaveError received: {lateFailure.value}</p>
@@ -609,9 +657,12 @@ function CrudEditorArchiveDemo() {
   const { store, rows, writes } = useMemo(() => makeTeamStore(), [])
   const readOnly = useSignal(false)
   const worded = useSignal(false)
+  const wordedConflict = useSignal(false)
   const missing = useSignal(false)
   const other = useSignal(false)
   const strict = useSignal(false)
+  const childrenLoaded = useSignal(true)
+  const childActive = useSignal(true)
   // Keeps the list loading, the way a cold edit link meets a store that has not answered yet.
   const loading = useSignal(false)
   // Holds the store's answer to an update until released, so a row can be switched mid-save.
@@ -651,6 +702,11 @@ function CrudEditorArchiveDemo() {
   }), [])
   const editId = missing.value ? 999 : other.value ? 2 : 1
   const held = rows.value.find((row) => row.id === editId)
+  const updateStoreRow = (patch: Partial<Team>) => {
+    rows.value = rows.value.map((row) =>
+      row.id === editId ? { ...structuredClone(row), ...patch } : row
+    )
+  }
 
   return (
     <Stack data-e2e="archive-demo">
@@ -663,6 +719,39 @@ function CrudEditorArchiveDemo() {
           onClick={() => worded.value = !worded.value}
         >
           Word the blocked archive as the app would
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={wordedConflict.value}
+          data-e2e="word-conflict"
+          onClick={() => wordedConflict.value = !wordedConflict.value}
+        >
+          Word the conflict notice as the app would
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="remote-notes"
+          onClick={() => updateStoreRow({ notes: "Updated by a colleague." })}
+        >
+          Update notes elsewhere
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="remote-name"
+          onClick={() => updateStoreRow({ name: "Renamed elsewhere" })}
+        >
+          Rename team elsewhere
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="remote-archive"
+          onClick={() => updateStoreRow({ deletedAt: new Date("2026-03-01T10:00:00.000Z") })}
+        >
+          Archive team elsewhere
         </Button>
         <Button
           variant="outline"
@@ -718,14 +807,35 @@ function CrudEditorArchiveDemo() {
         >
           Require more than 10 members
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={!childrenLoaded.value}
+          data-e2e="children-loading"
+          onClick={() => childrenLoaded.value = !childrenLoaded.value}
+        >
+          Hold the child teams while they load
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={!childActive.value}
+          data-e2e="archive-child"
+          onClick={() => childActive.value = !childActive.value}
+        >
+          Archive the last child team
+        </Button>
       </Cluster>
       {
         // Above the editor, so the editor stays the demo's last child: nothing may sit under its form.
       }
       <Stack gap="xs" class="text-xs text-muted" data-e2e="stored">
         <p>
-          team #{editId} in the store:{" "}
-          {held === undefined ? "none" : `"${held.name}", ${held.members} members`}
+          team #{editId} in the store: {held === undefined
+            ? "none"
+            : `"${held.name}", ${held.members} members, notes "${held.notes}", ${
+              held.deletedAt ? "archived" : "active"
+            }`}
         </p>
         <p>
           the update port logged:{" "}
@@ -745,19 +855,23 @@ function CrudEditorArchiveDemo() {
         cancelHref="#crud"
         saveLabel="Save the team"
         notFoundLabel={missing.value ? "That team is no longer here" : undefined}
+        changedElsewhereLabel={wordedConflict.value
+          ? "Another person edited this team. Your draft stays here."
+          : undefined}
         canChange={() => !readOnly.value}
         archive={{
           blockedLabel: worded.value ? "Move these out of the team first:" : undefined,
-          dependencies: () => [{
-            kind: "Teams",
-            values: [{ title: "Support", url: "#crud" }],
-          }],
+          dependencies: (row) =>
+            row.id === 1 && childrenLoaded.value && childActive.value
+              ? [{ kind: "Teams", values: [{ title: "Support", url: "#crud" }] }]
+              : [],
         }}
       >
         {({ vm, vl }) => (
           <>
             <TextField vm={vm} vl={vl} name="name" label="Name" />
             <NumberField vm={vm} vl={vl} name="members" label="Members" />
+            <TextField vm={vm} vl={vl} name="notes" label="Notes" />
           </>
         )}
       </CrudEditor>
@@ -775,9 +889,30 @@ function AssociationEditorDemo() {
   )
   const removed = rows.value.filter((row) => Boolean(row.deletedAt)).length
   const editing = useSignal(false)
+  const otherRow = useSignal(false)
+  const refusingSaves = useSignal(false)
+  const holdingSaves = useSignal(false)
+  const heldSaves = useMemo<(() => void)[]>(() => [], [])
+  const lateSaveError = useSignal("nothing yet")
+  const setHoldingSaves = (next: boolean) => {
+    holdingSaves.value = next
+    if (!next) heldSaves.splice(0).forEach((release) => release())
+  }
+  const demoStore = useMemo<CrudAssociationStore<Team>>(() => ({
+    ...store,
+    update: (id, data) => {
+      const answer = () =>
+        refusingSaves.value
+          ? Promise.resolve({ error: { message: "the server refused the change" }, result: null })
+          : store.update(id, data)
+      return holdingSaves.value
+        ? new Promise((resolve) => heldSaves.push(() => resolve(answer())))
+        : answer()
+    },
+  }), [])
   // Everything but the mode. The row being edited is not its own duplicate.
   const shared = {
-    store,
+    store: demoStore,
     blank: blankTeam(),
     entity: "supplier association",
     cancelHref: "#crud",
@@ -787,6 +922,11 @@ function AssociationEditorDemo() {
       all.find((entry) => entry.id !== row.id && entry.name === row.name),
     conflictMessage: "A supplier with that name already exists.",
     conflictRemovedMessage: "That supplier existed before and was removed — restore it instead.",
+    onSaveError: ({ editId, values, error }: {
+      editId: string | number | undefined
+      values: Team
+      error: { message: string }
+    }) => lateSaveError.value = `#${editId ?? "add"} "${values.name}" — ${error.message}`,
     children: ({ vm, vl }: { vm: Signal<Team>; vl: ReadonlySignal<ValidationModel<Team>> }) => (
       <TextField vm={vm} vl={vl} name="name" label="Supplier name" />
     ),
@@ -808,11 +948,41 @@ function AssociationEditorDemo() {
         variant="outline"
         size="sm"
         class="self-start"
+        aria-pressed={otherRow.value}
+        data-e2e="other-association"
+        onClick={() => otherRow.value = !otherRow.value}
+      >
+        Edit the other supplier in the same editor
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        class="self-start"
         aria-pressed={held.value}
         data-e2e="hold-answers"
         onClick={() => setHeld(!held.value)}
       >
         Hold the store's answers for {HOLD_MS / 1000} seconds, to see a dialog wait
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        class="self-start"
+        aria-pressed={holdingSaves.value}
+        data-e2e="hold-association-saves"
+        onClick={() => setHoldingSaves(!holdingSaves.value)}
+      >
+        Hold the store's answer to association saves
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        class="self-start"
+        aria-pressed={refusingSaves.value}
+        data-e2e="refuse-association-saves"
+        onClick={() => refusingSaves.value = !refusingSaves.value}
+      >
+        Make the store refuse association saves
       </Button>
       <Button
         variant="outline"
@@ -835,14 +1005,14 @@ function AssociationEditorDemo() {
         Make the store throw on Delete and Restore
       </Button>
       {
-        // Keyed, so switching the mode mounts a fresh editor instead of re-using the other's form.
+        // Keyed by mode only, so switching between rows 102 and 101 reuses the same mounted editor.
         editing.value
           ? (
             <AssociationEditor
               key="edit"
               {...shared}
               mode="edit"
-              editId={102}
+              editId={otherRow.value ? 101 : 102}
               title="Edit a supplier"
               // The edit form words its two dialogs itself; the add form keeps the defaults.
               confirmDeleteTitle="Detach this supplier?"
@@ -868,6 +1038,9 @@ function AssociationEditorDemo() {
       <Caption e2e="association-calls">
         The store was asked to delete {calls.value.delete} times and to restore{" "}
         {calls.value.undelete} times.
+      </Caption>
+      <Caption e2e="association-save-error">
+        onSaveError received: {lateSaveError.value}
       </Caption>
     </Stack>
   )
@@ -1313,6 +1486,20 @@ export const crudDemos = {
         description: "What a failed save is introduced with, before the store's own message.",
       },
       {
+        name: "changedElsewhereLabel",
+        type: "string",
+        default: `"This record was changed elsewhere. Your edits were kept."`,
+        description:
+          "Warning shown above Save when both the open form and the store changed the same field to different values.",
+      },
+      {
+        name: "onCreated",
+        type: "(row: M, draft?: M) => void",
+        default: "none",
+        description:
+          "Called with the created row after a successful add, plus `draft` when the form changed while the create was in flight.",
+      },
+      {
         name: "onSaveError",
         type: "(failure: CrudSaveFailure<M>) => void",
         default: "none",
@@ -1354,7 +1541,7 @@ export const crudDemos = {
         type: "ArchiveConfig<M>",
         default: "no archive checkbox",
         description:
-          "Adds the archive checkbox and what blocks it; its `blockedLabel` replaces the sentence above the list of what has to be archived first.",
+          "Adds the archive checkbox and what blocks it; blockers update reactively while a live row is marked archived and are re-checked on submit. `blockedLabel` replaces the heading above the list.",
       },
       {
         name: "children",
@@ -1427,9 +1614,17 @@ export const crudDemos = {
       },
       {
         name: "onCreated",
-        type: "(row: M) => void",
+        type: "(row: M, draft?: M) => void",
         default: "none",
-        description: "Called with the created row after a successful add; navigate from here.",
+        description:
+          "Called with the created row after a successful add, plus `draft` when the form changed while the create was in flight.",
+      },
+      {
+        name: "onSaveError",
+        type: "(failure: CrudSaveFailure<M>) => void",
+        default: "none",
+        description:
+          "Called with `{ editId, values, error }` when a save fails after its row left the screen (another `editId`, the other mode, or unmounted); a failure on screen shows in the form instead.",
       },
       {
         name: "schema",

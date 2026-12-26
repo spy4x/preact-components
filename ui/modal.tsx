@@ -11,17 +11,30 @@ import {
   backdropDismissesByDefault,
   bindEscapeClose,
   dialogTitleId,
+  DISMISS_KEY,
   escapeCloseStrategy,
+  eventTargetsModal,
   type FocusableElement,
+  focusEdgeStop,
+  guardWrapDirection,
   isDismissKey,
+  isTabWrapEvent,
+  modalBodyScrollAttrs,
+  modalTabStops,
   platformCloseHandler,
   restoreFocus,
   shouldRetargetFocus,
   shouldRetryFocusReturn,
   supportsClosedBy,
+  type TabGuardEdge,
 } from "./modal-internals.ts"
 
 export { backdropDismissesByDefault }
+
+/** Open `Modal` elements in opening order, so Escape from outside any dialog closes only the top one. */
+const openModals: HTMLDialogElement[] = []
+/** Escape events already claimed by a `Modal`, so one dispatch never closes two dialogs. */
+const handledEscapes = new WeakSet<Event>()
 
 /** Visual register of a {@link Modal}: a plain surface or a destructive one. */
 export type DialogTone = "default" | "danger"
@@ -152,9 +165,14 @@ export interface ModalProps {
  * moves into it; Escape closes it through the port the parent passed most recently; focus lands
  * back on the trigger; a backdrop click closes it; a `ConfirmDialog` that refuses Escape stays open,
  * with `closedby` honoured and without it; and the scroll lock pads the body, keeps that padding
- * under a second overlay and gives the page its own styles back. No check presses Tab inside an
- * open dialog, so focus containment rests on `showModal()` alone, and none measures that the
- * padding equals the scrollbar's width.
+ * under a second overlay and gives the page its own styles back. Tab from the last stop wraps to
+ * the first, Shift+Tab from the first wraps to the last, and Escape closes the dialog after
+ * wrapping; `pages/e2e/ui/modal.spec.ts` covers that with real Tab presses, plus a single-control
+ * dialog, a nested `ConfirmDialog`, an open `HelpPopover`, trailing media/editable/scroller/radio
+ * stops, multi-stop date and playable video/audio controls, Escape after a loading placeholder
+ * swaps to short content (or after focus drops to `document.body`), and axe-core on a scrolling
+ * plain-list body with its only control in the footer. No check measures that the padding
+ * equals the scrollbar's width.
  *
  * **The focus restore, and why it stays.** The `target.focus()` in the effect's cleanup is for an
  * engine that does not hand focus back when a dialog closes. Chromium does, so no check covers the
@@ -169,14 +187,17 @@ export interface ModalProps {
  * out of the picture, and the component's own `keydown` listener then routes Escape through
  * {@link ModalProps.onClose} before anything has closed. No shipping WebKit honours it — Chrome/Edge
  * 134+, Firefox 141+, Safari preview only — so the attribute alone is not a contract. Where
- * `HTMLDialogElement` has no `closedBy` the attribute is inert, Escape closes the dialog whatever the
- * port answers, and the component listens for the platform's `cancel` event instead: `cancel` is not
- * cancelable — `preventDefault()` inside it is a measured no-op — so the port is *told*, never asked,
- * and the component's own open state follows the dialog. That last part is the whole point of the
+ * `HTMLDialogElement` has no `closedBy` the attribute is inert, uncancelled Escape closes the dialog
+ * whatever the port answers, and the component registers both `keydown` and `cancel`: `cancel` is
+ * not cancelable — `preventDefault()` inside it is a measured no-op — so uncancelled Escape still
+ * *tells* the port rather than asking it, and the component's own open state follows the dialog,
+ * while a `defaultPrevented` Escape that was not stopped (such as a closed `Combobox` or `TagInput`)
+ * never fires `cancel` and is routed through `keydown`. Partitioning the two by `defaultPrevented`
+ * keeps one Escape from reaching the port twice. That `cancel` handling is the whole point of the
  * branch: believing a refusal there is what left the component reporting `"refused"` for a dialog
  * that had already closed. {@link supportsClosedBy} detects the capability,
- * {@link escapeCloseStrategy} turns it into a plan, {@link bindEscapeClose} registers it and
- * {@link platformCloseHandler} is the fallback's reaction.
+ * {@link escapeCloseStrategy} turns it into a plan, {@link bindEscapeClose} registers the listeners
+ * and {@link platformCloseHandler} is the fallback's reaction.
  *
  * Component-initiated closes are unaffected and stay refusable everywhere: a refused header control
  * or backdrop click keeps the dialog open on every platform, because nothing has closed it yet. Two
@@ -229,7 +250,10 @@ export function Modal(
   }: ModalProps,
 ): JSX.Element | null {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const syncBodyRef = useRef<() => void>(() => {})
   const restoresFocus = useRef<FocusableElement | null>(null)
+  const hasTitle = Boolean(title)
   // What the *latest* render passed, kept where the Escape listener can reach it.
   //
   // The lifecycle effect below runs once per open, so everything it closes over is frozen at the
@@ -255,8 +279,20 @@ export function Modal(
   // repository can tell the two implementations apart — swap this for a `useEffect` that syncs the
   // same ref and the whole suite and every browser check stay green — so the reason is written here
   // rather than left to be rediscovered.
-  const latest = useRef({ onClose, controlled: open !== undefined })
-  latest.current = { onClose, controlled: open !== undefined }
+  const latest = useRef({
+    onClose,
+    controlled: open !== undefined,
+    headingId: "",
+    hasTitle,
+    ariaLabel,
+  })
+  latest.current = {
+    onClose,
+    controlled: open !== undefined,
+    headingId: "",
+    hasTitle,
+    ariaLabel,
+  }
   // The id comes from the framework's own hook, as everywhere else in this package. It is derived
   // from where this component sits in the tree, so it is stable across a dialog's re-renders, unique
   // among the dialogs of one page, and — the part a module counter got wrong — the same string in
@@ -269,6 +305,7 @@ export function Modal(
   // caller supplies an id would shift every later hook's slot the moment that prop changed.
   const generatedHeadingId = dialogTitleId(useId())
   const headingId = titleId ?? generatedHeadingId
+  latest.current.headingId = headingId
   // Open flag and scroll-lock padding are local visual state; which dialog is open, and what
   // confirming it does, arrive as props and ports.
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
@@ -343,6 +380,7 @@ export function Modal(
       restoresFocus.current = document.activeElement as FocusableElement | null
       show()
     }
+    if (!openModals.includes(dialog)) openModals.push(dialog)
 
     // Scroll lock. Locking the page removes its scrollbar, which *widens* the layout — measured at a
     // 1000px viewport: `documentElement.clientWidth` goes 985 → 1000 — so the body is padded by
@@ -366,31 +404,77 @@ export function Modal(
     // platform close out of the picture so the refusal is ours to honour. `close()` still works, which
     // is what `requestClose` calls once the port accepts. But the attribute is honoured by Chrome/Edge
     // 134+ and Firefox 141+ and by no shipping WebKit, so it cannot be the whole mechanism: on a
-    // platform that ignores it, Escape closes the dialog regardless of the port. `escapeCloseStrategy`
-    // picks the listener for each world, `bindEscapeClose` registers exactly one of them, and
-    // `platformCloseHandler` is what the fallback does about a close it cannot stop.
+    // platform that ignores it, uncancelled Escape closes the dialog regardless of the port while a
+    // `defaultPrevented` Escape never fires `cancel`. `escapeCloseStrategy` picks the listeners for
+    // each world, `bindEscapeClose` registers them, and `platformCloseHandler` is what the fallback
+    // does about a close it cannot stop.
     const escapeStrategy = escapeCloseStrategy(
       supportsClosedBy(globalThis.HTMLDialogElement?.prototype),
     )
 
-    // Where `closedby` is honoured, this listener *is* the Escape behaviour. Nothing has closed the
-    // dialog yet, so the port can refuse and the refusal holds: `requestClose` leaves the dialog open.
-    // An Escape pressed in a dialog nested inside this one (a `ConfirmDialog`, another `Modal`, a
-    // `Lightbox`) bubbles here after closing that one, so only a target whose nearest dialog is
-    // this one counts, and a single Escape never closes both. An Escape an input method uses to
-    // cancel a word is left to it.
+    // Listen on `document` in the bubble phase so child `stopPropagation()` still wins, while an
+    // Escape that fires from `document.body` after focused content disappears still closes the
+    // topmost open `Modal` (and leaves nested dialogs closing alone). Where `closedby` is ignored
+    // (`escapeStrategy.listensForCancel`), `onlyPrevented` limits this listener to
+    // `defaultPrevented` Escape events that were not stopped; uncancelled Escape stays with
+    // `onCancel` below.
+    let lastTabBackward = false
     const onKeyDown = (event: KeyboardEvent) => {
       // The dialog may already be closing down a path that did not refresh this render, which is what
       // the second argument rules out.
-      const ownDialog = (event.target as Element | null)?.closest("dialog") === dialog
-      if (!isDismissKey(event, dialog.open || dialog.matches(":modal"), ownDialog)) return
+      const target = event.target as Element | null
+      const closestDialog = target?.closest?.("dialog") ?? null
+      const ownDialog = closestDialog === dialog
+      const isModalOpen = dialog.open || dialog.matches(":modal")
+      const insidePopover = Boolean(target?.closest?.(":popover-open"))
+      if (isTabWrapEvent(event, isModalOpen, ownDialog, insidePopover)) {
+        lastTabBackward = event.shiftKey
+        if (modalTabStops(dialog, document.activeElement, event.shiftKey).length === 0) {
+          event.preventDefault()
+        }
+        return
+      }
+      if (event.key !== DISMISS_KEY || handledEscapes.has(event)) return
+      const targetsModal = eventTargetsModal(
+        closestDialog,
+        dialog,
+        openModals,
+        closestDialog === null ? [...document.querySelectorAll("dialog:modal")] : [],
+      )
+      if (!isDismissKey(event, isModalOpen, targetsModal, escapeStrategy.listensForCancel)) return
+      handledEscapes.add(event)
       requestClose(dialog)
     }
 
-    // Where it is ignored, the platform owns Escape: `cancel` fires with the close already under way
-    // and uncancellable, so the port is told rather than asked. An accepted close settles the
-    // component's own state closed, and the lifecycle cleanup then runs as for any other close:
-    // scroll lock released, focus restored.
+    // Two sr-only sentinels wrap Tab only after focus actually exits the dialog's edges, so native
+    // multi-stop controls (date fields, playable video/audio) and iframes keep their inner Tab
+    // order intact.
+    const makeGuard = (edge: TabGuardEdge) => {
+      const guard = document.createElement("span")
+      guard.tabIndex = 0
+      guard.setAttribute("data-tab-guard", "")
+      guard.className = "sr-only"
+      guard.addEventListener("focus", (event) => {
+        const direction = guardWrapDirection(
+          edge,
+          event.relatedTarget === dialog,
+          lastTabBackward,
+        )
+        focusEdgeStop(
+          modalTabStops(dialog, null, direction === "last"),
+          direction,
+          () => document.activeElement,
+        )
+      })
+      return guard
+    }
+    const startGuard = makeGuard("start")
+    const endGuard = makeGuard("end")
+
+    // Where it is ignored, the platform owns uncancelled Escape: `cancel` fires with the close
+    // already under way and uncancellable, so the port is told rather than asked. An accepted close
+    // settles the component's own state closed, and the lifecycle cleanup then runs as for any other
+    // close: scroll lock released, focus restored.
     //
     // A refused close keeps the dialog, whoever owns `open`: the platform's close cannot be stopped,
     // but it can be undone. `close` fires as a task after `cancel`, and `showModal()` on the closed
@@ -399,7 +483,14 @@ export function Modal(
     let disposed = false
     const reshow = () => {
       if (disposed || !dialog.isConnected || dialog.open) return
-      show()
+      startGuard.tabIndex = -1
+      endGuard.tabIndex = -1
+      try {
+        show()
+      } finally {
+        startGuard.tabIndex = 0
+        endGuard.tabIndex = 0
+      }
     }
     const onCancel = platformCloseHandler({
       refusalHolds: escapeStrategy.refusalHolds,
@@ -408,13 +499,66 @@ export function Modal(
       reopen: () => dialog.addEventListener("close", reshow, { once: true }),
     })
 
-    const unbindEscape = bindEscapeClose(dialog, escapeStrategy, {
-      keydown: onKeyDown,
-      cancel: onCancel,
-    })
+    const unbindEscape = bindEscapeClose(
+      dialog,
+      escapeStrategy,
+      { keydown: onKeyDown, cancel: onCancel },
+      document,
+    )
+
+    // Keep the body reachable by keyboard and named only while it actually scrolls.
+    const body = bodyRef.current
+    const applyBodyAttrs = (overflows: boolean) => {
+      if (!body) return
+      const attrs = modalBodyScrollAttrs({
+        overflows,
+        headingId: latest.current.headingId,
+        hasTitle: latest.current.hasTitle,
+        ariaLabel: latest.current.ariaLabel,
+      })
+      for (const [name, value] of Object.entries(attrs)) {
+        if (value === null) body.removeAttribute(name)
+        else body.setAttribute(name, value)
+      }
+    }
+    const syncBodyAttrs = () => {
+      if (!body) return
+      applyBodyAttrs(body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)
+    }
+    syncBodyRef.current = syncBodyAttrs
+    let resizeObserver: ResizeObserver | undefined
+    let mutationObserver: MutationObserver | undefined
+    if (body) {
+      syncBodyAttrs()
+      if (typeof ResizeObserver === "function") {
+        resizeObserver = new ResizeObserver(syncBodyAttrs)
+        resizeObserver.observe(body)
+      }
+      if (typeof MutationObserver === "function") {
+        mutationObserver = new MutationObserver(syncBodyAttrs)
+        mutationObserver.observe(body, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ["hidden", "open", "class", "style"],
+        })
+      }
+    }
+
+    dialog.prepend(startGuard)
+    dialog.append(endGuard)
 
     return () => {
       disposed = true
+      const stackIndex = openModals.indexOf(dialog)
+      if (stackIndex !== -1) openModals.splice(stackIndex, 1)
+      resizeObserver?.disconnect()
+      mutationObserver?.disconnect()
+      syncBodyRef.current = () => {}
+      applyBodyAttrs(false)
+      startGuard.remove()
+      endGuard.remove()
       dialog.removeEventListener("close", reshow)
       unbindEscape()
       lock.release()
@@ -440,6 +584,10 @@ export function Modal(
       })
     }
   }, [isOpen])
+
+  useEffect(() => {
+    if (isOpen) syncBodyRef.current()
+  }, [isOpen, headingId, hasTitle, ariaLabel])
 
   const backdrop = useBackdropPress((event) => {
     const dialog = dialogRef.current
@@ -479,7 +627,7 @@ export function Modal(
       // `w-[calc(100%-2rem)]` keeps a 16 px gutter on each side of a phone screen, and still does
       // when a caller widens the cap with `max-w-2xl!`.
       class={join(
-        "m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border bg-surface pc-focus-offset-surface p-0 text-foreground shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-xs open:flex open:flex-col",
+        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-lg border bg-surface pc-focus-offset-surface p-0 text-foreground shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-xs open:flex open:flex-col dark:[color-scheme:dark]",
         tone === "danger" ? "border-red-300 dark:border-red-800" : "border-subtle",
         className,
       )}
@@ -494,9 +642,9 @@ export function Modal(
           // `landmark-banner-is-top-level`). A dialog's title row and button row are no landmarks.
           <header
             role="none"
-            class="flex items-start justify-between gap-4 border-b border-subtle px-6 py-4"
+            class="flex shrink-0 items-start justify-between gap-4 border-b border-subtle px-6 py-4"
           >
-            <h2 id={headingId} class="text-lg font-semibold">{title}</h2>
+            <h2 id={headingId} class="min-w-0 wrap-anywhere text-lg font-semibold">{title}</h2>
             {cancelLabel
               ? (
                 // A plain `<button>` with `Button`'s icon classes, joined: `Button` merges through
@@ -519,10 +667,18 @@ export function Modal(
           </header>
         )
         : null}
-      <div class="px-6 py-4">{children}</div>
+      <div
+        ref={bodyRef}
+        class="min-h-0 flex-auto overflow-y-auto overscroll-contain scroll-py-4 px-6 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+      >
+        {children}
+      </div>
       {footer
         ? (
-          <footer role="none" class={join(DIALOG_ACTIONS, "border-t border-subtle px-6 py-4")}>
+          <footer
+            role="none"
+            class={join(DIALOG_ACTIONS, "shrink-0 border-t border-subtle px-6 py-4")}
+          >
             {footer}
           </footer>
         )

@@ -39,10 +39,7 @@ import { scrollRegionSpec } from "./scroll-region.ts"
  */
 const KNOWN_VIOLATIONS: Record<GuidePageId, Readonly<Record<string, KnownCount>>> = {
   overview: {},
-  // Found once the stage's dots stopped hiding the text on it (#695). Light: the disabled
-  // `FileInput` zone's two lines; dark: the zone's hint alone. A disabled control is exempt from the
-  // contrast rule, which axe cannot tell from the zone's markup.
-  ui: { "color-contrast": [2, 1] },
+  ui: {},
   icons: {},
   // The `bg-scrim` swatch draws its label on the scrim over the light canvas, at 4.28:1. No
   // component puts text on that scrim: the Lightbox's labels sit on `bg-scrim-strong`.
@@ -251,6 +248,36 @@ function ruleShares(pageId: GuidePageId): readonly RuleShare[] {
 }
 
 /**
+ * Checks the page's `.dark` class matches `palette`, and for `ink` sets `data-theme="ink"` and
+ * confirms it changed `--color-canvas` from the default dark palette.
+ */
+async function applyPalette(page: Page, palette: Palette): Promise<void> {
+  const colorScheme = palette === "light" ? "light" : "dark"
+  // The guide follows the system palette; without this a dark run could scan the light page.
+  const state = await page.evaluate((ink) => {
+    const root = document.documentElement
+    const dark = root.classList.contains("dark")
+    const canvasBefore = getComputedStyle(root).getPropertyValue("--color-canvas").trim()
+    if (ink) root.setAttribute("data-theme", "ink")
+    const canvasAfter = getComputedStyle(root).getPropertyValue("--color-canvas").trim()
+    return { dark, theme: root.getAttribute("data-theme"), canvasBefore, canvasAfter }
+  }, palette === "ink")
+  if (state.dark !== (colorScheme === "dark")) {
+    throw new Error(`the page is drawn ${state.dark ? "dark" : "light"}, not ${colorScheme}`)
+  }
+  if (palette === "ink") {
+    if (state.theme !== "ink") {
+      throw new Error(`expected data-theme="ink", got ${JSON.stringify(state.theme)}`)
+    }
+    if (!state.canvasAfter || state.canvasAfter === state.canvasBefore) {
+      throw new Error(
+        `data-theme="ink" did not change --color-canvas (${JSON.stringify(state.canvasAfter)})`,
+      )
+    }
+  }
+}
+
+/**
  * One page in one palette, for one share of axe's rules: each rule fails on exactly as many
  * elements as is known, and on none when the rule is not listed; and axe leaves no more elements
  * undecided, per rule and reason, than `KNOWN_INCOMPLETE` lists for that share.
@@ -266,14 +293,7 @@ function axeSpec(pageId: GuidePageId, palette: Palette, share: RuleShare): Spec 
     pageId,
     colorScheme,
     run: async (page) => {
-      // The guide follows the system palette; without this a dark run could scan the light page.
-      const dark = await page.evaluate(() => document.documentElement.classList.contains("dark"))
-      if (dark !== (colorScheme === "dark")) {
-        throw new Error(`the page is drawn ${dark ? "dark" : "light"}, not ${colorScheme}`)
-      }
-      if (palette === "ink") {
-        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
-      }
+      await applyPalette(page, palette)
       await READY[pageId]?.(page)
       await page.addStyleTag({ content: `${STAGE_DOTS} { background-image: none !important; }` })
 
@@ -404,9 +424,7 @@ function hoverSpec(pageId: GuidePageId, palette: "light" | "dark" | "ink"): Spec
     colorScheme: palette === "light" ? "light" : "dark",
     run: async (page) => {
       await READY[pageId]?.(page)
-      if (palette === "ink") {
-        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
-      }
+      await applyPalette(page, palette)
       await page.addStyleTag({
         content: `${STAGE_DOTS} { background-image: none !important; } ` +
           // A transition would leave a forced row between its two colours when axe reads it.
@@ -485,7 +503,10 @@ function hoverSpec(pageId: GuidePageId, palette: "light" | "dark" | "ink"): Spec
       }
       if (problems.length > 0) throw new Error(problems.join(" | "))
 
-      const measured = scan.passes.flatMap(({ nodes }) => nodes).length
+      const measured = scan.passes.find(({ id }) => id === CONTRAST)?.nodes.length ?? 0
+      if (measured === 0) {
+        throw new Error("axe measured the contrast of no hovered element")
+      }
       return `${before.length} rows hovered, ${changed} repainted, contrast holds on ` +
         `${measured} elements`
     },

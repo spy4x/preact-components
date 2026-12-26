@@ -4,6 +4,9 @@ import { useSignal } from "@preact/signals"
 import { type ComponentChildren, createContext, type JSX, type RefObject } from "preact"
 import { useContext, useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { readFallback } from "./dropdown-fallback.ts"
+import { dropdownOpensUp } from "./dropdown-flip.ts"
+import { dropdownKeyAction } from "./dropdown-internals.ts"
+export { dropdownOpensUp } from "./dropdown-flip.ts"
 import { buttonClasses } from "./button.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import {
@@ -141,34 +144,6 @@ export function nextMenuIndex(key: string, current: number, count: number): numb
     default:
       return undefined
   }
-}
-
-/** The space between the trigger and the panel, in pixels: the panel's `mt-2` or `mb-2`. */
-const PANEL_GAP = 8
-
-/**
- * Whether a `vertical="auto"` menu opens upward. Down is preferred: the menu flips up only when
- * the panel does not fit between the trigger and the bottom of the viewport but does fit between
- * the top of the viewport and the trigger, as for the last row of a long table. When neither side
- * fits it opens down, and the page scrolls to show it, instead of running off the top of the
- * window over what sits above the trigger, such as the page's header.
- *
- * Pure and exported so the decision is unit-testable without a layout: the component measures,
- * this decides.
- *
- * @param trigger The trigger's `top` and `bottom`, in viewport pixels.
- * @param panelHeight The open panel's height, in pixels.
- * @param viewportHeight The viewport's height, in pixels.
- * @returns `true` when the menu should open above the trigger.
- */
-export function dropdownOpensUp(
-  trigger: { top: number; bottom: number },
-  panelHeight: number,
-  viewportHeight: number,
-): boolean {
-  const needed = panelHeight + PANEL_GAP
-  if (needed <= viewportHeight - trigger.bottom) return false
-  return needed <= trigger.top
 }
 
 /** The space a shifted panel keeps from the viewport's edges, in pixels. */
@@ -541,7 +516,7 @@ function CheckBoxMark({ checked }: { checked: boolean }): JSX.Element {
       aria-hidden="true"
       class={cn(
         "flex size-4 shrink-0 items-center justify-center rounded-sm border",
-        checked ? "border-selected bg-selected text-selected-foreground" : "border-control",
+        checked ? "border-selected bg-selected text-selected-foreground" : "border-strong",
       )}
     >
       {checked ? <IconCheck class="size-3" /> : null}
@@ -765,7 +740,10 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   const handleKeyDown = (event: KeyboardEvent) => {
     if (!isOpen.value) return
 
-    if (event.key === "Escape") {
+    const inHeader = headerRef.current?.contains(event.target as Node) === true
+    const action = dropdownKeyAction(event, inHeader)
+    if (action === undefined) return
+    if (action === "close") {
       event.preventDefault()
       // The innermost open layer answers Escape: a dropdown inside a dialog closes itself and
       // leaves the dialog where it is.
@@ -773,9 +751,6 @@ export function Dropdown(props: DropdownProps): JSX.Element {
       close(true)
       return
     }
-    // Home and End in a header's field move the caret, as in any text field.
-    const inHeader = headerRef.current?.contains(event.target as Node) === true
-    if (inHeader && (event.key === "Home" || event.key === "End")) return
 
     const items = menuItems(panelRef.current)
     const target = nextMenuIndex(

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
+  createLeafletMap,
   DEFAULT_STATUS_LABELS,
   leafletFromImport,
   type LeafletModule,
@@ -182,5 +183,472 @@ describe("mountLeafletMap", () => {
 
     expect(handle).toBeUndefined()
     expect(errors).toEqual([thrown])
+  })
+})
+
+interface FakeLeafletCalls {
+  invalidateSize: number
+  remove: number
+}
+
+function fakeLeafletForCreate(options?: { layerGroupThrows?: Error }): {
+  L: LeafletModule
+  calls: FakeLeafletCalls
+} {
+  const calls: FakeLeafletCalls = { invalidateSize: 0, remove: 0 }
+  const map = {
+    invalidateSize() {
+      calls.invalidateSize++
+    },
+    setView() {},
+    remove() {
+      calls.remove++
+    },
+  }
+  const addable = { addTo: () => map }
+  const L = {
+    map: () => map,
+    control: { zoom: () => addable },
+    tileLayer: () => addable,
+    layerGroup: () => {
+      if (options?.layerGroupThrows) throw options.layerGroupThrows
+      return { addTo: () => ({}) }
+    },
+  } as unknown as LeafletModule
+  return { L, calls }
+}
+
+interface FakeObserverRecord {
+  observed: Element[]
+  disconnected: number
+  trigger: () => void
+}
+
+async function withResizeObserver(
+  replacement: typeof ResizeObserver | undefined,
+  run: () => void | Promise<void>,
+): Promise<void> {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver")
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    value: replacement,
+    configurable: true,
+    writable: true,
+  })
+  try {
+    await run()
+  } finally {
+    if (original) Object.defineProperty(globalThis, "ResizeObserver", original)
+    else delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver
+  }
+}
+
+function makeFakeResizeObserver(): {
+  ResizeObserverStub: typeof ResizeObserver
+  records: FakeObserverRecord[]
+} {
+  const records: FakeObserverRecord[] = []
+  const ResizeObserverStub = class {
+    #callback: ResizeObserverCallback
+    #record: FakeObserverRecord
+    constructor(callback: ResizeObserverCallback) {
+      this.#callback = callback
+      this.#record = {
+        observed: [],
+        disconnected: 0,
+        trigger: () => this.#callback([], this as unknown as ResizeObserver),
+      }
+      records.push(this.#record)
+    }
+    observe(target: Element) {
+      this.#record.observed.push(target)
+    }
+    unobserve() {}
+    disconnect() {
+      this.#record.disconnected++
+    }
+  } as unknown as typeof ResizeObserver
+  return { ResizeObserverStub, records }
+}
+
+describe("createLeafletMap resize observer", () => {
+  it("observes the container and calls map.invalidateSize when resized with positive dimensions", async () => {
+    const { L, calls } = fakeLeafletForCreate()
+    const { ResizeObserverStub, records } = makeFakeResizeObserver()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+
+    await withResizeObserver(ResizeObserverStub, () => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      expect(records.length).toBe(1)
+      expect(records[0].observed).toEqual([container])
+
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(1)
+
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(2)
+
+      handle.remove()
+    })
+  })
+
+  it("skips invalidateSize when width or height is zero, then calls it once both are positive", async () => {
+    const { L, calls } = fakeLeafletForCreate()
+    const { ResizeObserverStub, records } = makeFakeResizeObserver()
+    const size = { clientWidth: 0, clientHeight: 0 }
+    const container = size as unknown as HTMLElement
+
+    await withResizeObserver(ResizeObserverStub, () => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      expect(records.length).toBe(1)
+
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(0)
+
+      size.clientWidth = 600
+      size.clientHeight = 0
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(0)
+
+      size.clientWidth = 0
+      size.clientHeight = 320
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(0)
+
+      size.clientWidth = 600
+      size.clientHeight = 320
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(1)
+
+      size.clientWidth = 0
+      size.clientHeight = 0
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(1)
+
+      size.clientWidth = 800
+      size.clientHeight = 320
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(2)
+
+      handle.remove()
+    })
+  })
+
+  it("disconnects on remove, makes remove idempotent, and ignores stale callbacks after remove", async () => {
+    const { L, calls } = fakeLeafletForCreate()
+    const { ResizeObserverStub, records } = makeFakeResizeObserver()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+
+    await withResizeObserver(ResizeObserverStub, () => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      expect(records.length).toBe(1)
+
+      handle.remove()
+      expect(records[0].disconnected).toBe(1)
+      expect(calls.remove).toBe(1)
+
+      handle.remove()
+      expect(records[0].disconnected).toBe(1)
+      expect(calls.remove).toBe(1)
+
+      records[0].trigger()
+      expect(calls.invalidateSize).toBe(0)
+    })
+  })
+
+  it("works when ResizeObserver is undefined", async () => {
+    const { L, calls } = fakeLeafletForCreate()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+
+    await withResizeObserver(undefined, () => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      handle.remove()
+      expect(calls.remove).toBe(1)
+    })
+  })
+
+  it("does not construct a ResizeObserver if map setup throws", async () => {
+    const boom = new Error("layerGroup threw")
+    const { L } = fakeLeafletForCreate({ layerGroupThrows: boom })
+    const { ResizeObserverStub, records } = makeFakeResizeObserver()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+
+    await withResizeObserver(ResizeObserverStub, () => {
+      expect(() =>
+        createLeafletMap(
+          L,
+          container,
+          BASE.tileUrl,
+          BASE.center,
+          BASE.zoom,
+          BASE.zoomLabels,
+        )
+      ).toThrow(boom)
+      expect(records.length).toBe(0)
+    })
+  })
+})
+
+interface FakeElement {
+  className: string
+  title: string
+  firstElementChild: FakeElement | null
+  attributes: Map<string, string>
+  listeners: Map<string, Array<(event: unknown) => void>>
+  setAttribute(name: string, value: string): void
+  getAttribute(name: string): string | null
+  appendChild(child: FakeElement): FakeElement
+  addEventListener(type: string, listener: (event: unknown) => void): void
+}
+
+function makeFakeElement(title = ""): FakeElement {
+  const children: FakeElement[] = []
+  const attributes = new Map<string, string>()
+  const listeners = new Map<string, Array<(event: unknown) => void>>()
+  return {
+    className: "",
+    title,
+    get firstElementChild() {
+      return children[0] ?? null
+    },
+    attributes,
+    listeners,
+    setAttribute(name, value) {
+      attributes.set(name, value)
+    },
+    getAttribute(name) {
+      return attributes.get(name) ?? null
+    },
+    appendChild(child) {
+      children.push(child)
+      return child
+    },
+    addEventListener(type, listener) {
+      const list = listeners.get(type) ?? []
+      list.push(listener)
+      listeners.set(type, list)
+    },
+  }
+}
+
+async function withFakeDocument(run: () => void | Promise<void>): Promise<void> {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document")
+  Object.defineProperty(globalThis, "document", {
+    value: { createElement: () => makeFakeElement() },
+    configurable: true,
+    writable: true,
+  })
+  try {
+    await run()
+  } finally {
+    if (original) Object.defineProperty(globalThis, "document", original)
+    else delete (globalThis as { document?: unknown }).document
+  }
+}
+
+interface RecordedPin {
+  options: { icon?: { html?: FakeElement }; keyboard?: boolean; title?: string }
+  element: FakeElement
+  marker: {
+    options: { title?: string }
+    lat: number
+    lng: number
+  }
+}
+
+function fakeLeafletForMarkers(): {
+  L: LeafletModule
+  pins: RecordedPin[]
+  removedPins: RecordedPin[]
+} {
+  const pins: RecordedPin[] = []
+  const removedPins: RecordedPin[] = []
+  const map = { invalidateSize() {}, setView() {}, remove() {} }
+  const addable = { addTo: () => map }
+  const markerToPin = new Map<object, RecordedPin>()
+  const layer = {
+    addTo: () => layer,
+    removeLayer(marker: object) {
+      const pin = markerToPin.get(marker)
+      if (pin) removedPins.push(pin)
+    },
+  }
+  const L = {
+    map: () => map,
+    control: { zoom: () => addable },
+    tileLayer: () => addable,
+    layerGroup: () => layer,
+    divIcon: (options: { html?: FakeElement }) => options,
+    marker: (
+      [lat, lng]: [number, number],
+      options: { icon?: { html?: FakeElement }; keyboard?: boolean; title?: string },
+    ) => {
+      const element = makeFakeElement(options.title ?? "")
+      if (options.icon?.html) element.appendChild(options.icon.html)
+      const marker = {
+        options: { ...options },
+        lat,
+        lng,
+        on() {
+          return marker
+        },
+        addTo() {
+          return marker
+        },
+        getElement() {
+          return element
+        },
+        getLatLng() {
+          return { lat: marker.lat, lng: marker.lng }
+        },
+        setLatLng([nextLat, nextLng]: [number, number]) {
+          marker.lat = nextLat
+          marker.lng = nextLng
+        },
+      }
+      const record: RecordedPin = { options, element, marker }
+      pins.push(record)
+      markerToPin.set(marker, record)
+      return marker
+    },
+  } as unknown as LeafletModule
+  return { L, pins, removedPins }
+}
+
+describe("createLeafletMap marker tooltips and names", () => {
+  it("sets title and aria-label to markerName when adding pins, including omitted status and custom labels", async () => {
+    const { L, pins } = fakeLeafletForMarkers()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+    const customLabels = { on: "online", off: "offline", unknown: "no signal" }
+    const markers = [
+      { id: "a", lat: 1, lng: 2, label: "London depot", status: "on" as const },
+      { id: "b", lat: 3, lng: 4, label: "Paris warehouse", status: "off" as const },
+      { id: "c", lat: 5, lng: 6, label: "Berlin outpost" },
+      { id: "d", lat: 7, lng: 8, label: `<img src=x onerror="alert(1)">`, status: "on" as const },
+    ]
+
+    await withFakeDocument(() => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      handle.setMarkers(markers, () => {}, DEFAULT_STATUS_LABELS)
+      expect(pins.map((pin) => pin.options.title)).toEqual([
+        "London depot, on",
+        "Paris warehouse, off",
+        "Berlin outpost, status unknown",
+        `<img src=x onerror="alert(1)">, on`,
+      ])
+      expect(pins.map((pin) => pin.element.title)).toEqual([
+        "London depot, on",
+        "Paris warehouse, off",
+        "Berlin outpost, status unknown",
+        `<img src=x onerror="alert(1)">, on`,
+      ])
+      expect(pins.map((pin) => pin.element.getAttribute("aria-label"))).toEqual([
+        "London depot, on",
+        "Paris warehouse, off",
+        "Berlin outpost, status unknown",
+        `<img src=x onerror="alert(1)">, on`,
+      ])
+
+      handle.setMarkers(
+        [{ id: "e", lat: 9, lng: 10, label: "Rome hub", status: "on" }],
+        () => {},
+        customLabels,
+      )
+      expect(pins[4].options.title).toBe("Rome hub, online")
+      expect(pins[4].element.title).toBe("Rome hub, online")
+      expect(pins[4].element.getAttribute("aria-label")).toBe("Rome hub, online")
+      handle.remove()
+    })
+  })
+
+  it("updates options.title, element.title, and aria-label in place when a marker changes status, label, or statusLabels", async () => {
+    const { L, pins, removedPins } = fakeLeafletForMarkers()
+    const container = { clientWidth: 600, clientHeight: 320 } as HTMLElement
+    const initial = [
+      { id: "depot", lat: 51.5, lng: -0.1, label: "London depot", status: "on" as const },
+      { id: "warehouse", lat: 48.8, lng: 2.3, label: "Paris warehouse", status: "off" as const },
+      { id: "outpost", lat: 52.5, lng: 13.4, label: "Berlin outpost" },
+    ]
+    const updated = [
+      { id: "depot", lat: 51.5, lng: -0.1, label: "London hub", status: "on" as const },
+      { id: "warehouse", lat: 48.8, lng: 2.3, label: "Paris warehouse", status: "on" as const },
+      { id: "outpost", lat: 52.5, lng: 13.4, label: "Berlin outpost" },
+    ]
+
+    await withFakeDocument(() => {
+      const handle = createLeafletMap(
+        L,
+        container,
+        BASE.tileUrl,
+        BASE.center,
+        BASE.zoom,
+        BASE.zoomLabels,
+      )
+      handle.setMarkers(initial, () => {}, DEFAULT_STATUS_LABELS)
+      const [depotEl, warehouseEl, outpostEl] = pins.map((pin) => pin.element)
+
+      handle.setMarkers(updated, () => {}, {
+        ...DEFAULT_STATUS_LABELS,
+        unknown: "no signal",
+      })
+
+      expect(pins.length).toBe(3)
+      expect(removedPins.length).toBe(0)
+      expect(pins[0].element).toBe(depotEl)
+      expect(pins[1].element).toBe(warehouseEl)
+      expect(pins[2].element).toBe(outpostEl)
+
+      expect(pins.map((pin) => pin.marker.options.title)).toEqual([
+        "London hub, on",
+        "Paris warehouse, on",
+        "Berlin outpost, no signal",
+      ])
+      expect(pins.map((pin) => pin.element.title)).toEqual([
+        "London hub, on",
+        "Paris warehouse, on",
+        "Berlin outpost, no signal",
+      ])
+      expect(pins.map((pin) => pin.element.getAttribute("aria-label"))).toEqual([
+        "London hub, on",
+        "Paris warehouse, on",
+        "Berlin outpost, no signal",
+      ])
+      expect(pins[1].element.firstElementChild?.className).toBe("status-on")
+      handle.remove()
+    })
   })
 })

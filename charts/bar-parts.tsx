@@ -11,6 +11,25 @@ import type { JSX } from "preact"
 import type { BarDatum, BarReference, StackedBarDatum } from "./bars.tsx"
 import { seriesColor } from "./colors.ts"
 
+const finite = Number.isFinite
+
+/** A typed colour accepts literal CSS colours. The fallback resolves the theme token in CSS. */
+export const barText =
+  "[color:attr(data-text_type(<color>),var(--color-muted-foreground,oklch(0.551_0.027_264.364)))]"
+
+/** CSSOM property writes work under CSP and resolve var() even where typed attr() cannot. */
+export function barTextProps(color?: string, at?: string) {
+  return {
+    "data-text": color,
+    "data-at": at,
+    ref(element: HTMLElement | null) {
+      if (!element) return
+      element.style.color = color ?? ""
+      if (at) element.style.insetInlineStart = at
+    },
+  }
+}
+
 /** Whether a row is drawn as stacked segments. */
 export function isStacked(datum: BarDatum | StackedBarDatum): datum is StackedBarDatum {
   return "segments" in datum && Array.isArray(datum.segments)
@@ -24,8 +43,7 @@ export function isStacked(datum: BarDatum | StackedBarDatum): datum is StackedBa
 export function barTotal(datum: BarDatum | StackedBarDatum): number {
   if (!isStacked(datum)) return datum.value
   return datum.segments.reduce(
-    (sum, segment) =>
-      Number.isFinite(segment.value) && segment.value > 0 ? sum + segment.value : sum,
+    (sum, segment) => finite(segment.value) && segment.value > 0 ? sum + segment.value : sum,
     0,
   )
 }
@@ -37,9 +55,9 @@ export function barTotal(datum: BarDatum | StackedBarDatum): number {
  * renders an empty bar instead of a `NaN%` width or a bar wider than its track.
  */
 export function barPercent(value: number, top: number): number {
-  if (!Number.isFinite(value) || !Number.isFinite(top) || top <= 0) return 0
+  if (!finite(value) || !finite(top) || top <= 0) return 0
   const percent = (value / top) * 100
-  if (!Number.isFinite(percent)) return 0
+  if (!finite(percent)) return 0
   return Math.round(Math.min(100, Math.max(0, percent)) * 100) / 100
 }
 
@@ -54,60 +72,57 @@ export function barTop(
 ): number {
   const largest = data.reduce((most, datum) => {
     const total = barTotal(datum)
-    return Number.isFinite(total) ? Math.max(most, total) : most
+    return finite(total) ? Math.max(most, total) : most
   }, 0)
   return max ??
-    (reference && Number.isFinite(reference.value) ? Math.max(largest, reference.value) : largest)
-}
-
-/** How {@link barTrack} draws a row. */
-export interface BarTrackOptions {
-  /** The value of a full bar, from {@link barTop}. */
-  top: number
-  colors?: readonly string[]
-  trackColor: string
-  /** The colour of a stacked segment's series; only a list with stacked rows needs it. */
-  colorOf?: (series: string) => string
+    (reference && finite(reference.value) ? Math.max(largest, reference.value) : largest)
 }
 
 /** A row's bar on its track: one bar coloured by rank or by the row's `color`, or stacked segments. */
 export function barTrack(
   datum: BarDatum | StackedBarDatum,
   index: number,
-  { top, colors, trackColor, colorOf }: BarTrackOptions,
+  top: number,
+  trackColor: string,
+  colors?: readonly string[],
+  colorOf?: (series: string) => string,
 ): JSX.Element {
   const total = barTotal(datum)
+  const width = `${barPercent(total, top)}%`
+  // SVG color resolves palette variables and, unlike fill, cannot load a paint server by URL.
   return (
     <span
-      class="h-2 flex-1 overflow-hidden rounded-sm"
-      style={{ background: trackColor }}
+      aria-hidden="true"
+      class="relative isolate flex h-2 min-w-0 flex-1 overflow-hidden rounded-sm"
     >
       {isStacked(datum)
         ? (
-          <span class="flex h-full" style={{ width: `${barPercent(total, top)}%` }}>
+          <span
+            class="flex h-full w-[attr(data-fill_type(<percentage>))]"
+            data-fill={width}
+            ref={(element) => {
+              if (element) element.style.width = width
+            }}
+          >
             {datum.segments.map((segment) => (
-              <span
+              <svg
                 key={segment.series}
                 data-series={segment.series}
-                class="block h-full"
-                style={{
-                  width: `${barPercent(segment.value, total)}%`,
-                  background: colorOf?.(segment.series),
-                }}
+                width={`${barPercent(segment.value, total)}%`}
+                {...{ color: colorOf?.(segment.series) }}
+                class="h-full min-w-0 bg-current"
               />
             ))}
           </span>
         )
         : (
-          <span
-            class="block h-full rounded-sm"
-            style={{
-              width: `${barPercent(datum.value, top)}%`,
-              background: datum.color ?? seriesColor(index, colors),
-            }}
-          >
-          </span>
+          <svg
+            width={width}
+            {...{ color: datum.color ?? seriesColor(index, colors) }}
+            class="h-full min-w-0 rounded-sm bg-current"
+          />
         )}
+      <svg {...{ color: trackColor }} class="absolute inset-0 -z-10 size-full bg-current" />
     </span>
   )
 }

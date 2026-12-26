@@ -4,11 +4,11 @@ import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX, RefObject } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
-import { type CoachmarkSide, placeCoachmark } from "./coachmark-place.ts"
+import { coachmarkClosesOnKey } from "./coachmark-internals.ts"
+import { type CoachmarkPlacement, placeCoachmark } from "./coachmark-place.ts"
 import { translate, useLabels, useT } from "./i18n.tsx"
 
-/** Side of the target a coachmark sits on. */
-export type CoachmarkPlacement = CoachmarkSide
+export type { CoachmarkPlacement }
 
 /**
  * Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to
@@ -32,8 +32,8 @@ export interface CoachmarkProps {
   /** The body. It describes the target, which points at it through `aria-describedby`. */
   children?: ComponentChildren
   /**
-   * Side of the target to sit on. Defaults to `"bottom"`; it flips when there is no room there, and
-   * shifts along the target to stay inside the viewport.
+   * Side of the target to sit on. Defaults to `"bottom"`. Start and end follow the target's text
+   * direction. The hint flips when there is no room and shifts to stay inside the viewport.
    */
   placement?: CoachmarkPlacement
   /** Called on Escape, on the × button and on Go to. The app sets `open` to `false`. */
@@ -153,8 +153,10 @@ const COACHMARK_LABELS: Required<Pick<CoachmarkProps, "closeLabel">> = {
  * has moved on keeps their place.
  *
  * The dialog is named by its heading and described by its body and `describedBy`. An off-screen
- * target is scrolled into view at once; if the page is still running a smooth scroll of its own,
- * that scroll can win, and the step then shows as a sheet until the target is back on screen.
+ * target is scrolled into view at once. If the page is still running a smooth scroll when the
+ * coachmark opens, it re-checks when that glide ends and scrolls the target into view if it is
+ * still off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do four
+ * idle frames, so scrolling away afterwards still works.
  */
 export function Coachmark(
   {
@@ -261,12 +263,52 @@ export function Coachmark(
       }
     }
 
+    // Re-check once an already-running page glide stops, so a smooth scroll started before this
+    // step opened cannot leave the target off-screen as a sheet. Disarm on the first user input
+    // or after 4 idle frames, so scrolling away afterwards is never undone.
+    let armed = element !== null
+    let sawScroll = false
+    let idleFrames = 0
+    const mayScroll = (event: Event) =>
+      event.target === document ||
+      (event.target instanceof Node && element !== null && event.target.contains(element))
+    const onScroll = (event: Event) => {
+      if (mayScroll(event)) sawScroll = true
+    }
+    const onScrollEnd = (event: Event) => {
+      if (!mayScroll(event)) return
+      disarm()
+      if (element !== null && element.isConnected && !inViewport(element.getBoundingClientRect())) {
+        element.scrollIntoView({ block: "center", behavior: "instant" })
+      }
+    }
+    function disarm() {
+      if (!armed) return
+      armed = false
+      document.removeEventListener("scroll", onScroll, true)
+      document.removeEventListener("scrollend", onScrollEnd, true)
+      globalThis.removeEventListener("wheel", disarm, true)
+      globalThis.removeEventListener("touchstart", disarm, true)
+      globalThis.removeEventListener("pointerdown", disarm, true)
+      globalThis.removeEventListener("keydown", disarm, true)
+    }
+    if (armed) {
+      const options = { capture: true, passive: true }
+      document.addEventListener("scroll", onScroll, options)
+      document.addEventListener("scrollend", onScrollEnd, options)
+      globalThis.addEventListener("wheel", disarm, options)
+      globalThis.addEventListener("touchstart", disarm, options)
+      globalThis.addEventListener("pointerdown", disarm, options)
+      globalThis.addEventListener("keydown", disarm, options)
+    }
+
     // Measured on every frame while shown: a scroll, a resize, a target that moves and a surface
     // that grows all change the place, and no single event or observer reports all four. It reads
     // two boxes and renders only when the place changed.
     let frame = 0
     const layout = () => {
       frame = requestAnimationFrame(layout)
+      if (armed && !sawScroll && idleFrames++ >= 4) disarm()
       const current = targetRef.current
       const at = current?.getBoundingClientRect()
       if (!current || !at || innerWidth < SHEET_BELOW || !inViewport(at)) {
@@ -282,6 +324,8 @@ export function Coachmark(
         surface.offsetWidth,
         surface.offsetHeight,
         { width: document.documentElement.clientWidth, height: innerHeight },
+        (placement === "start" || placement === "end") &&
+          getComputedStyle(current).direction === "rtl",
       )
       mode.value = "measured"
       if (top !== spot.value.top || left !== spot.value.left) spot.value = { top, left }
@@ -290,6 +334,7 @@ export function Coachmark(
 
     return () => {
       cancelAnimationFrame(frame)
+      disarm()
       const saved = savedRef.current
       if (element !== null && saved !== null) {
         element.style.outline = saved.outline
@@ -319,7 +364,7 @@ export function Coachmark(
   // for the race in #252), so an Escape in the same task as opening is not lost.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !openRef.current || event.defaultPrevented) return
+      if (!coachmarkClosesOnKey(event, openRef.current)) return
       // A dialog's Escape is the dialog's. The dialog may have closed before the key reaches
       // `document`, so a key from inside any dialog is ignored too, not only one while a modal is
       // open.

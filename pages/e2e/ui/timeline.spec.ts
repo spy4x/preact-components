@@ -2,7 +2,7 @@ import type { Page } from "playwright-core"
 import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { axePasses, skipTransientCatalogue } from "./shared.ts"
+import { skipTransientCatalogue } from "./shared.ts"
 import { observeTimelineEnd } from "./timeline-end.ts"
 import { TIMELINE_ANNOUNCE_MS } from "../../../ui/timeline.tsx"
 import {
@@ -248,17 +248,25 @@ function liveAxe(colorScheme: "light" | "dark"): Spec {
       await tl.scrollBox("top")
       await tl.step()
       await tl.jump.filter({ hasText: "1 new event" }).waitFor()
-      // The jump button sticks to the bottom of the box: scan the box with it in place. axe waits
-      // on timers of its own, so the clock runs again first.
+      // The jump button sticks to the bottom of the box: scan the toolbar and button with it in
+      // place, then dismiss it and unclip the box. axe waits on timers of its own, so the clock
+      // runs again first.
       await page.clock.resume()
-      // Contrast is measured on the toolbar and the button: entries the box clips, or the button
-      // covers, are ones axe cannot measure, and the page's own scan covers the entries. Every
-      // other rule runs on the whole box.
-      return [
-        await axeCleanIn(page, `#demo-Timeline [data-e2e="timeline-live"] > div:first-child`),
-        await axeCleanIn(page, `#demo-Timeline [data-timeline-jump]`),
-        await axePasses(page, [`#demo-Timeline [data-e2e="timeline-live-box"]`]),
-      ].join("; ")
+      const toolbar = await axeCleanIn(
+        page,
+        `#demo-Timeline [data-e2e="timeline-live"] > div:first-child`,
+      )
+      const jump = await axeCleanIn(page, "#demo-Timeline [data-timeline-jump]")
+      // Dismiss the floating jump button and unclip the fixed-height scroll box so axe can
+      // measure every entry's contrast along with the rest of the box rules.
+      await tl.jump.click()
+      await tl.jump.waitFor({ state: "detached" })
+      await tl.box.evaluate((element) => {
+        element.style.height = "auto"
+        element.style.overflow = "visible"
+      })
+      const box = await axeCleanIn(page, `#demo-Timeline [data-e2e="timeline-live-box"]`)
+      return [toolbar, jump, box].join("; ")
     },
   }
 }

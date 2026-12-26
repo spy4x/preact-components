@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { Buffer } from "node:buffer"
 import type { Locator, Page } from "playwright-core"
 import { CONTRAST_HELPERS } from "../../checks/harness.ts"
 import { REPAINTED_DANGER } from "../../checks/ui/shared.ts"
@@ -118,18 +118,19 @@ function requiredFieldSpecs(): Spec[] {
     },
     {
       name:
-        "Field required around TagInput: text typed but not made a tag is refused, and so is a submit after the last tag is removed",
+        "Field required around TagInput: whitespace-only text is refused, typed text commits on submit, and a submit after the last tag is removed is refused",
       pageId: "ui",
       run: async (page) => {
         const { form, control, refusedAt, submittedTimes, submit, submitInPlace } =
           await formWithOneEmpty(page, "TagInput")
-        await control.pressSequentially("draft")
+        await control.pressSequentially("   ")
         await submitInPlace()
         await refusedAt(0)
-        await control.press(",")
+        await control.fill("")
+        await control.pressSequentially("draft")
+        await submitInPlace()
         const remove = form.getByRole("button", { name: "Remove tag draft", exact: true })
         await remove.waitFor()
-        await submit.click()
         await submittedTimes(1)
         await remove.click()
         await remove.waitFor({ state: "detached" })
@@ -169,11 +170,7 @@ function requiredFieldSpecs(): Spec[] {
         await city.and(
           page.locator(`[aria-invalid="true"][aria-describedby~="guide-required-city-error"]`),
         ).waitFor()
-        const { violations } = await new AxeBuilder({ page })
-          .include(`[data-e2e="required-form"]`).analyze()
-        if (violations.length > 0) {
-          throw new Error(violations.map((found) => `${found.id}: ${found.help}`).join("; "))
-        }
+        await axeCleanIn(page, `[data-e2e="required-form"]`)
       },
     },
   ]
@@ -193,6 +190,13 @@ export const specs: readonly Spec[] = [
       await edit.getByRole("alert").filter({ hasText: /\S/ }).waitFor()
       await page.mouse.move(0, 0)
       await axeCleanIn(page, "#demo-Field")
+      // An empty rejection region carries no error class, so refuse a file before measuring it.
+      await page.locator("#guide-file-input").setInputFiles({
+        name: "notes.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("notes"),
+      })
+      await page.locator("#guide-file-input-rejection").filter({ hasText: /\S/ }).waitFor()
 
       // One style change per browser round trip. The runner closes this isolated context
       // even if a palette fails, so no subsequent check inherits the repaint or invalid email.

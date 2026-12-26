@@ -5,15 +5,16 @@ import {
   type SortRule,
   toggleSort,
 } from "@spy4x/platform/universal/sort"
+import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useLayoutEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { EmptyState } from "./empty-state.tsx"
 import { Stack } from "./layout.tsx"
 import { Pagination } from "./pagination.tsx"
 import { useRowCursor } from "./row-cursor.ts"
 import { Table, type TableProps } from "./table.tsx"
 import { WindowedTable } from "./windowed-table.tsx"
-import { translate, useT } from "./i18n.tsx"
+import { type LabelParams, labelsFrom, translate, useT } from "./i18n.tsx"
 
 /** Horizontal alignment of one column's header and cells. Defaults to `"left"`. */
 export type DataTableColumnAlign = "left" | "center" | "right"
@@ -147,6 +148,52 @@ export interface DataTableServerPaging extends DataTablePagingBase {
   total: number
 }
 
+/** The polite status messages a {@link DataTable} announces when rows or the page change. */
+export interface DataTableLabels {
+  /** Announced when a search, filter or page change leaves no rows. Default: `"No results"`. */
+  noResults?: string
+  /** Announced when rows change and fit on one page. Default: `"1 row"` / `"N rows"`. */
+  rowCount?: (count: number) => string
+  /**
+   * Announced when rows or page change across multiple pages.
+   * Default: `"1 row, page 1 of 2"` / `"N rows, page 2 of 3"`.
+   */
+  pageRowCount?: (count: number, page: number, pages: number) => string
+}
+
+const DATA_TABLE_LABELS: Required<DataTableLabels> = {
+  noResults: "No results",
+  rowCount: (count) => count === 1 ? "1 row" : `${count} rows`,
+  pageRowCount: (count, page, pages) =>
+    count === 1 ? `1 row, page ${page} of ${pages}` : `${count} rows, page ${page} of ${pages}`,
+}
+
+const DATA_TABLE_LABEL_PARAMS: LabelParams<Required<DataTableLabels>> = {
+  rowCount: ["count"],
+  pageRowCount: ["count", "page", "pages"],
+}
+
+/**
+ * Formats the polite announcement for a {@link DataTable} after its rows or page change.
+ *
+ * @param total Row count in the full set (in server mode, `paging.total`).
+ * @param page Current 1-based page, or `undefined` when unpaged.
+ * @param pageCount Total pages, or `undefined` when unpaged.
+ * @param words Resolved {@link DataTableLabels} strings.
+ */
+export function dataTableAnnouncement(
+  total: number,
+  page: number | undefined,
+  pageCount: number | undefined,
+  words: Required<DataTableLabels>,
+): string {
+  if (total <= 0) return words.noResults
+  if (page !== undefined && pageCount !== undefined && pageCount > 1) {
+    return words.pageRowCount(total, page, pageCount)
+  }
+  return words.rowCount(total)
+}
+
 /** The props both modes share — see {@link DataTableProps}. */
 export interface DataTableBaseProps<T, K extends Extract<keyof T, string>> {
   /** Columns, in display order. */
@@ -203,6 +250,13 @@ export interface DataTableBaseProps<T, K extends Extract<keyof T, string>> {
    * (or the row itself). A missing key does nothing.
    */
   windowing?: { rowHeight: number; focusKey?: string | number }
+  /**
+   * Announces row-count, empty-result and page changes in a hidden polite status region.
+   * Defaults to `true`; pass `false` when a wrapper announces them itself.
+   */
+  announce?: boolean
+  /** Overrides for the announced status wording; see {@link DataTableLabels}. */
+  labels?: Partial<DataTableLabels>
   class?: string
 }
 
@@ -437,12 +491,45 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
     rowKey,
     rowDataE2E,
     cursor,
+    announce = true,
+    labels,
     class: className,
   } = props
   const server = props.mode === "server"
 
   // Server mode: `rows` is already the sorted current page, rendered untouched.
-  const ordered = server ? rows : sortRows([...rows], [...sort])
+  const sortCache = useRef<
+    {
+      rows: readonly T[]
+      sort: SortRule<K>[]
+      ordered: readonly T[]
+    } | null
+  >(null)
+  let ordered: readonly T[]
+  if (server || sort.length === 0) {
+    sortCache.current = null
+    ordered = rows
+  } else {
+    const cached = sortCache.current
+    if (
+      cached !== null &&
+      cached.rows === rows &&
+      cached.sort.length === sort.length &&
+      cached.sort.every((rule, i) =>
+        rule.key === sort[i].key && rule.direction === sort[i].direction
+      )
+    ) {
+      ordered = cached.ordered
+    } else {
+      ordered = sortRows([...rows], [...sort])
+      sortCache.current = {
+        rows,
+        sort: sort.map((rule) => ({ ...rule })),
+        ordered,
+      }
+    }
+  }
+  const total = server && props.paging ? props.paging.total : ordered.length
 
   let visible = ordered
   let currentPage: number | undefined
@@ -452,7 +539,6 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
     if (!Number.isInteger(paging.pageSize) || paging.pageSize < 1) {
       throw new TypeError("DataTable: paging.pageSize must be a positive integer.")
     }
-    const total = props.mode === "server" && props.paging ? props.paging.total : ordered.length
     pageCount = Math.ceil(total / paging.pageSize)
     currentPage = Math.max(1, Math.min(Math.max(pageCount, 1), Math.round(paging.page)))
     // One page needs no pager, except on a server page past a set that shrank under it: the
@@ -462,6 +548,38 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
       visible = ordered.slice((currentPage - 1) * paging.pageSize, currentPage * paging.pageSize)
     }
   }
+
+  const words = labelsFrom<Required<DataTableLabels>>(
+    translator,
+    "DataTable",
+    DATA_TABLE_LABELS,
+    labels,
+    DATA_TABLE_LABEL_PARAMS,
+  )
+  const announcement = useSignal("")
+  const previous = useRef<
+    {
+      total: number
+      page: number | undefined
+      pageCount: number | undefined
+      sortKey: string
+      keys: string
+    } | null
+  >(null)
+  const sortKey = sort.map((rule) => `${rule.key}:${rule.direction}`).join(",")
+  useEffect(() => {
+    const keys = server ? "" : [...ordered.map((row) => String(rowKey(row)))].sort().join("\0")
+    if (previous.current !== null && announce) {
+      const changed = total !== previous.current.total ||
+        currentPage !== previous.current.page ||
+        pageCount !== previous.current.pageCount ||
+        (!server && sortKey === previous.current.sortKey && keys !== previous.current.keys)
+      if (changed) {
+        announcement.value = dataTableAnnouncement(total, currentPage, pageCount, words)
+      }
+    }
+    previous.current = { total, page: currentPage, pageCount, sortKey, keys }
+  })
 
   const hasRows = visible.length > 0
   // The empty state unmounts WindowedTable. Refilling must not replay a handled request.
@@ -521,6 +639,17 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
   return (
     <Stack class={className}>
       {content}
+      {announce && (
+        <p
+          class="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-e2e="data-table-status"
+        >
+          {announcement.value}
+        </p>
+      )}
       {paging && pagerShown && (
         <Pagination
           page={currentPage ?? 1}

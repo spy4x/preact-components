@@ -30,6 +30,12 @@ interface ToggleSwitchBaseProps {
    * switch is on or off, never empty, so `Field`'s `required` does nothing here.
    */
   "aria-invalid"?: boolean | string
+  /**
+   * Form field name. When given, a hidden input beside the button posts `name=on` while the switch
+   * is on and enabled, and nothing while it is off or disabled, the way a native checkbox posts.
+   * Without it nothing is posted.
+   */
+  name?: string
   class?: string
 }
 
@@ -57,7 +63,7 @@ export type ToggleChangeProps =
 export type ToggleSwitchProps = ToggleSwitchBaseProps & ToggleChangeProps
 
 const track =
-  "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
+  "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden forced-colors:forced-color-adjust-none forced-colors:focus-visible:outline-[CanvasText] disabled:cursor-not-allowed disabled:opacity-50"
 
 /**
  * An invisible box that takes taps above and below the 24 px track: 44 px tall on a phone, 36 px
@@ -67,7 +73,7 @@ const track =
 const hitArea = "before:absolute before:inset-x-0 before:-inset-y-3 sm:before:-inset-y-2"
 
 const knob =
-  "pointer-events-none inline-block size-5 transform rounded-full bg-surface shadow-raised ring-0 transition duration-200 ease-in-out"
+  "pointer-events-none inline-block size-5 transform rounded-full bg-surface shadow-raised ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
 
 /**
  * The knob's dark fill. On, it takes the label colour of the selected fill: the track is a light
@@ -100,6 +106,10 @@ const knobOffDark = "dark:bg-foreground"
  * synthesises an activation, or a wrapper that calls the handler it composed. Without it a disabled
  * control is a *hint* rather than a constraint, and a caller who forwarded `onChange` into a store
  * would flip it. The control owns this because it is the only thing that knows its own `disabled`.
+ *
+ * **A named switch posts like a checkbox.** A `<button>` posts nothing, so `name` adds a hidden
+ * input beside it. That input needs no wait for hydration: before hydration a click does nothing,
+ * so the server-rendered state is the one the person sees and the one that posts.
  */
 export function ToggleSwitch(
   {
@@ -113,17 +123,20 @@ export function ToggleSwitch(
     "aria-labelledby": ariaLabelledBy,
     "aria-describedby": ariaDescribedBy,
     "aria-invalid": ariaInvalid,
+    name,
     class: className,
   }: ToggleSwitchProps,
 ): JSX.Element {
-  return (
+  const control = (
     <button
       type="button"
       id={id}
       class={cn(
         track,
         hitArea,
-        value ? "bg-selected" : "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",
+        value
+          ? "bg-selected forced-colors:border-[Highlight] forced-colors:bg-[Highlight]"
+          : "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))] forced-colors:border-[ButtonText] forced-colors:bg-[ButtonFace]",
         className,
       )}
       role="switch"
@@ -144,10 +157,17 @@ export function ToggleSwitch(
         class={cn(
           knob,
           value
-            ? `${knobOnDark} translate-x-5 [&:dir(rtl)]:-translate-x-5`
-            : `${knobOffDark} translate-x-0`,
+            ? `${knobOnDark} translate-x-5 [&:dir(rtl)]:-translate-x-5 forced-colors:bg-[HighlightText]`
+            : `${knobOffDark} translate-x-0 forced-colors:bg-[ButtonText]`,
         )}
       />
     </button>
+  )
+  if (name === undefined) return control
+  return (
+    <>
+      {control}
+      {value && !disabled && <input type="hidden" name={name} value="on" />}
+    </>
   )
 }

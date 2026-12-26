@@ -111,6 +111,22 @@ function expectHitArea(edges: HitEdges, height: number): string {
   return `${height} px box hits at both edges, track ${edges.track} px, hit area ${edges.hitArea}`
 }
 
+/**
+ * What a form holding the switch's row would post as `archived`. The guide renders the row outside
+ * a form, so a clone of it goes into a fresh detached `<form>` and a real `FormData` reads it.
+ */
+async function postedArchived(
+  control: ReturnType<Page["locator"]>,
+): Promise<FormDataEntryValue | null> {
+  return await control.evaluate((element) => {
+    const row = element.parentElement
+    if (!row) throw new Error("the switch has no parent row")
+    const form = document.createElement("form")
+    form.append(row.cloneNode(true))
+    return new FormData(form).get("archived")
+  })
+}
+
 export const specs: readonly Spec[] = [
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name:
@@ -239,6 +255,134 @@ export const specs: readonly Spec[] = [
         throw new Error(`off knob ${knobs.offKnob}, foreground ${knobs.foreground}`)
       }
       return `off knob ${knobs.offKnob}, the foreground colour`
+    },
+  },
+  {
+    // The repo has no DOM library for unit tests, so only a browser can build a real `FormData`.
+    name: "ToggleSwitch: a named switch posts nothing while off and on once switched on",
+    pageId: "ui",
+    run: async (page) => {
+      const archived = (checked: boolean) =>
+        page.locator("#demo-ToggleSwitch").getByRole("switch", { name: "Show archived", checked })
+      const off = await postedArchived(archived(false))
+      if (off !== null) throw new Error(`off, the switch posts ${JSON.stringify(off)}`)
+      await archived(false).click()
+      await archived(true).waitFor({ timeout: 2000 })
+      const on = await postedArchived(archived(true))
+      if (on !== "on") throw new Error(`on, the switch posts ${JSON.stringify(on)}`)
+      return `off posts null, on posts "on"`
+    },
+  },
+  {
+    name:
+      "ToggleSwitch: with forced colours on and off switches differ in track, knob and position, and transitions stop under reduced motion",
+    pageId: "ui",
+    run: async (page) => {
+      await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" })
+      const card = page.locator("#demo-ToggleSwitch")
+      const on = card.getByRole("switch", { name: "Notifications", checked: true })
+      const off = card.getByRole("switch", { name: "Show archived", checked: false })
+      await on.waitFor()
+      await off.waitFor()
+      const state = await card.evaluate((element) => {
+        const probe = (color: string) => {
+          const span = document.createElement("span")
+          span.style.color = color
+          element.append(span)
+          const resolved = getComputedStyle(span).color
+          span.remove()
+          return resolved
+        }
+        const read = (selector: string) => {
+          const button = element.querySelector(selector)
+          const knob = button?.querySelector("span")
+          if (!button || !knob) throw new Error(`missing switch ${selector}`)
+          const trackStyle = getComputedStyle(button)
+          const knobStyle = getComputedStyle(knob)
+          return {
+            trackBg: trackStyle.backgroundColor,
+            trackBorder: trackStyle.borderTopColor,
+            trackTransition: trackStyle.transitionProperty,
+            knobBg: knobStyle.backgroundColor,
+            knobOffset: Math.round(
+              knob.getBoundingClientRect().left - button.getBoundingClientRect().left,
+            ),
+            knobTransition: knobStyle.transitionProperty,
+          }
+        }
+        return {
+          on: read(`[role="switch"][aria-checked="true"]`),
+          off: read(`[role="switch"][aria-checked="false"]:not(:disabled)`),
+          highlight: probe("Highlight"),
+          highlightText: probe("HighlightText"),
+          buttonFace: probe("ButtonFace"),
+          buttonText: probe("ButtonText"),
+          canvasText: probe("CanvasText"),
+        }
+      })
+      for (
+        const [label, property] of [
+          ["on track", state.on.trackTransition],
+          ["off track", state.off.trackTransition],
+          ["on knob", state.on.knobTransition],
+          ["off knob", state.off.knobTransition],
+        ]
+      ) {
+        if (property !== "none") throw new Error(`${label} transitionProperty is ${property}`)
+      }
+      if (state.on.trackBg !== state.highlight) {
+        throw new Error(`on track bg ${state.on.trackBg} != Highlight ${state.highlight}`)
+      }
+      if (state.on.trackBorder !== state.highlight) {
+        throw new Error(`on track border ${state.on.trackBorder} != Highlight ${state.highlight}`)
+      }
+      if (state.off.trackBg !== state.buttonFace) {
+        throw new Error(`off track bg ${state.off.trackBg} != ButtonFace ${state.buttonFace}`)
+      }
+      if (state.off.trackBg === state.on.trackBg) {
+        throw new Error(`on and off tracks share bg ${state.on.trackBg}`)
+      }
+      if (state.off.trackBorder !== state.buttonText) {
+        throw new Error(
+          `off track border ${state.off.trackBorder} != ButtonText ${state.buttonText}`,
+        )
+      }
+      if (state.on.knobBg !== state.highlightText) {
+        throw new Error(`on knob bg ${state.on.knobBg} != HighlightText ${state.highlightText}`)
+      }
+      if (state.off.knobBg !== state.buttonText) {
+        throw new Error(`off knob bg ${state.off.knobBg} != ButtonText ${state.buttonText}`)
+      }
+      if (state.on.knobOffset <= state.off.knobOffset) {
+        throw new Error(
+          `on knob offset ${state.on.knobOffset} px is not past off ${state.off.knobOffset} px`,
+        )
+      }
+      await off.focus()
+      await page.keyboard.press("Tab")
+      const focusedOn = await page.evaluate(() => {
+        const active = document.activeElement
+        if (!active || active.getAttribute("role") !== "switch") {
+          throw new Error(`Tab landed on ${active?.tagName ?? "nothing"}`)
+        }
+        const style = getComputedStyle(active)
+        return {
+          name: active.getAttribute("aria-label"),
+          outlineStyle: style.outlineStyle,
+          outlineWidth: style.outlineWidth,
+          outlineColor: style.outlineColor,
+        }
+      })
+      if (
+        focusedOn.outlineStyle === "none" ||
+        parseFloat(focusedOn.outlineWidth) <= 0 ||
+        focusedOn.outlineColor !== state.canvasText
+      ) {
+        throw new Error(
+          `focused switch ${focusedOn.name} outline is ${focusedOn.outlineStyle} ${focusedOn.outlineWidth} ${focusedOn.outlineColor} (expected ${state.canvasText})`,
+        )
+      }
+      return `on ${state.on.trackBg}/${state.on.knobBg}, off ${state.off.trackBg}/${state.off.knobBg}, focus ${focusedOn.outlineStyle} ${focusedOn.outlineWidth} ${focusedOn.outlineColor}`
     },
   },
 ]

@@ -68,6 +68,7 @@ export function UnsavedHistoryDemo() {
 function Views() {
   const view = new URLSearchParams(useSearch()).get(VIEW_PARAM)
   const [, navigate] = useLocation()
+  const discarded = useSignal<string[]>([])
   /** A link that asks the router for a view; its address is worked out at the click. */
   const viewLink = (to: string | null, label: string) => (
     <a
@@ -91,7 +92,14 @@ function Views() {
       data-view={view ?? "list"}
     >
       {view === "edit"
-        ? <Editor navigate={navigate} previewLink={viewLink("preview", "Preview")} />
+        ? (
+          <Editor
+            navigate={navigate}
+            previewLink={viewLink("preview", "Preview")}
+            onDiscardTags={() => discarded.value = [...discarded.value, "tags"]}
+            onDiscardNote={() => discarded.value = [...discarded.value, "note"]}
+          />
+        )
         : view === "preview"
         ? (
           <>
@@ -100,13 +108,23 @@ function Views() {
           </>
         )
         : viewLink("edit", "Edit the note")}
+      {discarded.value.length > 0 && (
+        <p class="text-sm text-gray-600 dark:text-gray-300" data-e2e="unsaved-history-discarded">
+          Discarded: {discarded.value.join(", ")}
+        </p>
+      )}
     </div>
   )
 }
 
 /** The form: a draft that lives in this component only, so unmounting it loses the text. */
 function Editor(
-  { navigate, previewLink }: { navigate: (href: string) => void; previewLink: JSX.Element },
+  { navigate, previewLink, onDiscardTags, onDiscardNote }: {
+    navigate: (href: string) => void
+    previewLink: JSX.Element
+    onDiscardTags: () => void
+    onDiscardNote: () => void
+  },
 ) {
   const dirty = useSignal(false)
   // The second field is a second form with its own guard. The two share one `LeaveGuard`, as two
@@ -154,14 +172,20 @@ function Editor(
         when={tagsDirty.value}
         owns={owns}
         navigate={toView}
-        onDiscard={() => tagsDirty.value = false}
+        onDiscard={() => {
+          onDiscardTags()
+          tagsDirty.value = false
+        }}
         leaveGuard={leaveGuard}
       />
       <UnsavedGuard
         when={dirty.value}
         owns={owns}
         navigate={toView}
-        onDiscard={() => dirty.value = false}
+        onDiscard={() => {
+          onDiscardNote()
+          dirty.value = false
+        }}
         leaveGuard={leaveGuard}
       />
     </>

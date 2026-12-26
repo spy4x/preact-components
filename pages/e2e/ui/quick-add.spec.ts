@@ -1,7 +1,8 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { QUICK_ADD_ANNOUNCE_PAUSE_MS } from "../../../ui/quick-add.tsx"
+import { beforeAndAfterHydration, holdTimer, withoutScripts } from "./shared.ts"
 
 /** The parts of the first `QuickAdd` on its guide card, and the line that lists what it added. */
 function quickAdd(page: Page) {
@@ -19,6 +20,7 @@ function quickAdd(page: Page) {
     added: part("-added"),
     busy: part("-busy"),
     refuse: part("-refuse"),
+    slow: part("-slow"),
   }
 }
 
@@ -59,19 +61,11 @@ function quickAddAxe(colorScheme: "light" | "dark"): Spec {
       await submit.click()
       await chips.locator("li").nth(2).waitFor()
       await notice.waitFor()
-      const { violations, passes } = await new AxeBuilder({ page })
-        .include(`#demo-QuickAdd [data-e2e="quick-add"]`)
-        .include(`#demo-QuickAdd [data-e2e="quick-add-clock"]`)
-        .include(`#demo-QuickAdd [data-e2e="quick-add-worded"]`)
-        .analyze()
-      if (violations.length > 0) {
-        throw new Error(
-          violations.map(({ id, nodes }) =>
-            `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-          ).join(" | "),
-        )
-      }
-      return `${passes.length} rules pass`
+      return await axeCleanIn(page, [
+        `#demo-QuickAdd [data-e2e="quick-add"]`,
+        `#demo-QuickAdd [data-e2e="quick-add-clock"]`,
+        `#demo-QuickAdd [data-e2e="quick-add-worded"]`,
+      ])
     },
   }
 }
@@ -222,6 +216,48 @@ function quickAddSpecs(): Spec[] {
         await input.and(page.locator(":focus:placeholder-shown")).waitFor()
       },
     },
+    ...[false, true].map((refused): Spec => ({
+      name: `QuickAdd: a slow add that ${
+        refused ? "rejects keeps the line" : "resolves empties the field"
+      } without pulling focus back from another control`,
+      pageId: "ui",
+      run: async (page) => {
+        const { card, input, submit, added, refuse, slow } = quickAdd(page)
+        const other = card.locator(`[data-e2e="quick-add-clock-input"]`)
+        await slow.click()
+        await slow.filter({ hasText: /^Fast adds$/ }).waitFor()
+        if (refused) {
+          await refuse.click()
+          await refuse.filter({ hasText: /^Accept adds$/ }).waitFor()
+        }
+        await input.fill("Call Anna #work")
+        const finish = await holdTimer(page, 800)
+        await submit.click()
+        await input.and(page.locator("[readonly]")).waitFor()
+        await other.click()
+        await other.and(page.locator(":focus")).waitFor()
+        await finish()
+        await input.and(page.locator(":not([readonly])")).waitFor()
+        const focused = await page.evaluate(() =>
+          document.activeElement?.getAttribute("data-e2e") ?? "nothing"
+        )
+        if (focused !== "quick-add-clock-input") {
+          throw new Error(`the settled add pulled focus to "${focused}"`)
+        }
+        if (refused) {
+          if (await input.inputValue() !== "Call Anna #work") {
+            throw new Error(`the field holds "${await input.inputValue()}" after a refused add`)
+          }
+          await textIs(added, "added 0: ")
+        } else {
+          if (await input.inputValue() !== "") {
+            throw new Error(`the field still holds "${await input.inputValue()}" after an add`)
+          }
+          await added.filter({ hasText: `added 1: {"title":"Call Anna","tags":["work"]` })
+            .waitFor()
+        }
+      },
+    })),
     {
       name:
         "QuickAdd: at 01:00 in the given zone, a day ahead of UTC, 'tomorrow' is that zone's tomorrow in the badge and in what is added",
@@ -234,6 +270,57 @@ function quickAddSpecs(): Spec[] {
         await part("-input").press("Enter")
         await part("-added").filter({ hasText: "plants" }).waitFor()
         await textIs(part("-added"), "added: Water the plants, due 2026-03-09")
+      },
+    },
+    {
+      name:
+        "QuickAdd: submitting without scripts sends POST and never puts the typed text in the URL",
+      pageId: "ui",
+      run: async (page) => {
+        await withoutScripts(page, async (bare) => {
+          const { input, submit } = quickAdd(bare)
+          await input.fill("secret-note")
+          const requestPromise = bare.waitForRequest((req) => req.isNavigationRequest())
+          const loadPromise = bare.waitForEvent("load")
+          await submit.click()
+          const [request] = await Promise.all([requestPromise, loadPromise])
+          if (request.method() !== "POST") {
+            throw new Error(`submitting without scripts sent ${request.method()} instead of POST`)
+          }
+          if (request.url().includes("secret-note") || bare.url().includes("secret-note")) {
+            throw new Error(
+              `submitting without scripts put the typed text into the URL: ${request.url()}`,
+            )
+          }
+        })
+      },
+    },
+    {
+      name:
+        "QuickAdd: text typed before hydration shows its badges and updated hint after hydration, and can be added",
+      pageId: "ui",
+      run: async (page) => {
+        const { form, input, submit, chips, added } = quickAdd(page)
+        let typed = false
+        await beforeAndAfterHydration(page, async () => {
+          if (typed) return
+          typed = true
+          await input.fill("Call Anna #work 2099-01-05 3pm !high")
+        })
+        if (await input.inputValue() !== "Call Anna #work 2099-01-05 3pm !high") {
+          throw new Error(`the pre-hydration text was lost: "${await input.inputValue()}"`)
+        }
+        for (const badge of ["Tag work", "Due Mon 5 Jan 15:00", "High priority"]) {
+          await chips.locator("li").filter({ hasText: new RegExp(`^${badge}$`) }).waitFor()
+        }
+        await form.locator(`p[id$="-hint"]`).filter({ hasText: /^Added to Scheduled$/ }).waitFor()
+        await submit.click()
+        await added.filter({ hasText: "added 1:" }).waitFor()
+        await textIs(
+          added,
+          `added 1: {"title":"Call Anna","tags":["work"],"contexts":[],` +
+            `"due":{"date":"2099-01-05","time":"15:00"},"priority":1}`,
+        )
       },
     },
     quickAddAxe("light"),

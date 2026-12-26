@@ -59,7 +59,7 @@ table because the content has no columns to be one.
 
 Each line: the component, its subpath, then its ports and key props.
 
-- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`
+- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
 - `Avatar` (`avatar`): `name`, `src`, `alt`, `size`
 - `AvatarGroup` (`avatar`): `items`, `max`, `label`, `size` (a `role="group"`, not a list)
 - `Badge` (`badge`): `text` or `children`, `tone?` (deprecated `color`), `variant?` (deprecated `type`), `href?` (the whole pill becomes a link), `navigate?`, `data-*?` (on the `span` or the `<a>`)
@@ -81,12 +81,12 @@ Each line: the component, its subpath, then its ports and key props.
 - `ConfirmDialog` (`confirm-dialog`): `title`, `message?`, `onConfirm`, `onCancel`, `confirmLabel?`, `cancelLabel?`, `closeLabel?`, `tone?`, `busy?` and `busyLabel?` (no cancel while busy), `confirmDataE2E?`, `cancelDataE2E?`, `secondaryAction?` (a third button between cancel and confirm; a blank label draws none) and `busyAction?` (`"confirm"` or `"secondary"`: which button is busy)
 - `CopyBlock` (`copy-block`): `text`, `singleLine?`, `textLabel?` (names `singleLine` text that overflows), `copy?` (clipboard port), `copyLabel?`, `copiedLabel?`, `failedLabel?` — built on `CopyButton`
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
-- `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
+- `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `recentLabel?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `showClearButton?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
-- `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
+- `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `announce?` (`true` default), `labels?` (`noResults`, `rowCount`, `pageRowCount`), `class?`
 - `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
-- `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `notice?` (or `(note) => notice`, redrawn as the note is typed), `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
+- `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `defaultNote?` (initial note or answer text, read on mount; non-empty opens the disclosure), `onNote?(text)` (called untrimmed on every edit, clearing included, and when pre-hydration text is picked up), `notice?` (or `(note) => notice`, redrawn as the note is typed), `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
 - `DemoVideo` (`demo-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` (`{ src, type }[]`, WebM first; at least one), `tracks?` (`{ src, srclang, label, kind?, default? }[]`, WebVTT captions, `kind` defaults to `captions`), `title` (names the link "Play video: {title}" and the video), `playLabel?`, `errorLabel?`, `openFileLabel?`, `eager?`, `loop?` (ignored under reduced motion), `class?`, any other attribute (`id`, `data-*`) on the play link
 - `DialogActions` (`dialog-actions`): `children` (Cancel first, the submit last), `class?`, any other attribute — a dialog's button row: stacked full width on a phone with the submit at the bottom, right-aligned in one row from `sm`. `Modal`'s `footer` draws the same row
 - `Dock` (`dock`): `open`, `onOpenChange(open)`, `label` (the toggle text and the region name), `count?` (a badge; the toggle is named "{label}: {count}"), `header?`, `children`, `onFocusWithinChange?(inside)`, `labels?`, `class?` — a non-modal panel pinned to the bottom-end corner, above `RailShell`'s tab bar; Escape collapses it, a page's single keys skip it (`data-hotkey-scope`), and it publishes `--pc-dock-height` for `Toastr` and the page
@@ -118,9 +118,9 @@ Each line: the component, its subpath, then its ports and key props.
 - `InputButton` (`input-button`): `icon`, `iconLabel`, `onClick?`, native input attrs; forwards `ref` to the input
 - `Isolated` (`bdi`): `message` (the sentence, as a label function of the value), `value` — the value drawn in a `<bdi translate="no">`; `isolate(value)` does the same for plain text
 - `Kbd` (`kbd`): `keys` (`"mod+k"`, `"g t"`) or `children`, `apple?`, `labels?`
-- `InlineEdit` (`inline-edit`): `value`, `onSave` (may return a promise), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
-- `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; touch or mouse drag, and keyboard moves
-- `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, instructions, announcements)
+- `InlineEdit` (`inline-edit`): `value`, `onSave(value, opened)` (may return a promise; `opened` is the value when the field opened), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
+- `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; Move menu, touch or mouse drag, and keyboard moves
+- `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, Move menu, instructions, announcements)
 - `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `videoErrorLabel?`, `openFileLabel?`, `counterLabel?`, `controls?`, `caption?`, `renderHeaderActions?`
 - `Link` (`link`): `href`, `navigate?` (router port), `class`, native anchor attrs — a real `<a>`; a plain click goes through `navigate`
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `multiline?` (each line a textarea that grows as it wraps), `labels?` — Enter adds a line, Backspace in an empty one removes it
@@ -135,9 +135,9 @@ Each line: the component, its subpath, then its ports and key props.
 - `MarkdownText` (`markdown-text`): `text` (untrusted Markdown, such as a model's answer), `inline?` (a `span` with inline formatting and line breaks only, for a one-line slot), `renderText?` (renders each plain-text run, never code: the one way to add a link, for a pattern the app trusts), `class?` — paragraphs, bullet and numbered lists nested up to three levels, fenced code blocks that scroll sideways, heading lines as semibold paragraphs, `**strong**`, `*em*` and `` `code` ``; everything else, HTML and links included, shows as the text written, never as markup; paragraphs, items and the inline root take `dir="auto"`; parsing is linear in the text's length; no JavaScript
 - `Modal` (`modal`): `open?` or `defaultOpen?`, `onClose?`, `title?` or `ariaLabel?`, `children`, `footer?` (laid out as `DialogActions`), `cancelLabel?`
 - `MoneyDisplay` (`money-display`): `amount` (smallest unit), `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `tone?` (`"plain"`, `"negative"`, `"signed"`), `colorNegative?` (deprecated), `class?`
-- `MoneyInput` (`money-input`): `value` (smallest unit or `null`), `onChange`, `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `min?`, `max?`, `name?`, `id?`, `invalidMessage?`, `tooLargeMessage?`, `rangeMessage?`, `decimalsMessage?`, `required?`, `autoFocus?`, `class?` (the bordered box)
+- `MoneyInput` (`money-input`): `value` (smallest unit or `null`), `onChange`, `currency`, `currencies?` and `onCurrencyChange?` (turns the unit into a picker button opening a `CurrencyField` popover), `recentCurrencies?`, `currencyLabel?`, `locale?` (default: the region of `FormatContext`), `decimals?`, `min?`, `max?`, `name?`, `id?`, `invalidMessage?`, `tooLargeMessage?`, `rangeMessage?`, `decimalsMessage?`, `required?`, `autoFocus?`, `class?` (the bordered box)
 - `MoreMenu` (`page-header`): `label` (required: the trigger shows three dots), `children` (`DropdownItem`s), `dataE2E?`
-- `Notice` (`notice`): `tone?` (`info` default, `warning`, `success`, `danger`), `title?`, `children` (the body), `action?`, `urgent?` (`role="alert"`), `live?` (default `true`: `role="status"`; `false`: no role unless `urgent`), `data-*`; renders nothing when empty
+- `Notice` (`notice`): `tone?` (`info` default, `warning`, `success`, `danger`), `title?`, `children` (the body), `action?`, `urgent?` (`role="alert"`), `live?` (default `true`: `role="status"`; `false`: no role unless `urgent`), `keepRegion?` (default `false`: keeps an empty `sr-only` live region mounted while empty, unless `live` is `false` and not `urgent`), `onDismiss?`, `dismissLabel?`, `data-*`; renders nothing when empty unless `keepRegion` keeps a live region
 - `NumberStepper` (`number-stepper`): `value`, `onChange`, `max`, `min?` (default `0`), `step?` (default `1`), `largeStep?`, `zeroLabel?` (a word such as "Off" for `0`), `disabled?`, `locale?`, `label?` or `aria-labelledby?` (one is needed), `aria-describedby?`, `labels?`, `id?`, `class?` — "− 3 +" for a small whole number applied as it changes; a `role="spinbutton"` that owns the keys (arrows, PageUp and PageDown, Home, End, a digit)
 - `OnboardingChecklist` (`onboarding-checklist`): `steps` (`{ id, title, description?, done, action? }`; done comes from the app), `onDismiss?`, `title?`, `headingRef?`, `progressLabel?`, `dismissLabel?`, `finishLabel?`, `completeMessage?`, `actionVariant?` (`primary` default, `secondary`)
 - `OnDay` (`format`): `at` (a `Date`, epoch milliseconds or ISO string), `labels?` (`missing`, `title`), `class?` — the day in the `FormatContext` format, in a `<time datetime>`
@@ -177,7 +177,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ShortcutsDialog` (`shortcuts-dialog`): `open`, `onClose`, `shortcuts`, `title?`, `closeLabel?`, `defaultGroup?`, `apple?`, `kbdLabels?`
 - `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `searchPage?` (the search page's address up to `q=`, default `/search?q=`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `searchPage` until hydration; `openSiteSearch(query?)` opens it from elsewhere on the page through `SITE_SEARCH_OPEN_EVENT`, and `SITE_SEARCH_BUSY_EVENT` reports when an open starts or stops waiting for the palette (all exported from `@spy4x/preact-ui/site-search`)
 - `Slider` (`slider`): `label`, `value`, `min?`, `max?`, `step?`, `onInput?(value)`, `format?`, `valueText?` (`aria-valuetext`), `marks?` (at most two `{ value, label }`), `hint?`, `disabled?`, `id?`, `name?` — a native `<input type="range">`
-- `SortableList` (`sortable-list`): `items` (`{ id }[]`), `renderItem`, `itemLabel`, `onMove(from, to)`, `labels?`, `class?` — controlled; drag a handle (touch or mouse) or use the keyboard
+- `SortableList` (`sortable-list`): `items` (`{ id }[]`), `renderItem`, `itemLabel`, `onMove(from, to)`, `labels?`, `class?` — controlled; drag a handle (touch or mouse), use its Move menu, or use the keyboard
 - `Stack` (`layout`): `gap?` (default `md`), `as?`, `class?` — a column
 - `StatusMark` (`status-mark`): `status` (a project's `ready`/`in-use`/`beta`/`wip`/`paused`/`archived`/`known-issue`/`outcome`/`live`/`offline`, or a job's `running`/`done`/`parked`/`blocked`/`waiting`/`failed`/`out-of-time`/`out-of-budget`/`out-of-turns`/`stopped`/`queued`/`claimed`; `running` pulses, and holds still under reduced motion), `label?` — a sibling of `Badge`, which has no shape
 - `Steps` (`steps`): `items` of `{ title, text? }`, `headingLevel?` (`3` or `4`, `3` default), `orientation?` (`"horizontal"` from `lg` up), `class?` — an `<ol>` numbered by a CSS counter
@@ -198,8 +198,8 @@ Each line: the component, its subpath, then its ports and key props.
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
 - `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `action?`, `error?`, `label?`, `loadError?`, `failedMessage?`, `expiredMessage?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
-- `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
-- `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
+- `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`, `name?` (handed to the switch)
+- `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`, `name?` (posts `name=on` through a hidden input while on and enabled, nothing otherwise, like a checkbox); no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
 - `Tour` (`tour`): `steps` (`{ id, target, title, body?, placement? }`), `open`, `index`, `onIndexChange`, `onClose` (`"done"`, `"skip"`, `"escape"` or `"goto"`), `nextLabel?`, `backLabel?`, `skipLabel?`, `doneLabel?`, `stepLabel?`, `closeLabel?`, `goToLabel?`
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
@@ -681,7 +681,9 @@ own list.
 **Create.** With `onCreate`, a query that names no item adds a last row, `Create “Gym”` (`createLabel`),
 which is highlighted when nothing else matches, so Enter creates. `onCreate(query)` may return the
 new item, which is then chosen, or a promise of it: the row shows a spinner until it settles, and a
-failure shows `createErrorMessage` under the field and keeps the query.
+failure shows `createErrorMessage` under the field and keeps the query. Picking another item,
+clearing, typing or disabling the field while the promise is pending cancels it so a late answer
+never overrides the field, and a settled create calls the latest `onChange`.
 
 Enter and Escape pressed while an input method is still composing a word neither select an option
 nor close the list: the key belongs to the input method. The list is not filtered while the word is
@@ -1576,6 +1578,12 @@ unaffected.
 `<EmptyState title="No rows to show" />`. Drawing it in place of the scrolling table keeps its
 message whole on narrow screens and avoids a header-only table with no data cells.
 
+**Announcements.** Unless `announce={false}` is passed, a visually hidden polite status region stays
+mounted below the content and announces row-count, empty-result (`"No results"`) and multi-page
+updates (`"N rows, page P of M"`) after the initial render. Sorting alone does not announce a count
+change. Pass `labels` (`noResults`, `rowCount`, `pageRowCount`) to override the wording, or read
+the `DataTable.*` catalog keys. Pass `announce={false}` when a wrapper already announces changes.
+
 **`rowKey` is each row's identity.** `DataTable` hands it to `Table` as `bodyKeys`, so every
 `<tr>` is keyed by the row it shows rather than by its position: a sort or a page turn moves the
 row's DOM element, and whatever a cell holds — a ticked checkbox, a half-typed input, focus, a
@@ -1636,7 +1644,10 @@ bar; `action` is never defaulted, since an endpoint is always the caller's to na
 While a background submit is outstanding, `children` sits inside a disabled `<fieldset>` (or the
 `sending` slot replaces it, when given); `done`/`failed` replace it once the promise settles.
 Omitting `done`/`failed` keeps `children` on screen, re-enabled, so a caller that wants a retry gets
-one without any extra wiring. A second click, or a `form.requestSubmit()`, while a submit is
+one without any extra wiring. A given `failed` unmounts the fields, so every value the caller does
+not hold is lost, and a form that keeps its own state stays `"failed"` until the page reloads; to
+offer a retry with it, drive `status` and keep the fields' values in your own state, as the guide's
+"Try again" demo does. A second click, or a `form.requestSubmit()`, while a submit is
 outstanding does nothing: a ref checked synchronously, before either branch of the submit handler
 runs, catches what the disabled fieldset has not repainted yet. The sending state always ends — on
 success, on a rejection, on a synchronous throw from `onSubmit`, and on a `pageshow` with
@@ -1647,6 +1658,16 @@ overwriting a newer submit already in progress.
 
 An `onSubmit` that throws or rejects is not swallowed: the error goes to the global `reportError`,
 so it reaches the console and the app's `error` listener, and the status still ends at `"failed"`.
+
+`onSubmit(data)` holds only what controls post under a `name`. Given a `name`, these post their
+value: `Input`, `Textarea`, `Select`, `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`,
+`RadioChips`, `SwatchChips`, `Slider`, `IconPicker`, `FileInput` (in its drop-zone look only;
+`appearance="button"` posts no file), `ListField` (one entry per line), `MoneyInput` (the amount
+in the smallest unit), `ToggleSwitch` and `ToggleField` (`"on"` while on and enabled, nothing
+while off or disabled), and `ColorField` (the chosen `#rrggbb` in lower case, or empty when none
+is chosen). These have no `name` and post nothing, so read their values from your own state:
+`TagInput`, `Combobox`, `CurrencyField`, `DateTimeField`, `DateRangePicker`, `NumberStepper`,
+`OnOffButtons`, `SegmentedControl` and `ToggleChips`.
 
 The result is announced through one `role="status"` region, present and empty from the first
 render — the same rule `Toastr` and `AuthForm` follow. The slot sits in a wrapper of its own:
@@ -1666,9 +1687,9 @@ when it is on screen — only when both hold, and only once per submit: focus wa
 the moment the visitor submitted — a real click or keypress on the submit button leaves it there,
 a `form.requestSubmit()` called from outside the form, or a submit that started while focus was
 already elsewhere, does not — and the browser has since dropped focus to `<body>`, which is what
-disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, or a
-caller's class such as `SubscribeForm`'s while sending) never takes focus; the next status
-recovers it instead. The moment that recovery happens, the first condition is cleared, so a
+disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, a
+caller's class such as `SubscribeForm`'s while sending, or an empty region) never takes focus; the
+next status recovers it instead. The moment that recovery happens, the first condition is cleared, so a
 visitor who then clicks on plain text — landing on `<body>` again — and moves on to reading
 something else is not pulled back a second time once the same submit later reaches `done` or
 `failed`. A submit nobody focused, or a visitor who has moved focus somewhere specific of their
@@ -1683,8 +1704,8 @@ refused while the caller's `status` reads `"sending"`, as well as while the prom
 returned is outstanding, so a caller whose `onSubmit` returns at once is still guarded. An empty
 string for a key of `labels` makes the region say nothing in that status, and
 `labels={{ sending: "", done: "", failed: "" }}` silences it entirely, for a caller whose own text
-— the server's error, say — is the only message. The region still renders, empty, and still takes
-focus when the visitor's submit button is disabled under them.
+— the server's error, say — is the only message. The region still renders, empty, and does not
+take focus when the visitor's submit button is disabled under them.
 
 An empty required control says so in the app's language rather than the browser's. The browser's
 own check stays on, but when it reports a control whose value is missing and whose component set
@@ -2041,7 +2062,9 @@ round a typed amount that has more fraction digits than the currency allows; it 
 way `"1.005"` for a two-decimal currency is refused rather than guessed at as `100` or `101` cents. A
 grouping mark is accepted only where `Intl` itself would place one for that locale, or not at all —
 never stripped wherever it stands, which is what let `"12.50"` typed in a German field (where `.` is
-the grouping mark, not the decimal mark) silently become €1,250.00.
+the grouping mark, not the decimal mark) silently become €1,250.00. In space-grouped locales
+(`fr-FR`, `ru-RU`), ASCII space and no-break spaces (`\u00A0`, `\u202F`) are accepted at `Intl`
+group boundaries, while misplaced spaces such as `"1 2"` are refused.
 
 Both format in the person's region, not the interface language: without a `locale` prop they use
 `useFormat().locale`, the region format the app gives `FormatContext`, so an English interface in a
@@ -2056,13 +2079,18 @@ other style is the caller's `class`.
 
 `MoneyInput` shows the currency code inside its bordered box, after the amount, tied to the input by
 `aria-describedby` with a hidden "Currency: Euro" when `Intl` knows the name. `class` styles
-that box. An amount with more decimals than the currency takes is refused with its own message,
+that box. Passing both a non-empty `currencies` list and `onCurrencyChange` turns the unit into a
+button that opens a `CurrencyField` popover (without a clear button, using `recentCurrencies` and
+`currencyLabel`) and derives default `decimals` from the matching currency option when `decimals`
+is omitted. Choosing a currency closes the popover, returns focus to the unit button, leaves the
+smallest-unit integer unchanged (no exchange rate is applied), reformats the amount text, and
+clears any standing error. An amount with more decimals than the currency takes is refused with its own message,
 "EUR takes up to 2 decimal places" or "JPY takes whole amounts only"; `decimalsMessage` replaces it.
 An amount past `Number.MAX_SAFE_INTEGER` in the smallest unit is refused with "This amount is too
 large", even when `max` would refuse it too; `tooLargeMessage` replaces it.
 
 `MoneyInput` keeps the typed text as local, purely visual state — the same allowance `Input`'s own
-draft state has — synced from `value`/`currency`/`locale` only while the field is not focused, so a
+draft state has — synced from `value`/`currency`/`locale`/`decimals` only while the field is not focused, so a
 value the caller pushes in from outside is reflected but a keystroke never races a stale render.
 Text that does not parse (a letter, a second decimal mark, more fraction digits than the currency
 allows) or a parsed amount outside `min`/`max` leaves `value` exactly where it was and shows a
@@ -2075,7 +2103,9 @@ numeric keyboard on a phone.
 While that message stands, the visible control's own `setCustomValidity` is set to it, so a real
 form submit is refused by the browser — the same way a missing `required` value is. The message
 shows under the field in the small red text of a `Field` error, and the browser's own bubble is
-held back so the two never overlap. The typed text and the message both stay exactly as they are when the
+held back so the two never overlap; because cancelling `invalid` also stops the browser from
+focusing the first invalid control, focus moves to the field (when it is the first invalid control
+in its form, or has no form) so its message is read again. The typed text and the message both stay exactly as they are when the
 field loses focus with a message standing: blur does not silently revert to the last committed
 amount and drop the message, which would otherwise let someone tab past a rejected entry and never
 learn it was thrown away. Blur only reformats the shown text, to `locale`'s canonical form, when the
@@ -2302,8 +2332,11 @@ control comes back. Every callback left out takes its control with it: a read-on
 `onDownload` alone. The list uploads, downloads and removes nothing; ask before a removal in the
 caller (`ConfirmDialog`), and pass `removingId` while it runs: when that row leaves `items`, focus
 moves to the next row's action (`useFocusAfterRemoval`), and after the last row to
-`focusAfterLast()`. An empty `items` renders nothing, so the caller draws its own empty state, such
-as a `FileInput` drop zone. Every word comes from the catalog (`AttachmentList.*`, the kind
+`focusAfterLast()`. An empty `items` draws no card or list, so the caller draws its own empty state,
+such as a `FileInput` drop zone, while keeping the visually hidden polite status region mounted.
+After the initial render it announces completed (`"{name} uploaded."`) and failed
+(`"{name}: {reason}"`) uploads, leaves the text alone during progress ticks, and clears a stale
+failure once retried or removed. Every word comes from the catalog (`AttachmentList.*`, the kind
 words `kindImage`, `kindPdf` and `kindFile`, and `uploading` with `uploadingUnknown` for no
 percentage); `labels` overrides any of them, and `ATTACHMENT_LIST_LABELS` holds the English. The
 lightbox's own words go in `lightboxLabels`.
@@ -2721,8 +2754,13 @@ it opens. A site supplies only its index and its commands.
 Pressing the value opens a text field in its place with the whole value selected. Enter saves,
 and so does moving focus away; Escape cancels and puts the old value back. Focus returns to the
 value's button when the field closes while it has focus, and stays where the user moved it when a
-blur saved. While a promise returned by `onSave` runs, the field is read-only and `aria-busy`; a
-rejected promise keeps the field open with the typed text and the `errorMessage` under it.
+blur saved. Comparisons use the value the field was opened with, not the live `value` prop, so an
+outside change while the field is open does not save the old text on blur or Enter; the field
+closes on the new value instead. `onSave(value, opened)` receives the trimmed new text and that
+opening value as its second argument, so an app can send it as the expected value; existing
+one-argument callbacks keep working. While a promise returned by `onSave` runs, the field is
+read-only and `aria-busy`; a rejected promise keeps the field open with the typed text, its first
+opening value, and the `errorMessage` under it.
 
 Removing the component while its field is open saves nothing, even in Chromium, which fires `blur`
 on a focused field that leaves the page: the typed text is dropped. Turning `disabled` on while the
@@ -2730,7 +2768,8 @@ field is open cancels the edit the way Escape does, unless a save is already run
 Escape pressed while an input method is still composing a word do not save or cancel.
 
 `inlineEditCommit(draft, value)` is the save rule on its own: the trimmed draft, or `null` when it
-is empty or matches the value, in which case the field closes without calling `onSave`.
+is empty or matches the opening value `value` once trimmed, in which case the field closes without
+calling `onSave`.
 
 ## QuickAdd
 
@@ -2752,8 +2791,10 @@ text.
 
 `onAdd` may return a promise, such as the request that saves the item. Until it settles the form
 acts as if `busy`, so a second Enter adds nothing. Resolved, the field empties; rejected, the typed
-line stays and focus returns to the field, so a failed save can be tried again. The rejection is
-caught, so no unhandled rejection is raised; show the error message yourself.
+line stays so a failed save can be tried again. Either way, focus returns to the field only when it
+is still inside the form or was lost to the page body, leaving focus alone if the person moved to
+another control. The rejection is caught, so no unhandled rejection is raised; show the error
+message yourself.
 
 `zone` is the IANA time zone "tomorrow" and "3pm" are read in; it defaults to the device's own.
 `now` is the clock, for a test to fix. Every string is a prop with an English default: `label`
@@ -2784,7 +2825,8 @@ no tag, and the next fresh press does. Pasting `"a, b, c"` adds `a` and `b` and 
 The suggestion list is `Combobox`'s: the same roles, states, option rows and arrow keys, with rows
 44 px tall. Chosen tags are left out of it. Typing does not highlight a suggestion, so Enter adds what was typed unless an
 arrow key chose a suggestion first. Escape on an open list closes it and drops the typed text, as in
-`Combobox`; with no list showing, Escape leaves the text alone. Text still in the field when focus leaves it is not added.
+`Combobox`; with no list showing, Escape leaves the text alone. Text still in the field when focus
+leaves the text field outside the control or the surrounding form submits is added as a tag; blank text is discarded.
 As in `Combobox`, the suggestions wait for a word an input method is still composing, and a comma
 inside it adds no tag until the word is finished.
 
@@ -2941,6 +2983,13 @@ top and the column's remaining length is the bottom. Within a column, cards show
 />
 ```
 
+- **Move menu**: every card that can move (more than one column, or more than one card in its
+  column) carries an always-visible Move menu button beside the card handle. It offers Move up and
+  Move down within a multi-card column (disabling the first and last ends), a divider when other
+  columns exist, and Move to each other column (placing the card at index `0`). Choosing an item
+  clears any keyboard pick-up, calls `onMove` without firing `onOpen`, announces `labels.moved`,
+  and keeps focus on the moved card's Move button. A single-column, single-card board omits the
+  menu (and omits `aria-describedby` when `onOpen` is also absent).
 - **Touch and mouse**: pointer events, no drag library, on the same mechanism as `SortableList`. A
   mouse drag starts once the pointer moves a few pixels. A finger rests on a card for a quarter of
   a second first, so a finger that moves at once still scrolls the page and the board; once the
@@ -2950,20 +2999,23 @@ top and the column's remaining length is the bottom. Within a column, cards show
   Near the board's left or right edge the board scrolls sideways, and near the top or bottom of the
   scrolling area the area scrolls. Released off the board, or on Escape or a touch the browser
   cancels, the card goes back. The click that ends a drag does not open the card.
-- **Keyboard**: every card is a tab stop. Space or Enter picks it up; the arrow keys move it (Left
+- **Keyboard**: every card is a tab stop with `aria-pressed` (`"true"` while picked up or dragged,
+  `"false"` at rest). Space or Enter picks it up; the arrow keys move it (Left
   and Right between columns, Up and Down within one); Space or Enter drops it, and Escape puts it
   back. Moving focus away while holding a card, with Tab or a click elsewhere, also
   puts it back. Focus stays on the card after the drop, once
   the caller's `items` show it in its new column.
 - **Announcements**: a polite live region (`role="status"`, as `SortableList` uses) says when a
   card is picked up, each move, the drop and a cancel, by any input.
-  `labels` overrides any of them and the visible strings; `itemLabel` names a card in them and is
+  `labels` overrides any of them and the visible strings (including optional `moveMenu`, `moveUp`,
+  `moveDown` and `moveTo`); `itemLabel` names a card in them and is
   required, because only the caller knows what a card is called.
 - The columns are a list named by `labels.board`, each column a list named by its heading; the
   board scrolls sideways when the columns do not fit, rather than squeezing them.
 - **Opening a card**: pass `onOpen(item)`. A click that is not a drag opens the card, and Enter
   opens it while Space still picks it up; the instructions a card is described by say so
-  (`labels.instructionsWithOpen`). Without `onOpen`, Enter picks a card up like Space.
+  (`labels.instructionsWithOpen`). Without `onOpen`, Enter picks a card up like Space, and a
+  synthetic click (`detail === 0`) picks it up or drops it while a plain mouse click does nothing.
 - **A move the caller refuses**: the board shows the card where `items` puts it. Focus stays on
   the dropped card until it arrives in its new column or the reader moves focus somewhere else;
   the board never pulls focus back after that.
@@ -2971,7 +3023,8 @@ top and the column's remaining length is the bottom. Within a column, cards show
   is added, removed, moved or reordered, the hold ends with no `onMove`. The card shows where
   `items` puts it and the cancel is announced; a held card that is gone is announced by nothing.
 - A card's body comes from `renderItem`, inside the card's own focusable control, so keep buttons
-  and links out of it.
+  and links out of it. The Move menu is rendered as a sibling of that control inside the card's
+  `<li>`, so no interactive element is nested inside `role="button"`.
 
 Helpers:
 
@@ -2984,9 +3037,9 @@ Helpers:
 ## SortableList
 
 A vertical list whose items a reader reorders by dragging a handle, on a touch screen or with a
-mouse, or from the keyboard. It is controlled: `items` in, one `onMove(from, to)` out, and the list
-never reorders the caller's data. `from` is the item's index before the move and `to` its index
-after it.
+mouse, through each row's Move menu, or from the keyboard. It is controlled: `items` in, one
+`onMove(from, to)` out, and the list never reorders the caller's data. `from` is the item's index
+before the move and `to` its index after it.
 
 ```tsx
 <SortableList
@@ -3007,6 +3060,9 @@ after it.
   near the top or bottom of the scrolling area (the nearest scrolling ancestor, or the page) the
   area scrolls. Escape, or a touch the browser cancels, puts the item back. A long press on a
   handle opens no browser menu.
+- **Move menu**: lists with two or more items show an always-visible Move menu (`Move up` and
+  `Move down`, with boundary moves disabled) for single-pointer reordering without dragging. Focus
+  stays on the row's Move trigger after a reorder or Escape.
 - **Keyboard**: each handle is a button and a tab stop. Space or Enter picks the item up, the arrow
   keys move it, Space or Enter drops it, and Escape puts it back. Moving focus away while holding
   an item, with Tab or a click elsewhere, also puts it back. Focus stays on the handle after a
@@ -3017,8 +3073,8 @@ after it.
   the item.
 - **Announcements**: a polite live region says when an item is picked up, each new position, the
   drop and a cancel. Each handle is named `Reorder <item>` and is a 44 px target. `labels`
-  overrides any of these strings; `itemLabel` names an item in them and is required, because only
-  the caller knows what an item is called.
+  overrides any of these strings (including `moveMenu`, `moveUp` and `moveDown`); `itemLabel` names
+  an item in them and is required, because only the caller knows what an item is called.
 - `renderItem` draws the body beside the handle, so it may hold its own buttons and links.
 - A held item is put back when the caller changes the list's order or membership mid-move.
 
@@ -3187,7 +3243,8 @@ discarded. With two forms that share a `LeaveGuard`, that happens when the last 
 A guard that unmounts while `when` is still `true` drops the navigation instead.
 
 One page with two dirty forms that share a `LeaveGuard` still shows one dialog: the `UnsavedGuard`
-that became dirty first draws it, and "Leave" calls only that guard's `onDiscard`.
+that became dirty first draws it, and "Leave" calls every dirty guard's `onDiscard` before
+navigating.
 
 ## OnboardingChecklist
 
@@ -3282,8 +3339,10 @@ fire unless a binding sets `inDialogs`. They fire again once focus leaves the st
 the page, and Go to closes the step.
 
 A target that is off-screen is scrolled into view at once. If the page is still running a smooth
-scroll of its own at that moment, that scroll can win and leave the target off-screen; the step then
-shows as a sheet until the target is back on screen, and never points at the wrong control.
+scroll when the step opens, it re-checks when that glide ends and scrolls the target back into
+view if it is off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do
+four idle frames, so scrolling away afterwards still leaves the step as a sheet and never points at
+the wrong control.
 
 ## Billing
 
@@ -3379,6 +3438,10 @@ build on it.
 
 ### AttachmentList (`./attachment-list`)
 
+- `attachmentAnnouncement(previous, items, words)` builds the polite status message after a render
+  changes `items`: newly failed files (including newly added failed ones) and existing files that
+  finished and became `"ready"`, `""` when a failed file clears without another announcement, or
+  `null` to leave the existing text untouched across progress ticks.
 - `attachmentImages(items)` lists the files an `AttachmentList`'s lightbox shows, in order: the
   ready images with a `src`, each named by its file name. Use it to open the lightbox at the same
   position from a control of your own.
@@ -3442,17 +3505,20 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `backdropDismissesByDefault` is `true`: a click on the backdrop dismisses a `Modal` whose
   `closeOnBackdrop` is left out.
 - From the package root (`@spy4x/preact-ui`), not `./modal`: `clientWidthWithoutScrollbar(host)`,
-  `scrollLockPadding(before, locked)` and `applyScrollLock(document, padding)` are the scroll lock in three steps: measure the layout width
-  with the scrollbar hidden, turn the two widths into the right padding that keeps the page from
-  shifting, then lock scrolling and get back a `release()` that restores the previous inline styles.
-  Use them to lock some other document behind an overlay of your own.
+  `scrollLockPadding(before, locked)` and `applyScrollLock(document, padding, lockBody?)` are the
+  scroll lock in three steps: measure the layout width with the scrollbar hidden, turn the two
+  widths into the right padding that keeps the page from shifting, then lock scrolling and get back
+  a `release()` that restores the previous inline styles. `body`'s own `overflow` is locked only
+  when `body` is the scrolling element (or there is none) or `lockBody` is `true` for a body that
+  scrolls itself. Use them to lock some other document behind an overlay of your own.
 - `acquireScrollLock()` holds the page's scroll lock that `Modal` and `CommandPalette` share and
   returns a `release()`. It counts its holders: the first locks the page, unless an app's own class
   or style already does, and the last to release restores the page's styles, in whatever order the
   overlays close. Call it when an overlay of your own opens on the page, and release it when that
   overlay closes. Releasing one holder twice counts once.
 - The decision helpers behind `Modal` and `Lightbox` (the backdrop hit-test, which event carries
-  Escape on a platform, where focus goes back to on close, the title's id) live in
+  Escape on a platform, whether a `document` Escape targets the modal, scrolling-body attributes,
+  Tab wrapping inside an open dialog, where focus goes back to on close, the title's id) live in
   `ui/modal-internals.ts`, which is not an entry point: they change without a major.
 
 ### Combobox (`./combobox`)
@@ -3484,6 +3550,13 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `dataAttributes(props)` picks the `data-*` keys out of an object, such as a component's props, so
   a component spreads a caller's analytics or test hooks onto its root and nothing else. `Badge`,
   `FeatureCard`, `PricingTable`, `SiteHeader` and `SiteFooter` use it.
+
+### DataTable (`./data-table`)
+
+- `dataTableAnnouncement(total, page, pageCount, words)` formats the polite status message for a
+  `DataTable` after its rows or page change: `words.noResults` when `total <= 0`,
+  `words.pageRowCount(total, page, pageCount)` when paged across multiple pages, else
+  `words.rowCount(total)`.
 
 ### DateRangePicker (`./date-range`)
 
@@ -3659,7 +3732,7 @@ and will be removed in the next major release.
 ### CurrencyField (`./currency-field`)
 
 - `filterCurrencies(options, query, recent)` is the list `CurrencyField` shows for a query: the
-  `recent` codes first while nothing is typed; the option whose code is the query first, then
+  `recent` codes first, once each, while nothing is typed; the option whose code is the query first, then
   those whose symbol it is in any case (`R$` → BRL), then the rest as `searchEntries` ranks them,
   the most traded currency first among equal matches (`dollar` → USD); for a query of symbols
   only, the options with that symbol.
@@ -3901,7 +3974,7 @@ useFocusAfterRemoval(list, members.map((member) => member.id), removingId, {
 
 ### useRowCursor (`./row-cursor`)
 
-- `useRowCursor({ count, onOpen, enabled? })` is a keyboard cursor over a list of rows: `j`
+- `useRowCursor({ count, rowKeys?, onOpen, enabled? })` is a keyboard cursor over a list of rows: `j`
   highlights the next row and `k` the one before, scrolling it into view, and Enter calls
   `onOpen(index)`. It returns `{ index, moveTo, rowProps }`. Spread `rowProps(index)` on each row for
   its `aria-current`, highlight and ref. `moveTo(index)` highlights and scrolls to a row without
@@ -3911,14 +3984,20 @@ useFocusAfterRemoval(list, members.map((member) => member.id), removingId, {
   Cyrillic layout, and do nothing with a
   modifier, in a text field or inside a dialog; Enter on a link or a button stays with it. Only
   one list on a page should listen: give the others `enabled: false`. `DataTable`'s `cursor` uses
-  it.
+  it. With `rowKeys`, each row's stable, distinct key in list order, the highlight follows its row
+  when the list changes. When that row leaves the list, Enter opens nothing until a row is picked
+  again.
 - `stepRowCursor(from, step, count)` is where the cursor lands: `step` rows from `from`, held to
   the ends; from no row (`-1`) on the first row, and in an empty list on none (`-1`).
 - `rowCursorClass` is the highlighted row's look, a selected background inside a selected
   outline, which `rowProps` already sets.
 
 ```tsx
-const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[index]) })
+const cursor = useRowCursor({
+  count: jobs.length,
+  rowKeys: jobs.map((job) => job.id),
+  onOpen: (index) => open(jobs[index]),
+})
 <ul>{jobs.map((job, index) => <li key={job.id} {...cursor.rowProps(index)}>{job.name}</li>)}</ul>
 ```
 

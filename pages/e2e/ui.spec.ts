@@ -83,6 +83,7 @@ import { specs as combobox } from "./ui/combobox.spec.ts"
 import { specs as dismiss } from "./ui/dismiss.spec.ts"
 import { specs as smallFixes } from "./ui/small-fixes.spec.ts"
 import { specs as segmentedControl } from "./ui/segmented-control.spec.ts"
+import { specs as settingRow } from "./ui/setting-row.spec.ts"
 import { specs as rightToLeft } from "./ui/right-to-left.spec.ts"
 import { specs as periodStepper } from "./ui/period-stepper.spec.ts"
 import { specs as numberStepper } from "./ui/number-stepper.spec.ts"
@@ -181,6 +182,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   dismiss,
   "small-fixes": smallFixes,
   "segmented-control": segmentedControl,
+  "setting-row": settingRow,
   "right-to-left": rightToLeft,
   "period-stepper": periodStepper,
   "number-stepper": numberStepper,

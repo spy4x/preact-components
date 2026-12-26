@@ -1,8 +1,9 @@
 import type { JSX } from "preact"
 import { fieldErrorClass } from "./field-internals.ts"
 
-// Package-internal: the error line of `Field`, `ListField`, `ColorField`, `IconPicker` and
-// `FileInput`. Not an entry point; an app gets it through one of those components.
+// Package-internal: the error line of `Field`, `ToggleField`, `ListField`, `ColorField`,
+// `IconPicker` and `FileInput`. Not an entry point; an app gets it through one of those
+// components.
 
 /** Props of {@link FieldError}. */
 export interface FieldErrorProps {

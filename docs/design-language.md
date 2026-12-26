@@ -112,7 +112,7 @@ language fixes both: the apps feel related, and the work of making one look good
 - **Measure.** Paragraphs at most `max-w-lg` (512 px, about 65 characters of Geist at 16 px;
   `max-w-2xl` gives about 88). Headings use `text-balance`, paragraphs `text-pretty`.
 - **Case.** Sentence case for every heading, button, label and menu item. Uppercase only for the
-  tiny labels the library already draws that way (a `Kpi` label, a table group), with
+  tiny labels the library already draws that way (a table group), with
   `tracking-wide`.
 
 ### Spacing and width
@@ -184,9 +184,9 @@ Tailwind's `duration-150` and `ease-out` express all of this; there are no motio
   muted. An app draws with the token classes (`bg-surface`, `text-muted`, `border-subtle`), never
   with a fixed `gray-*`, `white` or `black` (the theme README, "Replacing fixed colours", lists the
   swaps).
-- **Status colours** are the library's danger, warning, success and info tokens in every app. They
-  are never the brand hue, and the brand hue is never one of them, except info blue (see "Clear of
-  the status hues" under the hue rules).
+- **Status colours** are the library's danger, warning, success and info tokens in every app. Status
+  colours and the brand hue stay apart, except info blue, which a brand may share (see "Clear of the
+  status hues" under the hue rules).
 - **The accent is for the one primary action and for "current".** One accent-filled button per
   view. Links, headings, icons and borders are not accent-coloured by default; a link is
   foreground text with an underline on hover.
@@ -258,7 +258,8 @@ An app chooses only its brand hue, its destinations and its content.
   shows its labels too, in 64 px cells inside its 72 px column. A link a site draws in a zone,
   such as its portrait, is a `RailEntry`, so it is drawn exactly as the rail's own entries; a site
   writes no rail CSS. The portrait is 32 px (`Avatar size="sm"` as the entry's `Icon`), the size of
-  the account avatar, not the switcher's 40 px tile. Its current entry adds a 3 px bar in `--color-nav-active` on its inner edge
+  the account avatar, not the switcher's 40 px tile. Its current entry adds a 3 px bar in
+  `--color-nav-active` on its inner edge
   (the left edge of a cell, the top edge of a tab, "More" included) to the fill and, in the column
   and the sheet, the semibold label, because a site's dark palette can leave the fill too faint to
   find the page by; the icons variant keeps its fill-only current style. A tab's label stays medium

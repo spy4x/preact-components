@@ -201,6 +201,9 @@ async function appShellAdmin(page: Page): Promise<void> {
 /** A name longer than any account menu is wide. */
 const LONG_NAME = "Maximiliana Konstantinopolskaya-Vandenberghe of Northumberland"
 
+/** The `AppShell` demo's e-mail, too long for the menu's or the phone sheet's header. */
+const LONG_EMAIL = "uma.lee.konstantinopoulou@accounts.northwindtraders.example.com"
+
 /** What {@link measureAccountMenu} reads off the open menu, in CSS pixels. */
 interface AccountMenuWidths {
   panel: number
@@ -863,6 +866,168 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: moving between credentials and one-time-code clears fields and focuses the " +
+      "first field of the new step, while switching mode keeps the login (#2449)",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-interactive"]`)
+      const login = demo.locator(`[data-e2e="auth-form-login"]`)
+      const code = demo.locator(`[data-e2e="auth-form-code"]`)
+      const modeSwitch = demo.locator(`[data-e2e="auth-form-mode-switch"]`)
+      const toCode = demo.locator(`[data-e2e="auth-form-step-code"]`)
+      const toCredentials = demo.locator(`[data-e2e="auth-form-step-credentials"]`)
+      const submit = demo.locator(`[data-e2e="auth-form-submit"]`)
+      const settle = () =>
+        page.evaluate(async () => {
+          // Two frames and a task: past the point Preact runs the step effect.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          await new Promise((done) => setTimeout(done))
+        })
+      const problems: string[] = []
+
+      await login.scrollIntoViewIfNeeded()
+      await login.fill("ana@example.com")
+      await login.evaluate((el) => {
+        el.dataset.stepProbe = "login"
+      })
+      await modeSwitch.click()
+      await submit.filter({ hasText: /^Sign up$/ }).waitFor()
+      await settle()
+      const afterMode = await login.evaluate((el) => ({
+        value: (el as HTMLInputElement).value,
+        sameNode: el.dataset.stepProbe === "login",
+        focused: document.activeElement === el,
+      }))
+      if (afterMode.value !== "ana@example.com" || !afterMode.sameNode || afterMode.focused) {
+        problems.push(
+          `after mode switch: value=${JSON.stringify(afterMode.value)}, ` +
+            `sameNode=${afterMode.sameNode}, focused=${afterMode.focused}`,
+        )
+      }
+      await modeSwitch.click()
+      await submit.filter({ hasText: /^Sign in$/ }).waitFor()
+
+      await toCode.click()
+      await code.waitFor()
+      await settle()
+      const onCode = await code.evaluate((el) => ({
+        value: (el as HTMLInputElement).value,
+        focused: document.activeElement === el,
+        sameNode: el.dataset.stepProbe === "login",
+      }))
+      if (onCode.value !== "") {
+        problems.push(`code field started with ${JSON.stringify(onCode.value)}, expected ""`)
+      }
+      if (!onCode.focused) problems.push("code field did not receive focus")
+      if (onCode.sameNode) problems.push("code field reused the login input node")
+      await axeCleanIn(page, `[data-e2e="auth-form-interactive"]`)
+
+      await code.fill("654321")
+      await toCredentials.click()
+      await login.waitFor()
+      await settle()
+      const onLogin = await login.evaluate((el) => ({
+        value: (el as HTMLInputElement).value,
+        focused: document.activeElement === el,
+      }))
+      if (onLogin.value !== "") {
+        problems.push(`login field started with ${JSON.stringify(onLogin.value)}, expected ""`)
+      }
+      if (!onLogin.focused) problems.push("login field did not receive focus")
+
+      await login.fill("")
+      await login.evaluate((el) => {
+        delete el.dataset.stepProbe
+      })
+      if (problems.length > 0) throw new Error(problems.join("; "))
+    },
+  },
+  {
+    name: "AuthForm: when busy ends in the same render as a step change, an error hand-off wins " +
+      "over the new step's first field, and without an error focus moves to that field (#2490)",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-round-trip"]`)
+      const login = demo.locator(`[data-e2e="auth-form-login"]`)
+      const password = demo.locator(`[data-e2e="auth-form-password"]`)
+      const code = demo.locator(`[data-e2e="auth-form-code"]`)
+      const submit = demo.locator(`[data-e2e="auth-form-submit"]`)
+      const error = demo.locator(`[data-e2e="auth-form-error"]`)
+      const settle = () =>
+        page.evaluate(async () => {
+          // Two frames and a task: past the point Preact runs the focus effect.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          await new Promise((done) => setTimeout(done))
+        })
+      const activeE2E = () =>
+        page.evaluate(() =>
+          document.activeElement?.getAttribute("data-e2e") ??
+            document.activeElement?.tagName ?? "none"
+        )
+      const problems: string[] = []
+
+      const toCodeStep = async () => {
+        await login.scrollIntoViewIfNeeded()
+        await login.fill("code")
+        await password.fill("hunter2")
+        await submit.focus()
+        await page.keyboard.press("Enter")
+        await code.waitFor()
+        await submit.and(page.locator(":enabled")).waitFor()
+        await error.waitFor({ state: "detached" })
+        await settle()
+      }
+
+      const cases = [
+        {
+          label: "form-level error",
+          value: "123456",
+          message: "That code expired. Sign in again.",
+          expected: "auth-form-error",
+        },
+        {
+          label: "password field error",
+          value: "000000",
+          message: "Session expired — re-enter your password.",
+          expected: "auth-form-password",
+        },
+        {
+          label: "code field error absent on credentials",
+          value: "111111",
+          message: "That code expired. Sign in again.",
+          expected: "auth-form-error",
+        },
+      ]
+
+      for (const entry of cases) {
+        await toCodeStep()
+        if (entry === cases[0]) {
+          const onCode = await activeE2E()
+          if (onCode !== "auth-form-code") {
+            problems.push(`credentials -> one-time-code without error focused ${onCode}`)
+          }
+        }
+        await code.fill(entry.value)
+        await submit.focus()
+        await page.keyboard.press("Enter")
+        await login.waitFor()
+        await submit.and(page.locator(":enabled")).waitFor()
+        await error.filter({ hasText: entry.message }).waitFor({ state: "attached" })
+        await settle()
+        const after = await activeE2E()
+        if (after !== entry.expected) {
+          problems.push(
+            `one-time-code -> credentials with ${entry.label}: ` +
+              `focused ${after}, expected ${entry.expected}`,
+          )
+        }
+      }
+
+      if (problems.length > 0) throw new Error(problems.join("; "))
+      await axeCleanIn(page, `[data-e2e="auth-form-round-trip"]`)
+    },
+  },
+  {
     name:
       "MailedCodeStep: opens with focus in the field and passes axe; a typed code with spaces " +
       "reaches onSubmit without them, dashes and underscores kept, only on Continue; a refused code puts focus back " +
@@ -1240,6 +1405,15 @@ export const specs: readonly Spec[] = [
       const bar = page.locator(`#demo-RailShell [data-e2e="rail-shell-tabbar"]`)
       const target = page.locator(`[data-e2e="rail-shell-demo-focus-target"]`)
       const before = page.locator(`[data-e2e="rail-shell-demo-focus-before"]`)
+      // Bounded demo frames clear the root's scroll padding via pages/styles.css below md.
+      const bounded = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).scrollPaddingBottom
+      )
+      if (bounded !== "0px") {
+        throw new Error(
+          `below md with bounded demo frames the root keeps scroll padding ${bounded}`,
+        )
+      }
       // The demo scrolls inside a 600 px box; an app's shell scrolls the window. Lift the box's
       // bounds so the window scrolls the shell, and add the last control of the page after its
       // last line, as a form's last button or a "Danger zone" would sit, with a control right
@@ -1247,17 +1421,17 @@ export const specs: readonly Spec[] = [
       await page.evaluate(() => {
         const frame = document.querySelector<HTMLElement>(`[data-e2e="rail-shell-demo"]`)
         if (!frame) throw new Error("the RailShell demo frame is missing")
-        // Its classes also move the tab bar's scroll padding from the root to the frame; dropping
-        // them gives the root back the padding an app's shell gets.
+        // Dropping `overflow-y-auto` stops pages/styles.css from clearing the root's scroll
+        // padding, giving the root back the padding an app's shell gets.
         frame.className = ""
-        // The Rail and AppShell cards' frames hand the root the same override; drop it there too,
-        // or their frames would take the root's padding away again.
+        // The Rail and AppShell cards' frames trigger the same pages/styles.css override while
+        // bounded; remove `overflow-y-auto` there too, or they keep clearing the root's padding.
         for (
           const other of document.querySelectorAll(
             `[data-e2e="rail-demo"], [data-e2e="app-shell-demo"]`,
           )
         ) {
-          other.classList.remove("max-md:[:root:has(&)]:scroll-pb-0!")
+          other.classList.remove("overflow-y-auto")
         }
         // The guide scrolls smoothly; an instant scroll lets the box be read right after focus.
         document.documentElement.style.scrollBehavior = "auto"
@@ -1416,9 +1590,9 @@ export const specs: readonly Spec[] = [
       await column.scrollIntoViewIfNeeded()
       const box = await column.boundingBox()
       if (!box || Math.abs(box.width - 72) > 1) throw new Error(`the column is ${box?.width} wide`)
-      await expectVisible(rail(page, "rail-shell-demo-switcher-rail"), true, "the rail switcher")
+      await expectVisible(rail(page, "rail-shell-demo-top-rail"), true, "the rail brand link")
       const [top, nav, bottom, frame] = await Promise.all([
-        rail(page, "rail-shell-demo-switcher-rail").boundingBox(),
+        rail(page, "rail-shell-demo-top-rail").boundingBox(),
         rail(page, "rail-shell-rail").boundingBox(),
         rail(page, "rail-shell-demo-account-menu-rail").boundingBox(),
         rail(page, "rail-shell-demo").boundingBox(),
@@ -1433,7 +1607,7 @@ export const specs: readonly Spec[] = [
         )
       }
       // The tab bar and the closed overlay are not drawn at this width, so the rail's is the one.
-      const notes = rail(page, "rail-shell-rail").getByRole("link", { name: "Notes, 3 unread" })
+      const notes = rail(page, "rail-shell-rail").getByRole("link", { name: "Notes, 5 unread" })
       await notes.waitFor({ state: "visible" })
       return `column ${box.width} px; slots at y ${top.y} and ${bottom.y}`
     },
@@ -1449,7 +1623,7 @@ export const specs: readonly Spec[] = [
       await column.scrollIntoViewIfNeeded()
       const box = await column.boundingBox()
       if (!box || Math.abs(box.width - 72) > 1) throw new Error(`the rail is ${box?.width} wide`)
-      await expectVisible(rail(page, "rail-shell-demo-switcher-rail"), true, "the rail switcher")
+      await expectVisible(rail(page, "rail-shell-demo-top-rail"), true, "the rail brand link")
       await expectVisible(
         rail(page, "rail-shell-demo-account-menu-rail"),
         true,
@@ -1482,7 +1656,7 @@ export const specs: readonly Spec[] = [
         )
       }
       const notes = page.locator(`${RAIL} [data-e2e="rail-shell-rail"]`).getByRole("link", {
-        name: "Notes, 3 unread",
+        name: "Notes, 5 unread",
         exact: true,
       })
       const tip = tipOf(notes)
@@ -1530,20 +1704,29 @@ export const specs: readonly Spec[] = [
       const dialog = rail(page, "rail-shell-dialog")
       await dialog.waitFor({ state: "visible" })
       await expectVisible(
-        rail(page, "rail-shell-demo-switcher-overlay"),
+        rail(page, "rail-shell-demo-top-overlay"),
         true,
-        "the switcher in the overlay",
+        "the brand link in the overlay",
       )
+      await rail(page, "rail-shell-demo-top-overlay").and(
+        page.getByRole("link", { name: "Acme", exact: true }),
+      ).waitFor()
       await expectVisible(
         rail(page, "rail-shell-demo-account-menu-overlay"),
         true,
         "the account menu in the overlay",
       )
+      await rail(page, "rail-shell-demo-account-menu-overlay").and(
+        page.getByRole("button", { name: "Account: Uma Lee", exact: true }),
+      ).waitFor()
       await expectVisible(
         rail(page, "rail-shell-demo-notifications-overlay"),
         true,
         "notifications in the overlay",
       )
+      await rail(page, "rail-shell-demo-notifications-overlay").and(
+        page.getByRole("link", { name: "Notifications, 3 unread", exact: true }),
+      ).waitFor()
       const [top, list, bottom] = await Promise.all([
         rail(page, "rail-shell-overlay-top").boundingBox(),
         dialog.getByRole("link", { name: "Settings" }).boundingBox(),
@@ -1552,10 +1735,50 @@ export const specs: readonly Spec[] = [
       if (!top || !list || !bottom || !(top.y < list.y && list.y < bottom.y)) {
         throw new Error("the overlay is not top slot, overflow items, bottom slot in that order")
       }
+      const axe = await axeCleanIn(page, `${RAIL} [data-e2e="rail-shell-dialog"]`)
       await page.keyboard.press("Escape")
       await dialog.waitFor({ state: "hidden" })
       await more.and(page.locator(":focus")).waitFor()
-      return "slots shown in the overlay; focus back on the last tab"
+      return `slots shown and named in the overlay; focus back on the last tab; ${axe}`
+    },
+  },
+  {
+    name: "RailShell demo: the notifications link in the rail and the brand link in the " +
+      "overlay, reached with Tab, draw the components' focus ring (#1427)",
+    pageId: "system",
+    run: async (page) => {
+      // Without `.theme-base` the preset rings no plain link, so only the demo's classes can.
+      await page.evaluate(() => document.body.classList.remove("theme-base"))
+      const drawn: string[] = []
+      for (const [width, e2e] of [[900, "notifications-rail"], [390, "top-overlay"]] as const) {
+        await page.setViewportSize({ width, height: 844 })
+        if (width === 390) {
+          const more = page.locator(RAIL).getByRole("button", { name: "Account, 3 unread" })
+          await more.scrollIntoViewIfNeeded()
+          await more.click()
+          await rail(page, "rail-shell-dialog").waitFor({ state: "visible" })
+        }
+        const control = rail(page, `rail-shell-demo-${e2e}`)
+        await control.scrollIntoViewIfNeeded()
+        await control.focus()
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Shift+Tab")
+        await control.and(page.locator(":focus-visible")).waitFor()
+        const { style, colour, ring } = await control.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ring = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return { style: style.outlineStyle, colour: style.outlineColor, ring }
+        })
+        if (style !== "solid" || colour !== ring) {
+          throw new Error(`the ${e2e} focused draws a ${style} ${colour} outline, not ${ring}`)
+        }
+        drawn.push(`${e2e} ${style} ${colour}`)
+      }
+      return drawn.join("; ")
     },
   },
   {
@@ -1632,7 +1855,7 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "RailShell below md: a nine-letter tab label fits its tab at 390 px, " +
+    name: "RailShell below md: a nine-letter tab label fits its tab at 390 and 375 px, " +
       "and every tab stays a 44 px target",
     pageId: "system",
     run: async (page) => {
@@ -1674,6 +1897,9 @@ export const specs: readonly Spec[] = [
             `left, ${last ? pageWidth - last.x - last.width : undefined} px on the right`,
         )
       }
+      await page.setViewportSize({ width: 375, height: 844 })
+      const narrow = await label.evaluate((element) => element.scrollWidth - element.clientWidth)
+      if (narrow > 0) throw new Error(`"Dashboard" is clipped by ${narrow} px at 375 px (#1427)`)
       return `"Dashboard" needs ${fit.scroll} px and has ${fit.client} px; five tabs of 44 px or more`
     },
   },
@@ -1801,8 +2027,8 @@ export const specs: readonly Spec[] = [
             (span) => span.textContent = "W".repeat(200),
           )
         }
-        // The demo's Notes tab, the fourth of five, counts 3.
-        const notes = bar.getByRole("link", { name: "Notes, 3" })
+        // The demo's Notes tab, the fourth of five, counts 5.
+        const notes = bar.getByRole("link", { name: "Notes, 5" })
         const tab = await notes.boundingBox()
         const badge = await notes.locator(`[data-e2e="rail-shell-counter"]`).boundingBox()
         if (!tab || !badge) throw new Error("the Notes tab or its badge is not drawn")
@@ -1864,8 +2090,8 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "RailShell: the focus ring of an entry and of the account menu's trigger stands 3:1 or " +
-      "more off the rail, as do the primary action's edge and a counter badge, in light, dark " +
-      "and ink at 900 and 1440 px, and axe passes there",
+      "more off the rail, as do the primary action's edge, a counter badge and the demo's " +
+      "notifications badge (#1427), in light, dark and ink at 900 and 1440 px, and axe passes there",
     pageId: "system",
     run: async (page) => {
       // Entries ease their colours, the ring's among them; without motion every colour read below
@@ -1897,6 +2123,10 @@ export const specs: readonly Spec[] = [
             "primary fill": [`[data-e2e="rail-shell-entry"]`, "background-color"],
             "primary border": [`[data-e2e="rail-shell-entry"]`, "border-top-color"],
             "badge": [`[data-e2e="rail-shell-counter"]`, "background-color"],
+            "notifications badge": [
+              `[data-e2e="rail-shell-demo-notifications-rail"] > span:last-child`,
+              "background-color",
+            ],
           })
           const borderWidth = await entries.first().evaluate((element) =>
             parseFloat(getComputedStyle(element).borderTopWidth)
@@ -1905,6 +2135,7 @@ export const specs: readonly Spec[] = [
             ...ring,
             ...accountRing,
             badge: fills.badge,
+            "notifications badge": fills["notifications badge"],
             "primary edge": Math.max(
               fills["primary fill"],
               borderWidth >= 1 ? fills["primary border"] : 1,
@@ -2082,13 +2313,32 @@ export const specs: readonly Spec[] = [
       await entries.nth(1).focus()
       await page.keyboard.press("Tab")
       const focused = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
-      const ring = () => focused.evaluate((element) => getComputedStyle(element).outlineColor)
-      const first = await ring()
-      // A fade would change the colour within this time; nothing should change.
-      await hold(400)
-      const settled = await ring()
-      if (first !== settled) throw new Error(`the ring was ${first} at first, ${settled} later`)
-      return `the ring is ${settled} from the start`
+      // A fade would show as a running animation or a transition on the outline with a duration,
+      // and either would leave the colour short of the ring's: no wait decides any of it.
+      const seen = await focused.evaluate((element) => {
+        const probe = element.appendChild(document.createElement("span"))
+        probe.style.color = "var(--color-ring)"
+        const ring = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        const durations = style.transitionDuration.split(", ")
+        const fades = style.transitionProperty.split(", ").filter((property, index) =>
+          ["all", "outline", "outline-color"].includes(property) &&
+          parseFloat(durations[index % durations.length]) > 0
+        )
+        return {
+          outline: style.outlineColor,
+          ring,
+          animations: element.getAnimations().length,
+          fades,
+        }
+      })
+      const text = `outline ${seen.outline}, ring ${seen.ring}, ${seen.animations} animations, ` +
+        `outline transitions [${seen.fades.join(", ")}]`
+      if (seen.outline !== seen.ring || seen.animations > 0 || seen.fades.length > 0) {
+        throw new Error(`right after focus: ${text}`)
+      }
+      return `right after focus: ${text}`
     },
   },
   {
@@ -2204,15 +2454,15 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "RailShell: a switcher in a RailCell gets an entry's tooltip — after 300 ms on a first " +
+    name: "AppShell: a switcher in a RailCell gets an entry's tooltip — after 300 ms on a first " +
       "hover, at once on keyboard focus, in the same place, bubble and focus ring",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
-      const column = rail(page, "rail-shell-column")
+      const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
-      const cell = rail(page, "rail-shell-demo-switcher-cell")
-      const trigger = rail(page, "rail-shell-demo-switcher-rail")
+      const cell = inCard(page, APP, "app-shell-demo-switcher-cell")
+      const trigger = inCard(page, APP, "app-shell-demo-switcher")
       const tip = cell.locator(`[data-e2e="rail-shell-tooltip"]`)
       // Never hovered before in this page: the tooltip has not been shown once.
       const delay = await firstHoverDelay(page, trigger, tip)
@@ -2407,7 +2657,7 @@ export const specs: readonly Spec[] = [
     [
       "Rail below md: the primary action takes the tab bar's centre slot and More the last",
       RAIL,
-      ["Dashboard", "Projects", "Write", "Notes, 3 unread", "Account, 3 unread"],
+      ["Dashboard", "Projects", "Write", "Notes, 5 unread", "Account, 3 unread"],
     ],
     [
       "Rail below md: a personal site's tab bar holds four destinations and More last, with no " +
@@ -2689,7 +2939,7 @@ export const specs: readonly Spec[] = [
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
       const account = column.getByRole("button", {
-        name: "Account: Uma Lee (uma@example.com), Admin",
+        name: `Account: Uma Lee (${LONG_EMAIL}), Admin`,
         exact: true,
       })
       const badge = account.getByText("Admin", { exact: true })
@@ -2850,6 +3100,115 @@ export const specs: readonly Spec[] = [
       await shell.locator(`[data-e2e="shell-demo-path"]`).filter({ hasText: /^\/profile$/ })
         .waitFor()
       return "Your profile routed to /profile"
+    },
+  },
+  {
+    name: "AccountMenu and Shell: logical alignment mirrors in ltr and rtl",
+    pageId: "system",
+    run: async (page) => {
+      const shellSel = `#demo-Shell [data-e2e="shell-demo"]`
+      const shellHeaderSel = `${shellSel} [data-e2e="shell-header"]`
+      const shell = page.locator(shellSel)
+      const shellTrigger = shell.locator(`[data-e2e="shell-user-menu-button"]`)
+      const shellMenu = shell.getByRole("menu")
+      const accountSel = `[data-e2e="account-menu-demo"]`
+      const account = page.locator(accountSel)
+      const accountTrigger = account.locator(`[data-e2e="account-menu-button"]`)
+      const accountMenu = account.getByRole("menu")
+      const openMenu = async (trigger: Locator, menu: Locator) => {
+        await trigger.evaluate((element) =>
+          element.scrollIntoView({ block: "center", behavior: "instant" })
+        )
+        await page.waitForFunction((element) => {
+          const { top, bottom } = element.getBoundingClientRect()
+          return top > innerHeight / 4 && bottom < innerHeight * 3 / 4
+        }, await trigger.elementHandle())
+        await trigger.click()
+        await menu.waitFor({ state: "visible" })
+        const [menuBox, triggerBox] = await Promise.all([menu.boundingBox(), trigger.boundingBox()])
+        if (!menuBox || !triggerBox) throw new Error("missing menu or trigger bounding box")
+        const offsets = await menu.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return { left: style.left, right: style.right }
+        })
+        return { menuBox, triggerBox, offsets }
+      }
+      const closeMenu = async (menu: Locator) => {
+        await page.keyboard.press("Escape")
+        await menu.waitFor({ state: "hidden" })
+      }
+      const setDir = (container: Locator, dir: string | null) =>
+        container.evaluate((element, value) => {
+          if (value === null) element.removeAttribute("dir")
+          else element.setAttribute("dir", value)
+        }, dir)
+      const shellOrigDir = await shell.getAttribute("dir")
+      try {
+        const ltr = await openMenu(shellTrigger, shellMenu)
+        if (
+          Math.abs(
+              (ltr.menuBox.x + ltr.menuBox.width) - (ltr.triggerBox.x + ltr.triggerBox.width),
+            ) >
+            1 ||
+          ltr.menuBox.x >= ltr.triggerBox.x
+        ) {
+          throw new Error(
+            `Shell ltr end alignment failed: menu=${JSON.stringify(ltr.menuBox)} ` +
+              `trigger=${JSON.stringify(ltr.triggerBox)}`,
+          )
+        }
+        await closeMenu(shellMenu)
+        await setDir(shell, "rtl")
+        const rtl = await openMenu(shellTrigger, shellMenu)
+        if (
+          Math.abs(rtl.menuBox.x - rtl.triggerBox.x) > 1 ||
+          rtl.menuBox.x + rtl.menuBox.width <= rtl.triggerBox.x + rtl.triggerBox.width
+        ) {
+          throw new Error(
+            `Shell rtl end alignment failed: menu=${JSON.stringify(rtl.menuBox)} ` +
+              `trigger=${JSON.stringify(rtl.triggerBox)}`,
+          )
+        }
+        await closeMenu(shellMenu)
+      } finally {
+        await setDir(shell, shellOrigDir)
+      }
+      await axeCleanIn(page, shellHeaderSel)
+
+      // `InDemoLanguage` wraps `AccountMenu` in its own `<div lang dir>`, so flip `dir` there.
+      const accountDir = account.locator(`:scope > [dir]`)
+      const accountOrigDir = await accountDir.getAttribute("dir")
+      try {
+        const ltr = await openMenu(accountTrigger, accountMenu)
+        if (
+          Math.abs(ltr.menuBox.x - ltr.triggerBox.x) > 1 ||
+          ltr.offsets.left !== "0px"
+        ) {
+          throw new Error(
+            `AccountMenu ltr start alignment failed: menu=${JSON.stringify(ltr.menuBox)} ` +
+              `trigger=${JSON.stringify(ltr.triggerBox)} offsets=${JSON.stringify(ltr.offsets)}`,
+          )
+        }
+        await closeMenu(accountMenu)
+        await setDir(accountDir, "rtl")
+        const rtl = await openMenu(accountTrigger, accountMenu)
+        if (
+          Math.abs(
+              (rtl.menuBox.x + rtl.menuBox.width) - (rtl.triggerBox.x + rtl.triggerBox.width),
+            ) > 1 ||
+          rtl.offsets.right !== "0px"
+        ) {
+          throw new Error(
+            `AccountMenu rtl start alignment failed: menu=${JSON.stringify(rtl.menuBox)} ` +
+              `trigger=${JSON.stringify(rtl.triggerBox)} offsets=${JSON.stringify(rtl.offsets)}`,
+          )
+        }
+        await closeMenu(accountMenu)
+      } finally {
+        await setDir(accountDir, accountOrigDir)
+      }
+      await axeCleanIn(page, accountSel)
+      return "Shell end and AccountMenu start mirrored in ltr and rtl; axe clean"
     },
   },
   {
@@ -3025,6 +3384,49 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AppShell: the phone sheet breaks a long e-mail only after the @ or before a dot, and " +
+      "heads the switcher with Workspace",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const tab = page.locator(APP).getByRole("button", { name: "Account, 3 unread" })
+      await tab.scrollIntoViewIfNeeded()
+      await tab.click()
+      const dialog = inCard(page, APP, "rail-shell-dialog")
+      await dialog.getByRole("group", { name: "Workspace", exact: true }).waitFor()
+      const email = inCard(page, APP, "app-shell-sheet-account-header")
+        .getByText(LONG_EMAIL, { exact: true })
+      // Each drawn line of the address, read from where each of its characters lands.
+      const lines = await email.evaluate((span) => {
+        const lines: string[] = []
+        let top = -Infinity
+        const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ""
+          for (let index = 0; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index)
+            range.setEnd(node, index + 1)
+            const { top: charTop } = range.getBoundingClientRect()
+            if (charTop > top + 1) lines.push("")
+            top = Math.max(top, charTop)
+            lines[lines.length - 1] += text[index]
+          }
+        }
+        return lines
+      })
+      const seen = lines.join(" | ")
+      if (lines.length < 2 || lines.join("") !== LONG_EMAIL) {
+        throw new Error(`the e-mail is not drawn on several lines: ${seen}`)
+      }
+      const misplaced = lines.slice(0, -1)
+        .filter((line, index) => !line.endsWith("@") && !lines[index + 1].startsWith("."))
+      if (misplaced.length > 0) throw new Error(`a line ends mid-part: ${seen}`)
+      const axe = await axeCleanIn(page, `${APP} [data-e2e="rail-shell-dialog"]`)
+      return `${seen}; ${axe}`
+    },
+  },
+  {
     name: "AppShell: the theme choice in the phone sheet and in the desktop menu are the same " +
       "radio set with the same checked item, before and after a choice",
     pageId: "system",
@@ -3052,7 +3454,7 @@ export const specs: readonly Spec[] = [
         await closeSheet()
         await page.setViewportSize({ width: 1440, height: 900 })
         const trigger = inCard(page, APP, "rail-shell-column")
-          .getByRole("button", { name: "Account: Uma Lee (uma@example.com)", exact: true })
+          .getByRole("button", { name: `Account: Uma Lee (${LONG_EMAIL})`, exact: true })
         await trigger.scrollIntoViewIfNeeded()
         await trigger.click()
         await menuTheme.getByRole("menuitemradio", { name: checked, checked: true }).waitFor()
@@ -3310,6 +3712,33 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "InstallPrompt: Not now finishing while Install is still pending leaves Install busy " +
+      "until Install settles",
+    pageId: "system",
+    run: async (page) => {
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.scrollIntoViewIfNeeded()
+      await part.locator('[data-e2e="install-hold"]').click()
+      const card = part.getByRole("region", { name: "Install this app from your own store" })
+      const install = card.getByRole("button", { name: "Install" })
+      await install.press("Enter")
+      await install.and(page.locator('[aria-busy="true"][aria-disabled="true"]')).waitFor()
+      await card.getByRole("button", { name: "Not now" }).press("Enter")
+      await part.locator('[data-e2e="install-dismiss-settled"]').waitFor()
+      const busyAfterDismiss = await install.evaluate((button) => ({
+        busy: button.getAttribute("aria-busy"),
+        disabled: button.getAttribute("aria-disabled"),
+      }))
+      if (busyAfterDismiss.busy !== "true" || busyAfterDismiss.disabled !== "true") {
+        throw new Error(`after Not now finished: ${JSON.stringify(busyAfterDismiss)}`)
+      }
+      const axe = await axeCleanIn(page, `${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.locator('[data-e2e="install-finish"]').click()
+      await install.and(page.locator(':not([aria-busy="true"])')).waitFor()
+      return `Install stayed busy until Install finished; axe: ${axe}`
+    },
+  },
+  {
     name: "ConflictChooser: when the page hands over a new list while Keep mine saves, focus " +
       "still moves to the next conflict once the item leaves",
     pageId: "system",
@@ -3352,12 +3781,50 @@ export const specs: readonly Spec[] = [
       }
       const items = await chooser.locator("[data-conflict-id]").count()
       const messages = await chooser.locator("[data-conflict-id] .text-danger").count()
-      if (items !== 3 || messages !== 1 || said[0] === said[1]) {
+      if (items !== 3 || messages !== 2 || said[0] === said[1]) {
         throw new Error(`items ${items}, messages ${messages}, said ${JSON.stringify(said)}`)
       }
       if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
       const axe = await axeCleanIn(page, CONFLICT_INLINE)
+      await conflictButton(chooser, "1", "Keep mine").press("Enter")
+      await chooser.locator('[data-conflict-id="1"]').waitFor({ state: "detached" })
+      const remainingMessages = await chooser.locator("[data-conflict-id] .text-danger").count()
+      const itemTwoMessage = await chooser.locator('[data-conflict-id="2"] .text-danger').count()
+      if (remainingMessages !== 1 || itemTwoMessage !== 1) {
+        throw new Error(
+          `after retrying 1: remaining ${remainingMessages}, item 2 ${itemTwoMessage}`,
+        )
+      }
       return `the region said ${JSON.stringify(said)}; axe: ${axe}`
+    },
+  },
+  {
+    name: "ConflictChooser: a choice that throws synchronously keeps the item, shows the " +
+      "failure alongside earlier failures, and leaves nothing uncaught",
+    pageId: "system",
+    run: async (page) => {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      const chooser = page.locator(CONFLICT_INLINE)
+      const region = chooser.locator('[role="status"]')
+      await page.locator(`${CONFLICT_DEMO} [data-e2e="conflict-fail-next"]`).click()
+      await conflictButton(chooser, "1", "Keep mine").press("Enter")
+      await chooser.locator('[data-conflict-id="1"] .text-danger')
+        .filter({ hasText: CONFLICT_FAILED }).waitFor()
+      await page.locator(`${CONFLICT_DEMO} [data-e2e="conflict-throw-next"]`).click()
+      await conflictButton(chooser, "2", "Discard mine").press("Enter")
+      if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
+      await chooser.locator('[data-conflict-id="2"] .text-danger')
+        .filter({ hasText: CONFLICT_FAILED }).waitFor()
+      await region.filter({ hasText: `Call the plumber: ${CONFLICT_FAILED}` }).waitFor()
+      const focus = await focusedConflictButton(page)
+      const items = await chooser.locator("[data-conflict-id]").count()
+      const messages = await chooser.locator("[data-conflict-id] .text-danger").count()
+      if (items !== 3 || messages !== 2 || focus !== "2:Discard mine") {
+        throw new Error(`items ${items}, messages ${messages}, focus ${focus}`)
+      }
+      const axe = await axeCleanIn(page, CONFLICT_INLINE)
+      return `both failures shown with zero pageerrors; axe: ${axe}`
     },
   },
   {
@@ -3478,6 +3945,292 @@ export const specs: readonly Spec[] = [
         }
       }
       return "All arrows are 36 by 36 px at both widths"
+    },
+  },
+  {
+    name: "Calendar: with forced colours the chosen day uses Highlight fill, today has a border, " +
+      "and focus stays visible",
+    pageId: "system",
+    run: async (page) => {
+      await page.emulateMedia({ forcedColors: "active", colorScheme: "light" })
+      const card = page.locator("#demo-Calendar")
+      const readSystemColors = () =>
+        card.evaluate((element) => {
+          const probe = (color: string) => {
+            const span = document.createElement("span")
+            span.style.color = color
+            element.append(span)
+            const resolved = getComputedStyle(span).color
+            span.remove()
+            return resolved
+          }
+          return {
+            highlight: probe("Highlight"),
+            highlightText: probe("HighlightText"),
+            canvasText: probe("CanvasText"),
+          }
+        })
+      type SystemColors = Awaited<ReturnType<typeof readSystemColors>>
+      const lightColors = await readSystemColors()
+      const read = async (locator: Locator) => {
+        // `cellBase` uses `transition-colors`, which transitions `outline-color` in Tailwind v4;
+        // wait for CSS transitions on the cell to settle before reading computed colours.
+        const handle = await locator.elementHandle()
+        if (!handle) throw new Error(`element not found for ${locator}`)
+        try {
+          await page.waitForFunction(
+            (element) =>
+              element.getAnimations().every((animation) => !(animation instanceof CSSTransition)),
+            handle,
+          )
+          return await handle.evaluate((element) => {
+            const style = getComputedStyle(element)
+            const rect = element.getBoundingClientRect()
+            const sides = ["Top", "Right", "Bottom", "Left"] as const
+            return {
+              bg: style.backgroundColor,
+              fg: style.color,
+              borders: sides.map((side) => ({
+                style: style[`border${side}Style`],
+                width: style[`border${side}Width`],
+                color: style[`border${side}Color`],
+              })),
+              outlineStyle: style.outlineStyle,
+              outlineWidth: style.outlineWidth,
+              outlineOffset: style.outlineOffset,
+              outlineColor: style.outlineColor,
+              boxShadow: style.boxShadow,
+              width: Math.round(rect.width * 100) / 100,
+              height: Math.round(rect.height * 100) / 100,
+            }
+          })
+        } finally {
+          await handle.dispose()
+        }
+      }
+      type CellStyle = Awaited<ReturnType<typeof read>>
+      const isChosen = (s: CellStyle, c: SystemColors) =>
+        s.bg === c.highlight && s.fg === c.highlightText
+      const hasBorder = (s: CellStyle, c: SystemColors) =>
+        s.borders.every((b) => b.style === "solid" && b.width === "1px" && b.color === c.canvasText)
+      const noBorder = (s: CellStyle) =>
+        s.borders.every((b) => b.style === "none" || b.width === "0px")
+      const isTransparent = (value: string) =>
+        value === "transparent" || value === "rgba(0, 0, 0, 0)"
+      const hasChosenFocusOutline = (s: CellStyle, c: SystemColors) =>
+        s.outlineStyle === "solid" && s.outlineWidth === "2px" && s.outlineOffset === "-4px" &&
+        s.outlineColor === c.highlightText && s.boxShadow === "none"
+      const hasVisibleFocusOutline = (s: CellStyle) =>
+        s.outlineStyle === "solid" && s.outlineWidth === "2px" && s.outlineOffset === "-2px" &&
+        !isTransparent(s.outlineColor) && s.outlineColor !== s.bg
+      const unhover = async (locator: Locator) => {
+        await page.mouse.move(0, 0)
+        await locator.and(page.locator(":not(:hover)")).waitFor()
+      }
+
+      const localeDemo = card.locator(`[data-e2e="calendar-locale"]`)
+      const chosenLink = localeDemo.locator(`[data-calendar-date="2026-03-12"]`)
+      const todayLink = localeDemo.locator(`[data-calendar-date="2026-03-10"]`)
+      const ordinaryLink = localeDemo.locator(`[data-calendar-date="2026-03-11"]`)
+      const disabledLink = localeDemo.locator(`[data-calendar-date="2026-03-13"]`)
+      await chosenLink.waitFor()
+      await unhover(chosenLink)
+      const chosenLinkRest = await read(chosenLink)
+      const todayLinkRest = await read(todayLink)
+      const ordinaryLinkRest = await read(ordinaryLink)
+      const disabledLinkRest = await read(disabledLink)
+      if (
+        !isChosen(chosenLinkRest, lightColors) ||
+        chosenLinkRest.bg === todayLinkRest.bg ||
+        chosenLinkRest.bg === ordinaryLinkRest.bg
+      ) {
+        throw new Error(
+          `link chosen day is ${chosenLinkRest.bg}/${chosenLinkRest.fg}, expected ` +
+            `${lightColors.highlight}/${lightColors.highlightText} distinct from today ` +
+            `(${todayLinkRest.bg}) and ordinary (${ordinaryLinkRest.bg})`,
+        )
+      }
+      if (
+        todayLinkRest.bg === lightColors.highlight ||
+        !hasBorder(todayLinkRest, lightColors) ||
+        todayLinkRest.width !== ordinaryLinkRest.width ||
+        todayLinkRest.height !== ordinaryLinkRest.height
+      ) {
+        throw new Error(
+          `link today is ${JSON.stringify(todayLinkRest)}, ordinary is ` +
+            `${
+              JSON.stringify(ordinaryLinkRest)
+            }, expected 1px solid ${lightColors.canvasText} border`,
+        )
+      }
+      if (ordinaryLinkRest.bg === lightColors.highlight || !noBorder(ordinaryLinkRest)) {
+        throw new Error(`link ordinary day is ${JSON.stringify(ordinaryLinkRest)}`)
+      }
+      if (disabledLinkRest.bg === lightColors.highlight || !noBorder(disabledLinkRest)) {
+        throw new Error(`link disabled day is ${JSON.stringify(disabledLinkRest)}`)
+      }
+      await chosenLink.hover()
+      await chosenLink.and(page.locator(":hover")).waitFor()
+      const chosenLinkHovered = await read(chosenLink)
+      if (!isChosen(chosenLinkHovered, lightColors)) {
+        throw new Error(`link chosen hovered is ${chosenLinkHovered.bg}/${chosenLinkHovered.fg}`)
+      }
+      await unhover(chosenLink)
+      await ordinaryLink.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenLink.and(page.locator(":focus-visible")).waitFor()
+      const chosenLinkFocused = await read(chosenLink)
+      if (
+        !isChosen(chosenLinkFocused, lightColors) ||
+        !hasChosenFocusOutline(chosenLinkFocused, lightColors)
+      ) {
+        throw new Error(
+          `link chosen focused is ${JSON.stringify(chosenLinkFocused)}, expected ` +
+            `${lightColors.highlight}/${lightColors.highlightText}, 2px solid ` +
+            `${lightColors.highlightText} at -4px, and box-shadow none`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryLink.and(page.locator(":focus-visible")).waitFor()
+      const ordinaryLinkFocused = await read(ordinaryLink)
+      if (!noBorder(ordinaryLinkFocused) || !hasVisibleFocusOutline(ordinaryLinkFocused)) {
+        throw new Error(
+          `link ordinary focused is ${JSON.stringify(ordinaryLinkFocused)}, expected no border ` +
+            `and a visible 2px solid outline at -2px`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await todayLink.and(page.locator(":focus-visible")).waitFor()
+      const todayLinkFocused = await read(todayLink)
+      if (!hasBorder(todayLinkFocused, lightColors) || !hasVisibleFocusOutline(todayLinkFocused)) {
+        throw new Error(
+          `link today focused is ${JSON.stringify(todayLinkFocused)}, expected 1px border and ` +
+            `a visible 2px solid outline at -2px`,
+        )
+      }
+
+      const interactiveDemo = card.locator(`[data-e2e="calendar-interactive"]`)
+      const chosenButton = interactiveDemo.locator(`[data-calendar-date="2026-03-12"]`)
+      const ordinaryButton = interactiveDemo.locator(`[data-calendar-date="2026-03-11"]`)
+      const disabledTodayButton = interactiveDemo.locator(`[data-calendar-date="2026-03-10"]`)
+      await chosenButton.click()
+      await interactiveDemo.locator(`[data-e2e="calendar-picked"]`, { hasText: "2026-03-12" })
+        .waitFor()
+      await unhover(chosenButton)
+      const chosenButtonRest = await read(chosenButton)
+      const ordinaryButtonRest = await read(ordinaryButton)
+      const disabledTodayRest = await read(disabledTodayButton)
+      if (!isChosen(chosenButtonRest, lightColors)) {
+        throw new Error(`button chosen day is ${chosenButtonRest.bg}/${chosenButtonRest.fg}`)
+      }
+      if (ordinaryButtonRest.bg === lightColors.highlight || !noBorder(ordinaryButtonRest)) {
+        throw new Error(`button ordinary day is ${JSON.stringify(ordinaryButtonRest)}`)
+      }
+      if (disabledTodayRest.bg === lightColors.highlight || !noBorder(disabledTodayRest)) {
+        throw new Error(`button disabled today is ${JSON.stringify(disabledTodayRest)}`)
+      }
+      await chosenButton.hover()
+      await chosenButton.and(page.locator(":hover")).waitFor()
+      const chosenButtonHovered = await read(chosenButton)
+      if (!isChosen(chosenButtonHovered, lightColors)) {
+        throw new Error(
+          `button chosen hovered is ${chosenButtonHovered.bg}/${chosenButtonHovered.fg}`,
+        )
+      }
+      await unhover(chosenButton)
+      await ordinaryButton.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenButton.and(page.locator(":focus-visible")).waitFor()
+      const chosenButtonFocused = await read(chosenButton)
+      if (
+        !isChosen(chosenButtonFocused, lightColors) ||
+        !hasChosenFocusOutline(chosenButtonFocused, lightColors)
+      ) {
+        throw new Error(
+          `button chosen focused is ${JSON.stringify(chosenButtonFocused)}, expected ` +
+            `${lightColors.highlight}/${lightColors.highlightText}, 2px solid ` +
+            `${lightColors.highlightText} at -4px, and box-shadow none`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryButton.and(page.locator(":focus-visible")).waitFor()
+      const ordinaryButtonFocused = await read(ordinaryButton)
+      if (!noBorder(ordinaryButtonFocused) || !hasVisibleFocusOutline(ordinaryButtonFocused)) {
+        throw new Error(
+          `button ordinary focused is ${JSON.stringify(ordinaryButtonFocused)}, expected no ` +
+            `border and a visible 2px solid outline at -2px`,
+        )
+      }
+
+      const firstWeekdayDemo = card.locator(`[data-e2e="calendar-first-weekday"]`)
+      const todayAndChosen = firstWeekdayDemo.locator(`[data-calendar-date="2026-08-05"]`)
+      await unhover(todayAndChosen)
+      const todayBeforeClick = await read(todayAndChosen)
+      if (
+        todayBeforeClick.bg === lightColors.highlight || !hasBorder(todayBeforeClick, lightColors)
+      ) {
+        throw new Error(`button today before click is ${JSON.stringify(todayBeforeClick)}`)
+      }
+      await todayAndChosen.click()
+      await firstWeekdayDemo.locator(`[role="gridcell"][aria-selected="true"]`)
+        .locator(`[data-calendar-date="2026-08-05"]`).waitFor()
+      await unhover(todayAndChosen)
+      const todayAfterClick = await read(todayAndChosen)
+      if (!isChosen(todayAfterClick, lightColors)) {
+        throw new Error(`chosen === today is ${todayAfterClick.bg}/${todayAfterClick.fg}`)
+      }
+
+      await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" })
+      const darkColors = await readSystemColors()
+      await unhover(chosenLink)
+      const darkChosenRest = await read(chosenLink)
+      if (!isChosen(darkChosenRest, darkColors)) {
+        throw new Error(
+          `dark link chosen day is ${darkChosenRest.bg}/${darkChosenRest.fg}, expected ` +
+            `${darkColors.highlight}/${darkColors.highlightText}`,
+        )
+      }
+      await ordinaryLink.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenLink.and(page.locator(":focus-visible")).waitFor()
+      const darkChosenFocused = await read(chosenLink)
+      if (
+        !isChosen(darkChosenFocused, darkColors) ||
+        !hasChosenFocusOutline(darkChosenFocused, darkColors)
+      ) {
+        throw new Error(
+          `dark link chosen focused is ${JSON.stringify(darkChosenFocused)}, expected ` +
+            `${darkColors.highlight}/${darkColors.highlightText}, 2px solid ` +
+            `${darkColors.highlightText} at -4px, and box-shadow none`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryLink.and(page.locator(":focus-visible")).waitFor()
+      const darkOrdinaryFocused = await read(ordinaryLink)
+      if (!noBorder(darkOrdinaryFocused) || !hasVisibleFocusOutline(darkOrdinaryFocused)) {
+        throw new Error(
+          `dark link ordinary focused is ${JSON.stringify(darkOrdinaryFocused)}, expected no ` +
+            `border and a visible 2px solid outline at -2px`,
+        )
+      }
+
+      await page.emulateMedia({ forcedColors: "none", colorScheme: "no-preference" })
+      await unhover(todayLink)
+      const normalChosen = await read(chosenLink)
+      const normalToday = await read(todayLink)
+      if (!noBorder(normalToday) || normalChosen.bg === normalToday.bg) {
+        throw new Error(
+          `normal mode today ${JSON.stringify(normalToday)} vs chosen ${normalChosen.bg}`,
+        )
+      }
+      const axe = await axeCleanIn(page, "#demo-Calendar")
+      return `light chosen ${chosenLinkRest.bg}/${chosenLinkRest.fg}, today border 1px ` +
+        `${lightColors.canvasText}, chosen focus ${chosenLinkFocused.outlineWidth} ` +
+        `${chosenLinkFocused.outlineStyle} ${chosenLinkFocused.outlineColor} at ` +
+        `${chosenLinkFocused.outlineOffset} (boxShadow ${chosenLinkFocused.boxShadow}), ` +
+        `dark chosen ${darkChosenFocused.bg}/${darkChosenFocused.fg} focus ` +
+        `${darkChosenFocused.outlineColor} at ${darkChosenFocused.outlineOffset}, neighbour at ` +
+        `${darkOrdinaryFocused.outlineOffset}; ${axe}`
     },
   },
   {
@@ -4020,6 +4773,45 @@ export const specs: readonly Spec[] = [
     },
   },
   ...busySignOutSpecs(),
+  {
+    name: "RailShell demo: compact notifications cell is 48 px wide and avatar focus ring " +
+      "matches --color-ring (#2500)",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const notifications = rail(page, "rail-shell-demo-notifications-rail")
+      await notifications.scrollIntoViewIfNeeded()
+      const box = await notifications.boundingBox()
+      if (box === null || box.width < 44 || box.height < 44) {
+        throw new Error(
+          `compact notifications link box is ${JSON.stringify(box)}; wanted at least 44x44`,
+        )
+      }
+      const account = rail(page, "rail-shell-demo-account-menu-rail")
+      await account.scrollIntoViewIfNeeded()
+      await account.focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      await account.and(page.locator(":focus-visible")).waitFor()
+      const drawn = await account.evaluate((element) => {
+        const probe = document.createElement("span")
+        probe.style.color = "var(--color-ring)"
+        element.after(probe)
+        const ring = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        return { style: style.outlineStyle, colour: style.outlineColor, ring }
+      })
+      if (drawn.style !== "solid" || drawn.colour !== drawn.ring) {
+        throw new Error(
+          `compact account trigger drew ${drawn.style} ${drawn.colour}; wanted solid ${drawn.ring}`,
+        )
+      }
+      return `notifications ${Math.round(box.width)}x${
+        Math.round(box.height)
+      }; account ring ${drawn.style} ${drawn.colour}`
+    },
+  },
 ]
 
 /** The guide's busy Sign out works this long; `holdTimer` keeps it busy until a spec releases it. */

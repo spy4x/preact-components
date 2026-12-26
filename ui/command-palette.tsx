@@ -12,6 +12,7 @@ import { useCallback, useEffect, useId, useRef } from "preact/hooks"
 import { type EntryMatch, matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
 import { comboboxKeyAction, fold } from "./combobox.tsx"
 import { comboboxKey } from "./combobox-internals.ts"
+import { commandPaletteLeavesSubmenu } from "./command-palette-internals.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
 import { useLabels } from "./i18n.tsx"
@@ -742,10 +743,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const options = at
       ? at.children ?? []
       : text.startsWith(">")
-      ? current.options!.filter((option) => option.run !== undefined)
+      ? current.options!.filter((option) => option.run)
       : current.options!
     const needle = needleFor(at, text)
-    const filter = (!remoteMode && current.filter) || matchOptions
+    const filter = current.filter || matchOptions
     // A caller's own filter is listed as it comes.
     if (filter !== matchOptions && filter !== rankOptions) return [filter(options, needle)]
     // Asked for every match at once, so the ones past the cut are counted.
@@ -762,23 +763,42 @@ export function CommandPalette<T extends CommandPaletteOption>(
     text: string,
     listed = listFor(at, text)[0],
   ): CommandPaletteGroup<T>[] => {
-    if (at !== undefined) return groupOptions(listed)
+    if (at) return groupOptions(listed)
     const best = bestMatch(listed, needleFor(at, text))
-    const pinned: CommandPaletteGroup<T> | undefined = best !== undefined
+    const pinned: CommandPaletteGroup<T> | undefined = best
       ? { label: labels.bestMatch, options: [best] }
-      : isBlank(text) && !text.startsWith(">") && latest.current.recent !== undefined
+      : isBlank(text) && !text.startsWith(">") && latest.current.recent
       ? { label: labels.recent, options: recentOptions(recent.value, listed) }
       : undefined
-    if (pinned === undefined || pinned.options.length === 0) return groupOptions(listed)
+    if (!pinned?.options.length) return groupOptions(listed)
     return [pinned, ...groupOptions(listed.filter((option) => !pinned.options.includes(option)))]
   }
+  const listCache = useRef<
+    [unknown[], number, CommandPaletteGroup<T>[], T[], OptionMatch | undefined] | null
+  >(null)
+  const deps = [
+    level,
+    composedQuery,
+    level ? level.children : remoteMode ? remote.value.options : props.options,
+    remoteMode,
+    props.filter,
+    recent.value,
+    !!props.recent,
+    labels.bestMatch,
+    labels.recent,
+  ]
   const needle = needleFor(level, composedQuery)
-  const [listed, total = 0] = listFor(level, composedQuery)
-  const groups = groupsFor(level, composedQuery, listed)
-  const flat = groups.flatMap((group) => group.options)
-  // Matched once here, as a custom `filter` or a `search` answer lists it too: the correction line
-  // follows the first listed result, whoever chose it.
-  const firstMatch = flat[0] === undefined ? undefined : optionMatch(needle, flat[0])
+  let hit = listCache.current
+  if (!hit || deps.some((v, i) => v !== hit![0][i])) {
+    const [l, t = 0] = listFor(level, composedQuery)
+    const g = groupsFor(level, composedQuery, l)
+    const f = g.flatMap((group) => group.options)
+    // Matched once here, as a custom `filter` or a `search` answer lists it too: the correction
+    // line follows the first listed result, whoever chose it.
+    hit = [deps, t, g, f, f[0] && optionMatch(needle, f[0])]
+    listCache.current = hit
+  }
+  const [, total, groups, flat, firstMatch] = hit
   const corrected = firstMatch?.corrected
 
   /**
@@ -1046,7 +1066,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
     if (isImeKeyPress(event)) return
     const modified = event.ctrlKey || event.metaKey || event.altKey
-    if (event.key === "Backspace" && event.currentTarget.value === "" && level !== undefined) {
+    if (commandPaletteLeavesSubmenu(event, event.currentTarget.value, level !== undefined)) {
       event.preventDefault()
       return back()
     }
@@ -1232,7 +1252,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
           // A touch target on a phone, however short its text.
           "max-sm:min-h-11",
           disabled ? "cursor-default" : "cursor-pointer",
-          isActive ? "bg-selected-soft text-selected" : !disabled && "hover:bg-hover",
+          isActive
+            ? "bg-selected-soft text-selected forced-colors:outline-2 forced-colors:outline-solid forced-colors:outline-[CanvasText] forced-colors:-outline-offset-2"
+            : !disabled && "hover:bg-hover",
         )}
       >
         {iconSlot && (
@@ -1430,7 +1452,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               else onTyped(text)
             }}
             onKeyDown={onKeyDown}
-            class="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-placeholder"
+            class="h-12 min-w-0 flex-1 bg-transparent text-base focus:outline-hidden forced-colors:focus:-outline-offset-2 placeholder:text-placeholder"
           />
           {
             /* A slow search over results still listed says so here, beside the field (on a phone,

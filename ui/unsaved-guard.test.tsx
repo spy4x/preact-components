@@ -1,12 +1,15 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { render as mountRender } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import { leaveGuardInternals, leavesPage } from "./unsaved-guard-internals.ts"
 import {
   createLeaveGuard,
   guardedHref,
   type UnsavedClick,
   UnsavedGuard,
+  type UnsavedGuardLabels,
   type UnsavedLink,
 } from "./unsaved-guard.tsx"
 
@@ -283,6 +286,54 @@ describe("createLeaveGuard", () => {
     guard.navigate(go("lists"))
     expect(ran).toEqual([])
   })
+
+  it("calls every dirty holder's onDiscard in hold order before the navigation, once, even if the first releases both", () => {
+    const { guard, asking, ran, go } = setup()
+    const first = {}
+    const second = {}
+    let releaseFirst: (saved?: boolean) => void = () => {}
+    let releaseSecond: (saved?: boolean) => void = () => {}
+    releaseFirst = asking.hold(first, () => {
+      ran.push("discard:first")
+      releaseFirst()
+      releaseSecond()
+    })
+    releaseSecond = asking.hold(second, () => {
+      ran.push("discard:second")
+    })
+    guard.navigate(go("lists"))
+    asking.take()?.()
+    expect(asking.take()).toBeNull()
+    expect(ran).toEqual(["discard:first", "discard:second", "lists"])
+  })
+
+  it("skips onDiscard for holders that were released clean or saved before leave", () => {
+    const { guard, asking, ran, go } = setup()
+    const cleaned = {}
+    const saved = {}
+    const kept = {}
+    const releaseCleaned = asking.hold(cleaned, () => ran.push("discard:cleaned"))
+    const releaseSaved = asking.hold(saved, () => ran.push("discard:saved"))
+    asking.hold(kept, () => ran.push("discard:kept"))
+    releaseCleaned()
+    guard.navigate(go("lists"))
+    releaseSaved(true)
+    asking.take()?.()
+    expect(ran).toEqual(["discard:kept", "lists"])
+  })
+
+  it("calls no onDiscard on stay or when the last dirty holder saves", () => {
+    const { guard, asking, ran, go } = setup()
+    const editor = {}
+    const release = asking.hold(editor, () => ran.push("discard:editor"))
+    guard.navigate(go("stay"))
+    asking.stay()
+    expect(asking.take()).toBeNull()
+    expect(ran).toEqual([])
+    guard.navigate(go("saved"))
+    release(true)
+    expect(ran).toEqual(["saved"])
+  })
 })
 
 describe("leavesPage", () => {
@@ -329,4 +380,245 @@ describe("UnsavedGuard", () => {
       )
     ).toThrow("createLeaveGuard()")
   })
+
+  it("shows English default labels in the dialog when labels is omitted", () => {
+    withOpenGuardDialog(undefined, (host) => {
+      expect(readDialogLabels(host)).toEqual({
+        title: "Leave without saving?",
+        message: "You have unsaved changes. If you leave now, you'll lose them.",
+        leave: "Leave",
+        stay: "Stay",
+        close: "Close",
+      })
+    })
+  })
+
+  it("passes custom title, message, leave, stay and close labels to the dialog", () => {
+    const labels: UnsavedGuardLabels = {
+      title: "Discard edits?",
+      message: "Your draft has unsaved edits.",
+      leave: "Discard",
+      stay: "Keep editing",
+      close: "Dismiss",
+    }
+    withOpenGuardDialog(labels, (host) => {
+      expect(readDialogLabels(host)).toEqual(labels)
+    })
+  })
+
+  it("overrides only labels.stay while keeping English defaults for the rest", () => {
+    withOpenGuardDialog({ stay: "Keep editing" }, (host) => {
+      expect(readDialogLabels(host)).toEqual({
+        title: "Leave without saving?",
+        message: "You have unsaved changes. If you leave now, you'll lose them.",
+        leave: "Leave",
+        stay: "Keep editing",
+        close: "Close",
+      })
+    })
+  })
+
+  it("overrides only labels.close while keeping English defaults for the rest", () => {
+    withOpenGuardDialog({ close: "Dismiss" }, (host) => {
+      expect(readDialogLabels(host)).toEqual({
+        title: "Leave without saving?",
+        message: "You have unsaved changes. If you leave now, you'll lose them.",
+        leave: "Leave",
+        stay: "Stay",
+        close: "Dismiss",
+      })
+    })
+  })
 })
+
+class StubNode extends EventTarget {
+  nodeType: number
+  tagName: string
+  localName: string
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  tabIndex = 0
+  clientWidth = 1000
+  open = false
+  onclick = null
+  onkeydown = null
+  onpointerdown = null
+
+  constructor(tag: string, nodeType = 1) {
+    super()
+    this.nodeType = nodeType
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get lastChild(): StubNode | null {
+    return this.childNodes[this.childNodes.length - 1] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const idx = this.parentNode.childNodes.indexOf(this)
+    return idx >= 0 ? this.parentNode.childNodes[idx + 1] ?? null : null
+  }
+  get textContent(): string {
+    if (this.nodeType === 3) return this.data
+    return this.childNodes.map((child) => child.textContent).join("")
+  }
+  set textContent(value: string) {
+    this.childNodes = value ? [new StubNode("#text", 3)] : []
+    if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  get className(): string {
+    return this.attrs.get("class") ?? ""
+  }
+  set className(value: string) {
+    this.attrs.set("class", value)
+  }
+
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  prepend(...nodes: StubNode[]) {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      this.insertBefore(nodes[i], this.firstChild)
+    }
+  }
+  append(...nodes: StubNode[]) {
+    for (const node of nodes) this.appendChild(node)
+  }
+  remove() {
+    this.parentNode?.removeChild(this)
+  }
+  matches(_selector: string): boolean {
+    return false
+  }
+  querySelector(_selector: string): StubNode | null {
+    return null
+  }
+  showModal() {
+    this.open = true
+  }
+  close() {
+    if (!this.open) return
+    this.open = false
+    this.dispatchEvent(new Event("close"))
+  }
+  find(tag: string): StubNode | null {
+    const target = tag.toLowerCase()
+    for (const child of this.childNodes) {
+      if (child.localName === target) return child
+      const nested = child.find(tag)
+      if (nested) return nested
+    }
+    return null
+  }
+  findByAttr(name: string, value: string): StubNode | null {
+    for (const child of this.childNodes) {
+      if (child.getAttribute(name) === value) return child
+      const nested = child.findByAttr(name, value)
+      if (nested) return nested
+    }
+    return null
+  }
+}
+
+class StubDocument extends EventTarget {
+  documentElement = new StubNode("html")
+  body = new StubNode("body")
+  scrollingElement = this.documentElement
+  activeElement: StubNode | null = null
+  createElement(tag: string): StubNode {
+    return new StubNode(tag)
+  }
+  createElementNS(_ns: string, tag: string): StubNode {
+    return new StubNode(tag)
+  }
+  createTextNode(text: string): StubNode {
+    const node = new StubNode("#text", 3)
+    node.data = text
+    node.nodeValue = text
+    return node
+  }
+}
+
+function withOpenGuardDialog(
+  labels: Partial<UnsavedGuardLabels> | undefined,
+  run: (host: StubNode) => void,
+) {
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const prevGetComputedStyle = (globalThis as { getComputedStyle?: unknown }).getComputedStyle
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  Object.assign(globalThis, {
+    document: doc,
+    getComputedStyle: () => ({ overflowY: "visible" }),
+  })
+  const guard = createLeaveGuard()
+  try {
+    act(() => {
+      mountRender(
+        <UnsavedGuard
+          when
+          navigate={() => {}}
+          owns={() => true}
+          labels={labels}
+          leaveGuard={guard}
+        />,
+        host as unknown as Element,
+      )
+    })
+    act(() => {
+      guard.navigate(() => {})
+    })
+    run(host)
+  } finally {
+    act(() => mountRender(null, host as unknown as Element))
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+    else (globalThis as { document?: unknown }).document = prevDocument
+    if (prevGetComputedStyle === undefined) {
+      delete (globalThis as { getComputedStyle?: unknown }).getComputedStyle
+    } else (globalThis as { getComputedStyle?: unknown }).getComputedStyle = prevGetComputedStyle
+  }
+}
+
+function readDialogLabels(host: StubNode) {
+  const dialog = host.find("dialog")
+  if (!dialog) throw new Error("UnsavedGuard dialog not mounted")
+  return {
+    title: dialog.find("h2")?.textContent ?? null,
+    message: dialog.find("p")?.textContent ?? null,
+    leave: dialog.findByAttr("data-e2e", "confirm-dialog-confirm")?.textContent ?? null,
+    stay: dialog.findByAttr("data-e2e", "confirm-dialog-cancel")?.textContent ?? null,
+    close: dialog.find("header")?.find("button")?.getAttribute("aria-label") ?? null,
+  }
+}
