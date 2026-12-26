@@ -89,6 +89,7 @@ export function barTrack(
 ): JSX.Element {
   const total = barTotal(datum)
   const width = `${barPercent(total, top)}%`
+  let offset = 0
   // SVG color resolves palette variables and, unlike fill, cannot load a paint server by URL.
   return (
     <span
@@ -97,23 +98,29 @@ export function barTrack(
     >
       {isStacked(datum)
         ? (
-          <span
-            class="flex h-full w-[attr(data-fill_type(<percentage>))]"
+          <svg
+            width={width}
+            height="100%"
             data-fill={width}
-            ref={(element) => {
-              if (element) element.style.width = width
-            }}
+            class="h-full min-w-0 [&:dir(rtl)]:-scale-x-100"
           >
-            {datum.segments.map((segment) => (
-              <svg
-                key={segment.series}
-                data-series={segment.series}
-                width={`${barPercent(segment.value, total)}%`}
-                {...{ color: colorOf?.(segment.series) }}
-                class="h-full min-w-0 bg-current"
-              />
-            ))}
-          </span>
+            {datum.segments.map((segment) => {
+              const segmentWidth = barPercent(segment.value, total)
+              const x = Math.round(offset * 100) / 100
+              offset += segmentWidth
+              return (
+                <rect
+                  key={segment.series}
+                  data-series={segment.series}
+                  x={`${x}%`}
+                  width={`${segmentWidth}%`}
+                  height="100%"
+                  {...{ color: colorOf?.(segment.series) }}
+                  class="fill-current"
+                />
+              )
+            })}
+          </svg>
         )
         : (
           <svg

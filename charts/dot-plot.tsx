@@ -88,22 +88,10 @@ const ROOT_VARS =
 const BAND_1 = "bg-[color-mix(in_oklab,var(--fg)_45%,var(--sf))]"
 const BAND_2 = "bg-[color-mix(in_oklab,var(--fg)_60%,var(--sf))]"
 const bandClass = (strength: 1 | 2) => strength === 2 ? BAND_2 : BAND_1
-const DOT_REGULAR = "bg-(--fg) border-(--sf)"
-const DOT_MUTED = "bg-(--sf) border-(--fg) shadow-[0_0_0_2px_var(--sf)]"
-const AT = "[inset-inline-start:attr(data-at_type(<percentage>))]"
-const ROW_Y = "absolute top-1/2 -translate-y-1/2"
+const BAND_FILL_1 = "fill-[color-mix(in_oklab,var(--fg)_45%,var(--sf))]"
+const BAND_FILL_2 = "fill-[color-mix(in_oklab,var(--fg)_60%,var(--sf))]"
+const bandFillClass = (strength: 1 | 2) => strength === 2 ? BAND_FILL_2 : BAND_FILL_1
 const MUTED = "text-xs text-muted"
-/** Positions an element through typed `attr()` for no-JS SSR and CSSOM writes under `style-src 'self'`. */
-const place = (at: string, fill?: string) => ({
-  "data-at": at,
-  "data-fill": fill,
-  ref(el: HTMLElement | null) {
-    if (el) {
-      el.style.insetInlineStart = at
-      if (fill) el.style.width = fill
-    }
-  },
-})
 
 /** The three columns every row shares: label, track, value. */
 const GRID =
@@ -112,11 +100,12 @@ const GRID =
 /**
  * A server-rendered dot plot: one row per item, a dot on a shared scale, and shaded bands.
  *
- * HTML, not SVG: the rows are a list, the labels, details and values are real text, and only the
- * track with its dot and bands is hidden from assistive tech, so a screen reader reads the plot as
- * a list of labelled values. A `muted` row draws a hollow dot and prints its value muted, with its
- * `note`. A band's meaning is in the legend under the rows, beside its swatch. Rows keep one height
- * whatever their number, so four rows and ten look alike.
+ * The rows are an HTML list so labels, details and values are real text, and only each row's
+ * `aria-hidden` track is an SVG (no `viewBox`, so percentages scale horizontally while pixel radii
+ * and strokes keep their size). A screen reader reads the plot as a list of labelled values. A
+ * `muted` row draws a hollow dot and prints its value muted, with its `note`. A band's meaning is in
+ * the legend under the rows, beside its swatch. Rows keep one height whatever their number, so four
+ * rows and ten look alike.
  *
  * @param props The rows, the scale and the bands, see {@link DotPlotProps}.
  * @returns The list, the scale's ends and the legend.
@@ -140,7 +129,7 @@ export function DotPlot({
   const zeroAt = zero && domain[0] < 0 && domain[1] > 0 ? dotPercent(0, domain) : null
   const renderRow = (row: DotPlotRow, isSummary?: boolean) => {
     const value = row.value
-    const position = value === null ? null : dotPercent(value, domain)
+    const cx = value === null ? null : `${dotPercent(value, domain)}%`
     return (
       <li
         key={isSummary ? undefined : row.id}
@@ -157,37 +146,58 @@ export function DotPlot({
           {row.detail && <span class={MUTED}>{row.detail}</span>}
           {row.muted && row.note && <span class={`${MUTED} italic`}>{row.note}</span>}
         </span>
-        <span aria-hidden="true" class="relative h-5">
-          <span class="absolute inset-x-0 top-1/2 h-px bg-[var(--color-border-subtle,oklch(0.928_0.006_264.531))]" />
+        <svg
+          aria-hidden="true"
+          class="block h-5 w-full overflow-visible [&:dir(rtl)]:-scale-x-100"
+        >
+          <rect
+            x="0"
+            y="9.5"
+            width="100%"
+            height="1"
+            class="fill-[var(--color-border-subtle,oklch(0.928_0.006_264.531))]"
+          />
           {bands.map((band) => {
             const from = dotPercent(Math.min(band.from, band.to), domain)
             const to = dotPercent(Math.max(band.from, band.to), domain)
+            const bandWidth = Math.round((to - from) * 100) / 100
             return (
-              <span
+              <rect
                 key={`${band.from}-${band.to}`}
-                class={`${ROW_Y} h-2 ${AT} w-[attr(data-fill_type(<percentage>))] ${
-                  bandClass(band.strength)
-                }`}
-                {...place(`${from}%`, `${to - from}%`)}
+                data-band
+                x={`${from}%`}
+                y="6"
+                width={`${bandWidth}%`}
+                height="8"
+                class={bandFillClass(band.strength)}
               />
             )
           })}
           {zeroAt !== null && (
-            <span
-              class={`absolute inset-y-0 w-px bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))] ${AT}`}
-              {...place(`${zeroAt}%`)}
+            <line
+              data-zero
+              x1={`${zeroAt}%`}
+              x2={`${zeroAt}%`}
+              y1="0"
+              y2="100%"
+              stroke-width="1"
+              class="stroke-[var(--color-border-strong,oklch(0.64_0.025_264.364))]"
             />
           )}
-          {position !== null && (
-            <span
+          {cx && row.muted && (
+            <circle data-dot-halo cx={cx} cy="10" r={isSummary ? 10 : 8} class="fill-(--sf)" />
+          )}
+          {cx && (
+            <circle
               data-dot
-              class={`${ROW_Y} -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 rounded-full border-2 ${
-                isSummary ? "size-4" : "size-3"
-              } ${AT} ${row.muted ? DOT_MUTED : DOT_REGULAR}`}
-              {...place(`${position}%`)}
+              cx={cx}
+              cy="10"
+              r={isSummary ? 7 : 5}
+              stroke-width="2"
+              class={row.muted ? "fill-(--sf) stroke-(--fg)" : "fill-(--fg) stroke-(--sf)"}
             />
           )}
-        </span>
+        </svg>
         <span
           class={`text-end tabular-nums${isSummary ? " font-semibold" : ""} ${
             value === null || row.muted ? "text-muted" : "text-foreground"
