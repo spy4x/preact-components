@@ -1,5 +1,8 @@
 import { expect } from "@std/expect"
 import { afterAll, beforeAll, describe, it } from "@std/testing/bdd"
+import { spy } from "@std/testing/mock"
+import { signal } from "@preact/signals"
+import { CrudList, type CrudListProps } from "@spy4x/preact-crud"
 import { RemoteEvent } from "@spy4x/preact-signals/types"
 import { render } from "preact-render-to-string"
 import { canChange, type Region, RegionEditor, RegionList, regionStore } from "./regions.tsx"
@@ -39,6 +42,42 @@ afterAll(() => {
 })
 
 describe("RegionList", () => {
+  it("builds only one page of rows and menus for 10,000 regions", async () => {
+    const previous = regionStore.list.all.value
+    try {
+      const regions = Array.from({ length: 10_000 }, (_, i) => row(i + 1, `Region ${i + 1}`))
+      await regionStore.onWs(regions, RemoteEvent.LIST)
+      const props = RegionList().props as CrudListProps<Region>
+      if (!props.actions) throw new Error("Expected region actions")
+      const rows = spy(props.row)
+      const menus = spy(props.actions)
+      const html = render(<CrudList {...props} row={rows} actions={menus} />)
+      expect([rows.calls.length, menus.calls.length]).toEqual([25, 25])
+      expect(html).toContain(`aria-label="Page 2"`)
+    } finally {
+      await regionStore.onWs(previous, RemoteEvent.LIST)
+    }
+  })
+
+  it("finds matches beyond the first page and shows the last match on page two", async () => {
+    const previous = regionStore.list.all.value
+    try {
+      const regions = Array.from(
+        { length: 51 },
+        (_, i) => row(i + 1, `${i < 25 ? "East" : "West"} ${i + 1}`),
+      )
+      await regionStore.onWs(regions, RemoteEvent.LIST)
+      const props = RegionList().props as CrudListProps<Region>
+      const html = render(<CrudList {...props} query={signal("West")} page={signal(2)} />)
+      expect(html.match(/aria-label="Actions for [^"]+"/g)).toEqual([
+        `aria-label="Actions for West 51"`,
+      ])
+      expect(html).toContain(`href="/regions/51/edit"`)
+    } finally {
+      await regionStore.onWs(previous, RemoteEvent.LIST)
+    }
+  })
+
   it("shows the active regions and leaves the archived ones out", () => {
     const html = render(<RegionList />)
 

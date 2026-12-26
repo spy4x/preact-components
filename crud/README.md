@@ -122,10 +122,11 @@ The interfaces here describe the slice actually consumed, and nothing else.
 <CrudList
   store={regionStore}                       // or `rows={…}` for a nested or read-only list
   title="Regions"
+  pageSize={25}
   match={(region, word) => search(region.name, word)}
   addHref="/regions/add"
   canAdd={() => canChange.value}
-  header={<th class="text-left" scope="col">Name</th>}
+  header={<th class="text-start" scope="col">Name</th>}
   row={(region) => <td>{region.name}</td>}
   actions={(region) => <Dropdown trigger={…} triggerLabel={…} menuLabel={…}>…</Dropdown>}
 />
@@ -174,10 +175,9 @@ gains its text only once the term or the status changes, from the list or from o
 address, Back). A page load says nothing, and neither does a list still loading or whose load
 failed.
 
-Every row is rendered unless `pageSize` is given. With it, the rows the search and the status
-filter leave are cut into pages, and the library's `Pagination` sits under the table once they fill
-more than one. Paging is opt-in so that a list an app already ships keeps showing every row after
-an upgrade.
+For large lists, set `pageSize` so only the current page builds row cells and action menus.
+Search and status filters still apply to the full collection. `Pagination` appears under the table
+when the matches fill more than one page. Without `pageSize`, every matching row renders.
 
 `page` hands the page number over, for an address to own. The list writes it in two cases only: a
 press on the pager, and its own search box or status select, which set it to 1 in the same write as
@@ -407,10 +407,11 @@ export function RegionList() {
     <CrudList
       store={regionStore}
       title="Regions"
+      pageSize={25}
       match={(region, word) => search(region.name, word)}
       addHref="/regions/add"
       canAdd={() => canChange.value}
-      header={<th class="text-left" scope="col">Name</th>}
+      header={<th class="text-start" scope="col">Name</th>}
       row={(region) => (
         <td>
           <a href={`/regions/${region.id}/edit`} class="hover:underline">{region.name}</a>
@@ -449,8 +450,8 @@ export function RegionEditor(props: RegionEditorProps) {
 }
 ```
 
-320 lines of component become 40 lines of component plus the schema and the store, which the app
-already had. What is gone is the chrome; what is left is what is true of a region.
+The two components are much shorter because `CrudList` and `CrudEditor` handle the shared UI.
+They reuse the app's schema and store and specify only what is unique to regions.
 
 ## The 49 route stubs
 
