@@ -30,15 +30,135 @@ import type { CrudRow, DeletionDependency, StoreErrorLike } from "./types.ts"
 /** How long a loading form stays blank before its skeleton shows, in milliseconds. */
 const skeletonDelay = 300
 
+/** HTML void elements: they have no closing tag and never nest children. */
+const VOID_ELEMENTS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+])
+
+/**
+ * Count top-level elements and depth-0 expressions inside a precompiled JSX fragment (`jsxTemplate`
+ * output carrying `props.tpl` and `props.exprs`).
+ */
+function countTemplateFields(tpl: readonly string[], exprs: readonly unknown[]): number {
+  let staticCount = 0
+  let depth = 0
+  let inTag = false
+  let inComment = false
+  let quote = ""
+  let isClosing = false
+  let selfClosing = false
+  let readingTagName = false
+  let tagName = ""
+  const topExprs: ComponentChildren[] = []
+
+  for (let chunkIndex = 0; chunkIndex < tpl.length; chunkIndex++) {
+    const chunk = tpl[chunkIndex]
+    for (let i = 0; i < chunk.length; i++) {
+      const ch = chunk[i]
+      if (inComment) {
+        if (chunk.startsWith("-->", i)) {
+          inComment = false
+          i += 2
+        }
+        continue
+      }
+      if (inTag) {
+        if (quote !== "") {
+          if (ch === quote) quote = ""
+          continue
+        }
+        if (ch === '"' || ch === "'") {
+          quote = ch
+          selfClosing = false
+          readingTagName = false
+        } else if (ch === ">") {
+          inTag = false
+          readingTagName = false
+          if (isClosing) {
+            depth = Math.max(0, depth - 1)
+          } else if (tagName !== "" && !selfClosing && !VOID_ELEMENTS.has(tagName.toLowerCase())) {
+            depth++
+          }
+        } else if (ch === "/") {
+          selfClosing = true
+          readingTagName = false
+        } else if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f") {
+          readingTagName = false
+        } else {
+          selfClosing = false
+          if (readingTagName) tagName += ch
+        }
+        continue
+      }
+      if (ch !== "<") continue
+      if (chunk.startsWith("<!--", i)) {
+        inComment = true
+        i += 3
+        continue
+      }
+      const next = chunk[i + 1] ?? ""
+      if (next === "!" || next === "?") {
+        inTag = true
+        isClosing = false
+        selfClosing = false
+        readingTagName = false
+        tagName = ""
+      } else if (next === "/") {
+        inTag = true
+        isClosing = true
+        selfClosing = false
+        readingTagName = false
+        tagName = ""
+        i++
+      } else if (/[A-Za-z]/.test(next)) {
+        inTag = true
+        isClosing = false
+        selfClosing = false
+        readingTagName = true
+        tagName = ""
+        if (depth === 0) staticCount++
+      }
+    }
+    if (!inTag && !inComment && depth === 0 && chunkIndex < exprs.length) {
+      topExprs.push(exprs[chunkIndex] as ComponentChildren)
+    }
+  }
+
+  if (staticCount === 0) return fieldCount(topExprs)
+  return staticCount + toChildArray(topExprs).filter((child) => typeof child === "object").length
+}
+
 /**
  * How many field rows `children` renders, so the loading skeleton draws as many: the elements at the
- * top of what it returns, looking through one fragment that wraps them all. At least one.
+ * top of what it returns, looking through a regular or precompiled JSX fragment that wraps them
+ * all. At least one.
  */
 function fieldCount(rendered: ComponentChildren): number {
   const top = toChildArray(rendered)
   const only = top.length === 1 ? top[0] : undefined
   if (typeof only === "object" && only.type === Fragment) {
-    return fieldCount((only.props as { children?: ComponentChildren }).children)
+    const props = only.props as {
+      children?: ComponentChildren
+      tpl?: readonly string[]
+      exprs?: readonly unknown[]
+    }
+    if (Array.isArray(props.tpl)) {
+      return countTemplateFields(props.tpl, Array.isArray(props.exprs) ? props.exprs : [])
+    }
+    return fieldCount(props.children)
   }
   return Math.max(1, top.filter((child) => typeof child === "object").length)
 }
