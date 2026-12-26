@@ -506,11 +506,11 @@ differs from a validated form in three ways, and each one is a slot or a port on
   `confirmRestoreTitle` the headings, `deleteLabel` and `restoreLabel` name the confirming action,
   `confirmCancelLabel` the cancelling one and `confirmCloseLabel` the cross in the corner. All have
   English defaults. While the store has not
-  answered, the confirming button is busy and the dialog stays. When the store refuses, or throws,
-  the dialog stays open and shows `Couldn't delete: <the store's message>` in an `ErrorState` (a
-  `role="alert"`) that takes focus, so the person can try again or leave; `deleteErrorLabel` and
-  `restoreErrorLabel` replace the first part, and a store that throws is logged with
-  `console.error` as well. When it succeeds, the form's own copy of the row takes the new
+  answered, the confirming button is busy and the dialog stays. On failure, the dialog stays open
+  and an `ErrorState` (`role="alert"`) takes focus so the person can try again or cancel.
+  It shows `Couldn't delete` or `Couldn't restore` (override with `deleteErrorLabel` or
+  `restoreErrorLabel`). A refusal adds the store's explanation after a colon. An exception goes
+  only to `console.error`. When the action succeeds, the form's own copy of the row takes the new
   `deletedAt`: the footer offers the opposite action at once, on the same button, which keeps
   focus, and a later Save does not send the old value back. `removedLabel` words the line beside
   Restore, and `restoreHint` the sentence beside the offer to restore a removed duplicate. After
