@@ -2,8 +2,9 @@ import { assertThrows } from "@std/assert"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { SortRule } from "@spy4x/platform/universal/sort"
-import { type ComponentChild, options, type VNode } from "preact"
+import { type ComponentChild, options, render as mountRender, type VNode } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import en from "./i18n/en.ts"
 import {
@@ -1194,6 +1195,198 @@ describe("dataTableAnnouncement", () => {
     expect(translator.t("DataTable.noResults")).toBe("No results")
     expect(translator.t("DataTable.rowCount", { count: 1 })).toBe("1 row")
     expect(translator.t("DataTable.rowCount", { count: 4 })).toBe("4 rows")
+  })
+})
+
+class StubNode extends EventTarget {
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  localName: string
+  tagName: string
+  constructor(readonly nodeType: number, tag: string) {
+    super()
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get lastChild(): StubNode | null {
+    return this.childNodes[this.childNodes.length - 1] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const i = this.parentNode.childNodes.indexOf(this)
+    return i >= 0 ? this.parentNode.childNodes[i + 1] ?? null : null
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  get textContent(): string {
+    return this.nodeType === 3 ? this.data : this.childNodes.map((c) => c.textContent).join("")
+  }
+  set textContent(value: string) {
+    this.childNodes = value ? [new StubNode(3, "#text")] : []
+    if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  rowKeys(): string[] {
+    const found: string[] = []
+    const key = this.attrs.get(rowKeyAttribute)
+    if (key !== undefined) found.push(key)
+    for (const child of this.childNodes) found.push(...child.rowKeys())
+    return found
+  }
+}
+
+describe("DataTable sort caching (#2524)", () => {
+  it("skips sorting when rows reference and sort rules are unchanged across renders", () => {
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = Object.assign(new EventTarget(), {
+      createElement: (tag: string) => new StubNode(1, tag),
+      createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
+      createTextNode: (text: string) => {
+        const node = new StubNode(3, "#text")
+        node.data = text
+        node.nodeValue = text
+        return node
+      },
+    })
+    Object.assign(globalThis, { document: doc })
+    const host = new StubNode(1, "div")
+    let sortFieldReads = 0
+    const data: Invoice[] = Array.from({ length: 20 }, (_, i) => {
+      const name = `M${String(19 - i).padStart(2, "0")}`
+      return {
+        id: `INV-${i}`,
+        get merchant() {
+          sortFieldReads++
+          return name
+        },
+        amount: i,
+      }
+    })
+    const cols: DataTableColumn<Invoice, keyof Invoice & string>[] = [
+      { key: "merchant", header: "Merchant", sortable: true, render: (row) => row.id },
+    ]
+    const draw = (
+      list: Invoice[],
+      sort: SortRule<keyof Invoice & string>[],
+      page: number,
+    ) => {
+      act(() => {
+        mountRender(
+          <DataTable
+            caption="Cached"
+            columns={cols}
+            rows={list}
+            rowKey={(r) => r.id}
+            sort={sort}
+            onSortChange={noop}
+            paging={{ page, pageSize: 5, onChange: noop }}
+          />,
+          host as unknown as Element,
+        )
+      })
+    }
+    try {
+      draw(data, [{ key: "merchant", direction: "asc" }], 1)
+      expect(sortFieldReads).toBeGreaterThan(0)
+      expect(host.rowKeys()).toEqual(["INV-19", "INV-18", "INV-17", "INV-16", "INV-15"])
+
+      sortFieldReads = 0
+      draw(data, [{ key: "merchant", direction: "asc" }], 2)
+      expect(sortFieldReads).toBe(0)
+      expect(host.rowKeys()).toEqual(["INV-14", "INV-13", "INV-12", "INV-11", "INV-10"])
+
+      sortFieldReads = 0
+      draw(data, [{ key: "merchant", direction: "desc" }], 2)
+      expect(sortFieldReads).toBeGreaterThan(0)
+      expect(host.rowKeys()).toEqual(["INV-5", "INV-6", "INV-7", "INV-8", "INV-9"])
+
+      sortFieldReads = 0
+      draw([...data], [{ key: "merchant", direction: "desc" }], 2)
+      expect(sortFieldReads).toBeGreaterThan(0)
+
+      sortFieldReads = 0
+      draw(data, [], 1)
+      expect(sortFieldReads).toBe(0)
+      expect(host.rowKeys()).toEqual(["INV-0", "INV-1", "INV-2", "INV-3", "INV-4"])
+    } finally {
+      act(() => mountRender(null, host as unknown as Element))
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
+    }
+  })
+
+  it("re-sorts when a caller mutates a sort rule object in place", () => {
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = Object.assign(new EventTarget(), {
+      createElement: (tag: string) => new StubNode(1, tag),
+      createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
+      createTextNode: (text: string) => {
+        const node = new StubNode(3, "#text")
+        node.data = text
+        node.nodeValue = text
+        return node
+      },
+    })
+    Object.assign(globalThis, { document: doc })
+    const host = new StubNode(1, "div")
+    const rule: SortRule<keyof Invoice & string> = { key: "merchant", direction: "asc" }
+    const sort = [rule]
+    const draw = () => {
+      act(() => {
+        mountRender(
+          <DataTable
+            caption="Mutated"
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.id}
+            sort={sort}
+            onSortChange={noop}
+          />,
+          host as unknown as Element,
+        )
+      })
+    }
+    try {
+      draw()
+      expect(host.rowKeys()).toEqual(["INV-2", "INV-1", "INV-3"])
+      rule.direction = "desc"
+      draw()
+      expect(host.rowKeys()).toEqual(["INV-3", "INV-1", "INV-2"])
+    } finally {
+      act(() => mountRender(null, host as unknown as Element))
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
+    }
   })
 })
 

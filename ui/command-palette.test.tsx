@@ -1,6 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { render as mountRender } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import { IconMoon, IconPlus } from "@spy4x/preact-icons"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import {
@@ -973,6 +975,163 @@ describe("CommandPalette cut list", () => {
     for (const filter of [matchOptions, rankOptions]) {
       expect(filter(many(120), "")).toHaveLength(50)
       expect(filter(many(120), "10")).toHaveLength(50)
+    }
+  })
+})
+
+class StubNode extends EventTarget {
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  open = false
+  localName: string
+  tagName: string
+  constructor(readonly nodeType: number, tag: string) {
+    super()
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get lastChild(): StubNode | null {
+    return this.childNodes[this.childNodes.length - 1] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const i = this.parentNode.childNodes.indexOf(this)
+    return i >= 0 ? this.parentNode.childNodes[i + 1] ?? null : null
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  contains(node: StubNode | null): boolean {
+    if (node === this) return true
+    return this.childNodes.some((child) => child.contains(node))
+  }
+  get textContent(): string {
+    return this.nodeType === 3 ? this.data : this.childNodes.map((c) => c.textContent).join("")
+  }
+  set textContent(value: string) {
+    this.childNodes = value ? [new StubNode(3, "#text")] : []
+    if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  findByAttr(name: string, value: string): StubNode | null {
+    if (this.attrs.get(name) === value) return this
+    for (const child of this.childNodes) {
+      const found = child.findByAttr(name, value)
+      if (found) return found
+    }
+    return null
+  }
+  querySelector(): StubNode | null {
+    return null
+  }
+  scrollIntoView() {}
+  focus() {}
+}
+
+describe("CommandPalette list caching (#2524)", () => {
+  it("skips filter on re-render and highlight moves when inputs are unchanged", () => {
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = Object.assign(new EventTarget(), {
+      documentElement: new StubNode(1, "html"),
+      body: new StubNode(1, "body"),
+      activeElement: null as StubNode | null,
+      createElement: (tag: string) => new StubNode(1, tag),
+      createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
+      createTextNode: (text: string) => {
+        const node = new StubNode(3, "#text")
+        node.data = text
+        node.nodeValue = text
+        return node
+      },
+      getElementById: () => null,
+    })
+    Object.assign(globalThis, { document: doc })
+    const host = new StubNode(1, "div")
+    const items = [option("Alpha"), option("Beta"), option("Gamma")]
+    let filterCalls = 0
+    const customFilter = (all: readonly CommandPaletteOption[], q: string) => {
+      filterCalls++
+      return all.filter((item) => item.label.toLowerCase().includes(q.toLowerCase()))
+    }
+    const draw = (
+      opts: readonly CommandPaletteOption[],
+      extra: { labels?: { bestMatch?: string } } = {},
+    ) => {
+      act(() => {
+        mountRender(
+          <CommandPalette
+            options={opts}
+            filter={customFilter}
+            onSelect={() => {}}
+            {...extra}
+          />,
+          host as unknown as Element,
+        )
+      })
+    }
+    try {
+      draw(items)
+      expect(filterCalls).toBe(1)
+
+      // Unchanged inputs on parent re-render.
+      draw(items)
+      expect(filterCalls).toBe(1)
+
+      // Moving the highlight inside the palette must not re-run the filter.
+      const input = host.findByAttr("role", "combobox")
+      expect(input).not.toBeNull()
+      act(() => {
+        input!.dispatchEvent(
+          Object.assign(new Event("keydown", { cancelable: true }), {
+            key: "ArrowDown",
+            ctrlKey: false,
+            metaKey: false,
+            altKey: false,
+          }),
+        )
+      })
+      expect(filterCalls).toBe(1)
+
+      // New options reference (e.g. keepOpen state change) recomputes.
+      draw([...items])
+      expect(filterCalls).toBe(2)
+
+      // Changed label ref recomputes.
+      draw([...items], { labels: { bestMatch: "Top pick" } })
+      expect(filterCalls).toBe(3)
+    } finally {
+      act(() => mountRender(null, host as unknown as Element))
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
     }
   })
 })
