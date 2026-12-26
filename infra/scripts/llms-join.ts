@@ -13,7 +13,7 @@
 import { memberConfig, readConfig, ROOT, workspaceMembers } from "./workspace.ts"
 
 /** Public address of the demo site, which serves both files at its root. */
-export const SITE = `https://spy4x.github.io/preact-components`
+export const SITE = `https://ui.antonshubin.com`
 
 /** The directory, relative to the repository root, that holds one `<package>.txt` per package. */
 export const LLMS_DIRECTORY = `llms`

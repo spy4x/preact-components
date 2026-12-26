@@ -14,10 +14,10 @@ import { renderDocument } from "./document.tsx"
 const EMPTY_ROUTE_TABLE: RouteTable = { pages: [], sections: [], demos: [] }
 
 const OPTIONS = {
-  base: "/preact-components/",
-  origin: "https://spy4x.github.io",
-  cssHref: "/preact-components/assets/main.css",
-  islandSrc: "/preact-components/assets/main.js",
+  base: "/",
+  origin: "https://ui.antonshubin.com",
+  cssHref: "/assets/main.css",
+  islandSrc: "/assets/main.js",
   appHtml: "<p>catalogue</p>",
   routeTable: EMPTY_ROUTE_TABLE,
 }
@@ -44,10 +44,10 @@ describe("renderDocument", () => {
     const html = renderDocument(OPTIONS)
 
     expect(html).toContain(
-      `<link rel="canonical" href="https://spy4x.github.io/preact-components/"`,
+      `<link rel="canonical" href="https://ui.antonshubin.com/"`,
     )
     expect(html).toContain(
-      `<meta property="og:url" content="https://spy4x.github.io/preact-components/"`,
+      `<meta property="og:url" content="https://ui.antonshubin.com/"`,
     )
   })
 
@@ -58,21 +58,21 @@ describe("renderDocument", () => {
     // `system/head.test.ts` uses to prove the same rule one package over, show that this is real
     // parsing and not a pass-through: the raw join still carries `#section`, and the published
     // address does not.
-    const html = renderDocument({ ...OPTIONS, base: "/preact-components/?ref=readme#section" })
-    const rawJoin = `${OPTIONS.origin}/preact-components/?ref=readme#section`
+    const html = renderDocument({ ...OPTIONS, base: "/?ref=readme#section" })
+    const rawJoin = `${OPTIONS.origin}/?ref=readme#section`
 
     expect(html).not.toContain(rawJoin)
     expect(html).toContain(
-      `<link rel="canonical" href="https://spy4x.github.io/preact-components/?ref=readme"`,
+      `<link rel="canonical" href="https://ui.antonshubin.com/?ref=readme"`,
     )
     expect(html).not.toContain("#section")
   })
 
   it("drops credentials carried on the configured origin", () => {
-    const html = renderDocument({ ...OPTIONS, origin: "https://user:pw@spy4x.github.io" })
+    const html = renderDocument({ ...OPTIONS, origin: "https://user:pw@ui.antonshubin.com" })
 
     expect(html).toContain(
-      `<link rel="canonical" href="https://spy4x.github.io/preact-components/"`,
+      `<link rel="canonical" href="https://ui.antonshubin.com/"`,
     )
     expect(html).not.toContain("user:pw@")
   })
