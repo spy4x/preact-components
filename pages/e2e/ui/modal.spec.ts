@@ -352,11 +352,19 @@ const fullHeightScrollLockSpec: Spec = {
       await dialog.waitFor({ state: "detached" })
       const scrollAfterClose = await page.evaluate(async () => {
         for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
-        return globalThis.scrollY
+        return {
+          scrollY: globalThis.scrollY,
+          htmlInlineOverflow: document.documentElement.style.overflow,
+        }
       })
-      if (scrollAfterClose !== scrollBefore) {
+      if (scrollAfterClose.scrollY !== scrollBefore) {
         throw new Error(
-          `closing Modal moved scrollY from ${scrollBefore} to ${scrollAfterClose}`,
+          `closing Modal moved scrollY from ${scrollBefore} to ${scrollAfterClose.scrollY}`,
+        )
+      }
+      if (scrollAfterClose.htmlInlineOverflow !== "") {
+        throw new Error(
+          `expected html.style.overflow released after closing Modal, got "${scrollAfterClose.htmlInlineOverflow}"`,
         )
       }
       // Viewport-propagated body overflow: `body { overflow-x: hidden }` computes `overflow-y:
