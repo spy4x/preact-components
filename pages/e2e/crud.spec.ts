@@ -146,7 +146,7 @@ export const specs: readonly Spec[] = [
       await hold.click()
       await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
       await name.fill("Weekend")
-      await name.press("Enter")
+      await form.getByRole("button", { name: "Save" }).click()
       await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
       await edit.click()
       await waitForValue(page, name, "Design")
