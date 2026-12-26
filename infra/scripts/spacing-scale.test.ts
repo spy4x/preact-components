@@ -123,7 +123,6 @@ describe("spacing scale", () => {
  * empty. Every other file is held to logical sides now.
  */
 const PHYSICAL_SIDES_LEFT = [
-  "map/map.tsx",
   "ui-guide/instructions.tsx",
   "ui-guide/mini-app.tsx",
   "ui-guide/overview.tsx",
