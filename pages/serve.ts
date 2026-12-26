@@ -5,7 +5,8 @@
  * here. A check that read `dist/index.html` from the filesystem root would never exercise the
  * prefixed asset paths the deployed page depends on.
  *
- * `deno task preview` serves it at http://127.0.0.1:8080/preact-components/.
+ * `deno task preview` serves it at http://127.0.0.1:8080/ by default (`PAGES_BASE` mounts a
+ * subpath instead).
  */
 
 import { dirname, extname, join, normalize, resolve, sep } from "node:path"

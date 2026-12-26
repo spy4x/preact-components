@@ -20,7 +20,7 @@ import {
   RECALL_SEARCHES,
   summaryProblem,
 } from "./llms-txt.ts"
-import { commonVersion, header, joinLlms, publishedPackages, readLlms } from "./llms-join.ts"
+import { commonVersion, header, joinLlms, publishedPackages, readLlms, SITE } from "./llms-join.ts"
 
 const COMMAND = "deno task llms"
 
@@ -571,6 +571,15 @@ describe("missedSearches", () => {
 })
 
 describe("joinLlms", () => {
+  it("points llms.txt and llms-full.txt at ui.antonshubin.com", () => {
+    expect(SITE).toBe("https://ui.antonshubin.com")
+    expect(header("1.2.3")).toContain("# Full READMEs: https://ui.antonshubin.com/llms-full.txt")
+    const { full } = joinLlms([], "1.2.3")
+    expect(full).toContain(
+      "More: live guide https://ui.antonshubin.com/ · the full package READMEs https://ui.antonshubin.com/llms-full.txt",
+    )
+  })
+
   it("puts the header first and the packages' lines and READMEs in the order given", () => {
     const { llms, full } = joinLlms([
       { id: "b", name: "@spy4x/b", exports: "B\thelper\t@spy4x/b\tB.\n", readme: "# B\n" },

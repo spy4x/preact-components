@@ -2,8 +2,8 @@
  * The catalogue's route model — the hash grammar every URL of the deployed guide is matched against.
  *
  * The guide is multipage by **hash route**, because the host is GitHub Pages serving one static
- * directory under a base subpath: there is no server and no SPA fallback, so a path route such as
- * `/preact-components/inputs` would be a 404. Per-route prerendered files were considered and
+ * directory: there is no server and no SPA fallback, so a path route such as
+ * `/inputs` would be a 404. Per-route prerendered files were considered and
  * rejected — they need a build-system change and a rewrite rule the host does not have. Hash routing
  * needs neither, and it survives a move to a custom domain. The costs, stated plainly: uglier URLs,
  * and one shared fragment namespace with the per-demo deep links that already ship.

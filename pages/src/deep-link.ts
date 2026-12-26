@@ -3,8 +3,8 @@
  *
  * The catalogue renders one card per component as `id="demo-<Name>"`; the deployed page owns the
  * URL shape on top of that. It uses a **fragment** rather than a path because GitHub Pages serves
- * files only — `/preact-components/badge` would be a 404, there is no rewrite rule that could
- * point it at `index.html`. A fragment also survives a move to a custom domain.
+ * files only — `/badge` would be a 404, there is no rewrite rule that could
+ * point it at `index.html`. A fragment also survives a move to a different origin or subpath.
  *
  * The page is now multipage by hash route (`#/inputs`, `#/inputs/toggle-switch`), and that grammar
  * lives in `@spy4x/preact-ui-guide/routes`: it is the library's, so an app registering the
@@ -13,7 +13,7 @@
  * is {@link routeSlug}'s and is re-exported as {@link demoSlug} so nothing keeps a second copy of it.
  *
  * `uiGuideRoute.path` (`/ui-guide`) is deliberately not used: it is a descriptor an app registers
- * in its own router, and this page is the app. The public URL is `/preact-components/`.
+ * in its own router, and this page is the app. The public URL is `/`.
  *
  * Pure functions, no DOM: the host page owns the scrolling, these own the mapping.
  */
@@ -76,7 +76,7 @@ function decodeFragment(fragment: string): string {
 /**
  * Absolute URL of one demo, for a link that can be pasted into an issue.
  *
- * @param origin Absolute origin the page is served from, e.g. `https://spy4x.github.io`.
+ * @param origin Absolute origin the page is served from, e.g. `https://ui.antonshubin.com`.
  * @param base Path the site is mounted at, with a leading and trailing slash.
  * @param name Component export name.
  * @returns The shareable deep link.
