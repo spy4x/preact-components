@@ -125,7 +125,7 @@ The interfaces here describe the slice actually consumed, and nothing else.
   match={(region, word) => search(region.name, word)}
   addHref="/regions/add"
   canAdd={() => canChange.value}
-  header={<th class="text-left" scope="col">Name</th>}
+  header={<th class="text-start" scope="col">Name</th>}
   row={(region) => <td>{region.name}</td>}
   actions={(region) => <Dropdown trigger={…} triggerLabel={…} menuLabel={…}>…</Dropdown>}
 />
@@ -410,7 +410,7 @@ export function RegionList() {
       match={(region, word) => search(region.name, word)}
       addHref="/regions/add"
       canAdd={() => canChange.value}
-      header={<th class="text-left" scope="col">Name</th>}
+      header={<th class="text-start" scope="col">Name</th>}
       row={(region) => (
         <td>
           <a href={`/regions/${region.id}/edit`} class="hover:underline">{region.name}</a>
@@ -449,8 +449,8 @@ export function RegionEditor(props: RegionEditorProps) {
 }
 ```
 
-320 lines of component become 40 lines of component plus the schema and the store, which the app
-already had. What is gone is the chrome; what is left is what is true of a region.
+The two components are much shorter because `CrudList` and `CrudEditor` handle the shared UI.
+They reuse the app's schema and store and specify only what is unique to regions.
 
 ## The 49 route stubs
 
