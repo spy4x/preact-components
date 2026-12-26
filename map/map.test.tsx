@@ -164,9 +164,12 @@ describe("LeafletMap", () => {
       />,
     )
 
+    expect(html).not.toContain("sr-only")
     expect(html).toMatch(/<h2 class="[^"]*">Places<\/h2>/)
-    expect(html).toContain(`London office<span class="sr-only">, open</span>`)
-    expect(html).toContain(`Paris office<span class="sr-only">, status unknown</span>`)
+    expect(html).toContain(`<bdi>London office</bdi><span class="text-muted">, open</span>`)
+    expect(html).toContain(
+      `<bdi>Paris office</bdi><span class="text-muted">, status unknown</span>`,
+    )
   })
 })
 

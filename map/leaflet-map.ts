@@ -16,11 +16,11 @@
  * Leaflet does **not** do is activate a bare marker on a key press — its `_onKeyPress` handler exists
  * only inside `bindPopup` (`leaflet-src.js:10489`, `:10595`) and opens a popup, not a marker with
  * none bound. So this file adds its own `keydown` listener, directly on the icon element Leaflet
- * created (`marker.getElement()`), that calls `onMarkerClick` on a real Enter or Space press. `title`
- * gives a mouse user a native hover tooltip; `aria-label`, set on the same element, is what actually
- * names the pin to a screen reader — `title` alone is a weaker, overridable name source Chromium's
- * accessible-name computation prefers `aria-label` over. The name carries the status word too, so
- * the status never reaches anyone as a colour alone.
+ * created (`marker.getElement()`), that calls `onMarkerClick` on a real Enter or Space press. Both
+ * `title` and `aria-label` carry the label and the status word (from `markerName`), so the status
+ * never reaches anyone as a colour alone — whether hovering for the native tooltip or hearing the
+ * pin announced. `aria-label` remains the stronger name source Chromium's accessible-name
+ * computation prefers over `title`.
  *
  * **Pins survive a marker update.** `setMarkers` matches pins by `id`: a marker that stays keeps its
  * pin and DOM element, updated in place, and only the markers that came or went are added or
@@ -151,7 +151,7 @@ const ICON_SIZE: [number, number] = [20, 20]
  * @param layer The layer group markers are added to.
  * @param marker The marker to add.
  * @param onMarkerClick Called with the marker's `id` on a pointer click, or a real Enter/Space press.
- * @param name The pin's accessible name, from {@link markerName}.
+ * @param name The pin's tooltip and accessible name, from {@link markerName}.
  */
 function addMarker(
   L: LeafletModule,
@@ -169,7 +169,7 @@ function addMarker(
   const leafletMarker = L.marker([marker.lat, marker.lng], {
     icon,
     keyboard: true,
-    title: marker.label,
+    title: name,
   })
   leafletMarker.on("click", () => onMarkerClick(marker.id))
   leafletMarker.addTo(layer)
@@ -198,10 +198,10 @@ function updateMarker(leafletMarker: Leaflet.Marker, marker: MapMarker, name: st
   if (position.lat !== marker.lat || position.lng !== marker.lng) {
     leafletMarker.setLatLng([marker.lat, marker.lng])
   }
-  leafletMarker.options.title = marker.label
+  leafletMarker.options.title = name
   const element = leafletMarker.getElement()
   if (!element) return
-  element.title = marker.label
+  element.title = name
   element.setAttribute("aria-label", name)
   const wrapper = element.firstElementChild
   if (wrapper) wrapper.className = STATUS_WRAPPER_CLASS[marker.status ?? "unknown"]
