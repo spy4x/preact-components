@@ -1309,6 +1309,32 @@ function iconTriggerSpecs(): Spec[] {
 function commandPaletteSpecs(): Spec[] {
   return [
     {
+      name: "CommandPalette hides both action hints on a disabled row and restores them on ArrowUp",
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openCommandsPalette(page, 1440)
+        const keys = palette.dialog.locator('[data-e2e="palette-commands-keys"]')
+        await palette.field.press("ArrowDown")
+        await palette.field.press("ArrowDown")
+        await palette.activeIs("Sync now")
+        await keys.getByText(/move$/).waitFor()
+        if (
+          await keys.locator("[data-hotkey-hint]").count() !== 2 ||
+          /open|alternative/.test(await keys.innerText())
+        ) {
+          throw new Error(`Expected only the arrow keys on Sync now, saw ${await keys.innerText()}`)
+        }
+        await axeCleanIn(page, 'dialog[data-e2e="palette-commands"]')
+        await palette.field.press("ArrowUp")
+        await palette.activeIs("New note")
+        for (const hint of ["move", "open", "alternative"]) {
+          if (!await keys.getByText(hint).isVisible()) {
+            throw new Error(`Missing ${hint} hint on New note`)
+          }
+        }
+      },
+    },
+    {
       name: "CommandPalette dismissal: Tab and Enter leave disabled submenus and text prompts shut",
       pageId: "ui",
       run: async (page) => {

@@ -1614,14 +1614,18 @@ export function CommandPalette<T extends CommandPaletteOption>(
               <HotkeyHint keys="arrowdown" apple={apple} labels={kbdLabels} />
               {labels.keysMove}
             </span>
-            <span class="inline-flex items-center gap-1">
-              <HotkeyHint keys="enter" apple={apple} labels={kbdLabels} />
-              {labels.keysOpen}
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <HotkeyHint keys="mod+enter" apple={apple} labels={kbdLabels} />
-              {labels.keysAlternative}
-            </span>
+            {flat[active].disabledReason === undefined && (
+              <>
+                <span class="inline-flex items-center gap-1">
+                  <HotkeyHint keys="enter" apple={apple} labels={kbdLabels} />
+                  {labels.keysOpen}
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <HotkeyHint keys="mod+enter" apple={apple} labels={kbdLabels} />
+                  {labels.keysAlternative}
+                </span>
+              </>
+            )}
           </div>
         )}
       </dialog>

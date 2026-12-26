@@ -746,6 +746,19 @@ describe("CommandPalette count and key hints", () => {
     }
   })
 
+  it("shows only the move hint even when the disabled reason is empty", () => {
+    const html = render(
+      <CommandPalette
+        options={[{ ...option("Home"), disabledReason: "" }]}
+        labels={{ keysMove: "bouger", keysOpen: "ouvrir", keysAlternative: "autre" }}
+        onSelect={() => {}}
+      />,
+    )
+    expect(html).toContain(">bouger<")
+    expect(html).not.toContain(">ouvrir<")
+    expect(html).not.toContain(">autre<")
+  })
+
   it("leaves the key hints out when nothing is listed", () => {
     const palette = (query: string) =>
       render(

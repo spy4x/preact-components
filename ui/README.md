@@ -2627,7 +2627,8 @@ in a grey badge. `kbd` is the command's shortcut, one combination as `useHotkeys
 shows its keys from `sm` for a fine pointer and announces it in `aria-keyshortcuts`, and the caller
 binds it. `disabledReason` keeps the row listed, dimmed and `aria-disabled`, with the reason in place
 of its `detail` and no badge or keys; the arrow keys still stop on it, and Enter or a click runs
-nothing, keeps the palette open and says the reason. A row's accessible name is everything it
+nothing, keeps the palette open and says the reason. Tab does the same on a disabled submenu or
+text prompt. A row's accessible name is everything it
 shows, in the order drawn: its label, detail or reason, match words, state and hint, so it matches
 what a sighted reader sees. A destructive command opens its usual
 confirmation, never acts at once.
@@ -2659,7 +2660,8 @@ Once typing pauses for 250 ms, a polite live region says how many results are li
 `results(count)` ("5 results", "1 result"), or for a cut list the `showingSome` sentence shown under
 it; no result is said by `empty`, as before. From `sm`, for
 a fine pointer, a line under the list shows the keys: ↑ ↓ move, Enter open, and Ctrl+Enter (⌘Enter on
-a Mac) the alternative pick, in the words of `keysMove`, `keysOpen` and `keysAlternative`. It is
+a Mac) the alternative pick, in the words of `keysMove`, `keysOpen` and `keysAlternative`. While a
+disabled row is highlighted, the line shows only ↑ ↓ move. It is
 hidden from screen readers, which know a listbox's keys, and left out when nothing is listed.
 
 `onSelect` gets a second argument, `{ alternative, text? }`: `alternative` is `true` when the
