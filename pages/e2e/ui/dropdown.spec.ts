@@ -847,9 +847,250 @@ const nestedSpecs: Spec[] = [
   },
 ]
 
+/**
+ * Dropdown in a shell with a fixed bottom tab bar (`pc-scroll-pb-tab-bar` on `:root` and a `z-10`
+ * bottom bar matching `rail-shell-dock`): covers upward flip above the bar, downward placement
+ * when there is room above the bar, and `revealBelow` scrolling clear of the bar (#2560).
+ */
+function bottomTabBarSpecs(): Spec[] {
+  const withBottomBar = async (
+    page: Page,
+    viewport: { width: number; height: number },
+    run: (ctx: {
+      trigger: ReturnType<Page["locator"]>
+      menu: ReturnType<Page["locator"]>
+      barHeight: number
+      barTop: number
+      panelHeight: number
+    }) => Promise<void>,
+  ) => {
+    await page.setViewportSize(viewport)
+    const card = page.locator("#demo-Dropdown")
+    const trigger = card.getByRole("button", { name: "Row actions", exact: true }).first()
+    const menu = card.getByRole("menu", { name: "Row actions", exact: true })
+    const setup = await page.evaluate(async () => {
+      const root = document.documentElement
+      const hadClass = root.classList.contains("pc-scroll-pb-tab-bar")
+      const prevScrollBehavior = root.style.scrollBehavior
+      root.classList.add("pc-scroll-pb-tab-bar")
+      root.style.scrollBehavior = "auto"
+      await document.fonts.ready
+      const barHeight = parseFloat(getComputedStyle(root).scrollPaddingBottom) || 0
+      const bar = document.createElement("div")
+      bar.setAttribute("data-e2e", "test-bottom-tab-bar")
+      bar.setAttribute("aria-hidden", "true")
+      bar.style.cssText =
+        `position:fixed;bottom:0;left:0;right:0;height:${barHeight}px;z-index:10;` +
+        "background:var(--color-surface,#fff);border-top:1px solid var(--color-border,#ccc)"
+      document.body.appendChild(bar)
+      return { hadClass, prevScrollBehavior, barHeight, barTop: bar.getBoundingClientRect().top }
+    })
+    try {
+      if (setup.barHeight <= 0) {
+        throw new Error(`expected positive scroll-padding-bottom, got ${setup.barHeight}px`)
+      }
+      await trigger.evaluate((button) => {
+        const offset = button.getBoundingClientRect().top - 40
+        globalThis.scrollBy({ top: offset, behavior: "instant" })
+      })
+      await trigger.click()
+      await menu.waitFor()
+      const measured = await menu.boundingBox()
+      if (!measured || measured.height <= 0) throw new Error("the Row actions menu is not drawn")
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+      await run({
+        trigger,
+        menu,
+        barHeight: setup.barHeight,
+        barTop: setup.barTop,
+        panelHeight: measured.height,
+      })
+    } finally {
+      await page.evaluate(({ hadClass, prevScrollBehavior }) => {
+        document.querySelector(`[data-e2e="test-bottom-tab-bar"]`)?.remove()
+        const root = document.documentElement
+        if (!hadClass) root.classList.remove("pc-scroll-pb-tab-bar")
+        root.style.scrollBehavior = prevScrollBehavior
+      }, setup)
+    }
+  }
+
+  return [
+    {
+      name:
+        "Dropdown with bottom tab bar: a row just above the bar opens upward and every item can be tapped",
+      pageId: "ui",
+      run: async (page) => {
+        await withBottomBar(page, { width: 390, height: 844 }, async ({
+          trigger,
+          menu,
+          barTop,
+          panelHeight,
+        }) => {
+          const needed = Math.ceil(panelHeight) + 8
+          const targetBottom = 844 - needed - 2
+          await trigger.evaluate((button, bottom) => {
+            const offset = button.getBoundingClientRect().bottom - bottom
+            globalThis.scrollBy({ top: offset, behavior: "instant" })
+          }, targetBottom)
+          const triggerBox = await trigger.boundingBox()
+          if (!triggerBox) throw new Error("the trigger is not drawn")
+          const bottom = triggerBox.y + triggerBox.height
+          if (
+            bottom > barTop || 844 - bottom < needed || barTop - bottom >= needed ||
+            triggerBox.y < needed
+          ) {
+            throw new Error(
+              `invalid precondition: ${JSON.stringify({ triggerBox, barTop, needed })}`,
+            )
+          }
+          await trigger.click()
+          await menu.waitFor()
+          const state = await menu.evaluate((panel) => {
+            const button = panel.parentElement?.querySelector("button[aria-haspopup]")
+            const m = panel.getBoundingClientRect()
+            const t = button?.getBoundingClientRect()
+            const items = Array.from(panel.querySelectorAll<HTMLElement>(`[role="menuitem"]`)).map(
+              (item) => ({
+                label: item.textContent?.trim() ?? "",
+                bottom: item.getBoundingClientRect().bottom,
+              }),
+            )
+            return {
+              opensUp: panel.hasAttribute("data-opens-up"),
+              menuBottom: m.bottom,
+              triggerTop: t?.top ?? -1,
+              items,
+            }
+          })
+          if (!state.opensUp || state.menuBottom > state.triggerTop || state.menuBottom > barTop) {
+            throw new Error(
+              `expected menu to open upward above the bar (barTop ${barTop}): ${
+                JSON.stringify(state)
+              }`,
+            )
+          }
+          if (state.items.some((item) => item.bottom > barTop)) {
+            throw new Error(
+              `menu item sits behind the bottom bar (barTop ${barTop}): ${JSON.stringify(state)}`,
+            )
+          }
+          await axeCleanIn(page, `#demo-Dropdown [role="menu"][aria-label="Row actions"]`)
+          for (const label of ["View profile", "Settings", "Delete"]) {
+            await menu.getByRole("menuitem", { name: label, exact: true }).waitFor({
+              state: "visible",
+            })
+          }
+          await menu.getByRole("menuitem", { name: "Delete", exact: true }).click()
+          await menu.waitFor({ state: "hidden" })
+        })
+      },
+    },
+    {
+      name: "Dropdown with bottom tab bar: a menu with room above the bar still opens downward",
+      pageId: "ui",
+      run: async (page) => {
+        await withBottomBar(page, { width: 390, height: 844 }, async ({
+          trigger,
+          menu,
+          barTop,
+          panelHeight,
+        }) => {
+          await trigger.evaluate((button) => {
+            const offset = button.getBoundingClientRect().top - 120
+            globalThis.scrollBy({ top: offset, behavior: "instant" })
+          })
+          const triggerBox = await trigger.boundingBox()
+          if (!triggerBox) throw new Error("the trigger is not drawn")
+          const needed = Math.ceil(panelHeight) + 8
+          if (barTop - (triggerBox.y + triggerBox.height) < needed) {
+            throw new Error(
+              `invalid precondition: no room above bar ${
+                JSON.stringify({ triggerBox, barTop, needed })
+              }`,
+            )
+          }
+          await trigger.click()
+          await menu.waitFor()
+          const state = await menu.evaluate((panel) => {
+            const button = panel.parentElement?.querySelector("button[aria-haspopup]")
+            const m = panel.getBoundingClientRect()
+            const t = button?.getBoundingClientRect()
+            return {
+              opensUp: panel.hasAttribute("data-opens-up"),
+              menuTop: m.top,
+              menuBottom: m.bottom,
+              triggerBottom: t?.bottom ?? -1,
+            }
+          })
+          if (state.opensUp || state.menuTop < state.triggerBottom || state.menuBottom > barTop) {
+            throw new Error(
+              `expected menu to open downward above the bar (barTop ${barTop}): ${
+                JSON.stringify(state)
+              }`,
+            )
+          }
+        })
+      },
+    },
+    {
+      name:
+        "Dropdown with bottom tab bar: a menu fitting neither way above the bar opens downward and scrolls clear of the bar",
+      pageId: "ui",
+      run: async (page) => {
+        await withBottomBar(page, { width: 390, height: 400 }, async ({
+          trigger,
+          menu,
+          barTop,
+          panelHeight,
+        }) => {
+          const needed = Math.ceil(panelHeight) + 8
+          const targetTop = needed - 20
+          await trigger.evaluate((button, top) => {
+            const offset = button.getBoundingClientRect().top - top
+            globalThis.scrollBy({ top: offset, behavior: "instant" })
+          }, targetTop)
+          const triggerBox = await trigger.boundingBox()
+          if (!triggerBox) throw new Error("the trigger is not drawn")
+          const bottom = triggerBox.y + triggerBox.height
+          if (triggerBox.y >= needed || barTop - bottom >= needed || 400 - bottom < needed) {
+            throw new Error(
+              `invalid precondition: ${JSON.stringify({ triggerBox, barTop, needed })}`,
+            )
+          }
+          await trigger.click()
+          await menu.waitFor()
+          const state = await menu.evaluate(async (panel) => {
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            const button = panel.parentElement?.querySelector("button[aria-haspopup]")
+            const m = panel.getBoundingClientRect()
+            const t = button?.getBoundingClientRect()
+            return {
+              opensUp: panel.hasAttribute("data-opens-up"),
+              menuTop: m.top,
+              menuBottom: m.bottom,
+              triggerBottom: t?.bottom ?? -1,
+            }
+          })
+          if (
+            state.opensUp || state.menuTop < state.triggerBottom || state.menuBottom > barTop + 1
+          ) {
+            throw new Error(
+              `expected downward menu scrolled clear of barTop ${barTop}: ${JSON.stringify(state)}`,
+            )
+          }
+        })
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...nestedSpecs,
   ...dropdownSheetSpecs(),
+  ...bottomTabBarSpecs(),
   earlyEscapeSpec,
   ...openFocusSpecs(),
   ...busySpecs(),

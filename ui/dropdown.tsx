@@ -4,7 +4,7 @@ import { useSignal } from "@preact/signals"
 import { type ComponentChildren, createContext, type JSX, type RefObject } from "preact"
 import { useContext, useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { readFallback } from "./dropdown-fallback.ts"
-import { dropdownOpensUp } from "./dropdown-flip.ts"
+import { dropdownOpensUp, scrollPaddingBottom, viewportBottom } from "./dropdown-flip.ts"
 import { dropdownKeyAction } from "./dropdown-internals.ts"
 export { dropdownOpensUp } from "./dropdown-flip.ts"
 import { buttonClasses } from "./button.tsx"
@@ -83,8 +83,9 @@ export interface DropdownBaseProps {
   /**
    * Which way the menu opens. `"auto"`, the default, prefers down: it flips up only when the menu
    * does not fit below the trigger but fits above it; otherwise a menu that runs past the bottom of
-   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}). An upward panel
-   * carries `data-opens-up`, so `panelClasses` that place the panel themselves can follow the flip.
+   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}). Both subtract
+   * `scroll-padding-bottom` so menus clear fixed bottom bars. An upward panel carries
+   * `data-opens-up`, so `panelClasses` that place the panel themselves can follow the flip.
    */
   vertical?: "auto" | "up" | "down"
   /**
@@ -188,9 +189,10 @@ function revealBelow(panel: HTMLElement): void {
       break
     }
   }
+  const pageBottom = viewportBottom(page)
   const visibleBottom = scroller === document.scrollingElement || scroller === page
-    ? page.clientHeight
-    : Math.min(scroller.getBoundingClientRect().bottom, page.clientHeight)
+    ? pageBottom
+    : Math.min(scroller.getBoundingClientRect().bottom - scrollPaddingBottom(scroller), pageBottom)
   const overshoot = panel.getBoundingClientRect().bottom - visibleBottom
   if (overshoot > 0) scroller.scrollBy({ top: overshoot })
 }
@@ -660,7 +662,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     autoOpensUp.value = dropdownOpensUp(
       root.getBoundingClientRect(),
       panel.offsetHeight,
-      document.documentElement.clientHeight,
+      viewportBottom(),
     )
     // Marked now, not by the render this write sets off: Preact runs the focus effect below before
     // that render, and focus would scroll the page to a panel still placed where it opened last.

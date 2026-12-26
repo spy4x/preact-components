@@ -2,6 +2,7 @@ import { cn } from "@spy4x/preact-cn"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
+import { viewportBottom } from "./dropdown-flip.ts"
 import { placeHoverCard } from "./hover-card-place.ts"
 import { isImeKeyPress } from "./ime.ts"
 
@@ -103,7 +104,7 @@ export function HoverCard(
       anchor.getBoundingClientRect(),
       card.offsetWidth,
       card.offsetHeight,
-      { width: page.clientWidth, height: page.clientHeight },
+      { width: page.clientWidth, height: viewportBottom(page) },
       getComputedStyle(anchor).direction === "rtl",
     )
     card.style.top = `${top}px`

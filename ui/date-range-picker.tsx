@@ -4,7 +4,7 @@ import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button, buttonClasses } from "./button.tsx"
-import { dropdownOpensUp } from "./dropdown-flip.ts"
+import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { ariaKeyShortcutList, useApplePlatform } from "./hotkeys.ts"
 import type { KbdLabels } from "./kbd-keys.tsx"
@@ -483,7 +483,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     const up = dropdownOpensUp(
       trigger.getBoundingClientRect(),
       panel.offsetHeight,
-      document.documentElement.clientHeight,
+      viewportBottom(),
     )
     panelPlacement.value = up ? "up" : "down"
     panel.toggleAttribute("data-opens-up", up)
