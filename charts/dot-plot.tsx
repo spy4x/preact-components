@@ -129,7 +129,7 @@ export function DotPlot({
   const zeroAt = zero && domain[0] < 0 && domain[1] > 0 ? dotPercent(0, domain) : null
   const renderRow = (row: DotPlotRow, isSummary?: boolean) => {
     const value = row.value
-    const position = value === null ? null : dotPercent(value, domain)
+    const cx = value === null ? null : `${dotPercent(value, domain)}%`
     return (
       <li
         key={isSummary ? undefined : row.id}
@@ -184,37 +184,18 @@ export function DotPlot({
               class="stroke-[var(--color-border-strong,oklch(0.64_0.025_264.364))]"
             />
           )}
-          {position !== null && (
-            row.muted
-              ? (
-                <>
-                  <circle
-                    data-dot-halo
-                    cx={`${position}%`}
-                    cy="10"
-                    r={isSummary ? 10 : 8}
-                    class="fill-(--sf)"
-                  />
-                  <circle
-                    data-dot
-                    cx={`${position}%`}
-                    cy="10"
-                    r={isSummary ? 7 : 5}
-                    stroke-width="2"
-                    class="fill-(--sf) stroke-(--fg)"
-                  />
-                </>
-              )
-              : (
-                <circle
-                  data-dot
-                  cx={`${position}%`}
-                  cy="10"
-                  r={isSummary ? 7 : 5}
-                  stroke-width="2"
-                  class="fill-(--fg) stroke-(--sf)"
-                />
-              )
+          {cx && row.muted && (
+            <circle data-dot-halo cx={cx} cy="10" r={isSummary ? 10 : 8} class="fill-(--sf)" />
+          )}
+          {cx && (
+            <circle
+              data-dot
+              cx={cx}
+              cy="10"
+              r={isSummary ? 7 : 5}
+              stroke-width="2"
+              class={row.muted ? "fill-(--sf) stroke-(--fg)" : "fill-(--fg) stroke-(--sf)"}
+            />
           )}
         </svg>
         <span
