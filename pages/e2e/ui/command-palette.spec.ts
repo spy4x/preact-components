@@ -322,6 +322,62 @@ function earlyAnswerSpecs(): Spec[] {
   const commands = ["New note", "Open settings", "Sign out"]
   const notes = ["Grocery list", "Meeting notes", "Novel ideas", "Packing list"]
   return [
+    ...["Escape", "dialog.close()"].map((dismiss): Spec => ({
+      name: `CommandPalette dismissal: ${dismiss} cancels a waiting Enter before the close event`,
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openEarlyPalette(page)
+        await palette.rowsAre([...notes, ...commands])
+        await axeCleanIn(page, 'dialog[data-e2e="palette-early"]')
+        // Hold the debounce and the demo server's reply. Enter must precede even the empty
+        // early answer, and Escape and the final answer must share a task.
+        const timers = await page.evaluateHandle(() => {
+          const queue = new Map<number, () => void>()
+          const set = globalThis.setTimeout
+          globalThis.setTimeout = ((handler: TimerHandler, ms?: number, ...args: unknown[]) => {
+            if ((ms !== 400 && ms !== 1500) || typeof handler !== "function") {
+              return set(handler, ms, ...args)
+            }
+            queue.set(ms, () => handler(...args))
+            if (ms === 1500) globalThis.setTimeout = set
+            return 0
+          }) as typeof globalThis.setTimeout
+          return queue
+        })
+        await palette.field.fill("Grocery")
+        await palette.field.press("Enter")
+        await palette.field.evaluate((field, { queue, dismiss }) => {
+          queue.get(400)!()
+          const dialog = field.closest("dialog")!
+          const closed = new Promise<void>((resolve) =>
+            dialog.addEventListener("close", () => resolve(), { once: true })
+          )
+          if (dismiss === "Escape") {
+            const abort = AbortController.prototype.abort
+            let aborted = false
+            AbortController.prototype.abort = function () {
+              aborted = true
+              abort.call(this)
+            }
+            field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+            AbortController.prototype.abort = abort
+            if (!aborted) throw new Error("Escape did not abort the search synchronously")
+          } else {
+            dialog.close()
+          }
+          queue.get(1500)!()
+          return closed
+        }, { queue: timers, dismiss })
+        if (!await page.locator('[data-e2e="palette-early-open"]:focus').count()) {
+          throw new Error(`${dismiss} did not return focus to the trigger`)
+        }
+        const reopened = await openEarlyPalette(page)
+        if (await reopened.field.inputValue() !== "") throw new Error("Reopened with the old query")
+        await reopened.rowsAre([...notes, ...commands])
+        const picked = await reopened.picked.and(page.locator("span")).textContent()
+        if (picked !== "nothing yet") throw new Error(`${dismiss} still picked ${picked}`)
+      },
+    })),
     {
       name: "CommandPalette early answer: the commands list at once on the empty query, with " +
         "the > for commands hint, before the notes join them; the fruit palette, which lists no " +
@@ -1252,6 +1308,38 @@ function iconTriggerSpecs(): Spec[] {
 /** Specs for command rows: icon, state badge, shortcut, `keepOpen` and `disabledReason`. */
 function commandPaletteSpecs(): Spec[] {
   return [
+    {
+      name: "CommandPalette dismissal: Tab and Enter leave disabled submenus and text prompts shut",
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openCommandsPalette(page, 1440)
+        for (const label of ["Account", "Security"]) {
+          await palette.field.fill(label)
+          await palette.activeIs(label)
+          await palette.field.press("Tab")
+          if (await palette.field.inputValue() !== "") throw new Error(`Tab did not enter ${label}`)
+        }
+        await palette.row("Devices").waitFor()
+        await axeCleanIn(page, 'dialog[data-e2e="palette-commands"]')
+        for (
+          const [label, reason] of [
+            ["Devices", "Needs a connection"],
+            ["Add recovery email", "Verify your password first"],
+          ]
+        ) {
+          for (const key of ["Tab", "Enter"]) {
+            await palette.field.fill(label)
+            await palette.activeIs(label)
+            await palette.field.press(key)
+            if (await palette.field.inputValue() !== label) {
+              throw new Error(`${key} entered disabled ${label}`)
+            }
+            await palette.status.filter({ hasText: reason }).waitFor({ state: "attached" })
+            await palette.field.and(page.locator(":focus")).waitFor()
+          }
+        }
+      },
+    },
     {
       name: "CommandPalette commands: a row shows its icon, its state badge and its shortcut's " +
         "keys at 1440 px, and at 390 px the keys and the hint beside the badge hide",
