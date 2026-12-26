@@ -3691,7 +3691,7 @@ const rows = [
         name: "options.disabledReason",
         type: "string",
         description:
-          "Lists the row dimmed with this reason under its label; Enter or a click runs nothing and says the reason.",
+          "Dims the row and shows the reason under its label. When this row is highlighted, the footer shows only the move hint. Enter or a click says the reason without running the command. Tab does the same on a submenu or text prompt.",
       },
       {
         name: "trigger",
