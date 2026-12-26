@@ -956,6 +956,7 @@ function ElapsedDemo() {
   const jobs = [first, ...finishedJobs]
   const cursor = useRowCursor({
     count: jobs.length,
+    rowKeys: jobs.map((job) => job.id),
     onOpen: (index) => opened.value = jobs[index].name,
     enabled: keys.value,
   })
