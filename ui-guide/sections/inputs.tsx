@@ -351,32 +351,21 @@ function DropdownRow(
 /**
  * Every shape of `DropdownItem` in one standing menu. The routed link's `navigate` port only
  * records where it was asked to go, so a plain click shows the count below instead of loading the
- * page. The link to another site has the same port, which never sees its clicks. `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
+ * page. The link to another site has the same port, which never sees its clicks.
+ * `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
  */
-/**
- * Restores Tab stops on enabled items in a standing menu outside a `<Dropdown>` wrapper, because
- * `DropdownItem` sets `tabindex="-1"` for `<Dropdown>`'s roving focus.
- */
-export function enableStandingMenuTabStops(menu: {
-  querySelectorAll: (selector: string) => Iterable<{
-    tabIndex: number
-    hasAttribute: (name: string) => boolean
-    getAttribute: (name: string) => string | null
-  }>
-}): void {
-  for (const item of menu.querySelectorAll(`[role="menuitem"]`)) {
-    if (item.hasAttribute("disabled") || item.getAttribute("aria-disabled") === "true") continue
-    item.tabIndex = 0
-  }
-}
-
 function DropdownItemDemo() {
   const navigated = useSignal(0)
   const menuRef = useRef<HTMLDivElement>(null)
   // DropdownItem sets tabindex="-1" for <Dropdown>'s roving focus, and this standing menu has no
   // <Dropdown> wrapper, so restore Tab stops on enabled items after mount.
   useEffect(() => {
-    if (menuRef.current) enableStandingMenuTabStops(menuRef.current)
+    const menu = menuRef.current
+    if (!menu) return
+    for (const item of menu.querySelectorAll<HTMLElement>(`[role="menuitem"]`)) {
+      if (item.hasAttribute("disabled") || item.getAttribute("aria-disabled") === "true") continue
+      item.tabIndex = 0
+    }
   }, [])
   return (
     <Stack gap="sm">

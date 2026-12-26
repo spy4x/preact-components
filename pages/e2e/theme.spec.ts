@@ -917,6 +917,50 @@ export const specs: readonly Spec[] = [
   accentGamutSpec("blue", ACCENTS.blue.color),
   accentGamutSpec("green", ACCENTS.green.color),
   ...btnFocusRingSpecs(),
+  {
+    name: "theme checkbox and radio demos have label spacing and theme accent colour (#2500)",
+    pageId: "theme",
+    run: async (page) => {
+      const checks = [
+        {
+          label: "#demo-class-checkbox label.pc-label",
+          input: "#demo-class-checkbox input.pc-checkbox",
+        },
+        {
+          label: "#demo-class-radio label.pc-label",
+          input: "#demo-class-radio input.pc-radio",
+        },
+      ] as const
+      const summary: string[] = []
+      for (const group of checks) {
+        const labels = page.locator(group.label)
+        await labels.first().waitFor()
+        const gaps = await labels.evaluateAll((elements) =>
+          elements.map((element) => parseFloat(getComputedStyle(element).columnGap))
+        )
+        if (gaps.length === 0 || gaps.some((gap) => !(gap >= 4))) {
+          throw new Error(`${group.label} columnGap values: ${JSON.stringify(gaps)}; wanted >= 4`)
+        }
+        const inputs = page.locator(group.input)
+        await inputs.first().waitFor()
+        const accents = await inputs.evaluateAll((elements) =>
+          elements.map((element) => {
+            const probe = document.createElement("span")
+            probe.style.color = "var(--color-primary-muted)"
+            element.after(probe)
+            const token = getComputedStyle(probe).color
+            probe.remove()
+            return { accent: getComputedStyle(element).accentColor, token }
+          })
+        )
+        if (accents.length === 0 || accents.some((entry) => entry.accent !== entry.token)) {
+          throw new Error(`${group.input} accentColor mismatch: ${JSON.stringify(accents)}`)
+        }
+        summary.push(`${group.label} gap ${gaps[0]}px, accent ${accents[0].accent}`)
+      }
+      return summary.join("; ")
+    },
+  },
 ]
 
 /** How a spec draws the root: the light palette, `.dark`, ink, or the auto-dark marker. */

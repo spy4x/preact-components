@@ -4487,6 +4487,45 @@ export const specs: readonly Spec[] = [
     },
   },
   ...busySignOutSpecs(),
+  {
+    name: "RailShell demo: compact notifications cell is 48 px wide and avatar focus ring " +
+      "matches --color-ring (#2500)",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const notifications = rail(page, "rail-shell-demo-notifications-rail")
+      await notifications.scrollIntoViewIfNeeded()
+      const box = await notifications.boundingBox()
+      if (box === null || box.width < 44 || box.height < 44) {
+        throw new Error(
+          `compact notifications link box is ${JSON.stringify(box)}; wanted at least 44x44`,
+        )
+      }
+      const account = rail(page, "rail-shell-demo-account-menu-rail")
+      await account.scrollIntoViewIfNeeded()
+      await account.focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      await account.and(page.locator(":focus-visible")).waitFor()
+      const drawn = await account.evaluate((element) => {
+        const probe = document.createElement("span")
+        probe.style.color = "var(--color-ring)"
+        element.after(probe)
+        const ring = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        return { style: style.outlineStyle, colour: style.outlineColor, ring }
+      })
+      if (drawn.style !== "solid" || drawn.colour !== drawn.ring) {
+        throw new Error(
+          `compact account trigger drew ${drawn.style} ${drawn.colour}; wanted solid ${drawn.ring}`,
+        )
+      }
+      return `notifications ${Math.round(box.width)}x${
+        Math.round(box.height)
+      }; account ring ${drawn.style} ${drawn.colour}`
+    },
+  },
 ]
 
 /** The guide's busy Sign out works this long; `holdTimer` keeps it busy until a spec releases it. */

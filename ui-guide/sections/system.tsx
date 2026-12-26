@@ -1903,10 +1903,10 @@ function RailShellDemoTop({ place }: { place: RailShellSidebarPlace }) {
   const link = (
     <a
       href="#rail-home"
-      aria-label={compact ? "Acme home" : undefined}
+      aria-label={compact ? "Acme" : undefined}
       data-e2e={`rail-shell-demo-top-${place}`}
       class={compact
-        ? `flex size-12 items-center justify-center rounded-md hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
+        ? `flex size-12 items-center justify-center rounded-primary hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
         : `flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 hover:bg-hover ${railFocusRing}`}
     >
       {mark}
@@ -1933,7 +1933,7 @@ function RailShellDemoAccount(
     <a
       href="#rail-notifications"
       class={compact
-        ? `relative flex justify-center rounded-md py-3 text-muted hover:bg-hover ${railFocusRing}`
+        ? `relative flex size-12 items-center justify-center rounded-primary text-muted hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
         : `flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover ${railFocusRing}`}
       aria-label={`Notifications, ${unread} unread`}
       data-e2e={`rail-shell-demo-notifications-${place}`}
@@ -1943,7 +1943,7 @@ function RailShellDemoAccount(
       {/* The rail's own counter badge colours: `badge` in `system/rail-parts.tsx`. */}
       <span
         class={compact
-          ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground ring-2 ring-surface dark:bg-accent-400 dark:text-canvas"
+          ? "absolute top-1 end-1 h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground ring-2 ring-surface dark:bg-accent-400 dark:text-canvas"
           : "h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground dark:bg-accent-400 dark:text-canvas"}
         aria-hidden="true"
       >
@@ -1957,7 +1957,7 @@ function RailShellDemoAccount(
       display={compact ? "avatar" : "full"}
       header={compact}
       triggerClasses={compact
-        ? `flex size-12 cursor-pointer items-center justify-center rounded-md hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
+        ? `flex size-12 cursor-pointer items-center justify-center rounded-primary hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
         : undefined}
       items={[{ label: "Profile", href: "#rail-profile" }]}
       theme={theme}
@@ -3639,7 +3639,7 @@ useEffect(() => {
         display={place === "rail" ? "avatar" : "full"}
         header={place === "rail"}
         triggerClasses={place === "rail"
-          ? \`flex size-12 cursor-pointer items-center justify-center rounded-md hover:bg-hover \${railFocusRing}\`
+          ? \`flex size-12 cursor-pointer items-center justify-center rounded-primary hover:bg-hover \${railFocusRing}\`
           : undefined}
         theme={theme}
         onThemeChange={setTheme}
