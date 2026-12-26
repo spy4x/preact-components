@@ -496,7 +496,7 @@ and scrolling while the menu is open does not flip it. An upward panel carries `
 `panelClasses` that place the panel themselves can follow the flip.
 
 `dropdownOpensUp(trigger, panelHeight, viewportHeight)` is that decision on its own, a pure function
-of the trigger's `top` and `bottom`, the panel's height and the viewport's height. It opens up when
+of the trigger's `top` and `bottom`, the panel's height and the unobstructed viewport bottom. It opens up when
 the panel and its 8px gap do not fit below and do fit above.
 
 A menu is at most the screen's width less 32 px. One that would run past a side of the screen,

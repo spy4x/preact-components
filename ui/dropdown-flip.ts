@@ -48,6 +48,7 @@ export function parseScrollPadding(value: string, containerHeight: number): numb
  * @returns The bottom scroll padding in pixels, never negative.
  */
 export function scrollPaddingBottom(element: Element): number {
+  if (typeof getComputedStyle !== "function") return 0
   return parseScrollPadding(getComputedStyle(element).scrollPaddingBottom, element.clientHeight)
 }
 

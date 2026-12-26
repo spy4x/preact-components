@@ -677,6 +677,17 @@ describe("viewportBottom", () => {
     })
   })
 
+  it("returns clientHeight when getComputedStyle is absent", () => {
+    const previous = globalThis.getComputedStyle // Minimal DOM stubs (such as unit tests without a browser) omit getComputedStyle.
+    ;(globalThis as { getComputedStyle?: typeof getComputedStyle }).getComputedStyle = undefined
+    try {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(844)
+    } finally {
+      globalThis.getComputedStyle = previous
+    }
+  })
+
   it("subtracts pixel and percentage scroll-padding-bottom and clamps at 0", () => {
     withComputedScrollPadding("97px", () => {
       const page = { clientHeight: 844 } as HTMLElement

@@ -35,7 +35,11 @@ function renderOpenCombobox<T>(
     onChange?: (value: T | null) => void
   },
 ): string {
-  const { host, restore } = installStubDocument()
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  Object.assign(globalThis, { document: doc })
   try {
     act(() => {
       mountRender(
@@ -63,7 +67,8 @@ function renderOpenCombobox<T>(
     return listbox.outerHTML
   } finally {
     act(() => mountRender(null, host as unknown as Element))
-    restore()
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+    else (globalThis as { document?: unknown }).document = prevDocument
   }
 }
 
@@ -641,7 +646,11 @@ function readsPerRender(count: number): number {
 /** Element reads the combobox makes when opening `count` items with the last one selected. */
 function readsWhenOpened(count: number): number {
   const { items, reads } = countingItems(labels(count))
-  const { host, restore } = installStubDocument()
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  Object.assign(globalThis, { document: doc })
   try {
     act(() => {
       mountRender(
@@ -667,7 +676,8 @@ function readsWhenOpened(count: number): number {
     return reads() - beforeOpen
   } finally {
     act(() => mountRender(null, host as unknown as Element))
-    restore()
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+    else (globalThis as { document?: unknown }).document = prevDocument
   }
 }
 
@@ -1913,29 +1923,6 @@ class StubNode extends EventTarget {
   }
 }
 
-function installStubDocument(): { doc: StubDocument; host: StubNode; restore: () => void } {
-  const prevDocument = (globalThis as { document?: unknown }).document
-  const prevGetComputedStyle = (globalThis as { getComputedStyle?: unknown }).getComputedStyle
-  const doc = new StubDocument()
-  const host = doc.createElement("div")
-  doc.body.appendChild(host)
-  Object.assign(globalThis, {
-    document: doc,
-    getComputedStyle: () => ({ scrollPaddingBottom: "auto" }),
-  })
-  return {
-    doc,
-    host,
-    restore: () => {
-      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
-      else (globalThis as { document?: unknown }).document = prevDocument
-      if (prevGetComputedStyle === undefined) {
-        delete (globalThis as { getComputedStyle?: unknown }).getComputedStyle
-      } else (globalThis as { getComputedStyle?: unknown }).getComputedStyle = prevGetComputedStyle
-    },
-  }
-}
-
 class StubDocument extends EventTarget {
   documentElement: StubNode
   body: StubNode
@@ -1981,7 +1968,11 @@ async function withMountedCombobox(
     pressEnter: () => void
   }) => Promise<void>,
 ) {
-  const { host, restore } = installStubDocument()
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  Object.assign(globalThis, { document: doc })
   const draw = (props: {
     onChange: (value: string | null) => void
     onCreate: (query: string) => Promise<string>
@@ -2029,7 +2020,8 @@ async function withMountedCombobox(
     await run({ host, draw, unmount, type, pressEnter })
   } finally {
     unmount()
-    restore()
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+    else (globalThis as { document?: unknown }).document = prevDocument
   }
 }
 
@@ -2166,7 +2158,11 @@ describe("Combobox closed list work (#2524)", () => {
   })
 
   it("opens on ArrowDown, ArrowUp, Alt+ArrowDown and click without stealing cleared highlight", () => {
-    const { host, restore } = installStubDocument()
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = new StubDocument()
+    const host = doc.createElement("div")
+    doc.body.appendChild(host)
+    Object.assign(globalThis, { document: doc })
     const mount = (props: Partial<Parameters<typeof Combobox<string>>[0]> = {}) => {
       act(() => {
         mountRender(
@@ -2236,12 +2232,17 @@ describe("Combobox closed list work (#2524)", () => {
       expect(input().getAttribute("aria-activedescendant")).toBe("kbd-open-option-0")
     } finally {
       act(() => mountRender(null, host as unknown as Element))
-      restore()
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
     }
   })
 
   it("skips filtering for closed non-opening keys and filters only once on Alt+ArrowDown", () => {
-    const { host, restore } = installStubDocument()
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = new StubDocument()
+    const host = doc.createElement("div")
+    doc.body.appendChild(host)
+    Object.assign(globalThis, { document: doc })
     let filterCalls = 0
     const key = (k: string, altKey = false) => {
       act(() => {
@@ -2279,12 +2280,17 @@ describe("Combobox closed list work (#2524)", () => {
       expect(filterCalls).toBe(1)
     } finally {
       act(() => mountRender(null, host as unknown as Element))
-      restore()
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
     }
   })
 
   it("highlights the first row when items arrive under an open empty popup", () => {
-    const { host, restore } = installStubDocument()
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = new StubDocument()
+    const host = doc.createElement("div")
+    doc.body.appendChild(host)
+    Object.assign(globalThis, { document: doc })
     const mount = (items: string[]) => {
       act(() => {
         mountRender(
@@ -2306,7 +2312,8 @@ describe("Combobox closed list work (#2524)", () => {
       expect(input().getAttribute("aria-activedescendant")).toBe("arrive-option-0")
     } finally {
       act(() => mountRender(null, host as unknown as Element))
-      restore()
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
     }
   })
 })

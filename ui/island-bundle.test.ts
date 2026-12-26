@@ -114,7 +114,7 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // an overflowing body with ResizeObserver + MutationObserver brings the bundle to 52,710 bytes
   // (#2530).
   // Subtracting `scroll-padding-bottom` via `viewportBottom` in `dropdownOpensUp` callers (#2560)
-  // brings the bundle to 54,006 bytes (still without `tailwind-merge`).
+  // brings the bundle to 54,044 bytes (still without `tailwind-merge`).
   "island-modal-combobox.tsx": 55_000,
   // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
   // tooltips and i18n labels included: 41.4 KB (#983).
