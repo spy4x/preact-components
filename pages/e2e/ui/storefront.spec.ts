@@ -182,10 +182,13 @@ function storefrontSpecs(): Spec[] {
           async (demo) => {
             const swatches = await demo.locator("#demo-SwatchChips label").evaluateAll((labels) =>
               labels.map((label) => {
-                const swatch = label.querySelector('span[aria-hidden="true"]') as HTMLElement
+                const circle = label.querySelector("svg circle")
+                if (!(circle instanceof SVGElement)) {
+                  throw new Error(`missing swatch circle in "${label.textContent?.trim() ?? ""}"`)
+                }
                 return {
                   name: label.textContent?.trim() ?? "",
-                  bg: getComputedStyle(swatch).backgroundColor,
+                  fill: getComputedStyle(circle).fill,
                 }
               })
             )
@@ -195,7 +198,7 @@ function storefrontSpecs(): Spec[] {
               "Black:rgb(29, 29, 31)",
               "White:rgb(255, 255, 255)",
             ].join(",")
-            if (swatches.map((s) => `${s.name}:${s.bg}`).join(",") !== expected) {
+            if (swatches.map((s) => `${s.name}:${s.fill}`).join(",") !== expected) {
               throw new Error(`unexpected swatch colours: ${JSON.stringify(swatches)}`)
             }
             return swatches
@@ -204,11 +207,11 @@ function storefrontSpecs(): Spec[] {
             const group = demo.locator("#demo-SwatchChips").getByRole("group", { name: "Colour" })
             await group.locator("label").filter({ hasText: "Grey" }).click()
             await group.getByRole("radio", { name: "Grey", exact: true, checked: true }).waitFor()
-            const greyBg = await group.locator("label").filter({ hasText: "Grey" }).locator(
-              'span[aria-hidden="true"]',
-            ).evaluate((el) => getComputedStyle(el).backgroundColor)
-            if (greyBg !== "rgb(138, 141, 145)") {
-              throw new Error(`after selecting Grey, swatch background was ${greyBg}`)
+            const greyFill = await group.locator("label").filter({ hasText: "Grey" }).locator(
+              "svg circle",
+            ).evaluate((el) => getComputedStyle(el).fill)
+            if (greyFill !== "rgb(138, 141, 145)") {
+              throw new Error(`after selecting Grey, swatch fill was ${greyFill}`)
             }
           },
         ),
