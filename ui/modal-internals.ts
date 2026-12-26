@@ -455,6 +455,9 @@ export interface RadioStop {
   form?: unknown
 }
 
+const isNamedRadio = (stop: RadioStop) =>
+  stop.tagName === "INPUT" && stop.type === "radio" && Boolean(stop.name)
+
 /**
  * Collapse each named `<input type="radio">` group into its single Tab stop.
  *
@@ -473,8 +476,6 @@ export function collapseRadioGroups<T extends RadioStop>(
   active: unknown,
   backward: boolean,
 ): readonly T[] {
-  const isNamedRadio = (stop: T) =>
-    stop.tagName === "INPUT" && stop.type === "radio" && Boolean(stop.name)
   const groups = new Map<unknown, Map<string, T[]>>()
   for (const stop of stops) {
     if (!isNamedRadio(stop)) continue
@@ -651,4 +652,39 @@ export function modalBodyScrollAttrs(input: {
     }
   }
   return { tabindex: "0", role: null, "aria-labelledby": null, "aria-label": null }
+}
+
+/** A field shape {@link focusInitialField} needs: focusability and radio metadata, with no DOM global. */
+export interface InitialField extends FocusableElement, RadioStop {}
+
+/**
+ * Focus the first field in `fields` that accepts focus, jumping to the last checked radio in the
+ * same `(form, name)` group when that field is an unchecked named radio.
+ *
+ * Unnamed radios stay ungrouped. If the checked radio refuses `.focus()`, falls back to `field`
+ * and continues through `fields` until something accepts focus.
+ *
+ * @param fields Eligible editable fields in DOM order.
+ * @param getActive Reads the currently focused element (`() => document.activeElement`).
+ * @returns The field that accepted focus, or `undefined` if none did.
+ */
+export function focusInitialField<T extends InitialField>(
+  fields: readonly T[],
+  getActive: () => unknown,
+): T | undefined {
+  for (const field of fields) {
+    if (isNamedRadio(field) && !field.checked) {
+      const form = field.form ?? null
+      const checked = fields.findLast((r) =>
+        isNamedRadio(r) && r.name === field.name && (r.form ?? null) === form && r.checked
+      )
+      if (checked) {
+        checked.focus()
+        if (getActive() === checked) return checked
+      }
+    }
+    field.focus()
+    if (getActive() === field) return field
+  }
+  return undefined
 }
