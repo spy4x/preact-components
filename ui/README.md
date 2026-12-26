@@ -542,7 +542,9 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   default), under the sheet's title on a phone, and outside the menu role, which may hold only
   items. Typing narrows the options by name with `matchesQuery`, as `Combobox` does: case and
   accents do not count ("cafe" finds "Café"), each query word must start a word of the label, in
-  any order, and a word of four letters or more may carry one typo. `anyLabel` and `header` stay.
+  any order, and a word of four letters or more may carry one typo. `header` stays; `anyLabel`
+  hides while the field holds text (so Arrow Down reaches the first match) and returns when the
+  query is empty.
   With nothing left, a muted "No matches" line (`noMatchesLabel`) is announced. Opening focuses the
   field; Arrow Down reaches the first item, Home and End stay in the field, Escape closes the menu
   and hands focus back to the trigger. The query empties when the menu closes. A chosen option the
