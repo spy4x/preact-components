@@ -406,6 +406,7 @@ export const CLASSES: readonly string[] = [
   "grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]",
   "grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))]",
   "grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]",
+  "grid-cols-[repeat(auto-fit,minmax(min(attr(data-min-stat-width_type(<length-percentage>),10rem),calc(50%_-_0.5rem)),1fr))]",
   "grid-cols-subgrid",
   "grid-rows-subgrid",
   "group-aria-expanded/language:hidden",

@@ -337,6 +337,9 @@ export interface DashboardGridProps {
  * columns on a phone, as many as fit wider), and a full widget takes a row of its own. Reordering
  * the stats inside a row keeps the row and its cards mounted.
  *
+ * Uses a typed CSS `attr()` grid template for server renders and CSSOM writes on hydration so
+ * `minStatWidth` works under `style-src 'self'`.
+ *
  * @param props See {@link DashboardGridProps}.
  */
 export function DashboardGrid(
@@ -353,10 +356,13 @@ export function DashboardGrid(
           : (
             <div
               key={`stats-${statRows++}`}
-              class="grid gap-4"
-              style={{
-                gridTemplateColumns:
-                  `repeat(auto-fit, minmax(min(${minStatWidth}, calc(50% - 0.5rem)), 1fr))`,
+              class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(attr(data-min-stat-width_type(<length-percentage>),10rem),calc(50%_-_0.5rem)),1fr))]"
+              data-min-stat-width={minStatWidth}
+              ref={(element) => {
+                if (element) {
+                  element.style.gridTemplateColumns =
+                    `repeat(auto-fit, minmax(min(${minStatWidth}, calc(50% - 0.5rem)), 1fr))`
+                }
               }}
             >
               {row.items.map((item) => <div key={item.id} class="min-w-0">{item.content}</div>)}

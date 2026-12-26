@@ -32,7 +32,62 @@ const demoWidgets = [
   { id: "trend", title: "Notes over time", size: "full" },
 ] as const
 
+const gridDemoWidgets = [
+  { id: "count", title: "Notes", size: "stat" },
+  { id: "changed", title: "Notes changed", size: "stat" },
+  { id: "shared", title: "Shared", size: "stat" },
+  { id: "archived", title: "Archived", size: "stat" },
+  { id: "trend", title: "Notes over time", size: "full" },
+] as const
+
+const minStatWidths = ["10rem", "14rem", "16rem"] as const
+
 const statuses: readonly WidgetStatus[] = ["ready", "loading", "error", "empty"]
+
+/** Two dashboard grids: the default minimum stat width and a switchable one. */
+function DashboardGridDemo() {
+  const minStatWidth = useSignal<string>("16rem")
+  const items = () =>
+    gridDemoWidgets.map((widget) => ({
+      id: widget.id,
+      size: widget.size,
+      content: (
+        <WidgetCard title={widget.title} status="ready" loadingLabel="Loading">
+          <WidgetStat value={widget.size === "stat" ? 12 : "…"} />
+        </WidgetCard>
+      ),
+    }))
+  return (
+    <Stack gap="lg">
+      <div data-e2e="dashboard-grid-default">
+        <DashboardGrid label="Default demo widgets" items={items()} />
+      </div>
+      <Stack gap="sm">
+        <Cluster gap="sm">
+          {minStatWidths.map((width) => (
+            <Button
+              key={width}
+              variant={minStatWidth.value === width ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={minStatWidth.value === width ? "true" : "false"}
+              data-e2e={`dashboard-grid-min-${width}`}
+              onClick={() => minStatWidth.value = width}
+            >
+              {width}
+            </Button>
+          ))}
+        </Cluster>
+        <div data-e2e="dashboard-grid-custom">
+          <DashboardGrid
+            label="Custom width demo widgets"
+            minStatWidth={minStatWidth.value}
+            items={items()}
+          />
+        </div>
+      </Stack>
+    </Stack>
+  )
+}
 
 /** A widget card whose status the reader switches, and whose retry is counted. */
 function WidgetCardDemo() {
@@ -262,20 +317,7 @@ export const dashboardDemos = {
     ],
     snippet:
       `<DashboardGrid label="Widgets" items={widgets.map((w) => ({ id: w.id, size: w.size, content: w.render() }))} />`,
-    render: () => (
-      <DashboardGrid
-        label="Demo widgets"
-        items={demoWidgets.map((widget) => ({
-          id: widget.id,
-          size: widget.size,
-          content: (
-            <WidgetCard title={widget.title} status="ready" loadingLabel="Loading">
-              <WidgetStat value={widget.size === "stat" ? 12 : "…"} />
-            </WidgetCard>
-          ),
-        }))}
-      />
-    ),
+    render: () => <DashboardGridDemo />,
   },
   LayoutCustomiser: {
     summary:
