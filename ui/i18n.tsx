@@ -42,9 +42,10 @@ export type UiKey = keyof typeof en
 export const ENGLISH: Translator<string> = {
   language: "en",
   dir: "ltr",
-  // A translator returns the key itself for a key it lacks: this one lacks every key.
+  // A translator without `has` returns the key for one it lacks: this one lacks every key.
   t: (key) => key,
   parts: (key) => [key],
+  has: () => false,
 }
 
 /**
@@ -145,9 +146,9 @@ export function translate(
   return knows(translator, key) ? translator.t(key, values) : english
 }
 
-/** True when the translator has text for `key`: it returns the key itself for one it lacks. */
+/** True when the translator has text for `key`; falls back to `t(key) !== key` without `has`. */
 function knows(translator: Translator<string>, key: string): boolean {
-  return translator.t(key) !== key
+  return translator.has ? translator.has(key) : translator.t(key) !== key
 }
 
 function valuesOf(names: readonly string[], args: readonly unknown[]): MessageValues {
