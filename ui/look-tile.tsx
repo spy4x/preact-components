@@ -72,7 +72,9 @@ export interface LookTileProps {
    * A `view-transition-name` for the photo, unique on the page, such as `look-ao-khoac-zip`. Give
    * the item page's photo the same name, and the photo grows from the tile into that page in a
    * browser that runs cross-document view transitions. Both pages opt in with
-   * `@view-transition { navigation: auto; }`.
+   * `@view-transition { navigation: auto; }`. Before hydration, or with scripts off, the name
+   * depends on browser support for typed CSS `attr()`; browsers without it apply the name on
+   * hydration.
    */
   viewTransitionName?: string
   /** Load the photo at once and first, for the tiles above the fold. Lazy otherwise. */

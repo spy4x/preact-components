@@ -4,12 +4,16 @@
  * `RadioChips`. None needs JavaScript.
  */
 
+import { useSignal } from "@preact/signals"
 import {
+  Button,
+  Cluster,
   LookGrid,
   LookTile,
   type LookTileProps,
   OrderBar,
   RadioChips,
+  Stack,
   StoryTile,
   SwatchChips,
 } from "@spy4x/preact-ui"
@@ -98,6 +102,132 @@ const LOOKS: LookTileProps[] = [
 const MESSAGE = `Hi, I'd like to order:
 • Zip jacket, colour Brown, size M, 590.000 ₫`
 
+const LOOK_TRANSITION_OPTIONS = [
+  { id: "guide-look-zip", label: "guide-look-zip", value: "guide-look-zip" },
+  { id: "guide-look-zip-alt", label: "guide-look-zip-alt", value: "guide-look-zip-alt" },
+  { id: "none", label: "none", value: undefined },
+] as const
+
+const STORY_TRANSITION_MODES = [
+  { id: "default", label: "Default" },
+  { id: "alt", label: "Alternate" },
+  { id: "none", label: "None" },
+] as const
+
+/** A `LookTile` whose optional `viewTransitionName` can be switched or cleared after hydration. */
+function LookTileDemo() {
+  const viewTransitionName = useSignal<string | undefined>("guide-look-zip")
+  return (
+    <Stack gap="sm">
+      <Cluster gap="sm">
+        {LOOK_TRANSITION_OPTIONS.map((option) => (
+          <Button
+            key={option.id}
+            variant={viewTransitionName.value === option.value ? "secondary" : "ghost"}
+            size="sm"
+            aria-pressed={viewTransitionName.value === option.value ? "true" : "false"}
+            data-e2e={`look-tile-vt-${option.id}`}
+            onClick={() => viewTransitionName.value = option.value}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </Cluster>
+      <div class="max-w-xs">
+        <LookTile
+          {...LOOKS[0]}
+          href="#demo-LookTile"
+          chosenSize="M"
+          headingLevel={4}
+          viewTransitionName={viewTransitionName.value}
+        />
+      </div>
+    </Stack>
+  )
+}
+
+/** Five `StoryTile`s whose lead photo and typographic cover transition names can be switched. */
+function StoryTileDemo() {
+  const mode = useSignal<"default" | "alt" | "none">("default")
+  const leadName = mode.value === "default"
+    ? "guide-story-zip"
+    : mode.value === "alt"
+    ? "guide-story-zip-alt"
+    : undefined
+  const panelName = mode.value === "default"
+    ? "guide-story-fabrics"
+    : mode.value === "alt"
+    ? "guide-story-fabrics-alt"
+    : undefined
+  return (
+    <Stack gap="sm">
+      <Cluster gap="sm">
+        {STORY_TRANSITION_MODES.map((option) => (
+          <Button
+            key={option.id}
+            variant={mode.value === option.id ? "secondary" : "ghost"}
+            size="sm"
+            aria-pressed={mode.value === option.id ? "true" : "false"}
+            data-e2e={`story-tile-vt-${option.id}`}
+            onClick={() => mode.value = option.id}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </Cluster>
+      <LookGrid label="Stories">
+        <StoryTile
+          href="#demo-StoryTile"
+          title="Three ways to wear one zip jacket"
+          topic="Styling"
+          publishedAt="2026-10-28"
+          readMinutes={4}
+          cover={{ variants: variants("#7a5230"), alt: "" }}
+          lead
+          headingLevel={4}
+          viewTransitionName={leadName}
+        />
+        <StoryTile
+          href="#demo-StoryTile"
+          title="Washing linen without shrinking it"
+          topic="Care"
+          publishedAt="2026-10-21"
+          readMinutes={3}
+          cover={{ variants: variants("#cdb894"), alt: "" }}
+          headingLevel={4}
+        />
+        <StoryTile
+          href="#demo-StoryTile"
+          title="How we choose our fabrics"
+          topic="Fabrics"
+          publishedAt="2026-10-14"
+          readMinutes={6}
+          headingLevel={4}
+          viewTransitionName={panelName}
+        />
+        <StoryTile
+          href="#demo-StoryTile"
+          title="A week in the workshop"
+          topic="Behind the scenes"
+          publishedAt="2026-10-07"
+          readMinutes={5}
+          cover={{ variants: variants("#2f4a6b"), alt: "" }}
+          headingLevel={4}
+        />
+        <StoryTile
+          href="#demo-StoryTile"
+          title="Sizing a set that fits from the first wear"
+          topic="Fit"
+          publishedAt="2026-09-30"
+          readMinutes={2}
+          cover={{ variants: variants("#3d6b4a"), alt: "" }}
+          headingLevel={4}
+        />
+      </LookGrid>
+    </Stack>
+  )
+}
+
 export const storefrontDemos: DemoFragment = {
   LookTile: {
     summary:
@@ -155,17 +285,7 @@ export const storefrontDemos: DemoFragment = {
   colors={[{ name: "Brown", color: "#7a5230" }, { name: "Grey", color: "#8a8d91" }]}
   viewTransitionName="look-zip-brown"
 />`,
-    render: () => (
-      <div class="max-w-xs">
-        <LookTile
-          {...LOOKS[0]}
-          href="#demo-LookTile"
-          chosenSize="M"
-          headingLevel={4}
-          viewTransitionName="guide-look-zip"
-        />
-      </div>
-    ),
+    render: () => <LookTileDemo />,
   },
   StoryTile: {
     summary:
@@ -224,55 +344,7 @@ export const storefrontDemos: DemoFragment = {
     />
   ))}
 </LookGrid>`,
-    render: () => (
-      <LookGrid label="Stories">
-        <StoryTile
-          href="#demo-StoryTile"
-          title="Three ways to wear one zip jacket"
-          topic="Styling"
-          publishedAt="2026-10-28"
-          readMinutes={4}
-          cover={{ variants: variants("#7a5230"), alt: "" }}
-          lead
-          headingLevel={4}
-        />
-        <StoryTile
-          href="#demo-StoryTile"
-          title="Washing linen without shrinking it"
-          topic="Care"
-          publishedAt="2026-10-21"
-          readMinutes={3}
-          cover={{ variants: variants("#cdb894"), alt: "" }}
-          headingLevel={4}
-        />
-        <StoryTile
-          href="#demo-StoryTile"
-          title="How we choose our fabrics"
-          topic="Fabrics"
-          publishedAt="2026-10-14"
-          readMinutes={6}
-          headingLevel={4}
-        />
-        <StoryTile
-          href="#demo-StoryTile"
-          title="A week in the workshop"
-          topic="Behind the scenes"
-          publishedAt="2026-10-07"
-          readMinutes={5}
-          cover={{ variants: variants("#2f4a6b"), alt: "" }}
-          headingLevel={4}
-        />
-        <StoryTile
-          href="#demo-StoryTile"
-          title="Sizing a set that fits from the first wear"
-          topic="Fit"
-          publishedAt="2026-09-30"
-          readMinutes={2}
-          cover={{ variants: variants("#3d6b4a"), alt: "" }}
-          headingLevel={4}
-        />
-      </LookGrid>
-    ),
+    render: () => <StoryTileDemo />,
   },
   LookGrid: {
     summary:
