@@ -261,7 +261,10 @@ export function ScreenTour(
   return (
     <div
       class={join(
-        "grid min-w-0 gap-6 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:items-start",
+        "grid min-w-0 gap-6 lg:items-start",
+        frame === "phone"
+          ? "lg:grid-cols-[minmax(0,16rem)_minmax(0,16rem)] lg:justify-center"
+          : "lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]",
         className,
       )}
     >
@@ -307,16 +310,11 @@ export function ScreenTour(
       </div>
       {
         /*
-         * From 1024 px a phone stays 16 rem wide, so it never towers over the column of tabs, and its
-         * caption, text and button keep to the same centred column, aligned with the phone.
+         * From 1024 px a phone shares a 16 rem track beside the tab column, centred together as a
+         * pair, so its caption, text and button stay aligned with the phone with no wide gap.
          */
       }
-      <div
-        class={join(
-          "flex min-w-0 flex-col gap-4",
-          frame === "phone" && "lg:mx-auto lg:w-full lg:max-w-64",
-        )}
-      >
+      <div class="flex min-w-0 flex-col gap-4">
         <div class="flex flex-col gap-2">
           {
             // Below 1024 px the row of tabs has no group labels, so the selected step's group shows
