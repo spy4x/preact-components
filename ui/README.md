@@ -3500,8 +3500,8 @@ build on it.
   destructive decision, `"primary"` otherwise. Use it to give the button that opens the dialog the
   same variant.
 - `hasQuestion(body)` is exported for the package's own components and tests: it decides whether the
-  dialog's body has content to point `aria-describedby` at, looking through lists and fragments for
-  anything that renders.
+  dialog's body has content to point `aria-describedby` at, looking through lists and fragments
+  (including precompiled JSX fragments) for anything that renders.
 
 ### Modal (`./modal`)
 

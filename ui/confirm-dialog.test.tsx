@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { createElement, Fragment, options, type VNode } from "preact"
+import { jsxTemplate } from "preact/jsx-runtime"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import {
@@ -537,6 +538,25 @@ describe("hasQuestion", () => {
     expect(hasQuestion(<>{null}</>)).toBe(false)
     expect(hasQuestion(<>Gone for good.</>)).toBe(true)
   })
+
+  it("reads precompiled fragment template text (issue #2571)", () => {
+    expect(hasQuestion(jsxTemplate(["Delete it?"]))).toBe(true)
+    expect(hasQuestion(jsxTemplate(["Delete it?", ""], null))).toBe(true)
+  })
+
+  it("looks through precompiled fragment expressions (issue #2571)", () => {
+    expect(hasQuestion(jsxTemplate(["", ""], <span>Delete it?</span>))).toBe(true)
+    expect(hasQuestion(jsxTemplate(["", "", ""], null, <em>Hi</em>))).toBe(true)
+    expect(hasQuestion(jsxTemplate(["", ""], jsxTemplate(["Nested"])))).toBe(true)
+  })
+
+  it("treats blank precompiled fragments as empty (issue #2571)", () => {
+    expect(hasQuestion(jsxTemplate([""]))).toBe(false)
+    expect(hasQuestion(jsxTemplate(["   "]))).toBe(false)
+    expect(hasQuestion(jsxTemplate(["", ""], null))).toBe(false)
+    expect(hasQuestion(jsxTemplate(["   ", "\n"], undefined, false, "", []))).toBe(false)
+    expect(hasQuestion(jsxTemplate(["", ""], jsxTemplate(["   "])))).toBe(false)
+  })
 })
 
 describe("ConfirmDialog with a body that renders nothing", () => {
@@ -564,5 +584,36 @@ describe("ConfirmDialog with a body that renders nothing", () => {
     expect(described).toBeTruthy()
     expect(body).toContain("<p>Two rows</p>")
     expect(body).toContain("<p>go for good.</p>")
+  })
+
+  it("describes itself by a precompiled fragment with static text (issue #2571)", () => {
+    const html = render(dialog({ children: jsxTemplate(["Delete it?"]) }))
+    const described = html.match(/aria-describedby="([^"]+)"/)?.[1] as string
+    const carriesId = html.match(new RegExp(`id="${described}"`, "g")) ?? []
+    const body = html.split(`id="${described}"`)[1] ?? ""
+
+    expect(described).toBeTruthy()
+    expect(carriesId.length).toBe(1)
+    expect(body).toContain("Delete it?")
+  })
+
+  it("describes itself by a precompiled fragment with a span expression (issue #2571)", () => {
+    const html = render(dialog({ children: jsxTemplate(["", ""], <span>Delete it?</span>) }))
+    const described = html.match(/aria-describedby="([^"]+)"/)?.[1] as string
+    const carriesId = html.match(new RegExp(`id="${described}"`, "g")) ?? []
+    const body = html.split(`id="${described}"`)[1] ?? ""
+
+    expect(described).toBeTruthy()
+    expect(carriesId.length).toBe(1)
+    expect(body).toContain("<span>Delete it?</span>")
+  })
+
+  it("omits aria-describedby for a whitespace-only precompiled fragment (issue #2571)", () => {
+    expect(render(dialog({ children: jsxTemplate(["   "]) }))).not.toContain("aria-describedby")
+  })
+
+  it("omits aria-describedby for a precompiled fragment with a null expression (issue #2571)", () => {
+    expect(render(dialog({ children: jsxTemplate(["", ""], null) })))
+      .not.toContain("aria-describedby")
   })
 })
