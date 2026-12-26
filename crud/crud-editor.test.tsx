@@ -1,7 +1,10 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { computed, signal } from "@preact/signals"
+import { type ComponentChildren, Fragment, type JSX, render as mountRender } from "preact"
+import { jsxTemplate } from "preact/jsx-runtime"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import type { ValidationModel } from "@spy4x/validation/model"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { CrudEditorStore } from "./store.ts"
@@ -17,7 +20,6 @@ import {
   toggleArchiveState,
 } from "./crud-editor.tsx"
 import type { CrudRow, DeletionDependency } from "./types.ts"
-import type { JSX } from "preact"
 
 interface Region extends CrudRow {
   name: string
@@ -823,5 +825,297 @@ describe("CrudEditor remote changes", () => {
     expect(added).not.toContain("This record was changed elsewhere.")
     expect(missing).not.toContain("Custom conflict wording")
     expect(missing).not.toContain("This record was changed elsewhere.")
+  })
+})
+
+class StubNode extends EventTarget {
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  localName: string
+  tagName: string
+  constructor(private doc: StubDocument, tag: string, readonly nodeType = 1) {
+    super()
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const idx = this.parentNode.childNodes.indexOf(this)
+    return idx >= 0 ? this.parentNode.childNodes[idx + 1] ?? null : null
+  }
+  get className(): string {
+    return this.attrs.get("class") ?? ""
+  }
+  set className(value: string) {
+    this.attrs.set("class", value)
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  findByAttr(name: string, value: string): StubNode | null {
+    for (const child of this.childNodes) {
+      if (child.getAttribute(name) === value) return child
+      const nested = child.findByAttr(name, value)
+      if (nested) return nested
+    }
+    return null
+  }
+  getRootNode() {
+    return this.doc
+  }
+}
+
+class StubDocument extends EventTarget {
+  documentElement: StubNode
+  body: StubNode
+  constructor() {
+    super()
+    this.documentElement = new StubNode(this, "html")
+    this.body = new StubNode(this, "body")
+  }
+  createElement(tag: string): StubNode {
+    return new StubNode(this, tag)
+  }
+  createElementNS(_ns: string, tag: string): StubNode {
+    return new StubNode(this, tag)
+  }
+  createTextNode(text: string): StubNode {
+    const node = new StubNode(this, "#text", 3)
+    node.data = text
+    node.nodeValue = text
+    return node
+  }
+}
+
+function Field(): JSX.Element {
+  return <input name="field" />
+}
+
+/**
+ * Mount `CrudEditor` in edit mode with a loading list store, fire its 300 ms skeleton timer
+ * synchronously inside `act`, and return how many skeleton field rows (`h-12`) it rendered.
+ */
+function skeletonFieldCount(children: ComponentChildren): number {
+  const globals = globalThis as {
+    document?: unknown
+    setTimeout?: typeof setTimeout
+    clearTimeout?: typeof clearTimeout
+  }
+  const prevDocument = globals.document
+  const prevSetTimeout = globals.setTimeout
+  const prevClearTimeout = globals.clearTimeout
+  if (!prevSetTimeout || !prevClearTimeout) {
+    throw new Error("global timers unavailable")
+  }
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  const pending = new Map<number, () => void>()
+  let nextId = -1
+  globals.document = doc
+  globals.setTimeout = ((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+    if (delay === 300 && typeof fn === "function") {
+      const id = nextId--
+      pending.set(id, () => fn(...args))
+      return id as unknown as ReturnType<typeof setTimeout>
+    }
+    return prevSetTimeout(fn, delay, ...args)
+  }) as typeof setTimeout
+  globals.clearTimeout = ((id?: number) => {
+    if (typeof id === "number" && pending.delete(id)) return
+    prevClearTimeout(id)
+  }) as typeof clearTimeout
+
+  const base = fakeStore().store
+  const store: CrudEditorStore<Region> = {
+    ...base,
+    op: {
+      ...base.op,
+      list: signal({ inProgress: true, result: null, error: null }),
+    },
+  }
+
+  try {
+    act(() => {
+      mountRender(
+        <CrudEditor
+          store={store}
+          mode="edit"
+          editId={3}
+          blank={region()}
+          entity="Region"
+          cancelHref="/regions"
+        >
+          {() => children}
+        </CrudEditor>,
+        host as unknown as Element,
+      )
+    })
+    if (host.findByAttr("aria-hidden", "true") !== null) {
+      throw new Error("skeleton rendered before the 300 ms timer fired")
+    }
+    if (pending.size === 0) throw new Error("expected a 300 ms skeleton timer")
+    act(() => {
+      for (const callback of [...pending.values()]) callback()
+      pending.clear()
+    })
+    const skeleton = host.findByAttr("aria-hidden", "true")
+    if (!skeleton) throw new Error("skeleton did not render after the 300 ms timer fired")
+    return skeleton.childNodes.length
+  } finally {
+    act(() => mountRender(null, host as unknown as Element))
+    if (prevDocument === undefined) delete globals.document
+    else globals.document = prevDocument
+    globals.setTimeout = prevSetTimeout
+    globals.clearTimeout = prevClearTimeout
+  }
+}
+
+describe("CrudEditor loading skeleton", () => {
+  it("counts multiple component expressions in a precompiled fragment", () => {
+    expect(skeletonFieldCount(jsxTemplate(["", "", "", ""], <Field />, <Field />, <Field />)))
+      .toBe(3)
+  })
+
+  it("counts static HTML elements in a precompiled fragment", () => {
+    expect(skeletonFieldCount(jsxTemplate(["<div>A</div><div>B</div>"]))).toBe(2)
+  })
+
+  it("counts mixed static HTML with a dynamic attribute, nested element, and component expression", () => {
+    expect(
+      skeletonFieldCount(
+        jsxTemplate(["<div ", "><span>nested</span></div>", ""], signal("1"), <Field />),
+      ),
+    ).toBe(2)
+  })
+
+  it("counts static HTML elements interleaved with a component expression", () => {
+    expect(skeletonFieldCount(jsxTemplate(["<div>A</div>", "<div>B</div>"], <Field />))).toBe(3)
+  })
+
+  it("counts a single precompiled wrapper element with nested expressions as one row", () => {
+    expect(
+      skeletonFieldCount(jsxTemplate(['<div class="wrap">', "", "</div>"], <Field />, <Field />)),
+    ).toBe(1)
+  })
+
+  it("counts void HTML elements as separate top-level rows", () => {
+    expect(skeletonFieldCount(jsxTemplate(['<input type="text"><input type="email">']))).toBe(2)
+  })
+
+  it("ignores conditional falsy and text expressions in a precompiled fragment", () => {
+    expect(
+      skeletonFieldCount(jsxTemplate(["", "", "", "", ""], null, false, "", <Field />)),
+    ).toBe(1)
+    expect(skeletonFieldCount(jsxTemplate(["<div>A</div>", "", ""], null, false))).toBe(1)
+    expect(skeletonFieldCount(jsxTemplate(["<div>A</div>", ""], "note"))).toBe(1)
+  })
+
+  it("unwraps nested precompiled and regular fragments", () => {
+    expect(
+      skeletonFieldCount(jsxTemplate(["", ""], jsxTemplate(["", "", ""], <Field />, <Field />))),
+    ).toBe(2)
+    expect(
+      skeletonFieldCount(jsxTemplate(
+        ["", ""],
+        <Fragment>
+          <Field />
+          <Field />
+        </Fragment>,
+      )),
+    ).toBe(2)
+  })
+
+  it("flattens array expressions at depth zero", () => {
+    expect(
+      skeletonFieldCount(
+        jsxTemplate(["", ""], [<Field key="a" />, <Field key="b" />, <Field key="c" />]),
+      ),
+    ).toBe(3)
+  })
+
+  it("returns one row for empty or text-only precompiled fragments", () => {
+    expect(skeletonFieldCount(jsxTemplate([""]))).toBe(1)
+    expect(skeletonFieldCount(jsxTemplate(["plain text"]))).toBe(1)
+  })
+
+  it("counts multiple fields in a regular Fragment", () => {
+    expect(
+      skeletonFieldCount(
+        <Fragment>
+          <Field />
+          <Field />
+          <Field />
+        </Fragment>,
+      ),
+    ).toBe(3)
+  })
+
+  it("ignores quoted > characters inside HTML attribute values", () => {
+    expect(
+      skeletonFieldCount(jsxTemplate(['<div title="a /> b"><span>x</span></div><div>y</div>'])),
+    ).toBe(2)
+    expect(
+      skeletonFieldCount(jsxTemplate(["<div title='a /> b'><span>x</span></div><div>y</div>"])),
+    ).toBe(2)
+    expect(
+      skeletonFieldCount(
+        jsxTemplate(['<div title="a', 'b"><span>x</span></div><div>y</div>'], " /> "),
+      ),
+    ).toBe(2)
+  })
+
+  it("ignores HTML comments and declarations before and between top-level elements", () => {
+    expect(
+      skeletonFieldCount(
+        jsxTemplate([
+          "<!-- note --><div>A</div><!-- <div>skip</div><div>more</div> --><div>B</div>",
+        ]),
+      ),
+    ).toBe(2)
+    expect(
+      skeletonFieldCount(jsxTemplate(['<!DOCTYPE html><div>A</div><?pi x="1"?><div>B</div>'])),
+    ).toBe(2)
+    expect(
+      skeletonFieldCount(jsxTemplate(["<!-- ", " --><div>A</div><div>B</div>"], <Field />)),
+    ).toBe(2)
+  })
+
+  it("ignores non-tag angle brackets and self-closing nested elements", () => {
+    expect(
+      skeletonFieldCount(
+        jsxTemplate(['<div>1 < 2</div><svg><path d="M0 0" /></svg><div>B</div>']),
+      ),
+    ).toBe(3)
   })
 })
