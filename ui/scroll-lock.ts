@@ -5,7 +5,8 @@
  *
  * `Modal` and `CommandPalette` both lock the page behind them, and either can open over the other,
  * so the lock counts its holders: the first one records the page's styles and locks, the last one
- * to let go restores them, whatever order they let go in. The three steps the lock is made of —
+ * to let go restores them, whatever order they let go in. `browserPage.lock()` measures the width
+ * gain inline so it can clamp `html` and `body` together when needed; the three helpers —
  * {@link clientWidthWithoutScrollbar}, {@link scrollLockPadding} and {@link applyScrollLock} — stay
  * exported for an overlay that has to lock some other document.
  *
@@ -22,8 +23,9 @@
  * `clientWidthLocked - clientWidthBefore`. Overlay scrollbars measure equal, give `0`, and write no
  * padding.
  *
- * The two widths come from {@link clientWidthWithoutScrollbar} and a plain read at the call site, so
- * the arithmetic itself is unit-testable and free of layout. Reading the *after* value once the lock
+ * External callers pass widths from {@link clientWidthWithoutScrollbar} and a plain read before
+ * locking (while `browserPage.lock()` measures inline), so the arithmetic itself is unit-testable
+ * and free of layout. Reading the *after* value once the lock
  * is in place instead would be a bug with a shape: the subtraction collapses to `0` and the page
  * still shifts, which is exactly what the first version of this component did until a browser said
  * otherwise.
@@ -234,19 +236,23 @@ const browserPage: ScrollLockPage = {
     const bodyBefore = body.clientWidth
     const docStyle = documentElement.style
     const bodyStyle = body.style
+    const scroller = document.scrollingElement
+    const quirksBody = scroller === body || scroller == null
+    const clampDoc = !bodyOnly && !quirksBody
+    const clampBody = bodyScrolls || quirksBody
     const prevDoc = docStyle.overflow
     const prevBody = bodyStyle.overflow
     let padding: number
     try {
-      if (!bodyOnly) docStyle.overflow = "hidden"
-      if (bodyScrolls) bodyStyle.overflow = "hidden"
+      if (clampDoc) docStyle.overflow = "hidden"
+      if (clampBody) bodyStyle.overflow = "hidden"
       padding = Math.max(
         scrollLockPadding(docBefore, documentElement.clientWidth),
         scrollLockPadding(bodyBefore, body.clientWidth),
       )
     } finally {
-      if (!bodyOnly) docStyle.overflow = prevDoc
-      if (bodyScrolls) bodyStyle.overflow = prevBody
+      if (clampDoc) docStyle.overflow = prevDoc
+      if (clampBody) bodyStyle.overflow = prevBody
     }
     // While `html` is `visible`, CSS propagates `body`'s overflow to the viewport: locking `html`
     // breaks that propagation and collapses a full-height body's scroll position to 0.
@@ -261,8 +267,14 @@ const browserPage: ScrollLockPage = {
     if ((globalThis.scrollY ?? 0) !== y || (globalThis.scrollX ?? 0) !== x) {
       globalThis.scrollTo?.({ left: x, top: y, behavior: "instant" })
     }
-    if (body.scrollTop !== bodyTop) body.scrollTop = bodyTop
-    if (body.scrollLeft !== bodyLeft) body.scrollLeft = bodyLeft
+    if (body.scrollTop !== bodyTop || body.scrollLeft !== bodyLeft) {
+      if (typeof body.scrollTo === "function") {
+        body.scrollTo({ left: bodyLeft, top: bodyTop, behavior: "instant" })
+      } else {
+        if (body.scrollTop !== bodyTop) body.scrollTop = bodyTop
+        if (body.scrollLeft !== bodyLeft) body.scrollLeft = bodyLeft
+      }
+    }
     return lock
   },
 }

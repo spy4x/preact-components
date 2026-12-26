@@ -544,12 +544,17 @@ async function modalFallbackEscapeCheck(devtools: Devtools): Promise<void> {
       })()`)
       await pressKey(devtools, "Escape")
       await poll(() => devtools.evaluate<boolean>(`${dialog} === null`), 3_000)
-      await poll(() => devtools.evaluate<boolean>(`document.body.style.overflow === ""`), 3_000)
+      await poll(
+        () => devtools.evaluate<boolean>(`document.documentElement.style.overflow === ""`),
+        3_000,
+      )
       reading = {
         ...await devtools.evaluate<Omit<FallbackReading, "listeners">>(`(() => ({
           cancelled: globalThis.__verifyCancelled === true,
           present: ${dialog} !== null,
-          lock: document.body.style.overflow === "" ? "released" : document.body.style.overflow,
+          lock: document.documentElement.style.overflow === ""
+            ? "released"
+            : document.documentElement.style.overflow,
         }))()`),
         listeners,
       }
@@ -718,7 +723,7 @@ interface Settled {
   present: boolean
   /** Whether that element, if it is there, is still an open dialog. */
   open: boolean
-  /** What the page's scroll lock reads: `released`, or the value still written on the body. */
+  /** What the page's scroll lock reads: `released`, or the value still written on `html`. */
   lock: string
 }
 
@@ -774,13 +779,18 @@ async function uncontrolledModalChecks(devtools: Devtools): Promise<void> {
       ),
     3_000,
   )
-  await poll(() => devtools.evaluate<boolean>(`document.body.style.overflow === ""`), 3_000)
+  await poll(
+    () => devtools.evaluate<boolean>(`document.documentElement.style.overflow === ""`),
+    3_000,
+  )
   const settled = await devtools.evaluate<Settled>(`(() => {
     const dialog = document.querySelector('[data-e2e="guide-modal-uncontrolled"]')
     return {
       present: dialog !== null,
       open: dialog?.open === true,
-      lock: document.body.style.overflow === "" ? "released" : document.body.style.overflow,
+      lock: document.documentElement.style.overflow === ""
+        ? "released"
+        : document.documentElement.style.overflow,
     }
   })()`)
 

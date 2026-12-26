@@ -11,21 +11,15 @@
     "jsr:@iuioiua/redis@1.1.10": "1.1.10",
     "jsr:@libs/qrcode@3.1.0": "3.1.0",
     "jsr:@simplewebauthn/server@14.0.3": "14.0.3",
-    "jsr:@spy4x/email@^1.156.0": "1.156.0",
-    "jsr:@spy4x/email@^1.158.0": "1.158.0",
-    "jsr:@spy4x/net@^1.156.0": "1.158.0",
-    "jsr:@spy4x/net@^1.158.0": "1.158.0",
-    "jsr:@spy4x/platform@^1.140.0": "1.156.0",
-    "jsr:@spy4x/platform@^1.156.0": "1.158.0",
-    "jsr:@spy4x/platform@^1.158.0": "1.158.0",
-    "jsr:@spy4x/search@^1.135.0": "1.156.0",
-    "jsr:@spy4x/server@^1.158.0": "1.158.0",
-    "jsr:@spy4x/time@^1.153.1": "1.156.0",
-    "jsr:@spy4x/time@^1.156.0": "1.156.0",
-    "jsr:@spy4x/time@^1.158.0": "1.158.0",
+    "jsr:@spy4x/email@^1.159.0": "1.159.0",
+    "jsr:@spy4x/net@^1.159.0": "1.159.0",
+    "jsr:@spy4x/platform@^1.159.0": "1.159.0",
+    "jsr:@spy4x/search@^1.135.0": "1.159.0",
+    "jsr:@spy4x/server@^1.158.0": "1.159.0",
+    "jsr:@spy4x/time@^1.153.1": "1.159.0",
+    "jsr:@spy4x/time@^1.159.0": "1.159.0",
     "jsr:@spy4x/validation@^1.126.0": "1.156.0",
-    "jsr:@spy4x/validation@^1.156.0": "1.158.0",
-    "jsr:@spy4x/validation@^1.158.0": "1.158.0",
+    "jsr:@spy4x/validation@^1.159.0": "1.159.0",
     "jsr:@std/assert@1.0.19": "1.0.19",
     "jsr:@std/assert@^1.0.19": "1.0.19",
     "jsr:@std/async@^1.5.0": "1.5.1",
@@ -69,7 +63,7 @@
     "npm:@levischuck/tiny-cbor@~0.2.2": "0.2.13",
     "npm:@noble/ciphers@^2.1.1": "2.5.0",
     "npm:@noble/curves@^2.0.1": "2.0.1",
-    "npm:@noble/hashes@^2.0.1": "2.5.1",
+    "npm:@noble/hashes@^2.0.1": "2.0.1",
     "npm:@noble/post-quantum@~0.5.3": "0.5.4",
     "npm:@opentelemetry/api@^1.9.0": "1.10.0",
     "npm:@peculiar/asn1-android@^2.6.0": "2.11.1",
@@ -185,29 +179,26 @@
         "npm:reflect-metadata"
       ]
     },
-    "@spy4x/email@1.156.0": {
-      "integrity": "d188f64aa9da76ab06e3a17d75b431e995b72248adf0891bbeb1a944e06391e1"
-    },
-    "@spy4x/email@1.158.0": {
-      "integrity": "aa3fe2b7622c45f6f9166b877e54f2e1793da06c33214d76e6c244dd6fd9171a",
+    "@spy4x/email@1.159.0": {
+      "integrity": "df239a250100188eaeccd84df6308bf41e48495558119280ec24c7418b2b4ad3",
       "dependencies": [
-        "jsr:@spy4x/time@^1.158.0"
+        "jsr:@spy4x/time@^1.159.0"
       ]
     },
     "@spy4x/net@1.156.0": {
       "integrity": "178a2dc563ad404db5bbb2ded6a7d014eb3605fe544a0640f6db68f01090bcf8"
     },
-    "@spy4x/net@1.158.0": {
-      "integrity": "e50f9daef4693a40dfb420bf91e7890633e355bd9b05c6d167d896277ffcd076"
+    "@spy4x/net@1.159.0": {
+      "integrity": "5fb083e04369517c96221451a8347952b7aff0185ed52ef716d4fd6125c368ad"
     },
-    "@spy4x/platform@1.156.0": {
-      "integrity": "b652bdbd8592b98f41bf0563a3a88095f71f60dacf846f21e8e3c5324af5e73d",
+    "@spy4x/platform@1.159.0": {
+      "integrity": "3f52922e9f25b3fcd5a8fc7fa4595a9cdd2079346224b4a481537c53851ba6d3",
       "dependencies": [
         "jsr:@hono/hono",
-        "jsr:@spy4x/email@^1.156.0",
-        "jsr:@spy4x/net@^1.156.0",
-        "jsr:@spy4x/time@^1.156.0",
-        "jsr:@spy4x/validation@^1.156.0",
+        "jsr:@spy4x/email",
+        "jsr:@spy4x/net",
+        "jsr:@spy4x/time@^1.159.0",
+        "jsr:@spy4x/validation@^1.159.0",
         "jsr:@std/crypto",
         "jsr:@std/csv",
         "jsr:@std/encoding@1.0.11",
@@ -220,35 +211,15 @@
         "npm:ws"
       ]
     },
-    "@spy4x/platform@1.158.0": {
-      "integrity": "618cd9ca05600005c7ee18be7a19976a6c7dc602963a5b0216b854d719389671",
+    "@spy4x/search@1.159.0": {
+      "integrity": "9e786f91fec2f4e26ec7c301d63cc229148d265ff02a1397f321c1fa7cf11572",
       "dependencies": [
-        "jsr:@hono/hono",
-        "jsr:@spy4x/email@^1.158.0",
-        "jsr:@spy4x/net@^1.158.0",
-        "jsr:@spy4x/time@^1.158.0",
-        "jsr:@spy4x/validation@^1.158.0",
-        "jsr:@std/crypto",
-        "jsr:@std/csv",
-        "jsr:@std/encoding@1.0.11",
-        "jsr:@std/html@1.0.7",
-        "jsr:@std/path@1.1.6",
-        "jsr:@std/ulid",
-        "jsr:@std/uuid@1.1.2",
-        "npm:arktype",
-        "npm:marked",
-        "npm:ws"
-      ]
-    },
-    "@spy4x/search@1.156.0": {
-      "integrity": "31e1f659924bf97d4a564e242a925d908a74c5426c3083b31f96811bc91142db",
-      "dependencies": [
-        "jsr:@spy4x/platform@^1.156.0",
+        "jsr:@spy4x/platform",
         "npm:minisearch"
       ]
     },
-    "@spy4x/server@1.158.0": {
-      "integrity": "7e8aef44183c10e059238d6fdeefb369b67ab4818e743c10d7dc899b353deef3",
+    "@spy4x/server@1.159.0": {
+      "integrity": "e09cad7b2e9275ddebf310857845962695c2de6a35b5e584ad72be57238b10f3",
       "dependencies": [
         "jsr:@age/age-encryption",
         "jsr:@hectorm/otpauth",
@@ -256,11 +227,11 @@
         "jsr:@iuioiua/redis",
         "jsr:@libs/qrcode",
         "jsr:@simplewebauthn/server",
-        "jsr:@spy4x/email@^1.158.0",
-        "jsr:@spy4x/net@^1.158.0",
-        "jsr:@spy4x/platform@^1.158.0",
-        "jsr:@spy4x/time@^1.158.0",
-        "jsr:@spy4x/validation@^1.158.0",
+        "jsr:@spy4x/email",
+        "jsr:@spy4x/net",
+        "jsr:@spy4x/platform",
+        "jsr:@spy4x/time@^1.159.0",
+        "jsr:@spy4x/validation@^1.159.0",
         "jsr:@std/crypto",
         "jsr:@std/encoding@1.0.11",
         "jsr:@std/path@1.1.6",
@@ -268,11 +239,8 @@
         "npm:postgres"
       ]
     },
-    "@spy4x/time@1.156.0": {
-      "integrity": "4457f324065e6e44c8c1f5548f9d6bbdcd76cc47bd0c64848a5bf6e227ce70c0"
-    },
-    "@spy4x/time@1.158.0": {
-      "integrity": "d31ac4c5dbf1225f80c4dbdaa365853ab1b4e49953f03c80226ec7871342dc35"
+    "@spy4x/time@1.159.0": {
+      "integrity": "03035b82afe7ea50167bc65dff1f25cc48cf10631288572233a7d383b61552b4"
     },
     "@spy4x/validation@1.156.0": {
       "integrity": "a813539b2252cebeb2582ed7c36bcbc26f5e149f6e832cf787f0241dc213eecb",
@@ -280,8 +248,8 @@
         "npm:arktype"
       ]
     },
-    "@spy4x/validation@1.158.0": {
-      "integrity": "38a1d2c2ccf25b1f06021b7ff5681ec193637758dfc834373d5c212505bcd611",
+    "@spy4x/validation@1.159.0": {
+      "integrity": "48ef6568b9e64c11c05617376e4e7ff6f75dc1ba52a681d63bbbfc425583dd84",
       "dependencies": [
         "npm:arktype"
       ]
@@ -815,20 +783,17 @@
     "@noble/curves@2.0.1": {
       "integrity": "sha512-vs1Az2OOTBiP4q0pwjW5aF0xp9n4MxVrmkFBxc6EKZc6ddYx5gaZiAsZoq0uRRXWbi3AT/sBqn05eRPtn1JCPw==",
       "dependencies": [
-        "@noble/hashes@2.0.1"
+        "@noble/hashes"
       ]
     },
     "@noble/hashes@2.0.1": {
       "integrity": "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="
     },
-    "@noble/hashes@2.5.1": {
-      "integrity": "sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g=="
-    },
     "@noble/post-quantum@0.5.4": {
       "integrity": "sha512-leww0zzIirrvwaYMPI9fj6aRIlA/c6Y0/lifQQ1YOOyHEr0MNH3yYpjXeiVG+tWdPps4XxGclFWX2INPO3Yo5w==",
       "dependencies": [
         "@noble/curves",
-        "@noble/hashes@2.0.1"
+        "@noble/hashes"
       ]
     },
     "@opentelemetry/api@1.10.0": {
@@ -1514,7 +1479,7 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@spy4x/platform@^1.140.0",
+      "jsr:@spy4x/platform@^1.159.0",
       "jsr:@spy4x/search@^1.135.0",
       "jsr:@spy4x/server@^1.158.0",
       "jsr:@spy4x/time@^1.153.1",
