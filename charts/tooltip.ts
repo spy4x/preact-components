@@ -7,6 +7,8 @@
  * them. Nothing here is exported by the package.
  */
 
+import { type ComponentChildren, h, type JSX } from "preact"
+
 /** A rectangle in viewport coordinates, like `DOMRect`'s edges. */
 export interface Bounds {
   left: number
@@ -24,6 +26,85 @@ export interface Placement {
 
 /** The text colour of a tooltip: the page's own, not the muted axis colour. */
 export const TOOLTIP_TEXT_COLOR = "var(--color-foreground, oklch(0.13 0.028 261.692))"
+
+/** Positioned background/border layer filling its stacking-context parent. */
+export const FILL_CLASS = "absolute inset-0 -z-10 size-full"
+
+/** The tooltip box shared by `LineChart` and `DonutChart`; hidden with `invisible` when inactive. */
+export const TOOLTIP_CLASSES =
+  "pointer-events-none absolute top-0 z-10 flex max-w-64 flex-col gap-1 rounded-md px-2 py-1 text-xs shadow-sm text-[var(--color-foreground,oklch(0.13_0.028_261.692))]"
+
+const DOT_BASE = "shrink-0 rounded-full bg-current"
+
+/** Shared class for an active-series dot inside a chart tooltip. */
+export const TOOLTIP_DOT_CLASS = `size-2 ${DOT_BASE}`
+
+/** Shared class for a circular swatch dot in a chart legend. */
+export const LEGEND_DOT_CLASS = `inline-block size-2.5 ${DOT_BASE}`
+
+/** An aria-hidden `<svg>` coloured via presentation attribute, resolving `var()` under strict CSP. */
+export function paint(color: string, cls: string): JSX.Element {
+  return h("svg", { "aria-hidden": "true", color, class: cls })
+}
+
+/** The tooltip container shared by `LineChart` and `DonutChart`, painted under `style-src 'self'`. */
+export function tooltipBox(
+  ref: { current: HTMLDivElement | null },
+  shown: boolean,
+  edge: string,
+  surfaceColor: string,
+  axisColor: string,
+  children: ComponentChildren,
+): JSX.Element {
+  const cls = `${FILL_CLASS} rounded-md`
+  return h(
+    "div",
+    {
+      ref,
+      class: `${shown ? "" : "invisible "}${edge} ${TOOLTIP_CLASSES}`,
+      role: "status",
+      "data-chart-tooltip": "",
+    },
+    paint(surfaceColor, `${cls} bg-current`),
+    paint(axisColor, `${cls} border border-current`),
+    children,
+  )
+}
+
+/** Pointer-leave handler that keeps touch tooltips visible after tapping. */
+export function leaveTooltip(setActive: (next: number | null) => void) {
+  return (event: PointerEvent) => {
+    if (event.pointerType !== "touch") setActive(null)
+  }
+}
+
+/** Inline layout and colour props written via typed `attr()` and CSSOM for `style-src 'self'`. */
+export interface StyleAttrs {
+  top?: string
+  left?: string
+  width?: string
+  height?: string
+  color?: string
+  backgroundColor?: string
+}
+
+/**
+ * Typed `attr()` attributes for no-JS renders plus CSSOM writes so `var()` colours and dynamic
+ * updates work under `style-src 'self'`.
+ */
+export function styleProps(styles: StyleAttrs) {
+  return {
+    "data-top": styles.top,
+    "data-left": styles.left,
+    "data-width": styles.width,
+    "data-height": styles.height,
+    "data-text": styles.color,
+    "data-bg": styles.backgroundColor,
+    ref(element: HTMLElement | SVGElement | null) {
+      if (element) Object.assign(element.style, styles)
+    },
+  }
+}
 
 /** Space kept between the tooltip and the viewport's edge. */
 export const VIEWPORT_MARGIN = 8
