@@ -386,7 +386,7 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
-      const save = demo.getByRole("button", { name: "Save" })
+      const save = demo.getByRole("button", { name: "Save the team", exact: true })
       const archive = demo.getByRole("checkbox")
       const cancel = demo.getByRole("link", { name: "Cancel" })
 
@@ -1801,7 +1801,7 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
-      const save = demo.getByRole("button", { name: "Save" })
+      const save = demo.getByRole("button", { name: "Save the team", exact: true })
       const cancel = demo.getByRole("link", { name: "Cancel" })
       const archive = demo.locator("label").filter({ has: page.getByRole("checkbox") })
       const footer = save.locator("xpath=..")
