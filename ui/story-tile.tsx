@@ -3,7 +3,7 @@ import type { ComponentChildren, JSX } from "preact"
 import { useFormat } from "./format.tsx"
 import { useLabels } from "./i18n.tsx"
 import { Link } from "./link.tsx"
-import { type LookPhoto, LookPicture, TILE_LINK } from "./look-picture.tsx"
+import { type LookPhoto, LookPicture, TILE_LINK, VIEW_TRANSITION_CLASS } from "./look-picture.tsx"
 import { POST_LIST_LABELS, type PostListLabels } from "./post-list.tsx"
 
 /** Props of {@link StoryTile}. */
@@ -101,8 +101,12 @@ export function StoryTile(
             class={join(
               "flex aspect-3/4 items-end overflow-hidden rounded-primary bg-surface p-6",
               aspect,
+              viewTransitionName && VIEW_TRANSITION_CLASS,
             )}
-            style={viewTransitionName ? { viewTransitionName } : undefined}
+            data-view-transition-name={viewTransitionName || undefined}
+            ref={(element) => {
+              if (element) element.style.viewTransitionName = viewTransitionName ?? ""
+            }}
           >
             <p
               class={join(

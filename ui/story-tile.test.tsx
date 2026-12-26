@@ -170,13 +170,33 @@ describe("StoryTile", () => {
     expect(ctrl.defaultPrevented).toBe(false)
   })
 
-  it("names the cover for a view transition into the post", () => {
-    expect(render(<StoryTile {...POST} viewTransitionName="story-linen" />)).toMatch(
-      /<img[^>]*style="view-transition-name:story-linen;"/,
+  it("names the cover for a view transition into the post without an inline style attribute", () => {
+    const viewTransitionClass =
+      "[view-transition-name:attr(data-view-transition-name_type(&lt;custom-ident>),none)]"
+    const photo = render(<StoryTile {...POST} viewTransitionName="story-linen" />)
+    const img = photo.match(/<img[\s\S]*?\/>/)?.[0] ?? ""
+    expect(photo).not.toContain("style=")
+    expect(img).toContain('data-view-transition-name="story-linen"')
+    expect(img).toContain(viewTransitionClass)
+
+    const panel = render(
+      <StoryTile {...POST} cover={undefined} viewTransitionName="story-linen" />,
     )
-    expect(render(<StoryTile {...POST} cover={undefined} viewTransitionName="story-linen" />))
-      .toContain('style="view-transition-name:story-linen;"')
-    expect(render(<StoryTile {...POST} />)).not.toContain("view-transition-name")
+    const coverDiv = panel.match(/<div aria-hidden="true"[\s\S]*?><p /)?.[0] ?? ""
+    expect(panel).not.toContain("style=")
+    expect(coverDiv).toContain('data-view-transition-name="story-linen"')
+    expect(coverDiv).toContain(viewTransitionClass)
+
+    for (const viewTransitionName of [undefined, ""]) {
+      for (const cover of [COVER, undefined]) {
+        const empty = render(
+          <StoryTile {...POST} cover={cover} viewTransitionName={viewTransitionName} />,
+        )
+        expect(empty).not.toContain("style=")
+        expect(empty).not.toContain("data-view-transition-name")
+        expect(empty).not.toContain("view-transition-name")
+      }
+    }
   })
 
   it("takes its heading level and words", () => {
