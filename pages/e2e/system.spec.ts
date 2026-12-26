@@ -3943,23 +3943,26 @@ export const specs: readonly Spec[] = [
       "and focus stays visible",
     pageId: "system",
     run: async (page) => {
-      await page.emulateMedia({ forcedColors: "active" })
+      await page.emulateMedia({ forcedColors: "active", colorScheme: "light" })
       const card = page.locator("#demo-Calendar")
-      const colors = await card.evaluate((element) => {
-        const probe = (color: string) => {
-          const span = document.createElement("span")
-          span.style.color = color
-          element.append(span)
-          const resolved = getComputedStyle(span).color
-          span.remove()
-          return resolved
-        }
-        return {
-          highlight: probe("Highlight"),
-          highlightText: probe("HighlightText"),
-          canvasText: probe("CanvasText"),
-        }
-      })
+      const readSystemColors = () =>
+        card.evaluate((element) => {
+          const probe = (color: string) => {
+            const span = document.createElement("span")
+            span.style.color = color
+            element.append(span)
+            const resolved = getComputedStyle(span).color
+            span.remove()
+            return resolved
+          }
+          return {
+            highlight: probe("Highlight"),
+            highlightText: probe("HighlightText"),
+            canvasText: probe("CanvasText"),
+          }
+        })
+      type SystemColors = Awaited<ReturnType<typeof readSystemColors>>
+      const lightColors = await readSystemColors()
       const read = async (locator: Locator) => {
         // `cellBase` uses `transition-colors`, which transitions `outline-color` in Tailwind v4;
         // wait for CSS transitions on the cell to settle before reading computed colours.
@@ -3985,7 +3988,9 @@ export const specs: readonly Spec[] = [
               })),
               outlineStyle: style.outlineStyle,
               outlineWidth: style.outlineWidth,
+              outlineOffset: style.outlineOffset,
               outlineColor: style.outlineColor,
+              boxShadow: style.boxShadow,
               width: Math.round(rect.width * 100) / 100,
               height: Math.round(rect.height * 100) / 100,
             }
@@ -3995,20 +4000,19 @@ export const specs: readonly Spec[] = [
         }
       }
       type CellStyle = Awaited<ReturnType<typeof read>>
-      const isChosen = (s: CellStyle) => s.bg === colors.highlight && s.fg === colors.highlightText
-      const hasBorder = (s: CellStyle) =>
-        s.borders.every((b) =>
-          b.style === "solid" && b.width === "1px" && b.color === colors.canvasText
-        )
+      const isChosen = (s: CellStyle, c: SystemColors) =>
+        s.bg === c.highlight && s.fg === c.highlightText
+      const hasBorder = (s: CellStyle, c: SystemColors) =>
+        s.borders.every((b) => b.style === "solid" && b.width === "1px" && b.color === c.canvasText)
       const noBorder = (s: CellStyle) =>
         s.borders.every((b) => b.style === "none" || b.width === "0px")
       const isTransparent = (value: string) =>
         value === "transparent" || value === "rgba(0, 0, 0, 0)"
-      const hasFocusOutline = (s: CellStyle) =>
-        s.outlineStyle === "solid" && s.outlineWidth === "2px" &&
-        s.outlineColor === colors.canvasText
+      const hasChosenFocusOutline = (s: CellStyle, c: SystemColors) =>
+        s.outlineStyle === "solid" && s.outlineWidth === "2px" && s.outlineOffset === "-4px" &&
+        s.outlineColor === c.highlightText && s.boxShadow === "none"
       const hasVisibleFocusOutline = (s: CellStyle) =>
-        s.outlineStyle === "solid" && s.outlineWidth === "2px" &&
+        s.outlineStyle === "solid" && s.outlineWidth === "2px" && s.outlineOffset === "-2px" &&
         !isTransparent(s.outlineColor) && s.outlineColor !== s.bg
       const unhover = async (locator: Locator) => {
         await page.mouse.move(0, 0)
@@ -4027,37 +4031,39 @@ export const specs: readonly Spec[] = [
       const ordinaryLinkRest = await read(ordinaryLink)
       const disabledLinkRest = await read(disabledLink)
       if (
-        !isChosen(chosenLinkRest) ||
+        !isChosen(chosenLinkRest, lightColors) ||
         chosenLinkRest.bg === todayLinkRest.bg ||
         chosenLinkRest.bg === ordinaryLinkRest.bg
       ) {
         throw new Error(
           `link chosen day is ${chosenLinkRest.bg}/${chosenLinkRest.fg}, expected ` +
-            `${colors.highlight}/${colors.highlightText} distinct from today ` +
+            `${lightColors.highlight}/${lightColors.highlightText} distinct from today ` +
             `(${todayLinkRest.bg}) and ordinary (${ordinaryLinkRest.bg})`,
         )
       }
       if (
-        todayLinkRest.bg === colors.highlight ||
-        !hasBorder(todayLinkRest) ||
+        todayLinkRest.bg === lightColors.highlight ||
+        !hasBorder(todayLinkRest, lightColors) ||
         todayLinkRest.width !== ordinaryLinkRest.width ||
         todayLinkRest.height !== ordinaryLinkRest.height
       ) {
         throw new Error(
           `link today is ${JSON.stringify(todayLinkRest)}, ordinary is ` +
-            `${JSON.stringify(ordinaryLinkRest)}, expected 1px solid ${colors.canvasText} border`,
+            `${
+              JSON.stringify(ordinaryLinkRest)
+            }, expected 1px solid ${lightColors.canvasText} border`,
         )
       }
-      if (ordinaryLinkRest.bg === colors.highlight || !noBorder(ordinaryLinkRest)) {
+      if (ordinaryLinkRest.bg === lightColors.highlight || !noBorder(ordinaryLinkRest)) {
         throw new Error(`link ordinary day is ${JSON.stringify(ordinaryLinkRest)}`)
       }
-      if (disabledLinkRest.bg === colors.highlight || !noBorder(disabledLinkRest)) {
+      if (disabledLinkRest.bg === lightColors.highlight || !noBorder(disabledLinkRest)) {
         throw new Error(`link disabled day is ${JSON.stringify(disabledLinkRest)}`)
       }
       await chosenLink.hover()
       await chosenLink.and(page.locator(":hover")).waitFor()
       const chosenLinkHovered = await read(chosenLink)
-      if (!isChosen(chosenLinkHovered)) {
+      if (!isChosen(chosenLinkHovered, lightColors)) {
         throw new Error(`link chosen hovered is ${chosenLinkHovered.bg}/${chosenLinkHovered.fg}`)
       }
       await unhover(chosenLink)
@@ -4065,20 +4071,32 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press("ArrowRight")
       await chosenLink.and(page.locator(":focus-visible")).waitFor()
       const chosenLinkFocused = await read(chosenLink)
-      if (!isChosen(chosenLinkFocused) || !hasFocusOutline(chosenLinkFocused)) {
+      if (
+        !isChosen(chosenLinkFocused, lightColors) ||
+        !hasChosenFocusOutline(chosenLinkFocused, lightColors)
+      ) {
         throw new Error(
           `link chosen focused is ${JSON.stringify(chosenLinkFocused)}, expected ` +
-            `${colors.highlight}/${colors.highlightText} and 2px solid ${colors.canvasText}`,
+            `${lightColors.highlight}/${lightColors.highlightText}, 2px solid ` +
+            `${lightColors.highlightText} at -4px, and box-shadow none`,
         )
       }
-      await ordinaryLink.focus()
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryLink.and(page.locator(":focus-visible")).waitFor()
+      const ordinaryLinkFocused = await read(ordinaryLink)
+      if (!noBorder(ordinaryLinkFocused) || !hasVisibleFocusOutline(ordinaryLinkFocused)) {
+        throw new Error(
+          `link ordinary focused is ${JSON.stringify(ordinaryLinkFocused)}, expected no border ` +
+            `and a visible 2px solid outline at -2px`,
+        )
+      }
       await page.keyboard.press("ArrowLeft")
       await todayLink.and(page.locator(":focus-visible")).waitFor()
       const todayLinkFocused = await read(todayLink)
-      if (!hasBorder(todayLinkFocused) || !hasVisibleFocusOutline(todayLinkFocused)) {
+      if (!hasBorder(todayLinkFocused, lightColors) || !hasVisibleFocusOutline(todayLinkFocused)) {
         throw new Error(
           `link today focused is ${JSON.stringify(todayLinkFocused)}, expected 1px border and ` +
-            `a visible 2px solid outline`,
+            `a visible 2px solid outline at -2px`,
         )
       }
 
@@ -4093,19 +4111,19 @@ export const specs: readonly Spec[] = [
       const chosenButtonRest = await read(chosenButton)
       const ordinaryButtonRest = await read(ordinaryButton)
       const disabledTodayRest = await read(disabledTodayButton)
-      if (!isChosen(chosenButtonRest)) {
+      if (!isChosen(chosenButtonRest, lightColors)) {
         throw new Error(`button chosen day is ${chosenButtonRest.bg}/${chosenButtonRest.fg}`)
       }
-      if (ordinaryButtonRest.bg === colors.highlight || !noBorder(ordinaryButtonRest)) {
+      if (ordinaryButtonRest.bg === lightColors.highlight || !noBorder(ordinaryButtonRest)) {
         throw new Error(`button ordinary day is ${JSON.stringify(ordinaryButtonRest)}`)
       }
-      if (disabledTodayRest.bg === colors.highlight || !noBorder(disabledTodayRest)) {
+      if (disabledTodayRest.bg === lightColors.highlight || !noBorder(disabledTodayRest)) {
         throw new Error(`button disabled today is ${JSON.stringify(disabledTodayRest)}`)
       }
       await chosenButton.hover()
       await chosenButton.and(page.locator(":hover")).waitFor()
       const chosenButtonHovered = await read(chosenButton)
-      if (!isChosen(chosenButtonHovered)) {
+      if (!isChosen(chosenButtonHovered, lightColors)) {
         throw new Error(
           `button chosen hovered is ${chosenButtonHovered.bg}/${chosenButtonHovered.fg}`,
         )
@@ -4115,10 +4133,23 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press("ArrowRight")
       await chosenButton.and(page.locator(":focus-visible")).waitFor()
       const chosenButtonFocused = await read(chosenButton)
-      if (!isChosen(chosenButtonFocused) || !hasFocusOutline(chosenButtonFocused)) {
+      if (
+        !isChosen(chosenButtonFocused, lightColors) ||
+        !hasChosenFocusOutline(chosenButtonFocused, lightColors)
+      ) {
         throw new Error(
           `button chosen focused is ${JSON.stringify(chosenButtonFocused)}, expected ` +
-            `${colors.highlight}/${colors.highlightText} and 2px solid ${colors.canvasText}`,
+            `${lightColors.highlight}/${lightColors.highlightText}, 2px solid ` +
+            `${lightColors.highlightText} at -4px, and box-shadow none`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryButton.and(page.locator(":focus-visible")).waitFor()
+      const ordinaryButtonFocused = await read(ordinaryButton)
+      if (!noBorder(ordinaryButtonFocused) || !hasVisibleFocusOutline(ordinaryButtonFocused)) {
+        throw new Error(
+          `button ordinary focused is ${JSON.stringify(ordinaryButtonFocused)}, expected no ` +
+            `border and a visible 2px solid outline at -2px`,
         )
       }
 
@@ -4126,7 +4157,9 @@ export const specs: readonly Spec[] = [
       const todayAndChosen = firstWeekdayDemo.locator(`[data-calendar-date="2026-08-05"]`)
       await unhover(todayAndChosen)
       const todayBeforeClick = await read(todayAndChosen)
-      if (todayBeforeClick.bg === colors.highlight || !hasBorder(todayBeforeClick)) {
+      if (
+        todayBeforeClick.bg === lightColors.highlight || !hasBorder(todayBeforeClick, lightColors)
+      ) {
         throw new Error(`button today before click is ${JSON.stringify(todayBeforeClick)}`)
       }
       await todayAndChosen.click()
@@ -4134,11 +4167,45 @@ export const specs: readonly Spec[] = [
         .locator(`[data-calendar-date="2026-08-05"]`).waitFor()
       await unhover(todayAndChosen)
       const todayAfterClick = await read(todayAndChosen)
-      if (!isChosen(todayAfterClick)) {
+      if (!isChosen(todayAfterClick, lightColors)) {
         throw new Error(`chosen === today is ${todayAfterClick.bg}/${todayAfterClick.fg}`)
       }
 
-      await page.emulateMedia({ forcedColors: "none" })
+      await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" })
+      const darkColors = await readSystemColors()
+      await unhover(chosenLink)
+      const darkChosenRest = await read(chosenLink)
+      if (!isChosen(darkChosenRest, darkColors)) {
+        throw new Error(
+          `dark link chosen day is ${darkChosenRest.bg}/${darkChosenRest.fg}, expected ` +
+            `${darkColors.highlight}/${darkColors.highlightText}`,
+        )
+      }
+      await ordinaryLink.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenLink.and(page.locator(":focus-visible")).waitFor()
+      const darkChosenFocused = await read(chosenLink)
+      if (
+        !isChosen(darkChosenFocused, darkColors) ||
+        !hasChosenFocusOutline(darkChosenFocused, darkColors)
+      ) {
+        throw new Error(
+          `dark link chosen focused is ${JSON.stringify(darkChosenFocused)}, expected ` +
+            `${darkColors.highlight}/${darkColors.highlightText}, 2px solid ` +
+            `${darkColors.highlightText} at -4px, and box-shadow none`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryLink.and(page.locator(":focus-visible")).waitFor()
+      const darkOrdinaryFocused = await read(ordinaryLink)
+      if (!noBorder(darkOrdinaryFocused) || !hasVisibleFocusOutline(darkOrdinaryFocused)) {
+        throw new Error(
+          `dark link ordinary focused is ${JSON.stringify(darkOrdinaryFocused)}, expected no ` +
+            `border and a visible 2px solid outline at -2px`,
+        )
+      }
+
+      await page.emulateMedia({ forcedColors: "none", colorScheme: "no-preference" })
       await unhover(todayLink)
       const normalChosen = await read(chosenLink)
       const normalToday = await read(todayLink)
@@ -4148,9 +4215,13 @@ export const specs: readonly Spec[] = [
         )
       }
       const axe = await axeCleanIn(page, "#demo-Calendar")
-      return `chosen ${chosenLinkRest.bg}/${chosenLinkRest.fg}, today border 1px ` +
-        `${colors.canvasText}, focus ${chosenLinkFocused.outlineWidth} ` +
-        `${chosenLinkFocused.outlineStyle} ${chosenLinkFocused.outlineColor}; ${axe}`
+      return `light chosen ${chosenLinkRest.bg}/${chosenLinkRest.fg}, today border 1px ` +
+        `${lightColors.canvasText}, chosen focus ${chosenLinkFocused.outlineWidth} ` +
+        `${chosenLinkFocused.outlineStyle} ${chosenLinkFocused.outlineColor} at ` +
+        `${chosenLinkFocused.outlineOffset} (boxShadow ${chosenLinkFocused.boxShadow}), ` +
+        `dark chosen ${darkChosenFocused.bg}/${darkChosenFocused.fg} focus ` +
+        `${darkChosenFocused.outlineColor} at ${darkChosenFocused.outlineOffset}, neighbour at ` +
+        `${darkOrdinaryFocused.outlineOffset}; ${axe}`
     },
   },
   {
