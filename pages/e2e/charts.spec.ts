@@ -1725,6 +1725,159 @@ async function kpiGridPolicy(page: Page) {
   }
 }
 
+/**
+ * #2292: `LineChart` Y-axis ticks hug the gutter edge next to the plot, its `referenceLabel` sits
+ * at the reading end away from the Y-axis, and both `LineChart` and `DonutChart` tooltips stay
+ * compact and beside the anchor in both LTR and RTL.
+ */
+function logicalSidesSpecs(): Spec[] {
+  return DIRS.map((dir): Spec => ({
+    name: `LineChart and DonutChart${
+      on(dir)
+    }: Y ticks, reference label and tooltips follow reading direction`,
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      if (dir === "rtl") await rightToLeft(page)
+      const lineCard = page.locator("#demo-LineChart")
+      const lineChart = lineCard.locator(`[data-chart="line"]`).first()
+      const linePlot = lineChart.locator("[data-chart-plot]")
+      await linePlot.scrollIntoViewIfNeeded()
+
+      const geometry = await lineChart.evaluate((chart) => {
+        const plot = chart.querySelector("[data-chart-plot]")!
+        const gutter = plot.previousElementSibling!
+        const ref = chart.querySelector("[data-chart-reference]")!
+        const refLabel = ref.querySelector("span")!
+        const plotBox = plot.getBoundingClientRect()
+        const gutterBox = gutter.getBoundingClientRect()
+        const refBox = ref.getBoundingClientRect()
+        const labelBox = refLabel.getBoundingClientRect()
+        const ticks = [...gutter.querySelectorAll("span")].map((span) => {
+          const rect = span.getBoundingClientRect()
+          return { text: span.textContent ?? "", left: rect.left, right: rect.right }
+        })
+        return {
+          plot: { left: plotBox.left, right: plotBox.right },
+          gutter: { left: gutterBox.left, right: gutterBox.right },
+          ref: { left: refBox.left, right: refBox.right },
+          label: { text: refLabel.textContent ?? "", left: labelBox.left, right: labelBox.right },
+          ticks,
+        }
+      })
+      if (geometry.ticks.length === 0) throw new Error("LineChart drew no Y-axis ticks")
+      const rtl = dir === "rtl"
+      const gutterSideOk = rtl
+        ? geometry.gutter.left >= geometry.plot.right
+        : geometry.gutter.right <= geometry.plot.left
+      if (!gutterSideOk) {
+        throw new Error(
+          `gutter (${geometry.gutter.left}–${geometry.gutter.right}) is on the wrong side of ` +
+            `plot (${geometry.plot.left}–${geometry.plot.right}) in ${dir}`,
+        )
+      }
+      for (const tick of geometry.ticks) {
+        const gap = rtl
+          ? Math.abs(tick.left - geometry.gutter.left)
+          : Math.abs(tick.right - geometry.gutter.right)
+        if (gap > 1) {
+          throw new Error(
+            `Y tick "${tick.text}" (${tick.left}–${tick.right}) is ${gap.toFixed(1)}px off ` +
+              `the gutter edge next to the plot (${geometry.gutter.left}–${geometry.gutter.right})`,
+          )
+        }
+      }
+      if (geometry.label.text !== "Target") {
+        throw new Error(`expected reference label "Target", saw "${geometry.label.text}"`)
+      }
+      const labelGap = rtl
+        ? geometry.label.left - geometry.ref.left
+        : geometry.ref.right - geometry.label.right
+      if (Math.abs(labelGap - 4) > 1.5) {
+        throw new Error(
+          `reference label "${geometry.label.text}" is ${labelGap.toFixed(1)}px from the ${dir} ` +
+            `end of the reference line, expected ~4px`,
+        )
+      }
+
+      // Check LineChart tooltip is compact, inside chart & viewport, and beside the crosshair.
+      const lineTooltip = lineChart.locator("[data-chart-tooltip]")
+      await linePlot.focus()
+      await lineTooltip.locator("strong").waitFor()
+      const lineTip = await lineChart.evaluate((chart) => {
+        const chartBox = chart.getBoundingClientRect()
+        const tip = chart.querySelector<HTMLElement>("[data-chart-tooltip]")!
+        const tipBox = tip.getBoundingClientRect()
+        const crossBox = chart.querySelector("[data-chart-crosshair]")!.getBoundingClientRect()
+        const anchorX = crossBox.left + crossBox.width / 2
+        return {
+          hidden: tip.classList.contains("invisible"),
+          side: tip.dataset.side ?? "",
+          inlineLeft: tip.style.left,
+          width: tipBox.width,
+          chartWidth: chartBox.width,
+          inChart: tipBox.left >= chartBox.left - 0.5 && tipBox.right <= chartBox.right + 0.5 &&
+            tipBox.top >= chartBox.top - 0.5 && tipBox.bottom <= chartBox.bottom + 0.5,
+          inViewport: tipBox.left >= 0 && tipBox.right <= globalThis.innerWidth &&
+            tipBox.top >= 0 && tipBox.bottom <= globalThis.innerHeight,
+          expectedLeft: tip.dataset.side === "right" ? anchorX + 12 : anchorX - 12 - tipBox.width,
+          actualLeft: tipBox.left,
+        }
+      })
+      if (
+        lineTip.hidden || !lineTip.inChart || !lineTip.inViewport ||
+        lineTip.width > 256 || lineTip.inlineLeft !== "" ||
+        Math.abs(lineTip.actualLeft - lineTip.expectedLeft) > 2
+      ) {
+        throw new Error(`LineChart tooltip misplaced in ${dir}: ${JSON.stringify(lineTip)}`)
+      }
+
+      // Check DonutChart tooltip is compact, inside chart & viewport, and beside its slice anchor.
+      const donutChart = page.locator(`#demo-DonutChart [data-chart="donut"]`).first()
+      const donutRing = donutChart.locator("[data-chart-ring][tabindex]")
+      await donutRing.scrollIntoViewIfNeeded()
+      const donutTooltip = donutChart.locator("[data-chart-tooltip]")
+      await donutRing.focus()
+      await donutTooltip.locator("strong").waitFor()
+      const donutTip = await donutChart.evaluate((chart) => {
+        const chartBox = chart.getBoundingClientRect()
+        const ringBox = chart.querySelector("[data-chart-ring]")!.getBoundingClientRect()
+        const tip = chart.querySelector<HTMLElement>("[data-chart-tooltip]")!
+        const tipBox = tip.getBoundingClientRect()
+        // First slice ("Organic") is 52% of the ring, so its midpoint is at 26% of a turn.
+        const turn = 0.26 * 2 * Math.PI
+        const radius = (ringBox.width / 2) * (1 + 0.7) / 2
+        const anchorX = ringBox.left + ringBox.width / 2 + Math.sin(turn) * radius
+        const minLeft = Math.max(chartBox.left, 8)
+        const maxLeft = Math.min(chartBox.right, globalThis.innerWidth - 8) - tipBox.width
+        const rawLeft = tip.dataset.side === "right" ? anchorX + 12 : anchorX - 12 - tipBox.width
+        return {
+          hidden: tip.classList.contains("invisible"),
+          side: tip.dataset.side ?? "",
+          inlineLeft: tip.style.left,
+          width: tipBox.width,
+          inChart: tipBox.left >= chartBox.left - 0.5 && tipBox.right <= chartBox.right + 0.5 &&
+            tipBox.top >= chartBox.top - 0.5 && tipBox.bottom <= chartBox.bottom + 0.5,
+          inViewport: tipBox.left >= 0 && tipBox.right <= globalThis.innerWidth &&
+            tipBox.top >= 0 && tipBox.bottom <= globalThis.innerHeight,
+          expectedLeft: Math.max(minLeft, Math.min(rawLeft, maxLeft)),
+          actualLeft: tipBox.left,
+        }
+      })
+      if (
+        donutTip.hidden || !donutTip.inChart || !donutTip.inViewport ||
+        donutTip.width > 256 || donutTip.inlineLeft !== "" ||
+        Math.abs(donutTip.actualLeft - donutTip.expectedLeft) > 2
+      ) {
+        throw new Error(`DonutChart tooltip misplaced in ${dir}: ${JSON.stringify(donutTip)}`)
+      }
+      return `${geometry.ticks.length} ticks, Target gap ${labelGap.toFixed(1)}px, ` +
+        `line tip ${lineTip.width.toFixed(0)}px (${lineTip.side}), ` +
+        `donut tip ${donutTip.width.toFixed(0)}px (${donutTip.side})`
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   {
     name:
@@ -1781,6 +1934,7 @@ export const specs: readonly Spec[] = [
     },
   },
   ...wrappedLabelSpecs(),
+  ...logicalSidesSpecs(),
   labelsApartSpec(320),
   labelsApartSpec(1280),
   lateDataSpec(),

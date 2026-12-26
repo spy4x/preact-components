@@ -1069,4 +1069,40 @@ export const specs: readonly Spec[] = [
       await menu.waitFor({ state: "hidden" })
     },
   },
+  {
+    name: "DropdownItem demo: Tab reaches the danger item and skips disabled items (#2500)",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      const first = menu.locator(`[role="menuitem"]`).first()
+      await first.scrollIntoViewIfNeeded()
+      await first.focus()
+      await first.and(page.locator(":focus")).waitFor()
+      const seen: string[] = []
+      let reachedDanger = false
+      for (let step = 0; step < 20; step++) {
+        await page.keyboard.press("Tab")
+        const state = await menu.evaluate((root) => {
+          const active = document.activeElement
+          return {
+            inside: active !== null && root.contains(active),
+            e2e: active?.getAttribute("data-e2e") ?? null,
+          }
+        })
+        if (!state.inside) break
+        if (state.e2e !== null) seen.push(state.e2e)
+        if (state.e2e === "dropdown-item-danger") reachedDanger = true
+        if (
+          state.e2e === "dropdown-item-disabled" ||
+          state.e2e === "dropdown-item-disabled-danger"
+        ) {
+          throw new Error(`Tab focused disabled item ${state.e2e}`)
+        }
+      }
+      if (!reachedDanger) {
+        throw new Error(`Tab did not reach dropdown-item-danger (saw: ${seen.join(", ")})`)
+      }
+      return `reached danger; skipped disabled (${seen.join(", ")})`
+    },
+  },
 ]

@@ -956,6 +956,7 @@ function ElapsedDemo() {
   const jobs = [first, ...finishedJobs]
   const cursor = useRowCursor({
     count: jobs.length,
+    rowKeys: jobs.map((job) => job.id),
     onOpen: (index) => opened.value = jobs[index].name,
     enabled: keys.value,
   })
@@ -4331,7 +4332,15 @@ function CommandPaletteDemo() {
       <Cluster justify="center">
         <Labelled caption="Icon trigger">
           <CommandPalette
-            options={paletteOptions}
+            options={[
+              ...paletteOptions,
+              {
+                id: "billing-section",
+                label: "Jump to Billing",
+                group: "Pages",
+                run: () => location.assign("#billing"),
+              },
+            ]}
             trigger="icon"
             hotkeys={["mod+shift+k"]}
             dataE2E="palette-icon"

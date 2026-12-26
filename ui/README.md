@@ -3498,10 +3498,12 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `backdropDismissesByDefault` is `true`: a click on the backdrop dismisses a `Modal` whose
   `closeOnBackdrop` is left out.
 - From the package root (`@spy4x/preact-ui`), not `./modal`: `clientWidthWithoutScrollbar(host)`,
-  `scrollLockPadding(before, locked)` and `applyScrollLock(document, padding)` are the scroll lock in three steps: measure the layout width
-  with the scrollbar hidden, turn the two widths into the right padding that keeps the page from
-  shifting, then lock scrolling and get back a `release()` that restores the previous inline styles.
-  Use them to lock some other document behind an overlay of your own.
+  `scrollLockPadding(before, locked)` and `applyScrollLock(document, padding, lockBody?)` are the
+  scroll lock in three steps: measure the layout width with the scrollbar hidden, turn the two
+  widths into the right padding that keeps the page from shifting, then lock scrolling and get back
+  a `release()` that restores the previous inline styles. `body`'s own `overflow` is locked only
+  when `body` is the scrolling element (or there is none) or `lockBody` is `true` for a body that
+  scrolls itself. Use them to lock some other document behind an overlay of your own.
 - `acquireScrollLock()` holds the page's scroll lock that `Modal` and `CommandPalette` share and
   returns a `release()`. It counts its holders: the first locks the page, unless an app's own class
   or style already does, and the last to release restores the page's styles, in whatever order the
@@ -3965,7 +3967,7 @@ useFocusAfterRemoval(list, members.map((member) => member.id), removingId, {
 
 ### useRowCursor (`./row-cursor`)
 
-- `useRowCursor({ count, onOpen, enabled? })` is a keyboard cursor over a list of rows: `j`
+- `useRowCursor({ count, rowKeys?, onOpen, enabled? })` is a keyboard cursor over a list of rows: `j`
   highlights the next row and `k` the one before, scrolling it into view, and Enter calls
   `onOpen(index)`. It returns `{ index, moveTo, rowProps }`. Spread `rowProps(index)` on each row for
   its `aria-current`, highlight and ref. `moveTo(index)` highlights and scrolls to a row without
@@ -3975,14 +3977,20 @@ useFocusAfterRemoval(list, members.map((member) => member.id), removingId, {
   Cyrillic layout, and do nothing with a
   modifier, in a text field or inside a dialog; Enter on a link or a button stays with it. Only
   one list on a page should listen: give the others `enabled: false`. `DataTable`'s `cursor` uses
-  it.
+  it. With `rowKeys`, each row's stable, distinct key in list order, the highlight follows its row
+  when the list changes. When that row leaves the list, Enter opens nothing until a row is picked
+  again.
 - `stepRowCursor(from, step, count)` is where the cursor lands: `step` rows from `from`, held to
   the ends; from no row (`-1`) on the first row, and in an empty list on none (`-1`).
 - `rowCursorClass` is the highlighted row's look, a selected background inside a selected
   outline, which `rowProps` already sets.
 
 ```tsx
-const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[index]) })
+const cursor = useRowCursor({
+  count: jobs.length,
+  rowKeys: jobs.map((job) => job.id),
+  onOpen: (index) => open(jobs[index]),
+})
 <ul>{jobs.map((job, index) => <li key={job.id} {...cursor.rowProps(index)}>{job.name}</li>)}</ul>
 ```
 

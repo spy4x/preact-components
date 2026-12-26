@@ -429,6 +429,11 @@ function EmptyStateDemo() {
           headingLevel={4}
           title="No devices yet"
           description="Inset: no dashed box inside the card, and a card body's padding."
+          action={
+            <Button size="sm">
+              <IconPlus class="size-4" />Add device
+            </Button>
+          }
         />
       </Card>
       <EmptyState />
@@ -1675,7 +1680,11 @@ export const feedbackDemos = {
 // An empty section inside a card, in place of its CardBody:
 <Card>
   <CardHeader title="Devices" />
-  <EmptyState inset title="No devices yet" />
+  <EmptyState
+    inset
+    title="No devices yet"
+    action={<Button size="sm">Add device</Button>}
+  />
 </Card>`,
     render: () => <EmptyStateDemo />,
   },

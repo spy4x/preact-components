@@ -281,15 +281,28 @@ const cardCopyClass = "pointer-events-none fixed z-50 cursor-grabbing"
 const indicatorClass = "h-0.5 shrink-0 rounded-full bg-(--color-selected-text)"
 
 /**
- * The items of each column, in the caller's order.
- *
- * @returns One array per column, in column order.
+ * The items of each column in the caller's order, and each item's slot, built in one O(C + N)
+ * pass. First occurrence wins if duplicate item ids appear.
  */
-function itemsByColumn<Item extends KanbanItem>(
+function indexKanbanItems<Item extends KanbanItem>(
   columns: readonly KanbanColumn[],
   items: readonly Item[],
-): Item[][] {
-  return columns.map((column) => items.filter((item) => item.column === column.id))
+): { lists: Item[][]; slotById: Map<string, KanbanSlot> } {
+  const lists: Item[][] = columns.map(() => [])
+  const colIndex = new Map<string, number>()
+  for (let i = 0; i < columns.length; i++) {
+    if (!colIndex.has(columns[i].id)) colIndex.set(columns[i].id, i)
+  }
+  const slotById = new Map<string, KanbanSlot>()
+  for (const item of items) {
+    const column = colIndex.get(item.column)
+    if (column === undefined) continue
+    const list = lists[column]
+    const index = list.length
+    list.push(item)
+    if (!slotById.has(item.id)) slotById.set(item.id, { column, index })
+  }
+  return { lists, slotById }
 }
 
 /**
@@ -299,15 +312,6 @@ function itemsByColumn<Item extends KanbanItem>(
  */
 function layoutOf(columns: readonly KanbanColumn[], items: readonly KanbanItem[]): string {
   return JSON.stringify([columns.map((column) => column.id), items.map((it) => [it.id, it.column])])
-}
-
-/** The slot an item holds in `lists`, or `undefined` when no column holds it. */
-function slotOf(lists: readonly KanbanItem[][], itemId: string): KanbanSlot | undefined {
-  for (let column = 0; column < lists.length; column++) {
-    const index = lists[column].findIndex((item) => item.id === itemId)
-    if (index !== -1) return { column, index }
-  }
-  return undefined
 }
 
 /**
@@ -361,12 +365,14 @@ export function KanbanBoard<Item extends KanbanItem>(
   const currentLifted = lifted.value
   const currentDragged = dragged.value
 
-  const lists = itemsByColumn(columns, items)
+  const { lists, slotById } = indexKanbanItems(columns, items)
   const layout = layoutOf(columns, items)
   const byId = new Map(items.map((item) => [item.id, item]))
   /** Column lengths with `itemId` taken out. */
-  const lengthsWithout = (itemId: string) =>
-    lists.map((list) => list.filter((item) => item.id !== itemId).length)
+  const lengthsWithout = (itemId: string) => {
+    const slot = slotById.get(itemId)
+    return lists.map((list, column) => list.length - (slot?.column === column ? 1 : 0))
+  }
 
   const placeOf = (itemId: string, slot: KanbanSlot): KanbanPlace => {
     const item = byId.get(itemId)
@@ -396,7 +402,7 @@ export function KanbanBoard<Item extends KanbanItem>(
 
   /** Move a card through its Move menu, keeping focus on that card's Move button. */
   const moveByMenu = (itemId: string, to: KanbanSlot) => {
-    const from = slotOf(lists, itemId)
+    const from = slotById.get(itemId)
     if (from === undefined) return
     if (lifted.value !== null) lifted.value = null
     focusTargetRef.current = "move"
@@ -506,7 +512,7 @@ export function KanbanBoard<Item extends KanbanItem>(
 
   /** Pick up a card by keyboard or synthetic click. */
   const pickUp = (itemId: string) => {
-    const slot = slotOf(lists, itemId)
+    const slot = slotById.get(itemId)
     if (slot === undefined) return
     focusTargetRef.current = "handle"
     focus.keep(itemId)
@@ -635,7 +641,7 @@ export function KanbanBoard<Item extends KanbanItem>(
 
   const drag = usePointerDrag({
     start: (itemId, x, y) => {
-      const slot = slotOf(lists, itemId)
+      const slot = slotById.get(itemId)
       const itemEl = itemOf(itemId)
       const card = handleOf(itemId)
       if (slot === undefined || itemEl === null || card === null || lifted.value !== null) {
@@ -685,7 +691,7 @@ export function KanbanBoard<Item extends KanbanItem>(
     drag.end()
     setDragged(null)
     lifted.value = null
-    const slot = slotOf(lists, held.itemId)
+    const slot = slotById.get(held.itemId)
     if (slot !== undefined) {
       focusTargetRef.current = "handle"
       focus.keep(held.itemId)
@@ -731,7 +737,7 @@ export function KanbanBoard<Item extends KanbanItem>(
             }
             const isLifted = currentLifted?.itemId === item.id
             const isDragged = currentDragged?.itemId === item.id
-            const restSlot = slotOf(lists, item.id)
+            const restSlot = slotById.get(item.id)
             const cardColumnIndex = restSlot?.column ?? columnIndex
             const cardIndex = restSlot?.index ?? 0
             const cardColumnLength = lists[cardColumnIndex]?.length ?? 0

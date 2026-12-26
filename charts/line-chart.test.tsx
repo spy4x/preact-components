@@ -1072,6 +1072,11 @@ describe("LineChart", () => {
       expect(yAxis.style.color).toBe("plum")
       expect(xRow.style.color).toBe("plum")
       expect(refLabel.style.color).toBe("plum")
+      const yTick = yAxis.findAll((node) => node.tagName === "span")[0]
+      expect(yTick.className).toContain("end-0")
+      expect(yTick.className).not.toContain("right-0")
+      expect(refLabel.className).toContain("end-1")
+      expect(refLabel.className).not.toContain("right-1")
       expect(refLine.style.top).toBe("50%")
       expect(refLine.childNodes[0].getAttribute("color")).toBe("plum")
 
@@ -1089,7 +1094,10 @@ describe("LineChart", () => {
       expect(activeDot.childNodes[0].getAttribute("color")).toBe("ivory")
       expect(activeDot.childNodes[1].getAttribute("color")).toBe("teal")
       expect(tooltip.className).not.toContain("invisible")
-      expect(tooltip.style.left).toBe("12px")
+      expect(tooltip.className).toContain("start-0")
+      expect(tooltip.className).not.toContain("left-0")
+      expect(tooltip.style.insetInlineStart).toBe("12px")
+      expect(tooltip.style.left).toBeUndefined()
       expect(tooltip.dataset.side).toBe("right")
       expect(tooltip.childNodes[0].getAttribute("color")).toBe("ivory")
       expect(tooltip.childNodes[1].getAttribute("color")).toBe("navy")

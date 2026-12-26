@@ -147,10 +147,10 @@ function LabelDemo() {
       </Stack>
 
       <Stack gap="sm">
-        <label class="pc-label" for="guide-label-archived">
+        <label class="pc-label items-center gap-2" for="guide-label-archived">
           <input
             id="guide-label-archived"
-            class="pc-checkbox"
+            class="pc-checkbox accent-(--color-primary-muted)"
             type="checkbox"
             checked={archived.value}
             onChange={(event) => archived.value = event.currentTarget.checked}
@@ -169,10 +169,10 @@ function CheckboxDemo() {
 
   return (
     <Stack gap="sm" class="max-w-sm">
-      <label class="pc-label" for="guide-checkbox-archived">
+      <label class="pc-label items-center gap-2" for="guide-checkbox-archived">
         <input
           id="guide-checkbox-archived"
-          class="pc-checkbox"
+          class="pc-checkbox accent-(--color-primary-muted)"
           type="checkbox"
           name="guide-checkbox-archived"
           checked={archived.value}
@@ -180,10 +180,10 @@ function CheckboxDemo() {
         />
         Show archived rows
       </label>
-      <label class="pc-label" for="guide-checkbox-notify">
+      <label class="pc-label items-center gap-2" for="guide-checkbox-notify">
         <input
           id="guide-checkbox-notify"
-          class="pc-checkbox"
+          class="pc-checkbox accent-(--color-primary-muted)"
           type="checkbox"
           name="guide-checkbox-notify"
           checked={notify.value}
@@ -191,8 +191,13 @@ function CheckboxDemo() {
         />
         Email me about it
       </label>
-      <label class="pc-label" for="guide-checkbox-disabled">
-        <input id="guide-checkbox-disabled" class="pc-checkbox" type="checkbox" disabled />
+      <label class="pc-label items-center gap-2" for="guide-checkbox-disabled">
+        <input
+          id="guide-checkbox-disabled"
+          class="pc-checkbox accent-(--color-primary-muted)"
+          type="checkbox"
+          disabled
+        />
         Disabled
       </label>
       <p class="text-xs text-muted" data-e2e="controlled-value">
@@ -215,16 +220,19 @@ function RadioDemo() {
           { value: "sms", label: "Phone (SMS)" },
           { value: "push", label: "Push notification" },
         ].map((option) => (
-          <label key={option.value} class="pc-label" for={`guide-radio-${option.value}`}>
+          <label
+            key={option.value}
+            class="pc-label items-center gap-2"
+            for={`guide-radio-${option.value}`}
+          >
             <input
               id={`guide-radio-${option.value}`}
-              class="pc-radio"
+              class="pc-radio accent-(--color-primary-muted)"
               type="radio"
               name="guide-radio-channel"
               value={option.value}
               checked={channel.value === option.value}
-              onChange={() =>
-                channel.value = option.value}
+              onChange={() => channel.value = option.value}
             />
             {option.label}
           </label>
@@ -336,10 +344,10 @@ export const formDemos = {
     summary:
       "Styles a native checkbox, with its label wrapped around it so the text is part of the hit area.",
     wide: false,
-    snippet: `<label class="pc-label" for="archived">
+    snippet: `<label class="pc-label items-center gap-2" for="archived">
   <input
     id="archived"
-    class="pc-checkbox"
+    class="pc-checkbox accent-(--color-primary-muted)"
     type="checkbox"
     checked={archived.value}
     onChange={(event) => archived.value = event.currentTarget.checked}
@@ -356,8 +364,9 @@ export const formDemos = {
     wide: false,
     snippet: `<fieldset>
   <legend class="pc-label">Notification method</legend>
-  <label class="pc-label" for="sms">
-    <input id="sms" class="pc-radio" type="radio" name="channel" value="sms"
+  <label class="pc-label items-center gap-2" for="sms">
+    <input id="sms" class="pc-radio accent-(--color-primary-muted)" type="radio" name="channel"
+      value="sms"
       checked={channel.value === "sms"}
       onChange={() => channel.value = "sms"} />
     Phone (SMS)

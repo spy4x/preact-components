@@ -373,7 +373,6 @@ export function DonutChart({
       {tooltipBox(
         tooltipRef,
         activeSegment !== undefined,
-        "left-0",
         surfaceColor,
         axisColor,
         activeSegment
