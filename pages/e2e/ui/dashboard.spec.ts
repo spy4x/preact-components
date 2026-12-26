@@ -1,6 +1,6 @@
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { showArabic } from "./shared.ts"
+import { checkStrictCspParity, showArabic } from "./shared.ts"
 
 /** Specs of the dashboard cards: `WidgetCard`, `LayoutCustomiser`, and the picker's preset. */
 const dashboardSpecs: Spec[] = [
@@ -422,6 +422,202 @@ const dashboardSpecs: Spec[] = [
       }
     },
   },
+  ...([false, true] as const).map((javaScriptEnabled): Spec => ({
+    name:
+      `DashboardGrid: style-src 'self' keeps column widths and spans matching unrestricted rendering ${
+        javaScriptEnabled ? "after hydration" : "before hydration"
+      }`,
+    pageId: "ui",
+    run: async (page, operation) => {
+      const viewports = [
+        { width: 390, height: 844 },
+        { width: 768, height: 900 },
+        { width: 1280, height: 900 },
+      ] as const
+      const readGrid = (demo: typeof page, wrapperSelector: string) =>
+        demo.locator(`#demo-DashboardGrid ${wrapperSelector} [role="region"]`).evaluate((grid) => {
+          const round = (n: number) => Math.round(n * 10) / 10
+          const rows = [...grid.children] as HTMLElement[]
+          if (rows.length !== 2) {
+            throw new Error(`expected 2 rows in DashboardGrid, got ${rows.length}`)
+          }
+          const statRow = rows[0]
+          const fullRow = rows[1]
+          const minStatWidth = statRow.dataset.minStatWidth ?? ""
+          const fullHasAttr = fullRow.hasAttribute("data-min-stat-width")
+          const template = getComputedStyle(statRow).gridTemplateColumns
+          const trackWidths = template === "none"
+            ? []
+            : template.trim().split(/\s+/).map((track) => round(parseFloat(track)))
+          const gapPx = parseFloat(getComputedStyle(statRow).columnGap) || 0
+          const gridBox = grid.getBoundingClientRect()
+          const statRowWidth = round(statRow.getBoundingClientRect().width)
+          const stats = [...statRow.children].map((item) => {
+            const box = item.getBoundingClientRect()
+            return {
+              left: round(box.left - gridBox.left),
+              top: round(box.top - gridBox.top),
+              width: round(box.width),
+              height: round(box.height),
+            }
+          })
+          const fullBox = fullRow.getBoundingClientRect()
+          const full = {
+            left: round(fullBox.left - gridBox.left),
+            top: round(fullBox.top - gridBox.top),
+            width: round(fullBox.width),
+            height: round(fullBox.height),
+          }
+          const firstRowTop = stats[0]?.top ?? 0
+          const row1Count = stats.filter((stat) => Math.abs(stat.top - firstRowTop) <= 1).length
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+          const minPx = minStatWidth.endsWith("rem")
+            ? parseFloat(minStatWidth) * rem
+            : parseFloat(minStatWidth)
+          return {
+            minStatWidth,
+            fullHasAttr,
+            minPx: round(minPx),
+            gapPx: round(gapPx),
+            gridWidth: round(gridBox.width),
+            statRowWidth,
+            template,
+            trackCount: trackWidths.length,
+            trackWidths,
+            row1Count,
+            stats,
+            full,
+          }
+        })
+      const settle = (demo: typeof page) =>
+        demo.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+      const assertGrid = (
+        label: string,
+        viewport: { width: number; height: number },
+        expectedMin: string,
+        grid: Awaited<ReturnType<typeof readGrid>>,
+      ) => {
+        if (grid.minStatWidth !== expectedMin) {
+          throw new Error(
+            `${label} ${viewport.width}px: expected data-min-stat-width="${expectedMin}", got "${grid.minStatWidth}"`,
+          )
+        }
+        if (grid.fullHasAttr) {
+          throw new Error(
+            `${label} ${viewport.width}px: full row should not set data-min-stat-width`,
+          )
+        }
+        // `auto-fit` collapses empty trailing tracks to `0px`, so only positive tracks hold cards.
+        const occupiedTracks = grid.trackWidths.filter((width) => width > 0)
+        if (
+          grid.trackWidths.some((width) => !Number.isFinite(width) || width < 0) ||
+          occupiedTracks.length !== grid.row1Count ||
+          occupiedTracks.length < 1
+        ) {
+          throw new Error(
+            `${label} ${viewport.width}px: invalid gridTemplateColumns ${JSON.stringify(grid)}`,
+          )
+        }
+        if (Math.abs(grid.full.width - grid.gridWidth) > 1) {
+          throw new Error(
+            `${label} ${viewport.width}px: full widget width ${grid.full.width} !== grid width ${grid.gridWidth}`,
+          )
+        }
+        const effectiveMin = Math.min(grid.minPx, (grid.statRowWidth - grid.gapPx) / 2)
+        if (grid.stats.some((stat) => stat.width < effectiveMin - 1)) {
+          throw new Error(
+            `${label} ${viewport.width}px: stat card narrower than min ${effectiveMin}: ${
+              JSON.stringify(grid)
+            }`,
+          )
+        }
+        if (viewport.width === 390 && grid.row1Count !== 2) {
+          throw new Error(
+            `${label} 390px: expected 2 stat columns on row 1, got ${grid.row1Count}: ${
+              JSON.stringify(grid)
+            }`,
+          )
+        }
+      }
+
+      return await checkStrictCspParity(
+        page,
+        javaScriptEnabled,
+        "#demo-DashboardGrid",
+        operation,
+        async (demo) => {
+          const results = []
+          for (const viewport of viewports) {
+            operation(
+              `measuring #demo-DashboardGrid at ${viewport.width}px (scripts ${javaScriptEnabled})`,
+            )
+            await demo.setViewportSize(viewport)
+            const defaultGrid = await readGrid(demo, `[data-e2e="dashboard-grid-default"]`)
+            const customGrid = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+            assertGrid("default", viewport, "10rem", defaultGrid)
+            assertGrid("custom", viewport, "16rem", customGrid)
+            if (viewport.width === 1280 && !(defaultGrid.row1Count > customGrid.row1Count)) {
+              throw new Error(
+                `1280px: expected default 10rem (${defaultGrid.row1Count} cols) to fit more columns than 16rem (${customGrid.row1Count} cols): ${
+                  JSON.stringify({ defaultGrid, customGrid })
+                }`,
+              )
+            }
+            results.push({ width: viewport.width, defaultGrid, customGrid })
+          }
+          return results
+        },
+        async (demo) => {
+          const viewport = { width: 1280, height: 900 }
+          await demo.setViewportSize(viewport)
+          await settle(demo)
+          const card = demo.locator("#demo-DashboardGrid")
+          const customStatRow = card.locator(
+            `[data-e2e="dashboard-grid-custom"] [role="region"] > div`,
+          ).first()
+          const defaultGrid = await readGrid(demo, `[data-e2e="dashboard-grid-default"]`)
+          const initialCustom = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+          assertGrid("initial custom", viewport, "16rem", initialCustom)
+
+          await card.locator(`[data-e2e="dashboard-grid-min-10rem"]`).click()
+          await customStatRow.and(demo.locator(`[data-min-stat-width="10rem"]`)).waitFor()
+          await settle(demo)
+          const updated10 = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+          assertGrid("updated 10rem", viewport, "10rem", updated10)
+          if (
+            updated10.template !== defaultGrid.template ||
+            updated10.row1Count !== defaultGrid.row1Count ||
+            !(updated10.row1Count > initialCustom.row1Count)
+          ) {
+            throw new Error(
+              `after switching to 10rem: ${
+                JSON.stringify({ defaultGrid, initialCustom, updated10 })
+              }`,
+            )
+          }
+
+          await card.locator(`[data-e2e="dashboard-grid-min-14rem"]`).click()
+          await customStatRow.and(demo.locator(`[data-min-stat-width="14rem"]`)).waitFor()
+          await settle(demo)
+          const updated14 = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+          assertGrid("updated 14rem", viewport, "14rem", updated14)
+
+          await card.locator(`[data-e2e="dashboard-grid-min-16rem"]`).click()
+          await customStatRow.and(demo.locator(`[data-min-stat-width="16rem"]`)).waitFor()
+          await settle(demo)
+          const restored16 = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+          assertGrid("restored 16rem", viewport, "16rem", restored16)
+          if (restored16.template !== initialCustom.template) {
+            throw new Error(
+              `after restoring 16rem: expected ${initialCustom.template}, got ${restored16.template}`,
+            )
+          }
+        },
+      )
+    },
+  })),
   {
     name: "DateRangePicker: onChange reports the preset the person chose",
     pageId: "ui",

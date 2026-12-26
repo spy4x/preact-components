@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { options } from "preact"
 import { render } from "preact-render-to-string"
 import { DashboardGrid, dashboardRows, WidgetCard, WidgetStat } from "./widget-card.tsx"
 
@@ -90,6 +91,14 @@ describe("WidgetCard", () => {
     expect(card({ size: "full", status: "error" })).toContain("min-h-60")
     expect(card({ status: "error" })).toContain("min-h-16")
   })
+
+  it("renders every status and size without inline styles", () => {
+    for (const status of ["ready", "loading", "error", "empty"] as const) {
+      for (const size of ["stat", "full"] as const) {
+        expect(card({ status, size })).not.toContain("style=")
+      }
+    }
+  })
 })
 
 describe("WidgetStat", () => {
@@ -141,6 +150,11 @@ describe("WidgetStat", () => {
     expect(value).toMatch(/(^| )text-base$/)
     expect(value).toContain("wrap-anywhere")
   })
+
+  it("renders without inline styles", () => {
+    expect(render(<WidgetStat value="1.2M" valueLabel="1,234,567" lines={["In the group now"]} />))
+      .not.toContain("style=")
+  })
 })
 
 describe("dashboardRows", () => {
@@ -164,12 +178,103 @@ describe("dashboardRows", () => {
     ])
   })
 
-  it("draws a labelled region with a grid row for the stats", () => {
+  it("draws a labelled region with a grid row for the stats and no inline styles", () => {
     const html = render(
       <DashboardGrid label="Widgets" items={[item("a", "stat"), item("b", "stat")]} />,
     )
     expect(html).toContain('role="region" aria-label="Widgets"')
     expect(html.split('class="min-w-0"').length - 1).toBe(2)
-    expect(html).toContain("grid-template-columns:repeat(auto-fit")
+    expect(html).not.toContain("style=")
+    expect(html).toContain('data-min-stat-width="10rem"')
+  })
+
+  it("passes custom minStatWidth values via data-min-stat-width on stat rows only", () => {
+    for (const minStatWidth of ["16rem", "240px"]) {
+      const html = render(
+        <DashboardGrid
+          label="Widgets"
+          minStatWidth={minStatWidth}
+          items={[
+            item("a", "stat"),
+            item("b", "stat"),
+            item("c", "full"),
+            item("d", "stat"),
+            item("e", "full"),
+          ]}
+        />,
+      )
+      expect(html).not.toContain("style=")
+      expect(html.split(`data-min-stat-width="${minStatWidth}"`).length - 1).toBe(2)
+      expect(html).toContain('<div class="min-w-0">c</div>')
+      expect(html).toContain('<div class="min-w-0">e</div>')
+    }
+  })
+
+  it("renders empty items and custom class without inline styles", () => {
+    const empty = render(<DashboardGrid label="Empty" items={[]} />)
+    expect(empty).toContain('role="region" aria-label="Empty"')
+    expect(empty).not.toContain("style=")
+    expect(empty).not.toContain("data-min-stat-width")
+
+    const withClass = render(
+      <DashboardGrid label="Widgets" class="mt-4" items={[item("a", "stat")]} />,
+    )
+    expect(withClass).toMatch(/class="[^"]*\bmt-4\b[^"]*"/)
+    expect(withClass).not.toContain("style=")
+    expect(withClass).toContain('data-min-stat-width="10rem"')
+  })
+
+  it("writes gridTemplateColumns via its CSSOM ref, updates on re-render and ignores null", () => {
+    const element = { style: { gridTemplateColumns: "" } }
+    const refs: Array<(node: null) => void> = []
+    const previous = options.vnode
+    options.vnode = (node) => {
+      if (typeof node.ref === "function") {
+        refs.push(node.ref)
+        node.ref(element)
+      }
+      previous?.(node)
+    }
+    try {
+      render(<DashboardGrid label="Widgets" items={[item("a", "stat"), item("b", "stat")]} />)
+      expect(element.style.gridTemplateColumns).toBe(
+        "repeat(auto-fit, minmax(min(10rem, calc(50% - 0.5rem)), 1fr))",
+      )
+      expect(refs.length).toBe(1)
+
+      for (const ref of refs) ref(null)
+      expect(element.style.gridTemplateColumns).toBe(
+        "repeat(auto-fit, minmax(min(10rem, calc(50% - 0.5rem)), 1fr))",
+      )
+
+      render(
+        <DashboardGrid
+          label="Widgets"
+          minStatWidth="16rem"
+          items={[item("a", "stat"), item("b", "stat")]}
+        />,
+      )
+      expect(element.style.gridTemplateColumns).toBe(
+        "repeat(auto-fit, minmax(min(16rem, calc(50% - 0.5rem)), 1fr))",
+      )
+      expect(refs.length).toBe(2)
+
+      render(
+        <DashboardGrid
+          label="Widgets"
+          minStatWidth="240px"
+          items={[item("a", "stat"), item("b", "stat")]}
+        />,
+      )
+      expect(element.style.gridTemplateColumns).toBe(
+        "repeat(auto-fit, minmax(min(240px, calc(50% - 0.5rem)), 1fr))",
+      )
+      expect(refs.length).toBe(3)
+
+      render(<DashboardGrid label="Widgets" items={[item("c", "full")]} />)
+      expect(refs.length).toBe(3)
+    } finally {
+      options.vnode = previous
+    }
   })
 })
