@@ -471,6 +471,52 @@ export const specs: readonly Spec[] = [
   },
   {
     name:
+      "TagInput: with forced colours only the focused input shows a 2 px outline, and normal mode shows none",
+    pageId: "ui",
+    run: async (page) => {
+      const input = page.locator("#demo-TagInput #guide-tag-input")
+      await input.waitFor()
+      const readOutline = () =>
+        input.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            color: style.outlineColor,
+          }
+        })
+      await page.emulateMedia({ forcedColors: "active" })
+      await input.blur()
+      const unfocused = await readOutline()
+      if (unfocused.style !== "none") {
+        throw new Error(
+          `unfocused forced-colors outline is ${unfocused.style} ${unfocused.width}`,
+        )
+      }
+      await input.focus()
+      const focused = await readOutline()
+      if (
+        focused.style !== "solid" ||
+        focused.width !== "2px" ||
+        focused.color === "transparent" ||
+        focused.color === "rgba(0, 0, 0, 0)"
+      ) {
+        throw new Error(
+          `focused forced-colors outline is ${focused.style} ${focused.width} ${focused.color}`,
+        )
+      }
+      await page.emulateMedia({ forcedColors: "none" })
+      const stillFocused = await input.evaluate((element) => document.activeElement === element)
+      if (!stillFocused) throw new Error("input lost focus after turning forced colours off")
+      const normal = await readOutline()
+      if (normal.style !== "none") {
+        throw new Error(`focused normal-mode outline is ${normal.style} ${normal.width}`)
+      }
+      return `unfocused ${unfocused.style}, focused ${focused.width} ${focused.style} ${focused.color}, normal ${normal.style}`
+    },
+  },
+  {
+    name:
       "TagInput at 390×844: flips upward directly above the field box near the bottom and reopens downward with room",
     pageId: "ui",
     run: async (page) => {
@@ -541,6 +587,56 @@ export const specs: readonly Spec[] = [
       await assertPlaced(false, "with room below")
       await input.press("Escape")
       await listbox.waitFor({ state: "hidden" })
+    },
+  },
+  {
+    name: "TagInput: Shift+Home and Shift+End select text instead of moving the highlight (#2457)",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-TagInput")
+      const input = card.locator("#guide-tag-input")
+      try {
+        await input.click()
+        await input.fill("w")
+        await input.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        const options = card.locator("#guide-tag-input-listbox [role='option']")
+        if (await options.count() < 2) throw new Error("expected at least two tag matches for w")
+
+        await input.press("ArrowDown")
+        await input.press("ArrowDown")
+        const afterDown = await input.getAttribute("aria-activedescendant")
+        const firstId = await options.first().getAttribute("id")
+        if (!afterDown || afterDown === firstId) {
+          throw new Error(`expected second tag highlighted, got ${afterDown} (first: ${firstId})`)
+        }
+        await input.evaluate((el: HTMLInputElement) => el.setSelectionRange(1, 1))
+        await input.press("Shift+Home")
+        const home = await input.evaluate((el: HTMLInputElement) => ({
+          start: el.selectionStart,
+          end: el.selectionEnd,
+          active: el.getAttribute("aria-activedescendant"),
+        }))
+        if (home.start !== 0 || home.end !== 1 || home.active !== afterDown) {
+          throw new Error(`Shift+Home failed: ${JSON.stringify({ home, afterDown })}`)
+        }
+
+        await input.press("ArrowUp")
+        const afterUp = await input.getAttribute("aria-activedescendant")
+        await input.evaluate((el: HTMLInputElement) => el.setSelectionRange(0, 0))
+        await input.press("Shift+End")
+        const end = await input.evaluate((el: HTMLInputElement) => ({
+          start: el.selectionStart,
+          end: el.selectionEnd,
+          active: el.getAttribute("aria-activedescendant"),
+        }))
+        if (end.start !== 0 || end.end !== 1 || end.active !== afterUp) {
+          throw new Error(`Shift+End failed: ${JSON.stringify({ end, afterUp })}`)
+        }
+      } finally {
+        await input.fill("")
+        await input.press("Escape")
+        await input.blur()
+      }
     },
   },
 ]

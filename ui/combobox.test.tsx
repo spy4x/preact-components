@@ -429,6 +429,19 @@ describe("comboboxKey", () => {
     expect(comboboxKey({ key: "Home", altKey: true })).toBeUndefined()
     expect(comboboxKey({ key: "Enter", altKey: true })).toBeUndefined()
   })
+
+  it("leaves modified Home and End to text selection and document navigation", () => {
+    for (const key of ["Home", "End"]) {
+      for (const modifier of ["shiftKey", "ctrlKey", "metaKey"] as const) {
+        expect(comboboxKey({ key, altKey: false, [modifier]: true })).toBeUndefined()
+      }
+    }
+  })
+
+  it("keeps Ctrl+Enter and Meta+Enter for CommandPalette's alternative action", () => {
+    expect(comboboxKey({ key: "Enter", altKey: false, ctrlKey: true })).toBe("Enter")
+    expect(comboboxKey({ key: "Enter", altKey: false, metaKey: true })).toBe("Enter")
+  })
 })
 
 describe("comboboxKeyAction", () => {

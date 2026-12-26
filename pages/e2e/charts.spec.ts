@@ -1340,7 +1340,165 @@ async function linePolicy(page: Page) {
   }
 }
 
+/** Compare painted donut charts in the server document and the interactive guide, with and without CSP. */
+async function donutPolicy(page: Page) {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  for (const javaScriptEnabled of [false, true]) {
+    let baseline = ""
+    for (const strict of [false, true]) {
+      const context = await browser.newContext({ javaScriptEnabled })
+      try {
+        const demo = await context.newPage()
+        if (strict) {
+          await demo.addInitScript(() => {
+            document.addEventListener("securitypolicyviolation", ({ target }) => {
+              if (target instanceof Element && target.closest("#demo-DonutChart")) {
+                document.documentElement.dataset.blockedDonut = "true"
+              }
+            })
+          })
+          await demo.route(page.url().split("#")[0], async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+              response,
+              headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+            })
+          })
+        }
+        const response = await demo.goto(page.url())
+        if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+          throw new Error("missing style policy")
+        }
+        if (javaScriptEnabled) {
+          await demo.locator('html[data-shown-page="charts"]').waitFor({ state: "attached" })
+        }
+        const result = await demo.evaluate(async () => {
+          await document.fonts.ready
+          const round = (value: number) => Math.round(value * 10) / 10
+          const charts = [...document.querySelectorAll('#demo-DonutChart [data-chart="donut"]')]
+          if (charts.length !== 2) {
+            throw new Error(`expected 2 DonutCharts, saw ${charts.length}`)
+          }
+          const readChart = (chart: Element) => {
+            const ring = chart.querySelector("[data-chart-ring]")!
+            const ringBox = ring.getBoundingClientRect()
+            const slices = [...ring.querySelectorAll("[data-chart-slice]")].map((el) => ({
+              stroke: getComputedStyle(el).stroke,
+              strokeWidth: el.getAttribute("stroke-width"),
+              dasharray: el.getAttribute("stroke-dasharray"),
+              dashoffset: el.getAttribute("stroke-dashoffset"),
+              pathLength: el.getAttribute("pathLength"),
+            }))
+            const holeEl = ring.querySelector("[data-chart-hole]")!
+            const hole = {
+              fill: getComputedStyle(holeEl).fill,
+              r: holeEl.getAttribute("r"),
+            }
+            const centerLabel = ring.querySelector("span")!
+            const center = {
+              value: ring.querySelector("strong")?.textContent ?? "",
+              label: centerLabel.textContent ?? "",
+              labelColor: getComputedStyle(centerLabel).color,
+            }
+            const legend = [...chart.querySelectorAll("li")].map((li) => ({
+              color: getComputedStyle(li.querySelector("svg")!).backgroundColor,
+              label: li.querySelector("span.flex-1")?.textContent ?? "",
+              percent: li.querySelector("strong")?.textContent ?? "",
+              href: li.querySelector("a")?.getAttribute("href") ?? null,
+            }))
+            const tooltipEl = chart.querySelector("[data-chart-tooltip]")!
+            const tooltipSvgs = [...tooltipEl.querySelectorAll(":scope > svg")]
+            const tooltip = {
+              bg: getComputedStyle(tooltipSvgs[0]).backgroundColor,
+              border: getComputedStyle(tooltipSvgs[1]).borderTopColor,
+              text: getComputedStyle(tooltipEl).color,
+            }
+            return {
+              ring: { width: round(ringBox.width), height: round(ringBox.height) },
+              slices,
+              hole,
+              center,
+              legend,
+              tooltip,
+            }
+          }
+          const parsed = charts.map(readChart)
+          for (const [index, chart] of parsed.entries()) {
+            const want = index === 0 ? 4 : 8
+            if (
+              chart.ring.width !== 160 ||
+              chart.ring.height !== 160 ||
+              chart.slices.length !== want ||
+              chart.legend.length !== want ||
+              new Set(chart.slices.map((s) => s.stroke)).size !== want ||
+              chart.slices.some((s, i) => s.stroke !== chart.legend[i].color) ||
+              chart.hole.r !== "35" ||
+              chart.hole.fill === "rgba(0, 0, 0, 0)" ||
+              chart.tooltip.bg === "rgba(0, 0, 0, 0)" ||
+              chart.tooltip.border === "rgba(0, 0, 0, 0)" ||
+              chart.tooltip.text === "rgba(0, 0, 0, 0)"
+            ) {
+              throw new Error(
+                `unexpected DonutChart #${index} geometry or paint: ${JSON.stringify(chart)}`,
+              )
+            }
+          }
+          return parsed
+        })
+        if (!strict) baseline = JSON.stringify(result)
+        else if (JSON.stringify(result) !== baseline) {
+          throw new Error(`CSP changed DonutChart: ${baseline} vs ${JSON.stringify(result)}`)
+        }
+        if (javaScriptEnabled && strict) {
+          const card = demo.locator("#demo-DonutChart")
+          const ring = card.locator("[data-chart-ring][tabindex]").first()
+          const tooltip = card.locator("[data-chart-tooltip]").first()
+          await ring.focus()
+          await tooltip.locator("strong").filter({ hasText: "Organic" }).waitFor()
+          const readActive = () =>
+            tooltip.evaluate((el) => ({
+              heading: el.querySelector("strong")?.textContent ?? "",
+              dot: getComputedStyle(el.querySelector("span svg")!).backgroundColor,
+              hidden: el.classList.contains("invisible"),
+            }))
+          const first = await readActive()
+          const sliceColors = await card.locator("[data-chart-slice]").evaluateAll((els) =>
+            els.slice(0, 2).map((el) => getComputedStyle(el).stroke)
+          )
+          if (first.hidden || first.dot !== sliceColors[0]) {
+            throw new Error(
+              `first active DonutChart tooltip mismatch: ${JSON.stringify({ first, sliceColors })}`,
+            )
+          }
+          await ring.press("ArrowRight")
+          await tooltip.locator("strong").filter({ hasText: "Referral" }).waitFor()
+          const second = await readActive()
+          if (second.hidden || second.dot !== sliceColors[1] || second.dot === first.dot) {
+            throw new Error(
+              `second active DonutChart tooltip mismatch: ${
+                JSON.stringify({ second, sliceColors })
+              }`,
+            )
+          }
+        }
+        if (await demo.locator("html[data-blocked-donut]").count()) {
+          throw new Error("blocked DonutChart style")
+        }
+      } finally {
+        await context.close()
+      }
+    }
+  }
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name:
+      "DonutChart retains ring geometry, legend, colours and tooltip updates under style-src 'self' with and without JavaScript",
+    pageId: "charts",
+    run: donutPolicy,
+  },
   {
     name:
       "LineChart retains geometry, labels, colours and updates under style-src 'self' with and without JavaScript",

@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 
@@ -110,6 +111,32 @@ function segmentedControlSpecs(): Spec[] {
     },
     axeSpec("light"),
     axeSpec("dark"),
+    {
+      name: "SegmentedControl: Alt, Ctrl and Meta arrow chords do not change the choice (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        const view = segmented(page)
+        await view.card.scrollIntoViewIfNeeded()
+        await view.days("30 days").focus()
+        const prevented = await view.days("30 days").evaluate((button) => {
+          const send = (modifier: "altKey" | "ctrlKey" | "metaKey") =>
+            !button.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "ArrowLeft",
+                bubbles: true,
+                cancelable: true,
+                [modifier]: true,
+              }),
+            )
+          return { alt: send("altKey"), ctrl: send("ctrlKey"), meta: send("metaKey") }
+        })
+        await hold(300)
+        if (prevented.alt || prevented.ctrl || prevented.meta) {
+          throw new Error(`modified arrow was prevented: ${JSON.stringify(prevented)}`)
+        }
+        await view.chosen("30 days")
+      },
+    },
   ]
 }
 

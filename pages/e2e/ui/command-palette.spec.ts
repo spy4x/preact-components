@@ -2341,6 +2341,35 @@ function matchHighlightSpecs(): Spec[] {
         if (after !== 0) throw new Error(`the text mode's row draws ${after} marks`)
       },
     },
+    {
+      name: "CommandPalette: repeated Backspace in an empty submenu stays in the submenu (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openCommandsPalette(page, 1440)
+        const path = palette.dialog.locator(`[data-e2e="palette-commands-path"]`)
+        await page.keyboard.type("add a")
+        await palette.activeIs("Add a task")
+        await page.keyboard.press("Tab")
+        await path.filter({ hasText: /^Add a task$/ }).waitFor()
+        const prevented = await palette.field.evaluate((field) =>
+          !field.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Backspace",
+              repeat: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        )
+        await hold(300)
+        if (prevented) throw new Error("repeated Backspace in submenu was prevented")
+        await path.filter({ hasText: /^Add a task$/ }).waitFor()
+        await page.keyboard.press("Backspace")
+        await path.waitFor({ state: "detached" })
+        const query = await palette.field.inputValue()
+        if (query !== "add a") throw new Error(`expected restored query "add a", got "${query}"`)
+      },
+    },
   ]
 }
 
@@ -2355,4 +2384,90 @@ export const specs: readonly Spec[] = [
   ...pinnedRowSpecs(),
   ...customTriggerSpecs(),
   ...iconTriggerSpecs(),
+  {
+    name:
+      "CommandPalette: with forced colours the active row has a solid 2 px CanvasText outline and only the focused search field shows an outline",
+    pageId: "ui",
+    run: async (page) => {
+      await page.emulateMedia({ forcedColors: "active" })
+      const palette = await openCommandsPalette(page, 1440)
+      const canvasText = await palette.dialog.evaluate((element) => {
+        const span = document.createElement("span")
+        span.style.color = "CanvasText"
+        element.append(span)
+        const resolved = getComputedStyle(span).color
+        span.remove()
+        return resolved
+      })
+      const readRows = () =>
+        palette.dialog.getByRole("option").evaluateAll((rows) =>
+          rows.map((row) => {
+            const style = getComputedStyle(row)
+            return {
+              selected: row.getAttribute("aria-selected"),
+              outlineStyle: style.outlineStyle,
+              outlineWidth: style.outlineWidth,
+              outlineColor: style.outlineColor,
+            }
+          })
+        )
+      const readInput = () =>
+        palette.field.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return {
+            outlineStyle: style.outlineStyle,
+            outlineWidth: style.outlineWidth,
+            outlineColor: style.outlineColor,
+            outlineOffset: style.outlineOffset,
+          }
+        })
+      const initial = await readRows()
+      const active = initial.filter((row) => row.selected === "true")
+      const inactive = initial.filter((row) => row.selected === "false")
+      if (active.length !== 1 || inactive.length === 0) {
+        throw new Error(
+          `expected 1 active and >=1 inactive row, got ${active.length}/${inactive.length}`,
+        )
+      }
+      if (
+        active[0].outlineStyle !== "solid" ||
+        active[0].outlineWidth !== "2px" ||
+        active[0].outlineColor !== canvasText
+      ) {
+        throw new Error(
+          `active row outline is ${active[0].outlineStyle} ${active[0].outlineWidth} ${
+            active[0].outlineColor
+          } (expected ${canvasText})`,
+        )
+      }
+      const stray = inactive.find((row) => row.outlineStyle !== "none")
+      if (stray) {
+        throw new Error(`inactive row outline is ${stray.outlineStyle} ${stray.outlineWidth}`)
+      }
+      const focusedInput = await readInput()
+      if (
+        focusedInput.outlineStyle === "none" ||
+        parseFloat(focusedInput.outlineWidth) <= 0 ||
+        focusedInput.outlineColor === "transparent" ||
+        focusedInput.outlineColor === "rgba(0, 0, 0, 0)" ||
+        focusedInput.outlineOffset !== "-2px"
+      ) {
+        throw new Error(
+          `focused search field outline is ${focusedInput.outlineStyle} ${focusedInput.outlineWidth} ${focusedInput.outlineColor} offset ${focusedInput.outlineOffset}`,
+        )
+      }
+      const closeButton = palette.dialog.locator(`[data-e2e="palette-commands-close"]`)
+      await closeButton.focus()
+      await closeButton.and(page.locator(":focus")).waitFor()
+      const unfocusedInput = await readInput()
+      if (unfocusedInput.outlineStyle !== "none") {
+        throw new Error(
+          `unfocused search field outline is ${unfocusedInput.outlineStyle} ${unfocusedInput.outlineWidth}`,
+        )
+      }
+      return `active ${active[0].outlineWidth} ${active[0].outlineStyle} ${
+        active[0].outlineColor
+      }, focused input ${focusedInput.outlineWidth} ${focusedInput.outlineStyle} ${focusedInput.outlineColor}, unfocused input ${unfocusedInput.outlineStyle}`
+    },
+  },
 ]

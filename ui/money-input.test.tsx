@@ -310,7 +310,7 @@ describe("MoneyInput", () => {
       <MoneyInput value={1250} currency="USD" name="amount" onChange={() => {}} />,
     )
     const visibleInput = html.match(/<input[^>]*>/)?.[0] ?? ""
-    expect(visibleInput).not.toContain("hidden")
+    expect(visibleInput).not.toContain('type="hidden"')
     expect(visibleInput).not.toMatch(/name="amount"/)
   })
 

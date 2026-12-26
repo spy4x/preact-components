@@ -1,6 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { render as mount } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import { seriesColor } from "./colors.ts"
 import { DonutChart, type DonutDatum, donutGeometry } from "./donut-chart.tsx"
 
@@ -137,12 +139,62 @@ describe("donutGeometry", () => {
 })
 
 describe("DonutChart", () => {
-  it("paints the ring with the geometry gradient", () => {
+  it("renders without inline styles under style-src 'self' across states and custom colours", () => {
+    const empty = render(<DonutChart data={[]} textColor="plum" title="Empty" />)
+    const zero = render(
+      <DonutChart
+        data={[{ label: "none", value: 0 }]}
+        trackColor="silver"
+        surfaceColor="ivory"
+        textColor="plum"
+        axisColor="navy"
+        centerValue="0"
+        centerLabel="orders"
+      />,
+    )
+    const single = render(
+      <DonutChart
+        data={[{ label: "only", value: 5, color: "teal" }]}
+        centerValue="5"
+        centerLabel="total"
+      />,
+    )
+    const full = render(
+      <DonutChart
+        data={[
+          { label: "a", value: 0, color: "silver" },
+          { label: "b", value: 3, color: "teal", href: "/b" },
+          { label: "c", value: 1, color: "var(--custom-slice)" },
+        ]}
+        centerValue="4"
+        centerLabel="orders"
+        trackColor="gray"
+        surfaceColor="ivory"
+        textColor="plum"
+        axisColor="navy"
+      />,
+    )
+
+    expect(empty).not.toMatch(/ style=|<style/)
+    expect(zero).not.toMatch(/ style=|<style/)
+    expect(single).not.toMatch(/ style=|<style/)
+    expect(full).not.toMatch(/ style=|<style/)
+  })
+
+  it("paints the ring with SVG circle slices and the centre value and label", () => {
     const html = render(<DonutChart data={data} centerValue="4" centerLabel="orders" />)
 
-    expect(html).toContain("conic-gradient(#111111 0% 75%, #222222 75% 100%)")
+    expect(html).toContain('transform="rotate(-90 50 50)"')
+    expect(html).toContain(
+      'pathLength="100" stroke-dasharray="75 100" stroke-dashoffset="0" color="#111111" data-chart-slice',
+    )
+    expect(html).toContain(
+      'pathLength="100" stroke-dasharray="25 100" stroke-dashoffset="-75" color="#222222" data-chart-slice',
+    )
+    expect(html).toContain("data-chart-hole")
     expect(html).toContain(">4</strong>")
     expect(html).toContain(">orders</span>")
+    expect(html).not.toMatch(/ style=|<style/)
   })
 
   it("lists the legend with one entry per slice", () => {
@@ -198,20 +250,23 @@ describe("DonutChart", () => {
     const html = render(<DonutChart data={data} showLegend={false} />)
 
     expect(html).not.toContain("<li")
-    expect(html).toContain("conic-gradient")
+    expect(html).toContain("data-chart-slice")
   })
 
   it("renders an empty state without a ring", () => {
     const html = render(<DonutChart data={[]} emptyLabel="No slices" />)
 
     expect(html).toContain("No slices")
-    expect(html).not.toContain("conic-gradient")
+    expect(html).not.toContain("<svg")
+    expect(html).not.toContain("data-chart-slice")
+    expect(html).not.toContain("data-chart-track")
   })
 
   it("keeps a ring for an all-zero dataset", () => {
     const html = render(<DonutChart data={[{ label: "none", value: 0 }]} />)
 
-    expect(html).toContain("conic-gradient")
+    expect(html).toContain("data-chart-track")
+    expect(html).not.toContain("data-chart-slice")
     expect(html).toContain(">0.0%</strong>")
     expect(html).not.toContain("NaN")
   })
@@ -256,25 +311,26 @@ describe("DonutChart", () => {
       <DonutChart data={[{ label: "a", value: 0 }]} trackColor="#999999" surfaceColor="#888888" />,
     )
 
-    expect(html).toContain("#999999 0% 100%")
-    expect(html).toContain("background:#888888")
+    expect(html).toMatch(/color="#999999" data-chart-track/)
+    expect(html).toMatch(/data-chart-hole color="#888888"/)
   })
 
   it("borders its tooltip with axisColor, and with the theme's control border by default", () => {
-    const tooltipStyle = (html: string) =>
-      html.match(/style="([^"]*)" role="status" data-chart-tooltip/)?.[1] ?? ""
+    const tooltipBorder = (html: string) =>
+      html.match(
+        /data-chart-tooltip><svg[^>]*><\/svg><svg aria-hidden="true" color="([^"]*)" class="[^"]*border border-current"/,
+      )?.[1] ?? ""
 
-    expect(tooltipStyle(render(<DonutChart data={data} axisColor="#777777" />)))
-      .toContain("border-color:#777777")
-    expect(tooltipStyle(render(<DonutChart data={data} />)))
-      .toContain("border-color:var(--color-border-control")
+    expect(tooltipBorder(render(<DonutChart data={data} axisColor="#777777" />))).toBe("#777777")
+    expect(tooltipBorder(render(<DonutChart data={data} />)))
+      .toContain("var(--color-border-control")
   })
 
   it("serves an empty, hidden tooltip and no focus stop, which the browser adds", () => {
     const html = render(<DonutChart data={data} title="Orders" />)
 
     expect(html).toMatch(
-      /class="[^"]*\binvisible\b[^"]*"[^>]*role="status" data-chart-tooltip><\/div>/,
+      /class="[^"]*\binvisible\b[^"]*"[^>]*role="status" data-chart-tooltip>(?:<svg[^>]*><\/svg>){2}<\/div>/,
     )
     expect(html).not.toContain("tabindex")
     expect(html).toContain(`role="img" aria-label="Orders"`)
@@ -293,5 +349,190 @@ describe("DonutChart", () => {
       .toMatch(/^<div class="relative flex flex-wrap items-center gap-6 [^"]* gap-2"/)
     expect(render(<DonutChart data={[]} class="gap-4" />))
       .toMatch(/^<div class="flex flex-col gap-2 gap-4"/)
+  })
+
+  it("writes CSSOM textColor on mount and update, and renders active tooltip dots under CSP", () => {
+    class FakeNode {
+      nodeType: number
+      tagName: string
+      data = ""
+      childNodes: FakeNode[] = []
+      parentNode: FakeNode | null = null
+      attributes = new Map<string, string>()
+      style: Record<string, string> = {}
+      dataset: Record<string, string> = {}
+      className = ""
+      offsetWidth = 100
+      offsetHeight = 40
+      onfocus = null
+      onkeydown = null
+      listeners = new Map<string, ((event: unknown) => void)[]>()
+      constructor(tagName: string, nodeType = 1) {
+        this.tagName = tagName
+        this.nodeType = nodeType
+      }
+      get firstChild(): FakeNode | null {
+        return this.childNodes[0] ?? null
+      }
+      get nextSibling(): FakeNode | null {
+        if (!this.parentNode) return null
+        const idx = this.parentNode.childNodes.indexOf(this)
+        return this.parentNode.childNodes[idx + 1] ?? null
+      }
+      appendChild(child: FakeNode) {
+        return this.insertBefore(child, null)
+      }
+      insertBefore(child: FakeNode, before: FakeNode | null) {
+        child.parentNode?.removeChild(child)
+        child.parentNode = this
+        const idx = before ? this.childNodes.indexOf(before) : -1
+        if (idx === -1) this.childNodes.push(child)
+        else this.childNodes.splice(idx, 0, child)
+        return child
+      }
+      removeChild(child: FakeNode) {
+        const idx = this.childNodes.indexOf(child)
+        if (idx >= 0) this.childNodes.splice(idx, 1)
+        child.parentNode = null
+        return child
+      }
+      setAttribute(name: string, value: string) {
+        this.attributes.set(name, String(value))
+      }
+      setAttributeNS(_ns: string, name: string, value: string) {
+        this.setAttribute(name, value)
+      }
+      removeAttribute(name: string) {
+        this.attributes.delete(name)
+      }
+      removeAttributeNS(_ns: string, name: string) {
+        this.removeAttribute(name)
+      }
+      getAttribute(name: string) {
+        return this.attributes.get(name) ?? null
+      }
+      addEventListener(name: string, handler: (event: unknown) => void) {
+        const list = this.listeners.get(name) ?? []
+        list.push(handler)
+        this.listeners.set(name, list)
+      }
+      removeEventListener(name: string, handler: (event: unknown) => void) {
+        const list = this.listeners.get(name) ?? []
+        this.listeners.set(name, list.filter((fn) => fn !== handler))
+      }
+      getBoundingClientRect() {
+        return { left: 0, top: 0, right: 300, bottom: 200, width: 160, height: 160 }
+      }
+      findAll(predicate: (node: FakeNode) => boolean, out: FakeNode[] = []): FakeNode[] {
+        if (predicate(this)) out.push(this)
+        for (const child of this.childNodes) child.findAll(predicate, out)
+        return out
+      }
+    }
+
+    const body = new FakeNode("body")
+    const savedDocument = (globalThis as { document?: unknown }).document
+    ;(globalThis as { document?: unknown }).document = {
+      body,
+      documentElement: { clientWidth: 800, clientHeight: 600 },
+      createElement: (tag: string) => new FakeNode(tag),
+      createElementNS: (_ns: string, tag: string) => new FakeNode(tag),
+      createTextNode: (text: string) => {
+        const node = new FakeNode("#text", 3)
+        node.data = text
+        return node
+      },
+    }
+    try {
+      const host = document.body
+      // Empty state CSSOM textColor.
+      act(() => {
+        mount(<DonutChart data={[]} textColor="plum" />, host)
+      })
+      const emptyText = body.findAll((node) => node.tagName === "p")[0]
+      expect(emptyText.style.color).toBe("plum")
+
+      // Data state mount, focus, ArrowRight, Escape, and prop update.
+      act(() => {
+        mount(
+          <DonutChart
+            data={data}
+            centerValue="4"
+            centerLabel="orders"
+            textColor="plum"
+            surfaceColor="ivory"
+            axisColor="navy"
+          />,
+          host,
+        )
+      })
+      const ring = body.findAll((node) => node.getAttribute("data-chart-ring") !== null)[0]
+      const centerLabel = ring.findAll((node) => node.tagName === "span")[0]
+      const centerBox = ring.findAll((node) => node.getAttribute("data-bg") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      const hole = ring.findAll((node) => node.getAttribute("data-chart-hole") !== null)[0]
+      expect(centerLabel.style.color).toBe("plum")
+      expect(centerBox.getAttribute("data-bg")).toBe("ivory")
+      expect(centerBox.style.backgroundColor).toBe("ivory")
+      expect(hole.getAttribute("color")).toBe("ivory")
+      expect(tooltip.childNodes[0].getAttribute("color")).toBe("ivory")
+      expect(tooltip.childNodes[1].getAttribute("color")).toBe("navy")
+
+      const tooltipClass = () => tooltip.getAttribute("class") ?? tooltip.className
+      expect(tooltipClass()).toContain("invisible")
+
+      act(() => {
+        const focusHandlers = ring.listeners.get("focusin") ?? ring.listeners.get("focus") ?? []
+        const type = ring.listeners.has("focusin") ? "focusin" : "focus"
+        for (const handler of focusHandlers) handler.call(ring, { type })
+      })
+      expect(tooltipClass()).not.toContain("invisible")
+      expect(tooltip.style.left).toBeDefined()
+      expect(tooltip.style.top).toBeDefined()
+      const activeDot = () => tooltip.findAll((node) => node.tagName === "svg")[2]
+      expect(activeDot().getAttribute("color")).toBe("#111111")
+
+      act(() => {
+        const keyHandlers = ring.listeners.get("keydown") ?? []
+        expect(keyHandlers.length).toBeGreaterThan(0)
+        for (const handler of keyHandlers) {
+          handler.call(ring, { type: "keydown", key: "ArrowRight", preventDefault() {} })
+        }
+      })
+      const tooltipHeading = () =>
+        tooltip.findAll((node) => node.tagName === "strong")[0].firstChild?.data
+      expect(tooltipHeading()).toBe("one-off")
+      expect(activeDot().getAttribute("color")).toBe("#222222")
+
+      // Re-render with updated theme-variable colours while active.
+      act(() => {
+        mount(
+          <DonutChart
+            data={[{ label: "a", value: 1, color: "teal" }, { label: "b", value: 1, color: "red" }]}
+            centerValue="2"
+            centerLabel="orders"
+            textColor="var(--ink)"
+            surfaceColor="var(--surface)"
+            axisColor="var(--axis)"
+          />,
+          host,
+        )
+      })
+      expect(centerLabel.style.color).toBe("var(--ink)")
+      expect(centerBox.style.backgroundColor).toBe("var(--surface)")
+      expect(hole.getAttribute("color")).toBe("var(--surface)")
+      expect(tooltip.childNodes[0].getAttribute("color")).toBe("var(--surface)")
+      expect(tooltip.childNodes[1].getAttribute("color")).toBe("var(--axis)")
+      expect(activeDot().getAttribute("color")).toBe("red")
+
+      act(() => {
+        for (const handler of ring.listeners.get("keydown") ?? []) {
+          handler.call(ring, { type: "keydown", key: "Escape", preventDefault() {} })
+        }
+      })
+      expect(tooltipClass()).toContain("invisible")
+    } finally {
+      ;(globalThis as { document?: unknown }).document = savedDocument
+    }
   })
 })

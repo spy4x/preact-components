@@ -634,7 +634,7 @@ export function MoneyInput(
           required={required}
           placeholder={placeholder}
           autofocus={autoFocus}
-          class="h-full min-w-0 flex-1 rounded-primary bg-transparent ps-3 text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
+          class="h-full min-w-0 flex-1 rounded-primary bg-transparent ps-3 text-foreground focus:outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed"
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
           onInput={handleInput}

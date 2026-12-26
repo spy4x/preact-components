@@ -12,7 +12,16 @@ import {
 } from "./colors.ts"
 import { isSafeHref } from "./safe-href.ts"
 import { stepIndex } from "./keys.ts"
-import { positionTooltip, TOOLTIP_TEXT_COLOR } from "./tooltip.ts"
+import { barText } from "./bar-parts.tsx"
+import {
+  leaveTooltip,
+  LEGEND_DOT_CLASS,
+  paint,
+  positionTooltip,
+  styleProps,
+  TOOLTIP_DOT_CLASS,
+  tooltipBox,
+} from "./tooltip.ts"
 import { formatDecimal } from "@spy4x/platform/universal/format-number"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
@@ -154,6 +163,10 @@ export interface DonutChartProps {
 /** The hole's radius as a share of the ring's: the centre is inset 15% on every side. */
 const HOLE = 0.7
 
+/** Opaque HTML hole background so axe-core reads centre-text contrast instead of hitting `<svg>`. */
+const HOLE_BG_CLASS =
+  "[background-color:attr(data-bg_type(<color>),var(--color-surface,oklch(1_0_0)))]"
+
 /** The chart's English words, each a key `DonutChart.<field>` of the catalog. */
 const DONUT_LABELS = {
   emptyLabel: "No data",
@@ -162,7 +175,7 @@ const DONUT_LABELS = {
 }
 
 /**
- * Server-rendered donut built from a single CSS `conic-gradient`.
+ * Server-rendered donut drawn with SVG ring circles under `style-src 'self'`.
  *
  * The share maths lives in {@link donutGeometry}; this component lays the ring out next to a
  * legend whose rows link out when a datum carries an `href`. With no JavaScript that is the whole
@@ -223,11 +236,15 @@ export function DonutChart({
     })
   })
 
+  const textP = styleProps({ color: textColor })
+  const heading = (cls?: string) =>
+    title ? <Heading class={join("text-sm font-medium", cls)}>{title}</Heading> : null
+
   if (data.length === 0) {
     return (
       <div class={join("flex flex-col gap-2", className)}>
-        {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
-        <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
+        {heading()}
+        <p class={`text-sm ${barText}`} {...textP}>{emptyLabel}</p>
       </div>
     )
   }
@@ -266,6 +283,8 @@ export function DonutChart({
     .join(" ")
   const namedLabel = centerText ? `${label}: ${centerText}` : label
   const activeSegment = active === null ? undefined : geometry.segments[active]
+  const rowCls = "flex flex-1 items-center gap-2"
+  const onPointer = (event: PointerEvent) => setActive(sliceAt(event.clientX, event.clientY))
 
   return (
     <div
@@ -273,7 +292,7 @@ export function DonutChart({
       class={join("relative flex flex-wrap items-center gap-6", CHART_PALETTE_CLASS, className)}
       data-chart="donut"
     >
-      {title ? <Heading class="w-full text-sm font-medium">{title}</Heading> : null}
+      {heading("w-full")}
       <div
         ref={ringRef}
         class="relative size-40 shrink-0 rounded-full outline-offset-4"
@@ -282,24 +301,47 @@ export function DonutChart({
           ? `${namedLabel}. ${keyboardHint}`
           : namedLabel}
         tabIndex={interactive && slices.length > 0 ? 0 : undefined}
-        style={{ background: geometry.gradient }}
         data-chart-ring=""
-        onPointerMove={(event) => setActive(sliceAt(event.clientX, event.clientY))}
-        onPointerDown={(event) => setActive(sliceAt(event.clientX, event.clientY))}
-        onPointerLeave={(event) => {
-          if (event.pointerType !== "touch") setActive(null)
-        }}
+        onPointerMove={onPointer}
+        onPointerDown={onPointer}
+        onPointerLeave={leaveTooltip(setActive)}
         onFocus={() => setActive((current) => current ?? slices[0] ?? null)}
         onBlur={() => setActive(null)}
         onKeyDown={onKeyDown}
       >
+        <svg viewBox="0 0 100 100" aria-hidden="true" class="size-full">
+          <g transform="rotate(-90 50 50)">
+            {geometry.total > 0
+              ? geometry.segments.map((segment, index) =>
+                segment.share > 0
+                  ? ringCircle(
+                    segment.color,
+                    `${segment.label}-${index}`,
+                    `${roundPercent(segment.endPercent - segment.startPercent)} 100`,
+                    -segment.startPercent,
+                  )
+                  : null
+              )
+              : ringCircle(trackColor)}
+            <circle
+              cx="50"
+              cy="50"
+              r="35"
+              fill="currentColor"
+              data-chart-hole=""
+              {...{ color: surfaceColor }}
+            />
+          </g>
+        </svg>
         <div
-          class="pointer-events-none absolute inset-[15%] grid place-items-center rounded-full"
-          style={{ background: surfaceColor }}
+          class={`pointer-events-none absolute inset-[15%] grid place-items-center rounded-full ${HOLE_BG_CLASS}`}
+          {...styleProps({ backgroundColor: surfaceColor })}
         >
           <div class="text-center leading-tight">
             <strong class="block text-lg">{centerValue}</strong>
-            <span class="block text-xs" style={{ color: textColor }}>{centerLabel}</span>
+            <span class={`block text-xs ${barText}`} {...textP}>
+              {centerLabel}
+            </span>
           </div>
         </div>
       </div>
@@ -310,11 +352,7 @@ export function DonutChart({
             {geometry.segments.map((segment, index) => {
               const body = (
                 <>
-                  <span
-                    class="inline-block size-2.5 shrink-0 rounded-full"
-                    style={{ background: segment.color }}
-                  >
-                  </span>
+                  {paint(segment.color, LEGEND_DOT_CLASS)}
                   <span class="flex-1">{segment.label}</span>
                   <strong class="tabular-nums">{segment.percent}</strong>
                 </>
@@ -324,39 +362,25 @@ export function DonutChart({
               return (
                 <li key={`${segment.label}-${index}`} class="flex items-center gap-2">
                   {isSafeHref(href)
-                    ? (
-                      <a class="flex flex-1 items-center gap-2 hover:underline" href={href}>
-                        {body}
-                      </a>
-                    )
-                    : <div class="flex flex-1 items-center gap-2">{body}</div>}
+                    ? <a class={`${rowCls} hover:underline`} href={href}>{body}</a>
+                    : <div class={rowCls}>{body}</div>}
                 </li>
               )
             })}
           </ul>
         )
         : null}
-      <div
-        ref={tooltipRef}
-        class={activeSegment
-          ? "pointer-events-none absolute top-0 left-0 z-10 flex max-w-64 flex-col gap-1 rounded-md border px-2 py-1 text-xs shadow-sm"
-          : "pointer-events-none invisible absolute top-0 left-0 z-10 flex max-w-64 flex-col gap-1 rounded-md border px-2 py-1 text-xs shadow-sm"}
-        style={{
-          background: surfaceColor,
-          borderColor: axisColor,
-          color: TOOLTIP_TEXT_COLOR,
-        }}
-        role="status"
-        data-chart-tooltip=""
-      >
-        {activeSegment
+      {tooltipBox(
+        tooltipRef,
+        activeSegment !== undefined,
+        "left-0",
+        surfaceColor,
+        axisColor,
+        activeSegment
           ? (
             <>
               <span class="flex items-center gap-2">
-                <span
-                  class="size-2 shrink-0 rounded-full"
-                  style={{ background: activeSegment.color }}
-                />
+                {paint(activeSegment.color, TOOLTIP_DOT_CLASS)}
                 <strong class="font-medium">{activeSegment.label}</strong>
               </span>
               <span class="tabular-nums">
@@ -364,8 +388,8 @@ export function DonutChart({
               </span>
             </>
           )
-          : null}
-      </div>
+          : null,
+      )}
     </div>
   )
 }
@@ -388,6 +412,32 @@ function sliceColor(
   return isLast && color === (data[0].color ?? seriesColor(0, colors))
     ? seriesColor(index + Math.floor((colors?.length || DEFAULT_CHART_PALETTE.length) / 2), colors)
     : color
+}
+
+/** One SVG ring circle coloured via presentation attribute so `var()` resolves under CSP. */
+function ringCircle(
+  color: string,
+  key?: string,
+  dash?: string,
+  offset?: number,
+): JSX.Element {
+  return (
+    <circle
+      key={key}
+      cx="50"
+      cy="50"
+      r="42.5"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="15"
+      pathLength={dash ? 100 : undefined}
+      stroke-dasharray={dash}
+      stroke-dashoffset={offset}
+      {...{ color }}
+      data-chart-slice={dash ? "" : undefined}
+      data-chart-track={dash ? undefined : ""}
+    />
+  )
 }
 
 /** Percentages rounded to two decimals, so the gradient string is stable across renders. */

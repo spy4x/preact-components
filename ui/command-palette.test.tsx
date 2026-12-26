@@ -16,6 +16,7 @@ import {
   matchOptions,
   rankOptions,
 } from "./command-palette.tsx"
+import { commandPaletteLeavesSubmenu } from "./command-palette-internals.ts"
 import {
   addRecent,
   bestMatch,
@@ -1132,5 +1133,27 @@ describe("CommandPalette list caching (#2524)", () => {
       if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
       else (globalThis as { document?: unknown }).document = prevDocument
     }
+  })
+})
+
+describe("commandPaletteLeavesSubmenu", () => {
+  const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
+
+  it("leaves an empty submenu on a plain non-repeat Backspace", () => {
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "", true)).toBe(true)
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "a", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "", false)).toBe(false)
+    expect(commandPaletteLeavesSubmenu(key("Delete"), "", true)).toBe(false)
+  })
+
+  it("stays in the submenu on repeated or modified Backspace", () => {
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), repeat: true }, "", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), altKey: true }, "", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), ctrlKey: true }, "", true)).toBe(
+      false,
+    )
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), metaKey: true }, "", true)).toBe(
+      false,
+    )
   })
 })

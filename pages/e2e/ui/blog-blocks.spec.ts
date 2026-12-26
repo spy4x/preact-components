@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import { zonedDateTime } from "@spy4x/time/tz"
+import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
@@ -670,6 +671,30 @@ function blogBlockSpecs(): Spec[] {
         return await axeCleanIn(page, cards)
       },
     })),
+    {
+      name: "ListField: repeated Backspace on an empty line does not remove it (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        await line(page, 2).click()
+        await page.keyboard.press("Enter")
+        await line(page, 3).and(page.locator(":focus")).waitFor()
+        const prevented = await line(page, 3).evaluate((input) =>
+          !input.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Backspace",
+              repeat: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        )
+        await hold(300)
+        if (prevented) throw new Error("repeated Backspace was prevented")
+        await line(page, 3).and(page.locator(":focus")).waitFor()
+        await page.keyboard.press("Backspace")
+        await line(page, 3).waitFor({ state: "detached" })
+      },
+    },
   ]
 }
 
