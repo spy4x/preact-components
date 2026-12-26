@@ -75,7 +75,7 @@ export const navigate = (url: string): void => {
 
 // #endregion
 
-// #region Components — 14 lines of list, 15 lines of editor, was 320 between them
+// #region Components
 
 /** `/regions` — the table. */
 export function RegionList() {
@@ -83,6 +83,7 @@ export function RegionList() {
     <CrudList
       store={regionStore}
       title="Regions"
+      pageSize={25}
       match={(region, word) => search(region.name, word)}
       addHref="/regions/add"
       canAdd={() => canChange.value}
