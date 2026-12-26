@@ -639,6 +639,7 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const tags = useSignal<string[]>([])
   const range = useSignal<DateRange | null>(null)
   const discarding = useSignal(false)
+  const cityHelp = useSignal(false)
 
   return (
     <Modal
@@ -674,9 +675,14 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           </Tooltip>
         </div>
         <div class="flex flex-col gap-1">
-          <label for="guide-modal-form-city" class="text-sm font-medium text-foreground">
-            City
-          </label>
+          <Cluster>
+            <label for="guide-modal-form-city" class="text-sm font-medium text-foreground">
+              City
+            </label>
+            <Button variant="outline" onClick={() => cityHelp.value = true}>
+              City help
+            </Button>
+          </Cluster>
           <Tooltip
             ariaLabel="City"
             content="Where the trip starts"
@@ -722,6 +728,15 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           <p>The trip starts on the first day and ends on the last, both in Paris time.</p>
         </HelpPopover>
       </Stack>
+      <Modal
+        open={cityHelp.value}
+        onClose={() => cityHelp.value = false}
+        title="City help"
+        dataE2E="guide-modal-city-help"
+        footer={<Button onClick={() => cityHelp.value = false}>Back to trip</Button>}
+      >
+        <p class="text-sm text-muted">Start typing, then choose your departure city.</p>
+      </Modal>
       {discarding.value && (
         <ConfirmDialog
           title="Discard changes?"

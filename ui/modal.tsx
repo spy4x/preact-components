@@ -1,7 +1,7 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef, useState } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { buttonClassesJoined } from "./button-classes.ts"
 import { useBackdropPress } from "./backdrop-press.ts"
 import { DIALOG_ACTIONS } from "./plain-classes.ts"
@@ -345,7 +345,8 @@ export function Modal(
   }
 
   /**
-   * One effect owns the dialog's whole lifecycle.
+   * Layout cleanup restores focus in the commit that sets `open` to false. Waiting until after
+   * paint would lose keys typed immediately after a controlled dialog closes.
    *
    * Deliberately a single effect rather than an open/close one plus a lock one. With two, Preact runs
    * the *new* open/close effect before the previous lock effect's cleanup, so on close the dialog was
@@ -353,7 +354,7 @@ export function Modal(
    * measured in headless Chromium, where the trigger never got focus back. Sequence and teardown are
    * one concern here: open, lock, close, unlock, restore.
    */
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
 

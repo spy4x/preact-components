@@ -818,6 +818,31 @@ const dismissals = [
 ]
 
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `Modal accepts immediate typing after a controlled nested Modal closes (${colorScheme})`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      const city = dialog.getByRole("combobox", { name: "City" })
+      await city.focus()
+      await dialog.getByRole("button", { name: "City help" })
+        .evaluate((button) => (button as HTMLButtonElement).click())
+      const help = 'dialog[data-e2e="guide-modal-city-help"]'
+      await page.locator(help).and(page.locator(":focus-within")).waitFor()
+      await axeCleanIn(page, help)
+      // Keep the next paint from racing the first keystroke on a busy machine.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
+      try {
+        await page.getByRole("button", { name: "Back to trip" }).click()
+        await page.keyboard.type("Paris")
+        const value = await city.inputValue()
+        if (value !== "Paris") throw new Error(`City received "${value}" instead of "Paris"`)
+      } finally {
+        await page.clock.resume()
+      }
+    },
+  })),
   ...dismissals.map((action): Spec => ({
     name: `Modal accepts typing after dismissing a nested confirmation with ${action}`,
     pageId: "ui",
