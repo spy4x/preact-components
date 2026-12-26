@@ -195,9 +195,9 @@ describe("KpiGrid", () => {
   })
 
   it("appends a caller's class instead of merging it", () => {
-    const html = render(<KpiGrid class="gap-6">{null}</KpiGrid>)
+    const html = render(<KpiGrid class="gap-2 gap-6">{null}</KpiGrid>)
 
-    expect(html).toMatch(/class="[^"]*\bgap-3\b[^"]*\bgap-6\b[^"]*"/)
+    expect(html).toMatch(/class="[^"]*\bgap-2\b[^"]*\bgap-6\b[^"]*"/)
   })
 
   it("writes gridTemplateColumns via its CSSOM ref, updates on re-render and ignores null", () => {
