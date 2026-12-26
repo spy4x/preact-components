@@ -36,6 +36,8 @@ export interface PaletteTriggerProps {
   class?: string
   /** Until hydration the trigger is a link to this address; see `CommandPalette`'s `triggerHref`. */
   href?: string
+  /** Renders the busy icon while an explicit open waits for the palette; also sets `aria-busy`. */
+  busyIcon?: (className: string) => JSX.Element
   /** The button's ref, for the focus that goes back to it. */
   button: RefObject<HTMLButtonElement>
   /** Opens the palette. */
@@ -58,6 +60,35 @@ export function typedKey(
     return undefined
   }
   return event.key
+}
+
+/** What a key pressed while a palette loads should do to the pending open. */
+export type PendingKey =
+  | { kind: "ignore" }
+  | { kind: "cancel" }
+  | { kind: "keep" }
+  | { kind: "query"; query: string }
+
+/**
+ * Decides how a page-wide keydown updates a pending palette open: IME composition is ignored,
+ * Enter (any modifier) is kept without modifying the query, Escape cancels, Backspace drops the
+ * last Unicode code point, space and printable keys append, and everything else is ignored.
+ */
+export function pendingKey(
+  query: string | undefined,
+  event: KeyboardEvent,
+  hotkeys: readonly string[],
+): PendingKey {
+  if (event.isComposing) return { kind: "ignore" }
+  if (event.key === "Enter") return { kind: "keep" }
+  const plain = !event.ctrlKey && !event.metaKey && !event.altKey
+  if (plain && event.key === "Escape") return { kind: "cancel" }
+  const before = query ?? ""
+  if (plain && event.key === "Backspace") {
+    return { kind: "query", query: [...before].slice(0, -1).join("") }
+  }
+  const typed = plain && event.key === " " ? " " : typedKey(event, hotkeys)
+  return typed === undefined ? { kind: "ignore" } : { kind: "query", query: before + typed }
 }
 
 /**
@@ -98,11 +129,10 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
     props.class,
   )
   // The same inside for the button and for the link it is until hydration.
+  const iconClass = field ? "size-4 shrink-0" : iconOnly ? "size-5" : "size-5 shrink-0 sm:size-4"
   const triggerBody = (
     <>
-      <IconSearch
-        class={field ? "size-4 shrink-0" : iconOnly ? "size-5" : "size-5 shrink-0 sm:size-4"}
-      />
+      {props.busyIcon ? props.busyIcon(iconClass) : <IconSearch class={iconClass} />}
       {!iconOnly && (
         <span
           class={field
@@ -147,6 +177,7 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
         onClick={props.onClick}
         onKeyDown={props.onKeyDown}
         aria-haspopup="dialog"
+        aria-busy={props.busyIcon ? "true" : undefined}
         aria-label={label}
         aria-keyshortcuts={props.shortcuts}
         data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-open`}
