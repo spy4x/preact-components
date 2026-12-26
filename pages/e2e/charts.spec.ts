@@ -1615,7 +1615,123 @@ async function dotPlotPolicy(page: Page) {
   }
 }
 
+/** Compare painted KPI grids in the server document and interactive guide, with and without CSP. */
+async function kpiGridPolicy(page: Page) {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  for (const javaScriptEnabled of [false, true]) {
+    let baseline = ""
+    for (const strict of [false, true]) {
+      const context = await browser.newContext({ javaScriptEnabled })
+      try {
+        const demo = await context.newPage()
+        if (strict) {
+          await demo.addInitScript(() => {
+            document.addEventListener("securitypolicyviolation", ({ target }) => {
+              if (target instanceof Element && target.closest("#demo-KpiGrid, #demo-Kpi")) {
+                document.documentElement.dataset.blockedKpi = "true"
+              }
+            })
+          })
+          await demo.route(page.url().split("#")[0], async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+              response,
+              headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+            })
+          })
+        }
+        const response = await demo.goto(page.url())
+        if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+          throw new Error("missing style policy")
+        }
+        if (javaScriptEnabled) {
+          await demo.locator('html[data-shown-page="charts"]').waitFor({ state: "attached" })
+        }
+        const result = await demo.evaluate(async () => {
+          await document.fonts.ready
+          const round = (value: number) => Math.round(value * 10) / 10
+          const root = document.querySelector("#demo-KpiGrid")
+          if (!root) throw new Error("missing #demo-KpiGrid")
+          const grids = [...root.querySelectorAll<HTMLElement>(".grid")]
+          const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize)
+          const expected = [
+            { minWidth: "10rem", minPx: 10 * rootFontSize },
+            { minWidth: "16rem", minPx: 16 * rootFontSize },
+          ]
+          if (grids.length !== expected.length) {
+            throw new Error(`expected ${expected.length} KpiGrid elements, got ${grids.length}`)
+          }
+          const measured = grids.map((grid, index) => {
+            const minWidth = grid.dataset.minWidth ?? ""
+            const template = getComputedStyle(grid).gridTemplateColumns
+            const trackWidths = template === "none"
+              ? []
+              : template.trim().split(/\s+/).map((track) => round(parseFloat(track)))
+            const cards = [...grid.children].map((card) => {
+              const box = card.getBoundingClientRect()
+              return {
+                left: round(box.left),
+                top: round(box.top),
+                width: round(box.width),
+                height: round(box.height),
+              }
+            })
+            const firstRowTop = cards[0]?.top ?? 0
+            const row1Count = cards.filter((card) => Math.abs(card.top - firstRowTop) <= 1).length
+            const rule = expected[index]
+            if (
+              minWidth !== rule.minWidth ||
+              cards.length !== 5 ||
+              trackWidths.length < 1 ||
+              trackWidths.some((width) => !Number.isFinite(width) || width < rule.minPx - 1) ||
+              cards.some((card) => card.width < rule.minPx - 1)
+            ) {
+              throw new Error(
+                `unexpected KpiGrid layout: ${
+                  JSON.stringify({
+                    minWidth,
+                    expectedMin: rule,
+                    template,
+                    trackWidths,
+                    row1Count,
+                    cards,
+                  })
+                }`,
+              )
+            }
+            return { minWidth, trackCount: trackWidths.length, trackWidths, row1Count, cards }
+          })
+          if (!(measured[0].row1Count > measured[1].row1Count)) {
+            throw new Error(
+              `expected default KpiGrid to fit more columns than 16rem: ${
+                JSON.stringify(measured)
+              }`,
+            )
+          }
+          return measured
+        })
+        if (!strict) baseline = JSON.stringify(result)
+        else if (JSON.stringify(result) !== baseline) {
+          throw new Error(`CSP changed KpiGrid: ${baseline} vs ${JSON.stringify(result)}`)
+        }
+        if (await demo.locator("html[data-blocked-kpi]").count()) {
+          throw new Error("blocked KpiGrid style")
+        }
+      } finally {
+        await context.close()
+      }
+    }
+  }
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name:
+      "KpiGrid retains responsive columns and card bounds under style-src 'self' with and without JavaScript",
+    pageId: "charts",
+    run: kpiGridPolicy,
+  },
   {
     name:
       "DotPlot retains dot positions, bands, labels and colours under style-src 'self' with and without JavaScript",

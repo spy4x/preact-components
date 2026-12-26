@@ -33,13 +33,13 @@ the axis and data helpers behind them.
   is the app's.
 - **Colours are props, with theme tokens as the default.** The defaults are CSS custom properties
   with an inline fallback, so a chart picks up `theme/` when it is loaded and still renders
-  standalone. `DonutChart`, `LineChart`, `Bars`, `RankedBars` and `DotPlot` use SVG colours, static
-  Tailwind classes and typed CSS `attr()` under `style-src 'self'`. Without JavaScript, use a
-  literal CSS colour for `textColor` and a length or percentage for `labelWidth`. For theme-aware
-  text, set `--color-muted-foreground` on the chart. When scripts are off, `Bars`' stacked bar
-  lengths, `reference` line position and `labelWidth`, and `DotPlot`'s dot, band and zero-rule
-  positions depend on browser support for typed CSS `attr()`; browsers without it apply those values
-  on hydration.
+  standalone. `DonutChart`, `LineChart`, `Bars`, `RankedBars`, `DotPlot` and `KpiGrid` use SVG
+  colours, static Tailwind classes and typed CSS `attr()` under `style-src 'self'`. Without
+  JavaScript, use a literal CSS colour for `textColor` and a length or percentage for `labelWidth`
+  and `minWidth`. For theme-aware text, set `--color-muted-foreground` on the chart. When scripts
+  are off, `Bars`' stacked bar lengths, `reference` line position and `labelWidth`, `DotPlot`'s dot,
+  band and zero-rule positions, and `KpiGrid`'s `minWidth` depend on browser support for typed CSS
+  `attr()`; browsers without it apply those values on hydration.
 - **KPI cards.** `Kpi` shares the `WidgetCard` radius and title style. Pass a sentence-case label.
   It keeps your casing and shows up to two lines.
 - **A series palette for both themes.** Pass `colors` to choose the palette, or override individual

@@ -112,16 +112,25 @@ export function Kpi(
 /**
  * Responsive grid for {@link Kpi} cards: two columns on a phone, as many as fit on a desktop.
  *
- * The column template is an inline style because the minimum width is a prop; a Tailwind class
- * could not vary with it.
+ * Uses a typed CSS `attr()` grid template for server renders and CSSOM writes on hydration so
+ * `minWidth` works under `style-src 'self'`.
  */
 export function KpiGrid(
   { children, minWidth = "10rem", class: className }: KpiGridProps,
 ): JSX.Element {
   return (
     <div
-      class={join("grid gap-3", className)}
-      style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minWidth}, 1fr))` }}
+      class={join(
+        "grid gap-3",
+        "grid-cols-[repeat(auto-fit,minmax(attr(data-min-width_type(<length-percentage>),10rem),1fr))]",
+        className,
+      )}
+      data-min-width={minWidth}
+      ref={(element) => {
+        if (element) {
+          element.style.gridTemplateColumns = `repeat(auto-fit, minmax(${minWidth}, 1fr))`
+        }
+      }}
     >
       {children}
     </div>

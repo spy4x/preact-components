@@ -1,7 +1,11 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { options } from "preact"
 import { render } from "preact-render-to-string"
 import { Kpi, KpiGrid } from "./kpi.tsx"
+
+const GRID_COLS_CLASS =
+  "grid-cols-[repeat(auto-fit,minmax(attr(data-min-width_type(&lt;length-percentage>),10rem),1fr))]"
 
 function count(html: string, needle: string): number {
   return html.split(needle).length - 1
@@ -108,6 +112,7 @@ describe("Kpi change", () => {
       />,
     )
 
+    expect(html).not.toContain("style=")
     expect(changeLine(html)).toContain("<span>+120 vs previous 30 days</span>")
     expect(html.indexOf("1,240")).toBeLessThan(html.indexOf("+120"))
     expect(html.indexOf("+120")).toBeLessThan(html.indexOf("all sources"))
@@ -160,7 +165,7 @@ describe("Kpi change", () => {
 })
 
 describe("KpiGrid", () => {
-  it("lays the cards out on a responsive grid", () => {
+  it("lays the cards out on a responsive grid without inline styles", () => {
     const html = render(
       <KpiGrid>
         <Kpi label="a" value={1} />
@@ -168,25 +173,66 @@ describe("KpiGrid", () => {
       </KpiGrid>,
     )
 
-    expect(html).toContain("grid-template-columns:repeat(auto-fit, minmax(10rem, 1fr))")
+    expect(html).not.toContain("style=")
+    expect(html).toContain(`class="grid gap-3 ${GRID_COLS_CLASS}"`)
+    expect(html).toContain('data-min-width="10rem"')
     expect(count(html, 'class="flex flex-col')).toBe(2)
   })
 
-  it("takes the minimum column width as a prop", () => {
+  it("takes the minimum column width as a prop without inline styles", () => {
     const html = render(
       <KpiGrid minWidth="14rem">
         <Kpi label="a" value={1} />
       </KpiGrid>,
     )
 
-    expect(html).toContain("minmax(14rem, 1fr)")
+    expect(html).not.toContain("style=")
+    expect(html).toContain(GRID_COLS_CLASS)
+    expect(html).toContain('data-min-width="14rem"')
   })
 
-  it("keeps the caller's class", () => {
-    expect(render(<KpiGrid class="mt-4">{null}</KpiGrid>)).toContain("grid gap-3 mt-4")
+  it("keeps the caller's class without inline styles", () => {
+    const html = render(<KpiGrid class="mt-4">{null}</KpiGrid>)
+
+    expect(html).not.toContain("style=")
+    expect(html).toContain(`grid gap-3 ${GRID_COLS_CLASS} mt-4`)
+    expect(html).toContain('data-min-width="10rem"')
   })
 
   it("appends a caller's class instead of merging it", () => {
-    expect(render(<KpiGrid class="gap-6">{null}</KpiGrid>)).toContain(`class="grid gap-3 gap-6"`)
+    expect(render(<KpiGrid class="gap-6">{null}</KpiGrid>)).toContain(
+      `class="grid gap-3 ${GRID_COLS_CLASS} gap-6"`,
+    )
+  })
+
+  it("writes gridTemplateColumns via its CSSOM ref, updates on re-render and ignores null", () => {
+    const element = { style: { gridTemplateColumns: "" } }
+    const refs: Array<(node: null) => void> = []
+    const previous = options.vnode
+    options.vnode = (node) => {
+      if (typeof node.ref === "function") {
+        refs.push(node.ref)
+        node.ref(element)
+      }
+      previous?.(node)
+    }
+    try {
+      render(<KpiGrid>{null}</KpiGrid>)
+      expect(element.style.gridTemplateColumns).toBe("repeat(auto-fit, minmax(10rem, 1fr))")
+      expect(refs.length).toBe(1)
+
+      for (const ref of refs) ref(null)
+      expect(element.style.gridTemplateColumns).toBe("repeat(auto-fit, minmax(10rem, 1fr))")
+
+      render(<KpiGrid minWidth="14rem">{null}</KpiGrid>)
+      expect(element.style.gridTemplateColumns).toBe("repeat(auto-fit, minmax(14rem, 1fr))")
+      expect(refs.length).toBe(2)
+
+      render(<KpiGrid minWidth="120px">{null}</KpiGrid>)
+      expect(element.style.gridTemplateColumns).toBe("repeat(auto-fit, minmax(120px, 1fr))")
+      expect(refs.length).toBe(3)
+    } finally {
+      options.vnode = previous
+    }
   })
 })
