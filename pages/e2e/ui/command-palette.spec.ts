@@ -2523,6 +2523,119 @@ function scrollLockFullHeightSpecs(): Spec[] {
   ]
 }
 
+/** Specs for `CommandPalette`'s `onOpenChange` calls across close, quick reopen and reopen-on-close. */
+function onOpenChangeSpecs(): Spec[] {
+  const localOpenSelector = "#demo-CommandPalette [data-e2e='palette-local-open']"
+  const nextFrames = (page: Page, count = 2) =>
+    page.evaluate(async (frames) => {
+      for (let i = 0; i < frames; i++) await new Promise((done) => requestAnimationFrame(done))
+    }, count)
+  return [
+    {
+      name:
+        "CommandPalette onOpenChange: logs true, false, true, false across a close, quick reopen and close",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 800 })
+        const trigger = page.locator(localOpenSelector)
+        const dialog = page.locator("dialog[data-e2e='palette-local']")
+        const log = page.locator("#demo-CommandPalette [data-e2e='palette-local-open-log']")
+        await trigger.click()
+        await dialog.getByRole("combobox").and(page.locator(":focus")).waitFor()
+        const seen = await dialog.evaluate(async (element, selector) => {
+          const dlg = element as HTMLDialogElement
+          let count = 0
+          const both = new Promise<void>((resolve) => {
+            dlg.addEventListener("close", () => {
+              count++
+              if (count === 2) resolve()
+            })
+          })
+          dlg.close()
+          document.querySelector<HTMLElement>(selector)!.click()
+          dlg.close()
+          const syncCloses = count
+          await both
+          for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+          return { syncCloses, totalCloses: count }
+        }, localOpenSelector)
+        if (seen.syncCloses !== 0) {
+          throw new Error(`expected 0 synchronous close events, got ${seen.syncCloses}`)
+        }
+        await dialog.waitFor({ state: "hidden" })
+        await nextFrames(page, 2)
+        const text = (await log.textContent())?.trim() ?? ""
+        if (text !== "true, false, true, false") {
+          throw new Error(`expected open log "true, false, true, false", got "${text}"`)
+        }
+      },
+    },
+    {
+      name:
+        "CommandPalette onOpenChange: page unlocks after final close when onOpenChange(false) reopens during a quick reopen",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 800 })
+        const reopen = page.locator("#palette-local-reopen")
+        await reopen.click()
+        await reopen.and(page.locator("[aria-checked='true']")).waitFor()
+        await axeCleanIn(page, "#demo-CommandPalette div:has(> div > #palette-local-reopen)")
+        const trigger = page.locator(localOpenSelector)
+        const dialog = page.locator("dialog[data-e2e='palette-local']")
+        const log = page.locator("#demo-CommandPalette [data-e2e='palette-local-open-log']")
+        await trigger.click()
+        await dialog.getByRole("combobox").and(page.locator(":focus")).waitFor()
+        const sync = await dialog.evaluate(async (element, selector) => {
+          const dlg = element as HTMLDialogElement
+          let count = 0
+          const firstClose = new Promise<void>((resolve) => {
+            dlg.addEventListener("close", () => {
+              count++
+              resolve()
+            }, { once: true })
+          })
+          dlg.close()
+          document.querySelector<HTMLElement>(selector)!.click()
+          const syncCloses = count
+          await firstClose
+          for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+          return {
+            syncCloses,
+            open: dlg.open,
+            overflow: getComputedStyle(document.scrollingElement!).overflowY,
+          }
+        }, localOpenSelector)
+        if (sync.syncCloses !== 0) {
+          throw new Error(`expected 0 synchronous close events, got ${sync.syncCloses}`)
+        }
+        if (!sync.open) {
+          throw new Error("expected reopened palette dialog to stay open after queued close")
+        }
+        if (sync.overflow !== "hidden") {
+          throw new Error(
+            `expected scrollingElement overflowY "hidden" while open, got "${sync.overflow}"`,
+          )
+        }
+        await page.keyboard.press("Escape")
+        await dialog.waitFor({ state: "hidden" })
+        await nextFrames(page, 2)
+        const overflowAfter = await page.evaluate(() =>
+          getComputedStyle(document.scrollingElement!).overflowY
+        )
+        if (overflowAfter === "hidden") {
+          throw new Error(
+            `expected scrollingElement overflowY unlocked after final close, got "${overflowAfter}"`,
+          )
+        }
+        const text = (await log.textContent())?.trim() ?? ""
+        if (text !== "true, false, true, false") {
+          throw new Error(`expected open log "true, false, true, false", got "${text}"`)
+        }
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...remotePaletteSpecs(),
   ...earlyAnswerSpecs(),
@@ -2535,6 +2648,7 @@ export const specs: readonly Spec[] = [
   ...customTriggerSpecs(),
   ...iconTriggerSpecs(),
   ...scrollLockFullHeightSpecs(),
+  ...onOpenChangeSpecs(),
   {
     name:
       "CommandPalette: with forced colours the active row has a solid 2 px CanvasText outline and only the focused search field shows an outline",
