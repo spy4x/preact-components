@@ -78,3 +78,15 @@
     scroll-behavior: smooth;
   }
 }
+
+/*
+ * Keep RailShell's phone tab bar scroll padding off the guide page's root while its three demo
+ * frames stay bounded (`overflow-y-auto`). Kept here instead of as a Tailwind class in `ui-guide/`
+ * so `COMPONENT_CLASSES` does not carry a guide-only selector into every app's stylesheet (#2499).
+ * Unlayered, so it beats Tailwind's `@layer utilities` rule from `pc-scroll-pb-tab-bar`.
+ */
+@media (width < 48rem) {
+  :root:has([data-e2e="rail-shell-demo"].overflow-y-auto, [data-e2e="rail-demo"].overflow-y-auto, [data-e2e="app-shell-demo"].overflow-y-auto) {
+    scroll-padding-bottom: 0;
+  }
+}

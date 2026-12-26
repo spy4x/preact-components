@@ -1405,6 +1405,15 @@ export const specs: readonly Spec[] = [
       const bar = page.locator(`#demo-RailShell [data-e2e="rail-shell-tabbar"]`)
       const target = page.locator(`[data-e2e="rail-shell-demo-focus-target"]`)
       const before = page.locator(`[data-e2e="rail-shell-demo-focus-before"]`)
+      // Bounded demo frames clear the root's scroll padding via pages/styles.css below md.
+      const bounded = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).scrollPaddingBottom
+      )
+      if (bounded !== "0px") {
+        throw new Error(
+          `below md with bounded demo frames the root keeps scroll padding ${bounded}`,
+        )
+      }
       // The demo scrolls inside a 600 px box; an app's shell scrolls the window. Lift the box's
       // bounds so the window scrolls the shell, and add the last control of the page after its
       // last line, as a form's last button or a "Danger zone" would sit, with a control right
@@ -1412,17 +1421,17 @@ export const specs: readonly Spec[] = [
       await page.evaluate(() => {
         const frame = document.querySelector<HTMLElement>(`[data-e2e="rail-shell-demo"]`)
         if (!frame) throw new Error("the RailShell demo frame is missing")
-        // Its classes also move the tab bar's scroll padding from the root to the frame; dropping
-        // them gives the root back the padding an app's shell gets.
+        // Dropping `overflow-y-auto` stops pages/styles.css from clearing the root's scroll
+        // padding, giving the root back the padding an app's shell gets.
         frame.className = ""
-        // The Rail and AppShell cards' frames hand the root the same override; drop it there too,
-        // or their frames would take the root's padding away again.
+        // The Rail and AppShell cards' frames trigger the same pages/styles.css override while
+        // bounded; remove `overflow-y-auto` there too, or they keep clearing the root's padding.
         for (
           const other of document.querySelectorAll(
             `[data-e2e="rail-demo"], [data-e2e="app-shell-demo"]`,
           )
         ) {
-          other.classList.remove("max-md:[:root:has(&)]:scroll-pb-0!")
+          other.classList.remove("overflow-y-auto")
         }
         // The guide scrolls smoothly; an instant scroll lets the box be read right after focus.
         document.documentElement.style.scrollBehavior = "auto"
