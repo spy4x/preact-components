@@ -33,7 +33,9 @@ export interface StoryTileProps {
   priority?: boolean
   /**
    * A `view-transition-name` for the cover, unique on the page. Give the post's own cover the same
-   * name, and it grows from the tile into the post, as `LookTile`'s photo does.
+   * name, and it grows from the tile into the post, as `LookTile`'s photo does. Before hydration,
+   * or with scripts off, the name depends on browser support for typed CSS `attr()`; browsers
+   * without it apply the name on hydration.
    */
   viewTransitionName?: string
   /** Level of the title's heading, `<h2>` to `<h4>`. Defaults to `2`. */

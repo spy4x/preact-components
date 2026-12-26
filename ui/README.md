@@ -1284,7 +1284,9 @@ JavaScript.
 A photo's `variants` are what `responsiveImage` of `@spy4x/platform/universal/srcset` takes: the
 widths it is stored at, cropped to 3:4. For the photo to grow from the tile into the item page,
 give the item page's photo the tile's `viewTransitionName` and put
-`@view-transition { navigation: auto; }` in both pages' CSS.
+`@view-transition { navigation: auto; }` in both pages' CSS. Before hydration, or with scripts off,
+`viewTransitionName` depends on browser support for typed CSS `attr()` (so strict `style-src 'self'`
+works without inline styles); browsers without typed `attr()` apply the name on hydration.
 
 A shop's blog lists its posts as `StoryTile`s in the same `LookGrid`, so a post looks like an item.
 Mark the newest one `lead`: from `lg` it spans two columns with a 3:2 cover. A post with no cover
