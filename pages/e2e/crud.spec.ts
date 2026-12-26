@@ -190,6 +190,8 @@ export const specs: readonly Spec[] = [
       await switchCreated.click()
       await switchCreated.and(page.locator(`[aria-pressed="true"]`)).waitFor()
       await name.fill("Night shift")
+      // Enter cannot submit until validation enables the form's default button.
+      await form.getByRole("button", { name: "Save", disabled: false }).waitFor()
       await name.press("Enter")
       await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
       await name.fill("Night shift v2")
