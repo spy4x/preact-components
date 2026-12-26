@@ -99,6 +99,7 @@ export const CLASSES: readonly string[] = [
   "gap-y-1",
   "grid",
   "grid-cols-[minmax(0,7rem)_minmax(0,1fr)_minmax(3.5rem,auto)]",
+  "grid-cols-[repeat(auto-fit,minmax(attr(data-min-width_type(<length-percentage>),10rem),1fr))]",
   "group-focus-visible:ring-2",
   "group-focus-visible:ring-focus",
   "group-focus-visible:ring-offset-4",

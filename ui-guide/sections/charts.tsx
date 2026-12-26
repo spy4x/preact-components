@@ -785,7 +785,7 @@ export const chartsDemos = {
   },
   KpiGrid: {
     summary:
-      "A responsive grid of `Kpi` cards whose column width is the `minWidth` prop; the two grids below differ only in it.",
+      "A responsive grid of `Kpi` cards whose minimum column width is `minWidth`; the two grids below show the default (`10rem`) and `16rem`.",
     wide: true,
     snippet: `<KpiGrid minWidth="12rem">
   <Kpi label="Uptime" value="99.95%" tone="positive" />
@@ -793,7 +793,7 @@ export const chartsDemos = {
 </KpiGrid>`,
     render: () => (
       <div class="flex flex-col gap-3">
-        <KpiGrid minWidth="7rem">
+        <KpiGrid>
           <Kpi label="Uptime" value="99.95%" sub="last 30 days" tone="positive" />
           <Kpi label="Errors" value={3} tone="negative" />
           <Kpi label="Pending" value={18} tone="warning" />
