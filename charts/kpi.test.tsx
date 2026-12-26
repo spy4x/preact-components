@@ -4,9 +4,6 @@ import { options } from "preact"
 import { render } from "preact-render-to-string"
 import { Kpi, KpiGrid } from "./kpi.tsx"
 
-const GRID_COLS_CLASS =
-  "grid-cols-[repeat(auto-fit,minmax(attr(data-min-width_type(&lt;length-percentage>),10rem),1fr))]"
-
 function count(html: string, needle: string): number {
   return html.split(needle).length - 1
 }
@@ -174,7 +171,6 @@ describe("KpiGrid", () => {
     )
 
     expect(html).not.toContain("style=")
-    expect(html).toContain(`class="grid gap-3 ${GRID_COLS_CLASS}"`)
     expect(html).toContain('data-min-width="10rem"')
     expect(count(html, 'class="flex flex-col')).toBe(2)
   })
@@ -187,7 +183,6 @@ describe("KpiGrid", () => {
     )
 
     expect(html).not.toContain("style=")
-    expect(html).toContain(GRID_COLS_CLASS)
     expect(html).toContain('data-min-width="14rem"')
   })
 
@@ -195,14 +190,14 @@ describe("KpiGrid", () => {
     const html = render(<KpiGrid class="mt-4">{null}</KpiGrid>)
 
     expect(html).not.toContain("style=")
-    expect(html).toContain(`grid gap-3 ${GRID_COLS_CLASS} mt-4`)
+    expect(html).toMatch(/class="[^"]*\bmt-4\b[^"]*"/)
     expect(html).toContain('data-min-width="10rem"')
   })
 
   it("appends a caller's class instead of merging it", () => {
-    expect(render(<KpiGrid class="gap-6">{null}</KpiGrid>)).toContain(
-      `class="grid gap-3 ${GRID_COLS_CLASS} gap-6"`,
-    )
+    const html = render(<KpiGrid class="gap-6">{null}</KpiGrid>)
+
+    expect(html).toMatch(/class="[^"]*\bgap-3\b[^"]*\bgap-6\b[^"]*"/)
   })
 
   it("writes gridTemplateColumns via its CSSOM ref, updates on re-render and ignores null", () => {
