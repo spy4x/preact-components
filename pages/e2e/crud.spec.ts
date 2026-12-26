@@ -138,7 +138,28 @@ export const specs: readonly Spec[] = [
         throw new Error(`the demo said ${said}`)
       }
       await waitForValue(page, name, "Design")
-      return said
+
+      // Repeat the save, this time returning to Add before the answer arrives.
+      const edit = card.locator(`[data-e2e="edit-instead"]`)
+      await edit.click()
+      await waitForValue(page, name, "")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Weekend")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await edit.click()
+      await waitForValue(page, name, "Design")
+      await edit.click()
+      await waitForValue(page, name, "")
+      await name.fill("Fresh draft")
+      await hold.click()
+      await model.filter({ hasText: `create #101 "Weekend"` }).waitFor()
+      if ((await model.locator("p").first().textContent())?.trim() !== said) {
+        throw new Error("the earlier create called onCreated on a fresh Add form")
+      }
+      if (await name.inputValue() !== "Fresh draft") throw new Error("lost the new Add draft")
+      return await axeCleanIn(page, `#demo-CrudEditor [data-e2e="add-demo"]`)
     },
   },
   {

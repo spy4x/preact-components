@@ -307,7 +307,7 @@ export interface CrudSaveRouteInput<M extends CrudRow> {
   sent: M
   /** The values the form holds now, used to keep edits made while a create was in flight. */
   current?: M
-  /** Whether the editor is still mounted. */
+  /** Whether the original form is still mounted, without a switch away and back. */
   mounted: boolean
   /** Whether the form still holds the values that were sent. */
   formUnchanged: boolean
@@ -353,12 +353,9 @@ export function archiveBlockers<M extends CrudRow>(
 /**
  * Decide where a save's answer goes.
  *
- * Split out of the component so every branch is testable without a DOM. A failure while the saved
- * row is still on screen is shown in its form; one that arrives after the row left the screen (the
- * row key changed or the editor unmounted) goes to `onSaveError`, because another row's form must
- * not show it and dropping it would lose the values sent. A success after the row key changed or
- * after unmount does nothing: `onCreated` must not pull the person away from another page, and a
- * reload would put the old row's values under the new one.
+ * Show a failure in the original form while it stays open. After a switch or unmount, report
+ * failures to `onSaveError` so the caller can recover the values sent. Ignore late successes:
+ * navigating or reloading would discard the current draft, even on a return to the same row.
  */
 export function routeSaveOutcome<M extends CrudRow>(
   input: CrudSaveRouteInput<M>,
@@ -568,7 +565,7 @@ export interface CrudEditorBaseProps<M extends CrudRow> {
    * editor unmounted, before the store answered. It gets the saved row's id, the values sent and the
    * store's error, so the app can tell the person and offer the values back. A failure while the row
    * is still on screen is shown in the form instead and does not call this. Without it, such a late
-   * failure is dropped.
+   * failure is dropped. A store session reset discards all pending answers, including failures.
    */
   onSaveError?: (failure: CrudSaveFailure<NoInfer<M>>) => void
   /**
@@ -682,6 +679,12 @@ const CRUD_EDITOR_LABELS = {
  * place of the form only Cancel, so there is no empty form to type into and still a way back.
  */
 export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Element {
+  // Remount the fields too: a slot can hold its own draft even after the model is cleared.
+  return <EditorSession key={props.store.sessionGeneration?.value} {...props} />
+}
+
+/** One store session. Row changes within it can carry a pending create draft into Edit. */
+function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Element {
   const {
     store,
     blank,
@@ -702,6 +705,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     archive,
     class: className,
   } = props
+  const session = useRef(store.sessionGeneration?.peek()).current
   const translator = useT()
   const words = useLabels(
     "CrudEditor",
@@ -965,7 +969,8 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
 
   async function submit(event: Event): Promise<void> {
     event.preventDefault()
-    if (!readyToSave()) return
+    // Reset can precede the render that unmounts this form.
+    if (session !== store.sessionGeneration?.peek() || !readyToSave()) return
     saveError.value = ""
     // The row and load this save belongs to. The editor may switch away (or away and back) before
     // the store answers.
@@ -1000,13 +1005,15 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       if (savedGeneration === loadGeneration.current) savingInFlight.current = false
     }
 
+    if (session !== store.sessionGeneration?.peek()) return
+    const sameLoad = savedGeneration === loadGeneration.current
     const action = routeSaveOutcome({
       savedKey,
       currentKey: loadedKey.current,
       savedId,
       sent,
       current: vm.peek(),
-      mounted: mounted.current,
+      mounted: mounted.current && sameLoad,
       formUnchanged: vm.peek() === sent,
       outcome,
     })
@@ -1025,7 +1032,6 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     }
     if (action.kind === "report-error") onSaveError?.(action.failure)
     if (savedId !== undefined && savedKey === loadedKey.current && mounted.current) {
-      const sameLoad = savedGeneration === loadGeneration.current
       if (sameLoad && action.kind === "reload") {
         loadFromStore()
       } else if (sameLoad && outcome.error === null && outcome.updated) {

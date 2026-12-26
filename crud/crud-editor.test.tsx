@@ -1,5 +1,5 @@
 import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { computed, signal } from "@preact/signals"
 import { type ComponentChildren, Fragment, type JSX, render as mountRender } from "preact"
 import { jsxTemplate } from "preact/jsx-runtime"
@@ -829,6 +829,13 @@ describe("CrudEditor remote changes", () => {
 })
 
 class StubNode extends EventTarget {
+  onsubmit = null
+  // Keep Preact's event proxy so the test can await the async submit handler itself.
+  submit?: (event: Event) => unknown
+  override addEventListener(name: string, listener: EventListener, options?: boolean) {
+    if (name === "submit") this.submit = listener
+    else super.addEventListener(name, listener, options)
+  }
   childNodes: StubNode[] = []
   parentNode: StubNode | null = null
   attrs = new Map<string, string>()
@@ -844,6 +851,9 @@ class StubNode extends EventTarget {
   }
   get firstChild(): StubNode | null {
     return this.childNodes[0] ?? null
+  }
+  get textContent(): string {
+    return this.data + this.childNodes.map((child) => child.textContent).join("")
   }
   get nextSibling(): StubNode | null {
     if (!this.parentNode) return null
@@ -920,6 +930,165 @@ class StubDocument extends EventTarget {
 function Field(): JSX.Element {
   return <input name="field" />
 }
+
+describe("CrudEditor draft lifetime", () => {
+  const globals = globalThis as { document?: unknown }
+  const previous = globals.document
+  let host: StubNode
+  let vm = signal(region())
+  let fake: FakeStore
+  const sessionGeneration = signal(0)
+  const row = signal<Region | undefined>(undefined)
+  const created: Region[] = []
+  const failed: Region[] = []
+
+  beforeEach(() => {
+    const doc = new StubDocument()
+    globals.document = doc
+    host = doc.createElement("div")
+    doc.body.appendChild(host)
+    fake = fakeStore()
+    fake.store.one.byId = () => row
+    fake.store.sessionGeneration = sessionGeneration
+    row.value = region()
+    created.length = failed.length = 0
+  })
+
+  afterEach(() => {
+    act(() => mountRender(null, host as unknown as Element))
+    if (previous === undefined) delete globals.document
+    else globals.document = previous
+  })
+
+  /** Keep one editor mounted across route changes and observe the values handed to its slot. */
+  function open(id?: number) {
+    const mode = id === undefined ? { mode: "add" } as const : { mode: "edit", editId: id } as const
+    act(() => {
+      mountRender(
+        <CrudEditor
+          {...mode}
+          store={fake.store}
+          blank={region({ id: 0, name: "" })}
+          entity="Region"
+          cancelHref="/regions"
+          onCreated={(saved) => created.push(saved)}
+          onSaveError={({ values }) => failed.push(values)}
+        >
+          {(slot) => {
+            vm = slot.vm
+            return <Field />
+          }}
+        </CrudEditor>,
+        host as unknown as Element,
+      )
+    })
+  }
+
+  function save() {
+    const form = host.findByAttr("class", "pc-card")
+    if (!form?.submit) throw new Error("missing editor form")
+    return form.submit(new Event("submit", { cancelable: true }))
+  }
+
+  it("refuses the old draft before reset renders and loads the same id afresh", async () => {
+    open(3)
+    await act(async () => {
+      vm.value = region({ name: "Private" })
+      sessionGeneration.value++
+      await save()
+    })
+    expect(fake.updated).toEqual([])
+    act(() => {
+      row.value = region({ name: "New session" })
+    })
+    expect(vm.value.name).toBe("New session")
+    await act(async () => {
+      await save()
+    })
+    expect(fake.updated).toEqual([[3, row.value]])
+  })
+
+  it("clears the old error and draft while waiting for the same id in another session", async () => {
+    fake.store.update = fakeStore({ message: "Private" }).store.update
+    open(3)
+    await act(async () => {
+      vm.value = region({ name: "Old" })
+      await save()
+    })
+    expect(host.textContent).toContain("Private")
+    act(() => {
+      row.value = undefined
+      sessionGeneration.value++
+    })
+    expect(host.textContent).not.toContain("Private")
+    act(() => {
+      row.value = region({ name: "Fresh" })
+    })
+    expect(vm.value).toEqual(row.value)
+  })
+
+  it("drops an add draft and its pending handoff on reset", async () => {
+    open()
+    await act(async () => {
+      const saved = save()
+      vm.value = region({ name: "Private" })
+      await saved
+    })
+    expect(created).toHaveLength(1)
+    act(() => {
+      sessionGeneration.value++
+    })
+    expect(vm.value.name).toBe("")
+    row.value = region({ id: 7 })
+    open(7)
+    expect(vm.value).toEqual(row.value)
+  })
+
+  for (const refuse of [false, true]) {
+    const result = refuse ? "failure" : "success"
+    for (const operation of ["create", "update"] as const) {
+      it(`ignores ${operation} ${result} after a reset`, async () => {
+        const writes = fakeStore(refuse ? { message: "Private" } : undefined)
+        fake.store.create = writes.store.create
+        fake.store.update = writes.store.update
+        open(operation === "create" ? undefined : 3)
+        await act(async () => {
+          const saved = save()
+          vm.value = region({ name: "Private edits" })
+          sessionGeneration.value++
+          row.value = region({ name: "New" })
+          await saved
+        })
+        expect(operation === "create" ? writes.created : writes.updated).toHaveLength(1)
+        expect(created).toEqual([])
+        expect(failed).toEqual([])
+        expect(host.textContent).not.toContain("Private")
+        expect(vm.value.name).toBe(operation === "create" ? "" : "New")
+      })
+    }
+
+    it(`keeps a late create ${result} out of a fresh add without a session signal`, async () => {
+      delete fake.store.sessionGeneration
+      if (refuse) fake.store.create = fakeStore({ message: "Refused" }).store.create
+      open()
+      const sent = vm.value
+      const saved = save()
+      open(3)
+      open()
+      await act(async () => {
+        vm.value = region({ name: "New draft" })
+        await saved
+      })
+      expect(created).toEqual([])
+      expect(failed).toEqual(refuse ? [sent] : [])
+      expect(vm.value.name).toBe("New draft")
+      expect(host.textContent).not.toContain("Refused")
+      row.value = region({ id: 7 })
+      open(7)
+      expect(vm.value).toEqual(row.value)
+    })
+  }
+})
 
 /**
  * Mount `CrudEditor` in edit mode with a loading list store, fire its 300 ms skeleton timer
