@@ -1614,7 +1614,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               <HotkeyHint keys="arrowdown" apple={apple} labels={kbdLabels} />
               {labels.keysMove}
             </span>
-            {flat[active].disabledReason === undefined && (
+            {active >= 0 && flat[active].disabledReason === undefined && (
               <>
                 <span class="inline-flex items-center gap-1">
                   <HotkeyHint keys="enter" apple={apple} labels={kbdLabels} />

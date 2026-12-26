@@ -1332,6 +1332,11 @@ function commandPaletteSpecs(): Spec[] {
             throw new Error(`Missing ${hint} hint on New note`)
           }
         }
+        await palette.field.press("Alt+ArrowDown")
+        if (
+          await palette.field.getAttribute("aria-activedescendant") !== null ||
+          await keys.locator("[data-hotkey-hint]").count() !== 2
+        ) throw new Error("Expected only movement hints without a highlighted command")
       },
     },
     {
