@@ -2341,6 +2341,35 @@ function matchHighlightSpecs(): Spec[] {
         if (after !== 0) throw new Error(`the text mode's row draws ${after} marks`)
       },
     },
+    {
+      name: "CommandPalette: repeated Backspace in an empty submenu stays in the submenu (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openCommandsPalette(page, 1440)
+        const path = palette.dialog.locator(`[data-e2e="palette-commands-path"]`)
+        await page.keyboard.type("add a")
+        await palette.activeIs("Add a task")
+        await page.keyboard.press("Tab")
+        await path.filter({ hasText: /^Add a task$/ }).waitFor()
+        const prevented = await palette.field.evaluate((field) =>
+          !field.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Backspace",
+              repeat: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        )
+        await hold(300)
+        if (prevented) throw new Error("repeated Backspace in submenu was prevented")
+        await path.filter({ hasText: /^Add a task$/ }).waitFor()
+        await page.keyboard.press("Backspace")
+        await path.waitFor({ state: "detached" })
+        const query = await palette.field.inputValue()
+        if (query !== "add a") throw new Error(`expected restored query "add a", got "${query}"`)
+      },
+    },
   ]
 }
 

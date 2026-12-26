@@ -12,6 +12,7 @@ import { useCallback, useEffect, useId, useRef } from "preact/hooks"
 import { type EntryMatch, matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
 import { comboboxKeyAction, fold } from "./combobox.tsx"
 import { comboboxKey } from "./combobox-internals.ts"
+import { commandPaletteLeavesSubmenu } from "./command-palette-internals.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
 import { useLabels } from "./i18n.tsx"
@@ -1046,7 +1047,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
     if (isImeKeyPress(event)) return
     const modified = event.ctrlKey || event.metaKey || event.altKey
-    if (event.key === "Backspace" && event.currentTarget.value === "" && level !== undefined) {
+    if (commandPaletteLeavesSubmenu(event, event.currentTarget.value, level !== undefined)) {
       event.preventDefault()
       return back()
     }

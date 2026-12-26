@@ -5,6 +5,7 @@ import { type ComponentChildren, createContext, type JSX, type RefObject } from 
 import { useContext, useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { readFallback } from "./dropdown-fallback.ts"
 import { dropdownOpensUp } from "./dropdown-flip.ts"
+import { dropdownKeyAction } from "./dropdown-internals.ts"
 export { dropdownOpensUp } from "./dropdown-flip.ts"
 import { buttonClasses } from "./button.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
@@ -739,7 +740,10 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   const handleKeyDown = (event: KeyboardEvent) => {
     if (!isOpen.value) return
 
-    if (event.key === "Escape") {
+    const inHeader = headerRef.current?.contains(event.target as Node) === true
+    const action = dropdownKeyAction(event, inHeader)
+    if (action === undefined) return
+    if (action === "close") {
       event.preventDefault()
       // The innermost open layer answers Escape: a dropdown inside a dialog closes itself and
       // leaves the dialog where it is.
@@ -747,9 +751,6 @@ export function Dropdown(props: DropdownProps): JSX.Element {
       close(true)
       return
     }
-    // Home and End in a header's field move the caret, as in any text field.
-    const inHeader = headerRef.current?.contains(event.target as Node) === true
-    if (inHeader && (event.key === "Home" || event.key === "End")) return
 
     const items = menuItems(panelRef.current)
     const target = nextMenuIndex(

@@ -988,4 +988,43 @@ export const specs: readonly Spec[] = [
       return look.ring
     },
   },
+  {
+    name: "Combobox: Shift+Home and Shift+End select text instead of moving the highlight (#2457)",
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-coin")
+      await field.click()
+      await field.fill("E")
+      await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+      const options = page.locator("#guide-combobox-coin-listbox [role='option']")
+      if (await options.count() < 2) throw new Error("expected at least two coin matches for E")
+
+      await field.press("ArrowDown")
+      const afterDown = await field.getAttribute("aria-activedescendant")
+      await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(1, 1))
+      await field.press("Shift+Home")
+      const home = await field.evaluate((el: HTMLInputElement) => ({
+        start: el.selectionStart,
+        end: el.selectionEnd,
+        active: el.getAttribute("aria-activedescendant"),
+      }))
+      if (home.start !== 0 || home.end !== 1 || home.active !== afterDown) {
+        throw new Error(`Shift+Home failed: ${JSON.stringify({ home, afterDown })}`)
+      }
+
+      await field.press("ArrowUp")
+      const afterUp = await field.getAttribute("aria-activedescendant")
+      await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(0, 0))
+      await field.press("Shift+End")
+      const end = await field.evaluate((el: HTMLInputElement) => ({
+        start: el.selectionStart,
+        end: el.selectionEnd,
+        active: el.getAttribute("aria-activedescendant"),
+      }))
+      if (end.start !== 0 || end.end !== 1 || end.active !== afterUp) {
+        throw new Error(`Shift+End failed: ${JSON.stringify({ end, afterUp })}`)
+      }
+      await field.press("Escape")
+    },
+  },
 ]
