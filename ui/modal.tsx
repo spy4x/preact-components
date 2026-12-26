@@ -37,6 +37,17 @@ const openModals: HTMLDialogElement[] = []
 /** Escape events already claimed by a `Modal`, so one dispatch never closes two dialogs. */
 const handledEscapes = new WeakSet<Event>()
 
+/** Chromium can restore focus but drop keystrokes while a caret or selection remains inside. */
+function closeDialog(dialog: HTMLDialogElement) {
+  const selection = dialog.ownerDocument.getSelection()
+  if (
+    selection?.rangeCount === 1 && dialog.contains(selection.getRangeAt(0).commonAncestorContainer)
+  ) {
+    selection.removeAllRanges()
+  }
+  dialog.close()
+}
+
 /** Visual register of a {@link Modal}: a plain surface or a destructive one. */
 export type DialogTone = "default" | "danger"
 
@@ -328,7 +339,7 @@ export function Modal(
    */
   const requestClose = (dialog: HTMLDialogElement): boolean => {
     if (latest.current.onClose?.() === false) return false
-    dialog.close()
+    closeDialog(dialog)
     settleOpen(false)
     return true
   }
@@ -573,7 +584,7 @@ export function Modal(
       // focus-restore paragraph on `Modal`.
       const target = restoresFocus.current
 
-      if (dialog.open || dialog.matches(":modal")) dialog.close()
+      if (dialog.open || dialog.matches(":modal")) closeDialog(dialog)
       if (!shouldRetargetFocus(target)) return
       restoreFocus(target)
       // A dialog nested in this one and unmounting in the same render is still modal here, so the

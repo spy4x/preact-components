@@ -808,7 +808,53 @@ function escapeWithoutClosedBySpecs(): Spec[] {
     }))
 }
 
+const dismissals = [
+  "click",
+  "Escape",
+  "Enter",
+  "Close",
+  "Escape after clicking text",
+  "Escape after selecting text",
+]
+
 export const specs: readonly Spec[] = [
+  ...dismissals.map((action): Spec => ({
+    name: `Modal accepts typing after dismissing a nested confirmation with ${action}`,
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      const city = dialog.getByRole("combobox", { name: "City" })
+      await city.focus()
+      // Open the question without moving focus from City to the discard button.
+      await dialog.getByRole("button", { name: "Discard trip", exact: true })
+        .evaluate((button) => (button as HTMLButtonElement).click())
+      const question = 'dialog[data-e2e="guide-modal-form-discard"]'
+      const confirm = page.locator(question)
+      await confirm.and(page.locator(":focus-within")).waitFor()
+      await axeCleanIn(page, question)
+      const keep = confirm.getByRole("button", { name: "Keep editing" })
+      if (action === "click") await keep.click()
+      else if (action === "Close") await confirm.getByRole("button", { name: "Close" }).click()
+      else if (action === "Escape" || action === "Enter") await keep.press(action)
+      else {
+        const message = confirm.getByText("Your trip plan will be lost.")
+        if (action === "Escape after clicking text") await message.click()
+        else {
+          await message.selectText()
+          if (await page.evaluate(() => !getSelection()?.toString())) {
+            throw new Error("The confirmation text was not selected")
+          }
+        }
+        await page.keyboard.press("Escape")
+      }
+      await confirm.waitFor({ state: "detached" })
+      if (!await city.evaluate((field) => field.matches(":focus"))) {
+        throw new Error("City did not regain focus")
+      }
+      await page.keyboard.type("Pa")
+      if (await city.inputValue() !== "Pa") throw new Error("City missed the first keystrokes")
+    },
+  })),
   {
     name: "Modal opens with focus on City and its list closed",
     pageId: "ui",
