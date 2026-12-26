@@ -890,11 +890,6 @@ class StubNode extends EventTarget {
     }
     return null
   }
-  countClass(token: string): number {
-    let count = this.className.split(/\s+/).includes(token) ? 1 : 0
-    for (const child of this.childNodes) count += child.countClass(token)
-    return count
-  }
   getRootNode() {
     return this.doc
   }
@@ -996,7 +991,7 @@ function skeletonFieldCount(children: ComponentChildren): number {
     })
     const skeleton = host.findByAttr("aria-hidden", "true")
     if (!skeleton) throw new Error("skeleton did not render after the 300 ms timer fired")
-    return skeleton.countClass("h-12")
+    return skeleton.childNodes.length
   } finally {
     act(() => mountRender(null, host as unknown as Element))
     if (prevDocument === undefined) delete globals.document
