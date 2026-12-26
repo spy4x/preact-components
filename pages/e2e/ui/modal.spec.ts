@@ -870,6 +870,167 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Modal opens with focus on the selected radio",
+    pageId: "ui",
+    run: async (page) => {
+      // Test cases injected into the form dialog before showModal() picks initial focus.
+      // Each reopen runs one case in order so one browser context covers every edge case.
+      const cases = [
+        {
+          label: "middle radio checked",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked>` +
+            `<input type="radio" name="role" value="admin" aria-label="Admin"></form>`,
+          expected: "Supervisor",
+        },
+        {
+          label: "first radio checked",
+          html:
+            `<form><input type="radio" name="role" value="viewer" aria-label="Viewer" checked>` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor"></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "last radio checked",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor">` +
+            `<input type="radio" name="role" value="admin" aria-label="Admin" checked></form>`,
+          expected: "Admin",
+        },
+        {
+          label: "none checked",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor"></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "checked radio disabled",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked disabled></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "checked radio hidden",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked hidden></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "checked radio inert",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<span inert><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></span></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "checked radio aria-hidden",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<span aria-hidden="true"><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></span></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "checked radio tabindex -1",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked tabindex="-1"></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "checked radio in nested dialog",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<dialog open><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></dialog></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "checked radio display none refuses focus",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked style="display:none"></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "unnamed radios do not jump",
+          html: `<form><input type="radio" value="a" aria-label="Unnamed A">` +
+            `<input type="radio" value="b" aria-label="Unnamed B" checked></form>`,
+          expected: "Unnamed A",
+        },
+        {
+          label: "same name in separate forms",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Form A Viewer">` +
+            `<input type="radio" name="role" value="editor" aria-label="Form A Editor"></form>` +
+            `<form><input type="radio" name="role" value="viewer" aria-label="Form B Viewer" checked></form>`,
+          expected: "Form A Viewer",
+        },
+        {
+          label: "formless radio does not match form radio",
+          html: `<input type="radio" name="role" value="loose" aria-label="Loose Viewer">` +
+            `<form><input type="radio" name="role" value="scoped" aria-label="Form Admin" checked></form>`,
+          expected: "Loose Viewer",
+        },
+        {
+          label: "different radio names in same form",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Role Viewer">` +
+            `<input type="radio" name="plan" value="pro" aria-label="Plan Pro" checked></form>`,
+          expected: "Role Viewer",
+        },
+        {
+          label: "non-radio field before checked radio",
+          html: `<input type="text" aria-label="Name">` +
+            `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
+          expected: "Name",
+        },
+        {
+          label: "unfocusable non-radio field before checked radio",
+          html: `<input type="text" disabled aria-label="Locked">` +
+            `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
+          expected: "Supervisor",
+        },
+        {
+          label: "autofocus on unselected radio wins",
+          html:
+            `<form><input type="radio" name="role" value="viewer" aria-label="Viewer" autofocus>` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
+          expected: "Viewer",
+        },
+        {
+          label: "autofocus on later field wins",
+          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>` +
+            `<textarea autofocus aria-label="Notes"></textarea>`,
+          expected: "Notes",
+        },
+      ] as const
+
+      await page.evaluate((allCases) => {
+        const show = HTMLDialogElement.prototype.showModal
+        let index = 0
+        HTMLDialogElement.prototype.showModal = function () {
+          const city = this.querySelector("input[role=combobox]")
+          if (!city) throw new Error("No City field in the form")
+          const item = allCases[index++]
+          if (!item) throw new Error(`Unexpected dialog open #${index}`)
+          city.insertAdjacentHTML("beforebegin", item.html)
+          show.call(this)
+        }
+      }, cases)
+
+      for (const item of cases) {
+        const dialog = await openFormDialog(page)
+        const actual = await page.evaluate(() => {
+          const el = document.activeElement
+          return el?.getAttribute("aria-label") || el?.textContent?.trim() || el?.tagName ||
+            "nothing"
+        })
+        if (actual !== item.expected) {
+          throw new Error(
+            `${item.label}: focus landed on "${actual}", expected "${item.expected}"`,
+          )
+        }
+        await dialog.getByRole("button", { name: "Close", exact: true }).click()
+        await dialog.waitFor({ state: "detached" })
+      }
+    },
+  },
+  {
     name: "Modal opens with focus on Close when it has no fields",
     pageId: "ui",
     run: async (page) => {

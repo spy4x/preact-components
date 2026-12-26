@@ -16,6 +16,7 @@ import {
   eventTargetsModal,
   type FocusableElement,
   focusEdgeStop,
+  focusInitialField,
   guardWrapDirection,
   isDismissKey,
   isTabWrapEvent,
@@ -152,7 +153,8 @@ export interface ModalProps {
  * Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the
  * top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
  * If the browser focuses the header's close button, the first editable field in the body takes
- * focus instead. A caller's `autofocus` takes precedence.
+ * focus instead; when that field is a named radio group, its selected radio takes focus. A
+ * caller's `autofocus` takes precedence.
  *
  * **What covers it.** This repository has no DOM environment, and the behaviour a modal is mostly
  * made of — top-layer stacking, focus containment, Escape, `::backdrop` — is the *browser's*,
@@ -360,6 +362,7 @@ export function Modal(
       const fields = dialog.querySelectorAll<HTMLElement>(
         ":scope > div :is(input, select, textarea, [contenteditable]):not(:disabled, [readonly])",
       )
+      const eligible: HTMLElement[] = []
       for (const field of fields) {
         if (
           field.tabIndex < 0 ||
@@ -370,9 +373,9 @@ export function Modal(
           continue
         }
         if (field.hasAttribute("contenteditable") && !field.isContentEditable) continue
-        field.focus()
-        if (document.activeElement === field) break
+        eligible.push(field)
       }
+      focusInitialField(eligible, () => document.activeElement)
     }
 
     // The trigger focus comes back to: captured before `showModal()` moves focus into the dialog.
