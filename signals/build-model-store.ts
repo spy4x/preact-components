@@ -1,4 +1,4 @@
-import { computed, effect, type ReadonlySignal, signal } from "@preact/signals"
+import { batch, computed, effect, type ReadonlySignal, signal } from "@preact/signals"
 import type { Type } from "arktype"
 import {
   connectionError,
@@ -343,6 +343,8 @@ export interface BuildModelStoreConfig<
 
 /** Built-in CRUD store surface shared by every model: reactive `list`/`one`/`op` signals, REST actions, `onWs`, `reset`, `init`, and `dispose`. */
 export interface ModelStoreBase<F extends Type<Model>, C extends Type, U extends Type> {
+  /** Starts at zero and advances once per reset. Keep this name free in selectors and extraOps. */
+  sessionGeneration?: ReadonlySignal<number>
   /** Read-only state, for code that needs more than the signals below. */
   state: ReadonlySignal<StoreStateOf<F>>
   list: {
@@ -628,13 +630,13 @@ export function buildModelStore<
    * request against the session it was made in. Only the second one protects the list, because an
    * answer from the previous session is still the newest thing the store has heard about that row.
    */
-  let generation = 0
+  const generation = signal(0)
 
   /** The store's generation, read when a request is issued. See {@link generation}. */
-  const generationNow = (): number => generation
+  const generationNow = (): number => generation.peek()
 
   /** True while `captured` is still the store's generation — no `reset()` has run since. */
-  const isCurrentGeneration = (captured: number): boolean => captured === generation
+  const isCurrentGeneration = (captured: number): boolean => captured === generationNow()
 
   /**
    * The sequence every create draws from.
@@ -966,23 +968,19 @@ export function buildModelStore<
   }
 
   function reset(): void {
-    // The one place the generation moves, and the session watch below clears the store by calling
-    // this rather than by clearing the slices itself, so there is one way to start a new session.
-    //
-    // This line stays first. Clearing the slices notifies every subscriber, and `onReset` is the
-    // application's own cleanup; either can throw, and a throw from either would leave the number
-    // unraised if it were moved below them — so the old session's save would land in the new
-    // session's list, which is the failure this counter exists to prevent. Two tests in
-    // `buildModelStore across a reset` hold the order.
-    generation += 1
-    byIdSignals.clear()
-    opSignals.clear()
-    patch({
-      list: [],
-      listOp: idle(),
-      createOp: idle(),
-      updateOps: new Map(),
-      deleteOps: new Map(),
+    // Publish both changes together. Even a throwing subscriber or onReset sees the new session
+    // with cleared slices and cannot leave old requests eligible to write.
+    batch(() => {
+      generation.value = generationNow() + 1
+      byIdSignals.clear()
+      opSignals.clear()
+      patch({
+        list: [],
+        listOp: idle(),
+        createOp: idle(),
+        updateOps: new Map(),
+        deleteOps: new Map(),
+      })
     })
     onReset?.()
   }
@@ -1036,6 +1034,7 @@ export function buildModelStore<
   }
 
   const base: ModelStoreBase<F, C, U> = {
+    sessionGeneration: computed(() => generation.value),
     state,
     list: {
       all,

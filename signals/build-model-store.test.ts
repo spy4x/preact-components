@@ -2421,6 +2421,43 @@ describe("buildModelStore remote update freshness", () => {
 })
 
 describe("buildModelStore session lifecycle", () => {
+  it("starts at generation zero", () => {
+    const store = buildStore({ fetch: queueFetch().impl })
+    expect(store.sessionGeneration?.value).toBe(0)
+  })
+
+  it("keeps the generation through list and row updates", async () => {
+    const store = buildStore({ fetch: queueFetch().impl })
+    await store.onWs([row(1, "North")], RemoteEvent.LIST)
+    await store.onWs([row(1, "South")], RemoteEvent.UPDATED)
+    expect(store.sessionGeneration?.value).toBe(0)
+  })
+
+  it("advances once per reset even when already empty", () => {
+    const store = buildStore({ fetch: queueFetch().impl })
+    const seen: (number | undefined)[] = []
+    const stop = effect(() => {
+      seen.push(store.sessionGeneration?.value)
+    })
+    store.reset()
+    store.reset()
+    stop()
+    expect(seen).toEqual([0, 1, 2])
+  })
+
+  it("publishes the cleared row with the new generation before the same id returns", async () => {
+    const store = buildStore({ fetch: queueFetch().impl })
+    await store.onWs([row(1, "North")], RemoteEvent.LIST)
+    const seen: [number | undefined, string | undefined][] = []
+    const stop = effect(() => {
+      seen.push([store.sessionGeneration?.value, store.one.byId(1).value?.name])
+    })
+    store.reset()
+    await store.onWs([row(1, "South")], RemoteEvent.LIST)
+    stop()
+    expect(seen).toEqual([[0, "North"], [1, undefined], [1, "South"]])
+  })
+
   it("clears the store when the session goes away", async () => {
     const { impl } = queueFetch()
     const session = signal<unknown>({ id: 1 })
@@ -2434,6 +2471,7 @@ describe("buildModelStore session lifecycle", () => {
     expect(store.state.value.list).toEqual([])
     expect(store.op.create.value.inProgress).toBe(false)
     expect(resets).toBe(1)
+    expect(store.sessionGeneration?.value).toBe(1)
     dispose()
   })
 
@@ -2636,8 +2674,8 @@ describe("buildModelStore across a reset", () => {
 
     // Application code that watches the store and fails when the list goes empty. A cleanup that
     // throws at sign-out is ordinary, and it is what makes the order inside `reset()` load-bearing:
-    // the generation is raised on the first line, so it is already raised when this throw escapes.
-    // Raise it after the slices are cleared, or after `onReset`, and this throw carries the old
+    // the generation must already be raised when this throw escapes.
+    // Raise it after subscribers run, or after `onReset`, and this throw carries the old
     // session into the new one — which is the failure this whole change exists to prevent.
     let threw = 0
     const stop = effect(() => {
@@ -2702,7 +2740,7 @@ describe("buildModelStore across a reset", () => {
     let issued: Promise<unknown> | null = null
     // Reloading what the new session needs is the ordinary thing an application does from here, so
     // a request made in `onReset` belongs to the session starting rather than to the one just left.
-    // The generation is raised on the first line of `reset()`, before the slices are cleared and
+    // The generation is raised at the start of `reset()`, before the slices are cleared and
     // before this runs, which is what makes that true. Move the raise below them — into a `finally`
     // around the body, say — and this request is made in the old generation and disowned when it
     // answers: the list stays as the new session loaded it and the flag raised here is left up with
@@ -3166,6 +3204,19 @@ describe("buildModelStore feed lifecycle around a reset", () => {
 })
 
 describe("buildModelStore extensions", () => {
+  it("keeps an existing extraOps sessionGeneration when names collide", () => {
+    const custom = signal(42)
+    const store = buildModelStore({
+      model: "zone",
+      endpoint: "/api/zones",
+      schemas: { full: rowSchema, create: createSchema, update: updateSchema },
+      fetch: queueFetch().impl,
+      selectors: () => ({ sessionGeneration: signal(1) }),
+      extraOps: () => ({ sessionGeneration: custom }),
+    })
+    expect(store.sessionGeneration).toBe(custom)
+  })
+
   it("merges extraOps and selectors onto the store", async () => {
     const { impl, calls } = queueFetch(Response.json(row(1, "North")))
     const store = buildModelStore({
