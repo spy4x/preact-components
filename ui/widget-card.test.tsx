@@ -277,4 +277,77 @@ describe("dashboardRows", () => {
       options.vnode = previous
     }
   })
+
+  it("clears gridTemplateColumns before writing so an invalid minStatWidth drops a stale width", () => {
+    let gridTemplateColumns = ""
+    const accepted =
+      /^repeat\(auto-fit, minmax\(min\((?:\d+(?:\.\d+)?(?:rem|px|%)), calc\(50% - 0\.5rem\)\), 1fr\)\)$/
+    const element = {
+      style: {
+        get gridTemplateColumns() {
+          return gridTemplateColumns
+        },
+        set gridTemplateColumns(value: string) {
+          if (value === "" || accepted.test(value)) gridTemplateColumns = value
+        },
+      },
+    }
+    const refs: Array<(node: null) => void> = []
+    const previous = options.vnode
+    options.vnode = (node) => {
+      if (typeof node.ref === "function") {
+        refs.push(node.ref)
+        node.ref(element)
+      }
+      previous?.(node)
+    }
+    try {
+      render(
+        <DashboardGrid
+          label="Widgets"
+          minStatWidth="16rem"
+          items={[item("a", "stat"), item("b", "stat")]}
+        />,
+      )
+      expect(element.style.gridTemplateColumns).toBe(
+        "repeat(auto-fit, minmax(min(16rem, calc(50% - 0.5rem)), 1fr))",
+      )
+
+      for (const ref of refs) ref(null)
+      expect(element.style.gridTemplateColumns).toBe(
+        "repeat(auto-fit, minmax(min(16rem, calc(50% - 0.5rem)), 1fr))",
+      )
+
+      render(
+        <DashboardGrid
+          label="Widgets"
+          minStatWidth="not-a-length"
+          items={[item("a", "stat"), item("b", "stat")]}
+        />,
+      )
+      expect(element.style.gridTemplateColumns).toBe("")
+
+      render(
+        <DashboardGrid
+          label="Widgets"
+          minStatWidth="14rem"
+          items={[item("a", "stat"), item("b", "stat")]}
+        />,
+      )
+      expect(element.style.gridTemplateColumns).toBe(
+        "repeat(auto-fit, minmax(min(14rem, calc(50% - 0.5rem)), 1fr))",
+      )
+
+      render(
+        <DashboardGrid
+          label="Widgets"
+          minStatWidth=""
+          items={[item("a", "stat"), item("b", "stat")]}
+        />,
+      )
+      expect(element.style.gridTemplateColumns).toBe("")
+    } finally {
+      options.vnode = previous
+    }
+  })
 })

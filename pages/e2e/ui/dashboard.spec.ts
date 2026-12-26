@@ -614,6 +614,33 @@ const dashboardSpecs: Spec[] = [
               `after restoring 16rem: expected ${initialCustom.template}, got ${restored16.template}`,
             )
           }
+
+          await demo.setViewportSize({ width: 390, height: 844 })
+          await settle(demo)
+          const label = card.getByText("Minimum stat width", { exact: true })
+          if (!(await label.isVisible())) {
+            throw new Error("DashboardGrid width switcher label is not visible at 390px")
+          }
+          const group = card.getByRole("group", { name: "Minimum stat width", exact: true })
+          await group.waitFor()
+          for (const width of ["10rem", "14rem", "16rem"]) {
+            const button = group.locator(`[data-e2e="dashboard-grid-min-${width}"]`)
+            const box = await button.boundingBox()
+            if (box === null || box.height < 44) {
+              throw new Error(
+                `390px: DashboardGrid ${width} button height ${box?.height ?? null}, wanted >= 44`,
+              )
+            }
+          }
+          const overflow = await card.evaluate((el) => ({
+            page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            card: el.scrollWidth - el.clientWidth,
+          }))
+          if (overflow.page > 0 || overflow.card > 0) {
+            throw new Error(
+              `390px: DashboardGrid overflows horizontally: ${JSON.stringify(overflow)}`,
+            )
+          }
         },
       )
     },
