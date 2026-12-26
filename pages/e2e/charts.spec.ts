@@ -1087,6 +1087,26 @@ async function barPolicy(page: Page) {
               throw new Error(`expected ${want} percent, saw ${row}`)
             }
           }
+          for (const [row, fill] of bars[1].querySelectorAll("[data-fill]").entries()) {
+            const parts = fill.querySelectorAll("[data-series]")
+            if (parts.length !== 3) {
+              throw new Error(`Bars row ${row + 1}: expected 3 segments, saw ${parts.length}`)
+            }
+            const box = fill.getBoundingClientRect()
+            const rtl = getComputedStyle(fill).direction === "rtl"
+            let start = 0
+            for (const [i, part] of parts.entries()) {
+              const rect = part.getBoundingClientRect()
+              const offset = rtl ? box.right - rect.right : rect.left - box.left
+              const actual = 100 * offset / box.width
+              if (!Number.isFinite(actual) || Math.abs(actual - start) > 0.1) {
+                throw new Error(
+                  `Bars row ${row + 1}, segment ${i + 1}: expected start ${start}%, saw ${actual}%`,
+                )
+              }
+              start += expected[2][row * 3 + i]
+            }
+          }
           const paint = (node: Element) => getComputedStyle(node).backgroundColor
           const fills = [...bars[0].querySelectorAll("svg[width]")].map(paint)
           const legend = [...document.querySelectorAll("#demo-Bars [data-bars-legend] svg")].map(
