@@ -76,9 +76,6 @@ const KNOWN_INCOMPLETE: Record<GuidePageId, Readonly<Record<string, KnownCount>>
   // On every page: the version pill in the guide's header.
   overview: { [OBSCURED]: [1, 1] },
   ui: {
-    // `CommandPalette`'s two option groups, an `li` in the `group` role, which axe allows on an
-    // `li` only while it is hidden.
-    "aria-allowed-role: aria-allowed-role": [2, 2],
     // The header's version pill, the install command in its scroll region, three captions of a
     // scroll-snap row, and the last column of the `Prose` demo's wide table in its scroll region.
     [OBSCURED]: [9, 9],

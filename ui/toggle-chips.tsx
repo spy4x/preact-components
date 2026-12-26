@@ -19,14 +19,15 @@ const layout = "relative justify-center min-w-11 px-2 sm:ps-3 sm:pe-4"
 
 /**
  * The pressed chip's check, laid over the chip's top end corner so it takes no width: above the
- * text on a 44 px phone chip, in the end padding from `sm`. `end` mirrors it in a right-to-left page.
+ * text on a 44 px phone chip, in the end padding from `sm`. `end` mirrors it in a right-to-left
+ * page.
  */
 const check = "absolute top-0.5 end-0.5 size-3 sm:size-2.5 stroke-3"
 
 /**
- * A pressed chip's fill in its own colour, in the text colour that reads on it. A light colour (black
- * text) is edged with the strong border so it shows on a light surface; a dark one is edged with
- * itself.
+ * A pressed chip's fill in its own colour, in the text colour that reads on it. A light colour
+ * (black text) is edged with the strong border so it shows on a light surface; a dark one is edged
+ * with itself.
  */
 function ownColourClasses(own: string): string {
   return readableTextColor(own) === "#000000"

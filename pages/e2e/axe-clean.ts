@@ -90,6 +90,32 @@ export function isPartiallyObscuredContrastNode(node: AxeNodeLike): boolean {
   return keys.length > 0 && keys.every((key) => key === "elmPartiallyObscured")
 }
 
+/** Structural view of an axe-core `incomplete` rule entry used for rule-specific checks. */
+export interface AxeIncompleteRuleLike {
+  readonly id: string
+  readonly nodes: readonly { readonly target: readonly unknown[] }[]
+}
+
+/**
+ * Throws when axe leaves `aria-allowed-role` undecided in `incomplete`, naming each affected
+ * target.
+ */
+export function assertNoIncompleteAllowedRole(
+  name: string,
+  incomplete: readonly AxeIncompleteRuleLike[],
+): void {
+  const unsure = incomplete.filter((rule) => rule.id === "aria-allowed-role")
+  if (unsure.length === 0) return
+  const targets = unsure.flatMap((rule) =>
+    rule.nodes.map((node) => node.target.map(String).join(" "))
+  )
+  throw new Error(
+    targets.length > 0
+      ? `${name}: axe could not decide aria-allowed-role on ${targets.join(", ")}`
+      : `${name}: axe could not decide aria-allowed-role`,
+  )
+}
+
 /**
  * Checks violations and contrast and returns the passes for per-node assertions.
  * Enabled rules run even when experimental. Only axeCleanIn requires each to have a pass.
@@ -222,6 +248,7 @@ export async function axeCleanPassesIn(
         ).join("; "),
     )
   }
+  assertNoIncompleteAllowedRole(name, incomplete)
   const unsure = incomplete.filter((rule) => rule.id === "color-contrast")
   if (unsure.length > 0) {
     // Nodes clipped across an overflowing `overflow: auto|scroll` container's edge are reported as
