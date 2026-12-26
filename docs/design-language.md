@@ -237,6 +237,25 @@ in a `Modal` for a short form or `InlineEdit` for one value. What cannot happen 
 full set, written for the template, is in its `docs/design/ui-layout.md`, and holds for every
 product.
 
+### Screen behaviour
+
+- **A screen says what it shows.** When a screen can show one workspace or all of them, the
+  current scope is named on the screen. The value that tells rows apart, such as the project, is
+  prominent and colour-coded with its name in text, never small muted text.
+- **Questions that wait for an answer come newest first.** Each shows the question itself and is
+  answered where it is shown, without opening another site. A work queue grouped by next step
+  keeps its own order.
+- **Stepping through items one at a time wraps around.** In a queue of questions or a `Lightbox`,
+  Next on the last item goes to the first, and Previous on the first goes to the last.
+  `Pagination`, `PrevNext` and the `j` and `k` row cursor stop at the ends.
+- **A button's shortcut hint lives in its tooltip.** Printed inside the button it widens the
+  button. A row in a menu or in the `CommandPalette` shows its keys at the right edge, as does the palette's search trigger. Until the
+  library changes `Button`'s default (see "What the library still lacks"), pass
+  `hotkeyHint={false}` and wrap the button in a `<Tooltip focusable={false}>`.
+- **Nothing jumps.** A passing message is a toast that lies over the page, so it never moves
+  another component. It leaves after about five seconds, or ten when it has an action such as
+  Undo.
+
 ### App shell
 
 Every app (every product SPA and its admin panel) uses `AppShell` and draws no chrome of its own.
@@ -593,6 +612,10 @@ Smallest change first, and whether it is needed now.
    the `Card` title is `text-lg` at 600. The table above asks for weight 500 and smaller section
    titles. The fix is to move those two to the table's values. **Needed with the first app that
    aligns,** in one release, because it changes every app's headings.
+
+6. **`Button` prints its shortcut hint inside the button.** "Screen behaviour" asks for the hint
+   in the tooltip. The fix is to make that the default of `hotkeyHint`. **Needed with the first
+   app that aligns;** until then an app passes `hotkeyHint={false}` and adds a `<Tooltip focusable={false}>`.
 
 No motion tokens, radius options or per-app font options are needed. `CopyBlock` keeps `cn` rather
 than the lighter `join`: a caller's `class` must replace its own frame, so an island with a
