@@ -47,8 +47,11 @@ export function SwatchChips({ options, ...props }: SwatchChipsProps): JSX.Elemen
           <>
             <span
               aria-hidden="true"
-              class="size-4 shrink-0 rounded-full border border-strong group-has-[:checked]/chip:ring-2 group-has-[:checked]/chip:ring-current"
-              style={{ backgroundColor: option.color }}
+              class="size-4 shrink-0 rounded-full border border-strong group-has-[:checked]/chip:ring-2 group-has-[:checked]/chip:ring-current [background-color:attr(data-bg_type(<color>))]"
+              data-bg={option.color}
+              ref={(el) => {
+                if (el) el.style.backgroundColor = option.color
+              }}
             />
             {option.name}
           </>

@@ -1146,8 +1146,13 @@ function ColorFieldDemo() {
             hint="Text on the tag turns black or white, whichever reads better."
             preview={(background, text) => (
               <span
-                class="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium"
-                style={{ backgroundColor: background, color: text }}
+                class={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium [background-color:attr(data-bg_type(<color>))] ${
+                  text === "#000000" ? "[color:#000000]" : "[color:#ffffff]"
+                }`}
+                data-bg={background}
+                ref={(el) => {
+                  if (el) el.style.backgroundColor = background
+                }}
                 data-e2e="color-field-chip"
               >
                 Groceries
@@ -2011,7 +2016,17 @@ export const fieldDemos = {
   onChange={(next) => color.value = next}
   legend="Tag colour"
   preview={(background, text) => (
-    <span style={{ backgroundColor: background, color: text }}>Groceries</span>
+    <span
+      class={\`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium [background-color:attr(data-bg_type(<color>))] \${
+        text === "#000000" ? "[color:#000000]" : "[color:#ffffff]"
+      }\`}
+      data-bg={background}
+      ref={(el) => {
+        if (el) el.style.backgroundColor = background
+      }}
+    >
+      Groceries
+    </span>
   )}
 />`,
     render: () => <ColorFieldDemo />,

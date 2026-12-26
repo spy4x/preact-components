@@ -403,3 +403,91 @@ export async function startedTour(page: Page, width = 1280, height = 900) {
     skip: step.getByRole("button", { name: "Skip tour", exact: true }),
   }
 }
+
+/**
+ * Compares `measure` on `cardSelector` between an unrestricted load and one served with
+ * `content-security-policy: style-src 'self'`, with scripts off or on, and fails on any
+ * `securitypolicyviolation` originating inside `cardSelector`. When scripts are on, `afterCsp`
+ * exercises post-hydration updates under the same policy before checking recorded violations.
+ */
+export async function checkStrictCspParity<T>(
+  page: Page,
+  javaScriptEnabled: boolean,
+  cardSelector: string,
+  operation: (step: string) => void,
+  measure: (demo: Page) => Promise<T>,
+  afterCsp?: (demo: Page) => Promise<void>,
+): Promise<string> {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  const open = async (strict: boolean) => {
+    const context = await browser.newContext({ javaScriptEnabled })
+    const demo = await context.newPage()
+    if (strict) {
+      await demo.addInitScript((selector) => {
+        document.addEventListener("securitypolicyviolation", (event) => {
+          if (event.target instanceof Element && event.target.closest(selector)) {
+            const list = document.documentElement.dataset.cspViolations
+            const entry = `${event.target.tagName}:${event.violatedDirective}`
+            document.documentElement.dataset.cspViolations = list ? `${list},${entry}` : entry
+          }
+        })
+      }, cardSelector)
+      await demo.route(page.url().split("#")[0], async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({
+          response,
+          headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+        })
+      })
+    }
+    const response = javaScriptEnabled
+      ? await skipTransientCatalogue(demo, () => demo.goto(page.url()))
+      : await demo.goto(page.url())
+    if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+      await context.close()
+      throw new Error("missing style policy on the guide")
+    }
+    if (javaScriptEnabled) {
+      await demo.locator('html[data-hydrated="true"]').waitFor()
+      await demo.locator('html[data-shown-page="ui"]').waitFor({ state: "attached" })
+    }
+    return { context, demo }
+  }
+
+  operation(`measuring ${cardSelector} without CSP (scripts ${javaScriptEnabled})`)
+  const plain = await open(false)
+  let expected: T
+  try {
+    expected = await measure(plain.demo)
+  } finally {
+    await plain.context.close()
+  }
+
+  operation(`measuring ${cardSelector} under style-src 'self' (scripts ${javaScriptEnabled})`)
+  const strict = await open(true)
+  try {
+    const actual = await measure(strict.demo)
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw new Error(
+        `${cardSelector} under style-src 'self' (scripts ${javaScriptEnabled}) differs from ` +
+          `unrestricted:\nactual:   ${JSON.stringify(actual)}\nexpected: ${
+            JSON.stringify(expected)
+          }`,
+      )
+    }
+    if (javaScriptEnabled && afterCsp) {
+      operation(`exercising ${cardSelector} after hydration under style-src 'self'`)
+      await afterCsp(strict.demo)
+    }
+    const violations = await strict.demo.evaluate(() =>
+      document.documentElement.dataset.cspViolations ?? ""
+    )
+    if (violations) {
+      throw new Error(`CSP violations in ${cardSelector}: ${violations}`)
+    }
+    return JSON.stringify(actual)
+  } finally {
+    await strict.context.close()
+  }
+}
