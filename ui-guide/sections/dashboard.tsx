@@ -63,19 +63,22 @@ function DashboardGridDemo() {
         <DashboardGrid label="Default demo widgets" items={items()} />
       </div>
       <Stack gap="sm">
-        <Cluster gap="sm">
-          {minStatWidths.map((width) => (
-            <Button
-              key={width}
-              variant={minStatWidth.value === width ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={minStatWidth.value === width ? "true" : "false"}
-              data-e2e={`dashboard-grid-min-${width}`}
-              onClick={() => minStatWidth.value = width}
-            >
-              {width}
-            </Button>
-          ))}
+        <Cluster gap="sm" align="center">
+          <span id="dashboard-grid-min-label" class="text-sm text-muted">Minimum stat width</span>
+          <Cluster gap="sm" role="group" aria-labelledby="dashboard-grid-min-label">
+            {minStatWidths.map((width) => (
+              <Button
+                key={width}
+                variant={minStatWidth.value === width ? "secondary" : "ghost"}
+                size="md"
+                aria-pressed={minStatWidth.value === width ? "true" : "false"}
+                data-e2e={`dashboard-grid-min-${width}`}
+                onClick={() => minStatWidth.value = width}
+              >
+                {width}
+              </Button>
+            ))}
+          </Cluster>
         </Cluster>
         <div data-e2e="dashboard-grid-custom">
           <DashboardGrid
@@ -316,7 +319,7 @@ export const dashboardDemos = {
       },
     ],
     snippet:
-      `<DashboardGrid label="Widgets" items={widgets.map((w) => ({ id: w.id, size: w.size, content: w.render() }))} />`,
+      `<DashboardGrid label="Widgets" minStatWidth="16rem" items={widgets.map((w) => ({ id: w.id, size: w.size, content: w.render() }))} />`,
     render: () => <DashboardGridDemo />,
   },
   LayoutCustomiser: {
