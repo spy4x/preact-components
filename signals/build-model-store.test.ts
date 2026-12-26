@@ -3204,6 +3204,19 @@ describe("buildModelStore feed lifecycle around a reset", () => {
 })
 
 describe("buildModelStore extensions", () => {
+  it("keeps an existing extraOps sessionGeneration when names collide", () => {
+    const custom = signal(42)
+    const store = buildModelStore({
+      model: "zone",
+      endpoint: "/api/zones",
+      schemas: { full: rowSchema, create: createSchema, update: updateSchema },
+      fetch: queueFetch().impl,
+      selectors: () => ({ sessionGeneration: signal(1) }),
+      extraOps: () => ({ sessionGeneration: custom }),
+    })
+    expect(store.sessionGeneration).toBe(custom)
+  })
+
   it("merges extraOps and selectors onto the store", async () => {
     const { impl, calls } = queueFetch(Response.json(row(1, "North")))
     const store = buildModelStore({

@@ -343,7 +343,7 @@ export interface BuildModelStoreConfig<
 
 /** Built-in CRUD store surface shared by every model: reactive `list`/`one`/`op` signals, REST actions, `onWs`, `reset`, `init`, and `dispose`. */
 export interface ModelStoreBase<F extends Type<Model>, C extends Type, U extends Type> {
-  /** Starts at zero and advances once per reset. Always present on stores built by buildModelStore. */
+  /** Starts at zero and advances once per reset. Keep this name free in selectors and extraOps. */
   sessionGeneration?: ReadonlySignal<number>
   /** Read-only state, for code that needs more than the signals below. */
   state: ReadonlySignal<StoreStateOf<F>>
@@ -1034,6 +1034,7 @@ export function buildModelStore<
   }
 
   const base: ModelStoreBase<F, C, U> = {
+    sessionGeneration: computed(() => generation.value),
     state,
     list: {
       all,
@@ -1071,7 +1072,6 @@ export function buildModelStore<
     ...base,
     ...selectors?.(context),
     ...extraOps?.(context),
-    sessionGeneration: computed(() => generation.value),
   } as ModelStore<F, C, U, Extra, Selected>
 }
 

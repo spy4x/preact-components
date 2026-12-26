@@ -180,9 +180,10 @@ same check deciding whether a remote delete replaces the row or only archives it
 again between the answer to one of your own requests and the row the list is holding when it lands.
 
 **A draft belongs to one session.** Watch `store.sessionGeneration?.value` to discard it even if
-the next session loads the same row id. Every built store supplies this read-only signal. It starts
-at zero and advances once per reset, including sign-out and resets of an empty store. Observers see
-the new generation together with the cleared state. Ordinary row changes leave it alone.
+the next session loads the same row id. This read-only signal starts at zero and advances once per
+reset, including sign-out and resets of an empty store. Observers see the new generation together
+with the cleared state. Ordinary row changes leave it alone. Keep `sessionGeneration` free in
+`selectors` and `extraOps`, since they can replace built-in fields.
 
 **An answer is only ever applied to the session that asked for it.** `reset()` raises a generation
 number; every request reads it when it starts and compares it when its answer lands. An answer from
