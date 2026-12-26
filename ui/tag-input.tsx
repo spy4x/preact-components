@@ -161,6 +161,7 @@ export interface TagInputKeyAction {
  */
 export function tagInputKeyAction(
   event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey"> & {
+    shiftKey?: boolean
     repeat?: boolean
     isComposing?: boolean
     keyCode?: number

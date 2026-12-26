@@ -45,6 +45,7 @@ import {
   type ToastCorner,
   Toastr,
   type ToastVariant,
+  ToggleSwitch,
   Tooltip,
   UnsavedGuard,
   useFocusAfterRemoval,
@@ -462,6 +463,8 @@ function ModalDemo() {
   // flag itself — so asking for another one means mounting another one.
   const [uncontrolled, setUncontrolled] = useState(0)
   const formOpen = useSignal(false)
+  const loadingOpen = useSignal(false)
+  const listOpen = useSignal(false)
 
   return (
     <Stack gap="sm">
@@ -491,6 +494,22 @@ function ModalDemo() {
           onClick={() => setUncontrolled(uncontrolled + 1)}
         >
           uncontrolled dialog
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="modal-loading-open"
+          onClick={() => loadingOpen.value = true}
+        >
+          loading dialog
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="modal-list-open"
+          onClick={() => listOpen.value = true}
+        >
+          scrolling list dialog
         </Button>
       </Cluster>
 
@@ -543,6 +562,10 @@ function ModalDemo() {
       )}
 
       {formOpen.value && <ModalFormDialog onClose={() => formOpen.value = false} />}
+
+      {loadingOpen.value && <ModalLoadingDialog onClose={() => loadingOpen.value = false} />}
+
+      {listOpen.value && <ModalListDialog onClose={() => listOpen.value = false} />}
 
       {uncontrolled > 0 && (
         <Modal
@@ -708,6 +731,82 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           }}
         />
       )}
+    </Modal>
+  )
+}
+
+/**
+ * A dialog that opens on a tall loading placeholder with nothing focusable in it, then swaps to
+ * short content so Escape can be checked after focus leaves the placeholder.
+ */
+function ModalLoadingDialog({ onClose }: { onClose: () => void }) {
+  const loaded = useSignal(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loaded.value = true
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Loaded content"
+      dataE2E="guide-modal-loading"
+      footer={loaded.value ? <Button onClick={onClose}>Close</Button> : undefined}
+    >
+      {loaded.value
+        ? <p class="text-sm text-muted">Content loaded. Press Escape to close.</p>
+        : (
+          <Stack gap="sm">
+            <p class="text-sm text-muted">Loading items…</p>
+            <LoadingSkeleton rows={12} />
+          </Stack>
+        )}
+    </Modal>
+  )
+}
+
+const shortcutRows = Array.from({ length: 30 }, (_, index) => ({
+  id: index + 1,
+  action: `Shortcut action ${index + 1}`,
+  keys: `Ctrl+${index + 1}`,
+}))
+
+/**
+ * A scrolling plain list with its only control in the footer, so the scrolling body must be
+ * keyboard-focusable and named for assistive technology.
+ */
+function ModalListDialog({ onClose }: { onClose: () => void }) {
+  const hints = useSignal(true)
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Keyboard shortcuts"
+      dataE2E="guide-modal-list"
+      footer={
+        <div class="flex items-center justify-between gap-4">
+          <span class="text-sm text-foreground">Show hints</span>
+          <ToggleSwitch
+            value={hints.value}
+            onChange={(next) => hints.value = next}
+            ariaLabel="Show hints"
+          />
+        </div>
+      }
+    >
+      <ul class="flex flex-col gap-2 text-sm text-foreground">
+        {shortcutRows.map((row) => (
+          <li key={row.id} class="flex items-center justify-between gap-4 py-1">
+            <span>{row.action}</span>
+            <span class="text-muted">{row.keys}</span>
+          </li>
+        ))}
+      </ul>
     </Modal>
   )
 }

@@ -222,12 +222,11 @@ export const specs: Spec[] = [
       })
       if (!onBody) throw new Error("focus did not move to the page body")
       await page.keyboard.press("Escape")
+      await modal.waitFor({ state: "detached" })
       const outside = await tourUnderModal(page)
-      if (JSON.stringify(outside) !== JSON.stringify({ modal: true, ...kept })) {
+      if (JSON.stringify(outside) !== JSON.stringify({ modal: false, ...kept })) {
         throw new Error(`Escape with focus on the body: ${JSON.stringify(outside)}`)
       }
-      await modal.getByRole("button", { name: "Close", exact: true }).first().click()
-      await modal.waitFor({ state: "detached" })
     },
   },
   {

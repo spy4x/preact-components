@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { SegmentedControl, type SegmentedOption } from "./segmented-control.tsx"
+import { segmentedControlNextIndex } from "./segmented-control-internals.ts"
 
 const periods: SegmentedOption[] = [
   { value: "7", label: "7 days" },
@@ -66,5 +67,27 @@ describe("SegmentedControl", () => {
     expect(thirty).toContain('tabindex="-1"')
     expect(ninety).toContain('tabindex="-1"')
     expect(html).not.toContain('aria-checked="true"')
+  })
+})
+
+describe("segmentedControlNextIndex", () => {
+  const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
+
+  it("moves on plain arrows, Home and End in both LTR and RTL", () => {
+    expect(segmentedControlNextIndex(key("ArrowRight"), 0, 3, false)).toBe(1)
+    expect(segmentedControlNextIndex(key("ArrowLeft"), 0, 3, false)).toBe(2)
+    expect(segmentedControlNextIndex(key("ArrowLeft"), 0, 3, true)).toBe(1)
+    expect(segmentedControlNextIndex(key("ArrowRight"), 0, 3, true)).toBe(2)
+    expect(segmentedControlNextIndex(key("Home"), 2, 3, false)).toBe(0)
+    expect(segmentedControlNextIndex(key("End"), 0, 3, false)).toBe(2)
+  })
+
+  it("leaves Alt, Ctrl and Meta chords to the browser", () => {
+    for (const name of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]) {
+      for (const modifier of ["altKey", "ctrlKey", "metaKey"] as const) {
+        expect(segmentedControlNextIndex({ ...key(name), [modifier]: true }, 1, 3, false))
+          .toBeUndefined()
+      }
+    }
   })
 })

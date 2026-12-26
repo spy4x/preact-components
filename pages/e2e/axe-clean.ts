@@ -63,6 +63,33 @@ export function isOpaqueSurface(backgroundColor: string, opacity: string): boole
   return true
 }
 
+/** Structural view of an axe-core check result used to inspect its message key. */
+export interface AxeCheckLike {
+  readonly data?: unknown
+}
+
+/** Structural view of an axe-core node result across `any`, `all`, and `none` checks. */
+export interface AxeNodeLike {
+  readonly any: readonly AxeCheckLike[]
+  readonly all: readonly AxeCheckLike[]
+  readonly none: readonly AxeCheckLike[]
+}
+
+/**
+ * Returns whether an incomplete `color-contrast` node's string `messageKey` entries are non-empty
+ * and exclusively `"elmPartiallyObscured"`.
+ */
+export function isPartiallyObscuredContrastNode(node: AxeNodeLike): boolean {
+  const keys: string[] = []
+  for (const check of [...node.any, ...node.all, ...node.none]) {
+    const data = check.data
+    if (data !== null && typeof data === "object" && "messageKey" in data) {
+      if (typeof data.messageKey === "string") keys.push(data.messageKey)
+    }
+  }
+  return keys.length > 0 && keys.every((key) => key === "elmPartiallyObscured")
+}
+
 /**
  * Checks violations and contrast and returns the passes for per-node assertions.
  * Enabled rules run even when experimental. Only axeCleanIn requires each to have a pass.
@@ -197,10 +224,58 @@ export async function axeCleanPassesIn(
   }
   const unsure = incomplete.filter((rule) => rule.id === "color-contrast")
   if (unsure.length > 0) {
-    throw new Error(
-      `${name}: axe could not decide colour contrast on ` +
-        `${unsure[0].nodes.map((node) => node.target.join(" ")).join(", ")}`,
-    )
+    // Nodes clipped across an overflowing `overflow: auto|scroll` container's edge are reported as
+    // `incomplete` by axe-core (`elmPartiallyObscured` against a sibling footer or the scroll
+    // box edge); keep throwing for every other message key and every unclipped node.
+    const unsureNodes = unsure.flatMap((rule) => rule.nodes)
+    const nonObscured = unsureNodes
+      .filter((node) => !isPartiallyObscuredContrastNode(node))
+      .map((node) => node.target.map(String))
+    if (nonObscured.length > 0) {
+      throw new Error(
+        `${name}: axe could not decide colour contrast on ` +
+          `${nonObscured.map((target) => target.join(" ")).join(", ")}`,
+      )
+    }
+    const targets = unsureNodes.map((node) => node.target.map(String))
+    const unclipped = await page.evaluate((list) => {
+      const isScroll = (value: string) => value === "auto" || value === "scroll"
+      const isClippedByScroller = (el: Element): boolean => {
+        const elPos = getComputedStyle(el).position
+        if (elPos === "fixed") return false
+        let needsPositionedAncestor = elPos === "absolute"
+        const rect = el.getBoundingClientRect()
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          const style = getComputedStyle(p)
+          const pos = style.position
+          if (needsPositionedAncestor) {
+            if (pos === "static") continue
+            needsPositionedAncestor = false
+          }
+          const scrollsY = isScroll(style.overflowY) && p.scrollHeight > p.clientHeight
+          const scrollsX = isScroll(style.overflowX) && p.scrollWidth > p.clientWidth
+          if (scrollsY || scrollsX) {
+            const box = p.getBoundingClientRect()
+            if (scrollsY && (rect.bottom > box.bottom || rect.top < box.top)) return true
+            if (scrollsX && (rect.right > box.right || rect.left < box.left)) return true
+          }
+          if (pos === "fixed") return false
+          if (pos === "absolute") needsPositionedAncestor = true
+        }
+        return false
+      }
+      return list.filter((sel) => {
+        if (sel.length !== 1) return true
+        const el = document.querySelector(sel[0])
+        return !el || !isClippedByScroller(el)
+      })
+    }, targets)
+    if (unclipped.length > 0) {
+      throw new Error(
+        `${name}: axe could not decide colour contrast on ` +
+          `${unclipped.map((target) => target.join(" ")).join(", ")}`,
+      )
+    }
   }
   if (!passes.some((rule) => rule.id === "color-contrast")) {
     throw new Error(`axe did not measure colour contrast in ${name}`)

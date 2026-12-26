@@ -387,6 +387,29 @@ function screenTourSpecs(): Spec[] {
         if (covered.length > 0) throw new Error(`covered: ${covered.join("; ")}`)
       },
     },
+    ...(["ltr", "rtl"] as const).map((dir): Spec => ({
+      name: `ScreenTour in the phone frame at 1440 px (${dir.toUpperCase()}): ` +
+        "the tab column and phone sit gap-6 apart",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await page.evaluate((value) => document.documentElement.setAttribute("dir", value), dir)
+        const tour = page.locator("#demo-ScreenTour").getByRole("tablist", {
+          name: "Steps to a clip",
+        }).locator("xpath=..")
+        await tour.scrollIntoViewIfNeeded()
+        const gap = await tour.evaluate((root, value) => {
+          const list = root.querySelector(`[role="tablist"]`)!.getBoundingClientRect()
+          const phone = root.querySelector(`img[data-screen-tour-image]`)!
+            .closest(`[class*="max-w-xs"]`)!.getBoundingClientRect()
+          return value === "rtl" ? list.left - phone.right : phone.left - list.right
+        }, dir)
+        if (Math.abs(gap - 24) > 4) {
+          throw new Error(`gap between tab column and phone is ${gap}px in ${dir}, expected ~24px`)
+        }
+        return `${dir} gap ${gap.toFixed(1)}px`
+      },
+    })),
     {
       name: "ScreenTour in the phone frame at 1440 px: the caption and View full size start at " +
         "the phone's left edge",
@@ -463,6 +486,32 @@ function screenTourSpecs(): Spec[] {
         ])}`
       },
     })),
+    {
+      name: "ScreenTour: Alt, Ctrl and Meta arrow chords do not change the step (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        const dashboard = screenTourStep(page, "Dashboard")
+        await dashboard.tab.click()
+        await dashboard.isSelectedAndFocused()
+        const prevented = await dashboard.tab.evaluate((tab) => {
+          const send = (modifier: "altKey" | "ctrlKey" | "metaKey") =>
+            !tab.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "ArrowLeft",
+                bubbles: true,
+                cancelable: true,
+                [modifier]: true,
+              }),
+            )
+          return { alt: send("altKey"), ctrl: send("ctrlKey"), meta: send("metaKey") }
+        })
+        await hold(300)
+        if (prevented.alt || prevented.ctrl || prevented.meta) {
+          throw new Error(`modified arrow was prevented: ${JSON.stringify(prevented)}`)
+        }
+        await dashboard.isSelectedAndFocused()
+      },
+    },
   ]
 }
 

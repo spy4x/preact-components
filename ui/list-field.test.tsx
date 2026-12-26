@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { ListField } from "./list-field.tsx"
+import { listFieldKeyAction } from "./list-field-internals.ts"
 
 const noop = () => {}
 
@@ -163,5 +164,33 @@ describe("ListField", () => {
     ) {
       expect(html).toContain(text)
     }
+  })
+})
+
+describe("listFieldKeyAction", () => {
+  const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
+
+  it("inserts on Enter unless an input method is composing", () => {
+    expect(listFieldKeyAction(key("Enter"), 0, "One")).toBe("insert")
+    expect(listFieldKeyAction({ ...key("Enter"), isComposing: true }, 0, "One")).toBeUndefined()
+    expect(listFieldKeyAction({ ...key("Enter"), keyCode: 229 }, 0, "One")).toBeUndefined()
+  })
+
+  it("removes an empty line after the first on a plain non-repeat Backspace", () => {
+    expect(listFieldKeyAction(key("Backspace"), 1, "")).toBe("remove")
+    expect(listFieldKeyAction(key("Backspace"), 0, "")).toBeUndefined()
+    expect(listFieldKeyAction(key("Backspace"), 1, "x")).toBeUndefined()
+  })
+
+  it("ignores repeated and modified Backspace on an empty line", () => {
+    expect(listFieldKeyAction({ ...key("Backspace"), repeat: true }, 1, "")).toBeUndefined()
+    expect(listFieldKeyAction({ ...key("Backspace"), altKey: true }, 1, "")).toBeUndefined()
+    expect(listFieldKeyAction({ ...key("Backspace"), ctrlKey: true }, 1, "")).toBeUndefined()
+    expect(listFieldKeyAction({ ...key("Backspace"), metaKey: true }, 1, "")).toBeUndefined()
+  })
+
+  it("ignores Backspace while an input method is composing", () => {
+    expect(listFieldKeyAction({ ...key("Backspace"), isComposing: true }, 1, "")).toBeUndefined()
+    expect(listFieldKeyAction({ ...key("Backspace"), keyCode: 229 }, 1, "")).toBeUndefined()
   })
 })

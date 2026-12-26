@@ -1981,8 +1981,8 @@ function RailShellDemoAccount(
  * `href`, so it is a button reported through `onSelect`. The card keeps the old link port on
  * purpose: the browser checks of `pages/checks/system.ts` prove it through this card until the
  * next major removes it. The frame scrolls the shell, so it takes the tab
- * bar's scroll padding itself and takes it off the root, as the component's doc asks of such a
- * caller. A live `Timeline` of the page's activity, ending below the frame's bottom edge, gains an
+ * bar's scroll padding itself, and `pages/styles.css` takes it off the root while the demo frames
+ * stay bounded (`overflow-y-auto`). A live `Timeline` of the page's activity, ending below the frame's bottom edge, gains an
  * entry per press of "Add an event"; scrolled up, its "1 new event" button sits above the phone tab
  * bar. Only two paragraphs follow it, so little of the page sits out of view for axe.
  */
@@ -1995,7 +1995,7 @@ function RailShellDemo() {
   const unread = 3
   return (
     <div
-      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar max-md:[:root:has(&)]:scroll-pb-0!"
+      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar"
       data-e2e="rail-shell-demo"
     >
       <RailShell
@@ -2160,7 +2160,7 @@ function RailDemo() {
   useHotkeys([{ keys: "w", handler: () => current.value = "writing" }])
   return (
     <div
-      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar max-md:[:root:has(&)]:scroll-pb-0!"
+      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar"
       data-e2e="rail-demo"
     >
       <Rail
@@ -2391,7 +2391,7 @@ function AppShellDemo() {
   return (
     <InDemoLanguage language={language}>
       <div
-        class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar max-md:[:root:has(&)]:scroll-pb-0!"
+        class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar"
         data-e2e="app-shell-demo"
       >
         <AppShell

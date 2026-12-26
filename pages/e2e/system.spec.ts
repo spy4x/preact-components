@@ -1405,6 +1405,15 @@ export const specs: readonly Spec[] = [
       const bar = page.locator(`#demo-RailShell [data-e2e="rail-shell-tabbar"]`)
       const target = page.locator(`[data-e2e="rail-shell-demo-focus-target"]`)
       const before = page.locator(`[data-e2e="rail-shell-demo-focus-before"]`)
+      // Bounded demo frames clear the root's scroll padding via pages/styles.css below md.
+      const bounded = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).scrollPaddingBottom
+      )
+      if (bounded !== "0px") {
+        throw new Error(
+          `below md with bounded demo frames the root keeps scroll padding ${bounded}`,
+        )
+      }
       // The demo scrolls inside a 600 px box; an app's shell scrolls the window. Lift the box's
       // bounds so the window scrolls the shell, and add the last control of the page after its
       // last line, as a form's last button or a "Danger zone" would sit, with a control right
@@ -1412,17 +1421,17 @@ export const specs: readonly Spec[] = [
       await page.evaluate(() => {
         const frame = document.querySelector<HTMLElement>(`[data-e2e="rail-shell-demo"]`)
         if (!frame) throw new Error("the RailShell demo frame is missing")
-        // Its classes also move the tab bar's scroll padding from the root to the frame; dropping
-        // them gives the root back the padding an app's shell gets.
+        // Dropping `overflow-y-auto` stops pages/styles.css from clearing the root's scroll
+        // padding, giving the root back the padding an app's shell gets.
         frame.className = ""
-        // The Rail and AppShell cards' frames hand the root the same override; drop it there too,
-        // or their frames would take the root's padding away again.
+        // The Rail and AppShell cards' frames trigger the same pages/styles.css override while
+        // bounded; remove `overflow-y-auto` there too, or they keep clearing the root's padding.
         for (
           const other of document.querySelectorAll(
             `[data-e2e="rail-demo"], [data-e2e="app-shell-demo"]`,
           )
         ) {
-          other.classList.remove("max-md:[:root:has(&)]:scroll-pb-0!")
+          other.classList.remove("overflow-y-auto")
         }
         // The guide scrolls smoothly; an instant scroll lets the box be read right after focus.
         document.documentElement.style.scrollBehavior = "auto"
@@ -3936,6 +3945,292 @@ export const specs: readonly Spec[] = [
         }
       }
       return "All arrows are 36 by 36 px at both widths"
+    },
+  },
+  {
+    name: "Calendar: with forced colours the chosen day uses Highlight fill, today has a border, " +
+      "and focus stays visible",
+    pageId: "system",
+    run: async (page) => {
+      await page.emulateMedia({ forcedColors: "active", colorScheme: "light" })
+      const card = page.locator("#demo-Calendar")
+      const readSystemColors = () =>
+        card.evaluate((element) => {
+          const probe = (color: string) => {
+            const span = document.createElement("span")
+            span.style.color = color
+            element.append(span)
+            const resolved = getComputedStyle(span).color
+            span.remove()
+            return resolved
+          }
+          return {
+            highlight: probe("Highlight"),
+            highlightText: probe("HighlightText"),
+            canvasText: probe("CanvasText"),
+          }
+        })
+      type SystemColors = Awaited<ReturnType<typeof readSystemColors>>
+      const lightColors = await readSystemColors()
+      const read = async (locator: Locator) => {
+        // `cellBase` uses `transition-colors`, which transitions `outline-color` in Tailwind v4;
+        // wait for CSS transitions on the cell to settle before reading computed colours.
+        const handle = await locator.elementHandle()
+        if (!handle) throw new Error(`element not found for ${locator}`)
+        try {
+          await page.waitForFunction(
+            (element) =>
+              element.getAnimations().every((animation) => !(animation instanceof CSSTransition)),
+            handle,
+          )
+          return await handle.evaluate((element) => {
+            const style = getComputedStyle(element)
+            const rect = element.getBoundingClientRect()
+            const sides = ["Top", "Right", "Bottom", "Left"] as const
+            return {
+              bg: style.backgroundColor,
+              fg: style.color,
+              borders: sides.map((side) => ({
+                style: style[`border${side}Style`],
+                width: style[`border${side}Width`],
+                color: style[`border${side}Color`],
+              })),
+              outlineStyle: style.outlineStyle,
+              outlineWidth: style.outlineWidth,
+              outlineOffset: style.outlineOffset,
+              outlineColor: style.outlineColor,
+              boxShadow: style.boxShadow,
+              width: Math.round(rect.width * 100) / 100,
+              height: Math.round(rect.height * 100) / 100,
+            }
+          })
+        } finally {
+          await handle.dispose()
+        }
+      }
+      type CellStyle = Awaited<ReturnType<typeof read>>
+      const isChosen = (s: CellStyle, c: SystemColors) =>
+        s.bg === c.highlight && s.fg === c.highlightText
+      const hasBorder = (s: CellStyle, c: SystemColors) =>
+        s.borders.every((b) => b.style === "solid" && b.width === "1px" && b.color === c.canvasText)
+      const noBorder = (s: CellStyle) =>
+        s.borders.every((b) => b.style === "none" || b.width === "0px")
+      const isTransparent = (value: string) =>
+        value === "transparent" || value === "rgba(0, 0, 0, 0)"
+      const hasChosenFocusOutline = (s: CellStyle, c: SystemColors) =>
+        s.outlineStyle === "solid" && s.outlineWidth === "2px" && s.outlineOffset === "-4px" &&
+        s.outlineColor === c.highlightText && s.boxShadow === "none"
+      const hasVisibleFocusOutline = (s: CellStyle) =>
+        s.outlineStyle === "solid" && s.outlineWidth === "2px" && s.outlineOffset === "-2px" &&
+        !isTransparent(s.outlineColor) && s.outlineColor !== s.bg
+      const unhover = async (locator: Locator) => {
+        await page.mouse.move(0, 0)
+        await locator.and(page.locator(":not(:hover)")).waitFor()
+      }
+
+      const localeDemo = card.locator(`[data-e2e="calendar-locale"]`)
+      const chosenLink = localeDemo.locator(`[data-calendar-date="2026-03-12"]`)
+      const todayLink = localeDemo.locator(`[data-calendar-date="2026-03-10"]`)
+      const ordinaryLink = localeDemo.locator(`[data-calendar-date="2026-03-11"]`)
+      const disabledLink = localeDemo.locator(`[data-calendar-date="2026-03-13"]`)
+      await chosenLink.waitFor()
+      await unhover(chosenLink)
+      const chosenLinkRest = await read(chosenLink)
+      const todayLinkRest = await read(todayLink)
+      const ordinaryLinkRest = await read(ordinaryLink)
+      const disabledLinkRest = await read(disabledLink)
+      if (
+        !isChosen(chosenLinkRest, lightColors) ||
+        chosenLinkRest.bg === todayLinkRest.bg ||
+        chosenLinkRest.bg === ordinaryLinkRest.bg
+      ) {
+        throw new Error(
+          `link chosen day is ${chosenLinkRest.bg}/${chosenLinkRest.fg}, expected ` +
+            `${lightColors.highlight}/${lightColors.highlightText} distinct from today ` +
+            `(${todayLinkRest.bg}) and ordinary (${ordinaryLinkRest.bg})`,
+        )
+      }
+      if (
+        todayLinkRest.bg === lightColors.highlight ||
+        !hasBorder(todayLinkRest, lightColors) ||
+        todayLinkRest.width !== ordinaryLinkRest.width ||
+        todayLinkRest.height !== ordinaryLinkRest.height
+      ) {
+        throw new Error(
+          `link today is ${JSON.stringify(todayLinkRest)}, ordinary is ` +
+            `${
+              JSON.stringify(ordinaryLinkRest)
+            }, expected 1px solid ${lightColors.canvasText} border`,
+        )
+      }
+      if (ordinaryLinkRest.bg === lightColors.highlight || !noBorder(ordinaryLinkRest)) {
+        throw new Error(`link ordinary day is ${JSON.stringify(ordinaryLinkRest)}`)
+      }
+      if (disabledLinkRest.bg === lightColors.highlight || !noBorder(disabledLinkRest)) {
+        throw new Error(`link disabled day is ${JSON.stringify(disabledLinkRest)}`)
+      }
+      await chosenLink.hover()
+      await chosenLink.and(page.locator(":hover")).waitFor()
+      const chosenLinkHovered = await read(chosenLink)
+      if (!isChosen(chosenLinkHovered, lightColors)) {
+        throw new Error(`link chosen hovered is ${chosenLinkHovered.bg}/${chosenLinkHovered.fg}`)
+      }
+      await unhover(chosenLink)
+      await ordinaryLink.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenLink.and(page.locator(":focus-visible")).waitFor()
+      const chosenLinkFocused = await read(chosenLink)
+      if (
+        !isChosen(chosenLinkFocused, lightColors) ||
+        !hasChosenFocusOutline(chosenLinkFocused, lightColors)
+      ) {
+        throw new Error(
+          `link chosen focused is ${JSON.stringify(chosenLinkFocused)}, expected ` +
+            `${lightColors.highlight}/${lightColors.highlightText}, 2px solid ` +
+            `${lightColors.highlightText} at -4px, and box-shadow none`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryLink.and(page.locator(":focus-visible")).waitFor()
+      const ordinaryLinkFocused = await read(ordinaryLink)
+      if (!noBorder(ordinaryLinkFocused) || !hasVisibleFocusOutline(ordinaryLinkFocused)) {
+        throw new Error(
+          `link ordinary focused is ${JSON.stringify(ordinaryLinkFocused)}, expected no border ` +
+            `and a visible 2px solid outline at -2px`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await todayLink.and(page.locator(":focus-visible")).waitFor()
+      const todayLinkFocused = await read(todayLink)
+      if (!hasBorder(todayLinkFocused, lightColors) || !hasVisibleFocusOutline(todayLinkFocused)) {
+        throw new Error(
+          `link today focused is ${JSON.stringify(todayLinkFocused)}, expected 1px border and ` +
+            `a visible 2px solid outline at -2px`,
+        )
+      }
+
+      const interactiveDemo = card.locator(`[data-e2e="calendar-interactive"]`)
+      const chosenButton = interactiveDemo.locator(`[data-calendar-date="2026-03-12"]`)
+      const ordinaryButton = interactiveDemo.locator(`[data-calendar-date="2026-03-11"]`)
+      const disabledTodayButton = interactiveDemo.locator(`[data-calendar-date="2026-03-10"]`)
+      await chosenButton.click()
+      await interactiveDemo.locator(`[data-e2e="calendar-picked"]`, { hasText: "2026-03-12" })
+        .waitFor()
+      await unhover(chosenButton)
+      const chosenButtonRest = await read(chosenButton)
+      const ordinaryButtonRest = await read(ordinaryButton)
+      const disabledTodayRest = await read(disabledTodayButton)
+      if (!isChosen(chosenButtonRest, lightColors)) {
+        throw new Error(`button chosen day is ${chosenButtonRest.bg}/${chosenButtonRest.fg}`)
+      }
+      if (ordinaryButtonRest.bg === lightColors.highlight || !noBorder(ordinaryButtonRest)) {
+        throw new Error(`button ordinary day is ${JSON.stringify(ordinaryButtonRest)}`)
+      }
+      if (disabledTodayRest.bg === lightColors.highlight || !noBorder(disabledTodayRest)) {
+        throw new Error(`button disabled today is ${JSON.stringify(disabledTodayRest)}`)
+      }
+      await chosenButton.hover()
+      await chosenButton.and(page.locator(":hover")).waitFor()
+      const chosenButtonHovered = await read(chosenButton)
+      if (!isChosen(chosenButtonHovered, lightColors)) {
+        throw new Error(
+          `button chosen hovered is ${chosenButtonHovered.bg}/${chosenButtonHovered.fg}`,
+        )
+      }
+      await unhover(chosenButton)
+      await ordinaryButton.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenButton.and(page.locator(":focus-visible")).waitFor()
+      const chosenButtonFocused = await read(chosenButton)
+      if (
+        !isChosen(chosenButtonFocused, lightColors) ||
+        !hasChosenFocusOutline(chosenButtonFocused, lightColors)
+      ) {
+        throw new Error(
+          `button chosen focused is ${JSON.stringify(chosenButtonFocused)}, expected ` +
+            `${lightColors.highlight}/${lightColors.highlightText}, 2px solid ` +
+            `${lightColors.highlightText} at -4px, and box-shadow none`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryButton.and(page.locator(":focus-visible")).waitFor()
+      const ordinaryButtonFocused = await read(ordinaryButton)
+      if (!noBorder(ordinaryButtonFocused) || !hasVisibleFocusOutline(ordinaryButtonFocused)) {
+        throw new Error(
+          `button ordinary focused is ${JSON.stringify(ordinaryButtonFocused)}, expected no ` +
+            `border and a visible 2px solid outline at -2px`,
+        )
+      }
+
+      const firstWeekdayDemo = card.locator(`[data-e2e="calendar-first-weekday"]`)
+      const todayAndChosen = firstWeekdayDemo.locator(`[data-calendar-date="2026-08-05"]`)
+      await unhover(todayAndChosen)
+      const todayBeforeClick = await read(todayAndChosen)
+      if (
+        todayBeforeClick.bg === lightColors.highlight || !hasBorder(todayBeforeClick, lightColors)
+      ) {
+        throw new Error(`button today before click is ${JSON.stringify(todayBeforeClick)}`)
+      }
+      await todayAndChosen.click()
+      await firstWeekdayDemo.locator(`[role="gridcell"][aria-selected="true"]`)
+        .locator(`[data-calendar-date="2026-08-05"]`).waitFor()
+      await unhover(todayAndChosen)
+      const todayAfterClick = await read(todayAndChosen)
+      if (!isChosen(todayAfterClick, lightColors)) {
+        throw new Error(`chosen === today is ${todayAfterClick.bg}/${todayAfterClick.fg}`)
+      }
+
+      await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" })
+      const darkColors = await readSystemColors()
+      await unhover(chosenLink)
+      const darkChosenRest = await read(chosenLink)
+      if (!isChosen(darkChosenRest, darkColors)) {
+        throw new Error(
+          `dark link chosen day is ${darkChosenRest.bg}/${darkChosenRest.fg}, expected ` +
+            `${darkColors.highlight}/${darkColors.highlightText}`,
+        )
+      }
+      await ordinaryLink.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenLink.and(page.locator(":focus-visible")).waitFor()
+      const darkChosenFocused = await read(chosenLink)
+      if (
+        !isChosen(darkChosenFocused, darkColors) ||
+        !hasChosenFocusOutline(darkChosenFocused, darkColors)
+      ) {
+        throw new Error(
+          `dark link chosen focused is ${JSON.stringify(darkChosenFocused)}, expected ` +
+            `${darkColors.highlight}/${darkColors.highlightText}, 2px solid ` +
+            `${darkColors.highlightText} at -4px, and box-shadow none`,
+        )
+      }
+      await page.keyboard.press("ArrowLeft")
+      await ordinaryLink.and(page.locator(":focus-visible")).waitFor()
+      const darkOrdinaryFocused = await read(ordinaryLink)
+      if (!noBorder(darkOrdinaryFocused) || !hasVisibleFocusOutline(darkOrdinaryFocused)) {
+        throw new Error(
+          `dark link ordinary focused is ${JSON.stringify(darkOrdinaryFocused)}, expected no ` +
+            `border and a visible 2px solid outline at -2px`,
+        )
+      }
+
+      await page.emulateMedia({ forcedColors: "none", colorScheme: "no-preference" })
+      await unhover(todayLink)
+      const normalChosen = await read(chosenLink)
+      const normalToday = await read(todayLink)
+      if (!noBorder(normalToday) || normalChosen.bg === normalToday.bg) {
+        throw new Error(
+          `normal mode today ${JSON.stringify(normalToday)} vs chosen ${normalChosen.bg}`,
+        )
+      }
+      const axe = await axeCleanIn(page, "#demo-Calendar")
+      return `light chosen ${chosenLinkRest.bg}/${chosenLinkRest.fg}, today border 1px ` +
+        `${lightColors.canvasText}, chosen focus ${chosenLinkFocused.outlineWidth} ` +
+        `${chosenLinkFocused.outlineStyle} ${chosenLinkFocused.outlineColor} at ` +
+        `${chosenLinkFocused.outlineOffset} (boxShadow ${chosenLinkFocused.boxShadow}), ` +
+        `dark chosen ${darkChosenFocused.bg}/${darkChosenFocused.fg} focus ` +
+        `${darkChosenFocused.outlineColor} at ${darkChosenFocused.outlineOffset}, neighbour at ` +
+        `${darkOrdinaryFocused.outlineOffset}; ${axe}`
     },
   },
   {
