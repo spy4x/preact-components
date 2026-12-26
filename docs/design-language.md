@@ -237,6 +237,20 @@ in a `Modal` for a short form or `InlineEdit` for one value. What cannot happen 
 full set, written for the template, is in its `docs/design/ui-layout.md`, and holds for every
 product.
 
+### Screen behaviour
+
+- **A screen says what it shows.** When a screen can show one workspace or all of them, the
+  current scope is named on the screen. The value that tells rows apart, such as the project, is
+  prominent and colour-coded with its name in text, never small muted text.
+- **Items that wait for an answer come newest first.** Each shows the question itself and is
+  answered where it is shown, without opening another site.
+- **Next and Previous wrap around.** Next on the last item goes to the first, and Previous on the
+  first goes to the last.
+- **A shortcut's hint lives in the tooltip.** Printed inside a button it widens the button. A
+  `CommandPalette` option is the one place that shows its keys in the row.
+- **Nothing jumps.** A passing message, such as an undo line, is a toast that lies over the page
+  and leaves after about five seconds. It never moves another component.
+
 ### App shell
 
 Every app (every product SPA and its admin panel) uses `AppShell` and draws no chrome of its own.
