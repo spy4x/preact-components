@@ -454,7 +454,217 @@ export const specs: readonly Spec[] = [
       return `${afterUnmount.total} observer(s) disconnected on unmount`
     },
   },
+  ...(["ltr", "rtl"] as const).map((dir): Spec => ({
+    name:
+      `LeafletMap: attribution and zoom control sit at opposite corners in ${dir.toUpperCase()} ` +
+      "at 390px and 1440px",
+    pageId: "map",
+    expectedConsoleError: (message) => abortedResource(message, TILE),
+    run: async (page) => {
+      await page.route(TILE, (route) => route.abort())
+      if (dir === "rtl") {
+        await page.route(/map-demo\/$/, async (route) => {
+          const response = await route.fetch()
+          const html = (await response.text()).replace(
+            `<html lang="en">`,
+            `<html lang="en" dir="rtl">`,
+          )
+          if (!html.includes(`dir="rtl"`)) {
+            throw new Error('failed to inject dir="rtl" into map-demo/')
+          }
+          await route.fulfill({ response, body: html })
+        })
+      }
+      await page.goto(new URL("map-demo/", page.url()).href)
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      const box = page.locator(`[data-e2e="map-box"]`)
+      const attr = box.locator(`[data-e2e="map-attribution"]`)
+      const zoom = box.locator(".leaflet-control-zoom")
+      await zoom.waitFor()
+      await attr.waitFor()
+      await page.waitForFunction(() => {
+        const tiles = [...document.querySelectorAll<HTMLImageElement>(
+          `[data-e2e="map-box"] img.leaflet-tile`,
+        )]
+        if (!tiles.length || tiles.some((tile) => !tile.src || !tile.complete)) return false
+        if (tiles.some((tile) => tile.naturalWidth > 0)) throw new Error("a map tile loaded")
+        return true
+      })
+
+      const rtl = dir === "rtl"
+      const summary: string[] = []
+      for (
+        const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }] as const
+      ) {
+        await page.setViewportSize(viewport)
+        await waitFrames(page, 2)
+        const state = await readCornerState(page)
+        if (state.boxDirection !== dir) {
+          throw new Error(
+            `${dir} ${viewport.width}px: expected computed direction "${dir}", got "${state.boxDirection}"`,
+          )
+        }
+        const edgeGap = rtl
+          ? Math.abs(state.attr.left - state.innerBox.left)
+          : Math.abs(state.attr.right - state.innerBox.right)
+        const bottomGap = Math.abs(state.attr.bottom - state.innerBox.bottom)
+        if (edgeGap > 1 || bottomGap > 1) {
+          throw new Error(
+            `${dir} ${viewport.width}px: attribution is ${edgeGap.toFixed(1)}px from end edge ` +
+              `and ${bottomGap.toFixed(1)}px from bottom edge`,
+          )
+        }
+        if (rtl) {
+          if (!(state.radius.topRight > 0) || state.radius.topLeft !== 0) {
+            throw new Error(
+              `rtl ${viewport.width}px: expected top-right radius > 0 and top-left 0, got ` +
+                JSON.stringify(state.radius),
+            )
+          }
+          if (state.zoom.rightGap >= state.zoom.leftGap) {
+            throw new Error(
+              `rtl ${viewport.width}px: zoom control is not at top-right: ` +
+                JSON.stringify(state.zoom),
+            )
+          }
+        } else {
+          if (!(state.radius.topLeft > 0) || state.radius.topRight !== 0) {
+            throw new Error(
+              `ltr ${viewport.width}px: expected top-left radius > 0 and top-right 0, got ` +
+                JSON.stringify(state.radius),
+            )
+          }
+          if (state.zoom.leftGap >= state.zoom.rightGap) {
+            throw new Error(
+              `ltr ${viewport.width}px: zoom control is not at top-left: ` +
+                JSON.stringify(state.zoom),
+            )
+          }
+        }
+        if (state.zoom.topGap >= state.zoom.bottomGap) {
+          throw new Error(
+            `${dir} ${viewport.width}px: zoom control is not at the top: ` +
+              JSON.stringify(state.zoom),
+          )
+        }
+        if (!state.bdi.present || state.bdi.unicodeBidi !== "isolate") {
+          throw new Error(
+            `${dir} ${viewport.width}px: attribution text is not isolated in <bdi>: ` +
+              JSON.stringify(state.bdi),
+          )
+        }
+        if (state.overlapsZoom) {
+          throw new Error(`${dir} ${viewport.width}px: attribution overlaps zoom control`)
+        }
+        if (!state.attrHit) {
+          throw new Error(`${dir} ${viewport.width}px: elementFromPoint missed attribution`)
+        }
+        if (state.scrollWidth > state.innerWidth) {
+          throw new Error(
+            `${dir} ${viewport.width}px: horizontal overflow ` +
+              `${state.scrollWidth}px > ${state.innerWidth}px`,
+          )
+        }
+        if (viewport.width === 390) {
+          const original = state.text
+          try {
+            await attr.locator("bdi").evaluate((el, longText) => {
+              el.textContent = longText
+            }, "© Very Long Tile Provider Attribution Name " + "LongCreditToken".repeat(8))
+            await waitFrames(page, 1)
+            const wrapped = await readCornerState(page)
+            if (
+              wrapped.attr.left < wrapped.innerBox.left - 1 ||
+              wrapped.attr.right > wrapped.innerBox.right + 1 ||
+              wrapped.attr.height <= state.attr.height ||
+              wrapped.overlapsZoom ||
+              wrapped.scrollWidth > wrapped.innerWidth
+            ) {
+              throw new Error(
+                `${dir} 390px long attribution failed to wrap cleanly: ` +
+                  JSON.stringify({ before: state.attr, after: wrapped }),
+              )
+            }
+            if (wrapped.textAlign !== "end") {
+              throw new Error(
+                `${dir} 390px long attribution text-align is "${wrapped.textAlign}", expected "end"`,
+              )
+            }
+          } finally {
+            await attr.evaluate((el, text) => {
+              const bdi = el.querySelector("bdi")
+              if (bdi) bdi.textContent = text
+            }, original)
+            await waitFrames(page, 1)
+          }
+        }
+        summary.push(
+          `${viewport.width}px endGap=${edgeGap.toFixed(1)} radius=` +
+            `${state.radius.topLeft}/${state.radius.topRight}`,
+        )
+      }
+      const axe = await axeCleanIn(page, `[data-e2e="map-box"] [data-e2e="map-attribution"]`)
+      return `${summary.join(", ")}; ${axe}`
+    },
+  })),
 ]
+
+/** Measure map attribution, zoom control, corner radii, `<bdi>`, overlap and overflow. */
+function readCornerState(page: Page) {
+  return page.evaluate(() => {
+    const box = document.querySelector(`[data-e2e="map-box"]`)
+    const attr = box?.querySelector<HTMLElement>(`[data-e2e="map-attribution"]`)
+    const zoom = box?.querySelector<HTMLElement>(".leaflet-control-zoom")
+    if (!box || !attr || !zoom) throw new Error("missing map box, attribution, or zoom control")
+    const boxRect = box.getBoundingClientRect()
+    const boxStyle = getComputedStyle(box)
+    const innerBox = {
+      left: boxRect.left + (Number.parseFloat(boxStyle.borderLeftWidth) || 0),
+      right: boxRect.right - (Number.parseFloat(boxStyle.borderRightWidth) || 0),
+      top: boxRect.top + (Number.parseFloat(boxStyle.borderTopWidth) || 0),
+      bottom: boxRect.bottom - (Number.parseFloat(boxStyle.borderBottomWidth) || 0),
+    }
+    const attrRect = attr.getBoundingClientRect()
+    const attrStyle = getComputedStyle(attr)
+    const zoomRect = zoom.getBoundingClientRect()
+    const bdi = attr.querySelector("bdi")
+    const cx = attrRect.left + attrRect.width / 2
+    const cy = attrRect.top + attrRect.height / 2
+    const atPoint = document.elementFromPoint(cx, cy)
+    return {
+      boxDirection: boxStyle.direction,
+      innerBox,
+      attr: {
+        left: attrRect.left,
+        right: attrRect.right,
+        top: attrRect.top,
+        bottom: attrRect.bottom,
+        height: attrRect.height,
+      },
+      radius: {
+        topLeft: Number.parseFloat(attrStyle.borderTopLeftRadius) || 0,
+        topRight: Number.parseFloat(attrStyle.borderTopRightRadius) || 0,
+      },
+      textAlign: attrStyle.textAlign,
+      text: attr.textContent ?? "",
+      bdi: {
+        present: Boolean(bdi),
+        unicodeBidi: bdi ? getComputedStyle(bdi).unicodeBidi : "",
+      },
+      zoom: {
+        leftGap: zoomRect.left - innerBox.left,
+        rightGap: innerBox.right - zoomRect.right,
+        topGap: zoomRect.top - innerBox.top,
+        bottomGap: innerBox.bottom - zoomRect.bottom,
+      },
+      overlapsZoom: attrRect.left < zoomRect.right && attrRect.right > zoomRect.left &&
+        attrRect.top < zoomRect.bottom && attrRect.bottom > zoomRect.top,
+      attrHit: atPoint === attr || attr.contains(atPoint),
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: globalThis.innerWidth,
+    }
+  })
+}
 
 /** Wait for `count` animation frames so ResizeObserver callbacks and layout settle without sleeps. */
 function waitFrames(page: Page, count: number): Promise<void> {

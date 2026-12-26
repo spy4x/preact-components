@@ -224,7 +224,9 @@ export interface ZoomLabels {
  * the only way to reach its `zoomInTitle`/`zoomOutTitle` options — `L.Map`'s own constructor options
  * have no equivalent, and the control cannot be reconfigured once built. Leaflet's defaults for those
  * two ("Zoom in", "Zoom out") are English-only and would otherwise be the one pair of controls in
- * this component's Tab order with no label prop at all.
+ * this component's Tab order with no label prop at all. The replacement is placed at `"topright"`
+ * when `getComputedStyle(container).direction === "rtl"` and `"topleft"` otherwise, so it stays
+ * diagonally opposite the credit line in both reading directions.
  *
  * When `ResizeObserver` exists, the container is observed after Leaflet finishes setting up, and
  * `map.invalidateSize()` runs whenever it resizes to a non-zero width and height so maps mounted
@@ -252,7 +254,10 @@ export function createLeafletMap(
     center: [center.lat, center.lng],
     zoom,
   })
+  const isRtl = typeof getComputedStyle === "function" &&
+    getComputedStyle(container).direction === "rtl"
   L.control.zoom({
+    position: isRtl ? "topright" : "topleft",
     zoomInTitle: zoomLabels.zoomInLabel,
     zoomOutTitle: zoomLabels.zoomOutLabel,
   }).addTo(map)

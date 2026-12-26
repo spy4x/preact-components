@@ -4276,6 +4276,8 @@ function CommandPaletteDemo() {
   const ran = useSignal("nothing yet")
   const log = useRef<HTMLSpanElement>(null)
   const commandsTrigger = useSignal(true)
+  const openLog = useSignal<boolean[]>([])
+  const reopenOnce = useSignal(false)
   const pickedEarly = useSignal("nothing yet")
   const answeredEarly = useSignal(0)
   const earlyCommands: CommandPaletteOption[] = ["New note", "Open settings", "Sign out"].map(
@@ -4294,6 +4296,17 @@ function CommandPaletteDemo() {
             hotkeys={["mod+p"]}
             dataE2E="palette-local"
             labels={{ placeholder: "Jump to…" }}
+            onOpenChange={(open) => {
+              openLog.value = [...openLog.value, open]
+              if (!open && reopenOnce.value) {
+                reopenOnce.value = false
+                // `dispatchEvent`, not `.click()`: the HTML click-in-progress flag ignores a
+                // re-entrant `.click()` from inside the trigger's own click handler.
+                document.querySelector<HTMLElement>(
+                  "#demo-CommandPalette [data-e2e='palette-local-open']",
+                )?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+              }
+            }}
             onSelect={(option) => picked.value = option.label}
           />
         </Labelled>
@@ -4328,6 +4341,13 @@ function CommandPaletteDemo() {
           {mango.value ? "Remove Mango in 1 s" : "Add Mango in 1 s"}
         </Button>
       </Cluster>
+      <ToggleField
+        id="palette-local-reopen"
+        label="Reopen once on close"
+        description="When on, onOpenChange(false) reopens the Own options palette once."
+        value={reopenOnce.value}
+        onChange={(value) => reopenOnce.value = value}
+      />
       {/* Centred on its own row, so the tooltip under the magnifier fits the column. */}
       <Cluster justify="center">
         <Labelled caption="Icon trigger">
@@ -4426,7 +4446,9 @@ function CommandPaletteDemo() {
         </Button>
       </Cluster>
       <DemoNote e2e="palette-picked">
-        Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; fruit{" "}
+        Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; open log{" "}
+        <span data-e2e="palette-local-open-log">{openLog.value.join(", ") || "none"}</span>; fruit
+        {" "}
         <span data-e2e="palette-remote-picked">{pickedRemote.value}</span>; searches started{" "}
         <span data-e2e="palette-remote-searches">{searches.value}</span>; answered{" "}
         <span data-e2e="palette-remote-answered">{answered.value}</span>; aborted{" "}

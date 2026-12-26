@@ -81,7 +81,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // A text mode's notice drawn under the field and said again on each empty Enter: 68.2 KB (#2091).
   // `PaletteTrigger`'s optional `busyIcon` prop for `SiteSearch` takes the bundle from 69.0 KB to
   // 69.1 KB (#2422).
-  "island-command-palette.tsx": 70_000,
+  // Scroll-lock quirks-mode clamping and `body.scrollTo` (#2549) plus `Translator.has` in i18n
+  // (#2551) bring the bundle from 69,843 B to 70,047 B (#2554).
+  "island-command-palette.tsx": 71_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
