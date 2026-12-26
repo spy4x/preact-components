@@ -1996,7 +1996,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   Modal: {
     summary:
-      "A native `<dialog>` that keeps focus inside and moves focus to the first editable field on open unless you set `autofocus`.",
+      "A native `<dialog>` that keeps focus inside. On open, `autofocus` takes priority. Otherwise, focus goes to the first editable field or, if a named radio group comes first, its selected radio button.",
     wide: true,
     props: [
       {
