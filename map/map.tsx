@@ -98,8 +98,8 @@ export interface LeafletMapProps {
   /** That heading's level, so it fits the page's outline. Defaults to `3`. */
   listHeadingLevel?: 2 | 3 | 4 | 5 | 6
   /**
-   * The status word each pin's accessible name and each list row say after the label, so the
-   * status never reaches anyone as a colour alone. Defaults to `"on"`, `"off"` and
+   * The status word each pin's tooltip and accessible name and each list row say after the label,
+   * so the status never reaches anyone as a colour alone. Defaults to `"on"`, `"off"` and
    * `"status unknown"`.
    */
   statusLabels?: Partial<Record<MapMarkerStatus, string>>
