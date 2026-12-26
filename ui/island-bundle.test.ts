@@ -113,7 +113,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // Listening for Escape on document with a modal stack and syncing tabindex/region attributes on
   // an overflowing body with ResizeObserver + MutationObserver brings the bundle to 52,710 bytes
   // (#2530).
-  "island-modal-combobox.tsx": 54_000,
+  // Subtracting `scroll-padding-bottom` via `viewportBottom` in `dropdownOpensUp` callers (#2560)
+  // brings the bundle to 54,044 bytes (still without `tailwind-merge`).
+  "island-modal-combobox.tsx": 55_000,
   // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
   // tooltips and i18n labels included: 41.4 KB (#983).
   // Strict CSP (`#2466`) brought it to 42,939 bytes; isolating `LineChart`'s hover layer

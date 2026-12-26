@@ -20,7 +20,7 @@ import {
 } from "./tag-input-internals.ts"
 import { fieldErrorClass } from "./field-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
-import { dropdownOpensUp } from "./dropdown-flip.ts"
+import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
 import { listboxClass, listboxOptionClass } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
@@ -485,7 +485,7 @@ export function TagInput({
     const up = dropdownOpensUp(
       field.getBoundingClientRect(),
       list.offsetHeight,
-      document.documentElement.clientHeight,
+      viewportBottom(),
     )
     autoOpensUp.value = up
     list.toggleAttribute("data-opens-up", up)

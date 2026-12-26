@@ -11,6 +11,7 @@ import {
   dropdownShiftX,
   nextMenuIndex,
 } from "./dropdown.tsx"
+import { parseScrollPadding, viewportBottom } from "./dropdown-flip.ts"
 import { dropdownKeyAction } from "./dropdown-internals.ts"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
@@ -638,6 +639,68 @@ describe("dropdownOpensUp", () => {
   it("flips up only once the panel and its gap fit above", () => {
     expect(dropdownOpensUp({ top: 337, bottom: 369 }, 330, 400)).toBe(false)
     expect(dropdownOpensUp({ top: 338, bottom: 370 }, 330, 400)).toBe(true)
+  })
+
+  it("flips up when the unobstructed bottom is reduced by a fixed bottom bar", () => {
+    expect(dropdownOpensUp({ top: 636, bottom: 680 }, 140, 844)).toBe(false)
+    expect(dropdownOpensUp({ top: 636, bottom: 680 }, 140, 747)).toBe(true)
+  })
+})
+
+describe("parseScrollPadding", () => {
+  it("resolves pixel, percentage, auto, empty, negative, and invalid values", () => {
+    expect(parseScrollPadding("auto", 844)).toBe(0)
+    expect(parseScrollPadding("", 844)).toBe(0)
+    expect(parseScrollPadding("0px", 844)).toBe(0)
+    expect(parseScrollPadding("97px", 844)).toBe(97)
+    expect(parseScrollPadding("10%", 800)).toBe(80)
+    expect(parseScrollPadding("-20px", 844)).toBe(0)
+    expect(parseScrollPadding("invalid", 844)).toBe(0)
+  })
+})
+
+describe("viewportBottom", () => {
+  function withComputedScrollPadding(scrollPaddingBottom: string, run: () => void): void {
+    const previous = globalThis.getComputedStyle
+    globalThis.getComputedStyle = () => ({ scrollPaddingBottom }) as CSSStyleDeclaration
+    try {
+      run()
+    } finally {
+      globalThis.getComputedStyle = previous
+    }
+  }
+
+  it("returns clientHeight when scroll-padding-bottom is unset or auto", () => {
+    withComputedScrollPadding("auto", () => {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(844)
+    })
+  })
+
+  it("returns clientHeight when getComputedStyle is absent", () => {
+    const previous = globalThis.getComputedStyle // Minimal DOM stubs (such as unit tests without a browser) omit getComputedStyle.
+    ;(globalThis as { getComputedStyle?: typeof getComputedStyle }).getComputedStyle = undefined
+    try {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(844)
+    } finally {
+      globalThis.getComputedStyle = previous
+    }
+  })
+
+  it("subtracts pixel and percentage scroll-padding-bottom and clamps at 0", () => {
+    withComputedScrollPadding("97px", () => {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(747)
+    })
+    withComputedScrollPadding("10%", () => {
+      const page = { clientHeight: 800 } as HTMLElement
+      expect(viewportBottom(page)).toBe(720)
+    })
+    withComputedScrollPadding("1000px", () => {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(0)
+    })
   })
 })
 

@@ -486,7 +486,8 @@ reaching the page underneath; left out, an outside press still reaches its targe
 below its trigger but fits above it, as for the last row of a long table. When it fits neither
 way it opens down and scrolls the page just enough to show itself, so near the top of a short
 window it never runs off the top over the page's header; a downward menu that runs past the bottom
-of the viewport scrolls the page the same way.
+of the viewport scrolls the page the same way. Both subtract `scroll-padding-bottom` so menus clear
+fixed bottom bars such as `RailShell`'s phone tab bar.
 It is measured each time the menu opens, before the browser draws it, so an upward menu is never
 drawn downward first. The server renders it downward, which is where a menu without JavaScript
 would open. `"up"` and `"down"` fix the direction. It measures against the viewport only, and once
@@ -495,7 +496,7 @@ and scrolling while the menu is open does not flip it. An upward panel carries `
 `panelClasses` that place the panel themselves can follow the flip.
 
 `dropdownOpensUp(trigger, panelHeight, viewportHeight)` is that decision on its own, a pure function
-of the trigger's `top` and `bottom`, the panel's height and the viewport's height. It opens up when
+of the trigger's `top` and `bottom`, the panel's height and the unobstructed viewport bottom. It opens up when
 the panel and its 8px gap do not fit below and do fit above.
 
 A menu is at most the screen's width less 32 px. One that would run past a side of the screen,

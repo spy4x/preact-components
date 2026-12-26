@@ -12,7 +12,7 @@ import {
   typingState,
 } from "./combobox-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
-import { dropdownOpensUp } from "./dropdown-flip.ts"
+import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
 import {
   listboxClass,
@@ -1167,7 +1167,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
     const up = dropdownOpensUp(
       field.getBoundingClientRect(),
       panel.offsetHeight,
-      document.documentElement.clientHeight,
+      viewportBottom(),
     )
     autoOpensUp.value = up
     // Marked now, not by the render this write sets off, so effects read the final placement.
