@@ -130,7 +130,15 @@ export function RegionEditor(props: RegionEditorProps) {
       archive={{}}
       onCreated={(region) => navigate(`/regions/${region.id}/edit`)}
     >
-      {({ vm, vl }) => <TextField vm={vm} vl={vl} name="name" label="Name" />}
+      {({ vm, vl }) => (
+        // Full-page navigation cannot carry edits typed while the create is in flight.
+        <fieldset
+          class="contents"
+          disabled={props.mode === "add" && regionStore.op.create.value.inProgress}
+        >
+          <TextField vm={vm} vl={vl} name="name" label="Name" />
+        </fieldset>
+      )}
     </CrudEditor>
   )
 }

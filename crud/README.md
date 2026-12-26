@@ -97,6 +97,7 @@ interface CrudListStore<M extends CrudModel> {
 }
 
 interface CrudEditorStore<M extends CrudRow, T = M> {
+  sessionGeneration?: ReadonlySignal<number>
   one: { byId: (id: string | number) => ReadonlySignal<M | undefined> }
   op: {
     create: ReadonlySignal<OperationState>
@@ -110,6 +111,11 @@ interface CrudEditorStore<M extends CrudRow, T = M> {
 
 A real `buildModelStore` satisfies both with no adapter, no cast and no `extraOps` — that is what
 `crud/store.test.ts` asserts, against the real factory bound to a fake `fetch`.
+
+`buildModelStore.reset()` advances `sessionGeneration`. The editor discards drafts, errors and
+pending save results, even when the next session loads the same id. Custom stores that keep the
+editor mounted across sessions should advance this signal too. Without it, remount the editor
+when the session changes.
 
 Deriving these from `ModelStore<F, C, U>` instead would not work: its row type is `SchemaOutput<F>`,
 so a prop typed `ModelStoreBase<…>` would have to spell out arktype schemas and would collapse every
@@ -255,17 +261,19 @@ The harness is the six parts, once:
    `DeletionValidation` at once.
 5. **Submit**: an add calls `create` and hands the new row to `onCreated(row, draft?)` (navigate
    from there; `draft` carries server-assigned fields merged with edits typed while the create was
-   in flight, and the editor also carries that draft forward if switched to edit the created row);
-   an edit calls `update` and reloads the row from the store. A save the store refuses, or one that
+   in flight, and the editor also carries that draft forward if switched to edit the created row).
+   For full-page navigation, preserve the draft yourself or lock the fields during creation as
+   in the Regions example below.
+   An edit calls `update` and reloads the row from the store. A save the store refuses, or one that
    throws, is shown above Save in an `ErrorState` (a `role="alert"`) as `Couldn't save: <the store's message>`
    (`saveErrorLabel` replaces the first part) and stays until the next save. While the save is in
    flight the form and Save are `aria-busy`, and Save is `aria-disabled` and ignores presses, but
-   nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
+   by default nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
    is not thrown to the top of the page. A second submit is refused until the store answers. Text
    typed while the save is in flight stays in the form: a successful update reloads the row from
    the store only when nothing changed since Save was pressed, and a successful create merges the
    newer fields onto the returned row as `draft`. A save whose row left the screen
-   before the store answered (`editId` or the mode changed, or the editor unmounted) never touches
+   before the store answered (even if you returned to it) never touches
    the form now on screen: a success there calls no `onCreated` and reloads nothing, and a failure
    goes to `onSaveError` with `{ editId, values, error }` (the saved row's id, `undefined` for an
    add; the values sent; the store's error). Without `onSaveError` that failure is dropped and the
@@ -444,7 +452,14 @@ export function RegionEditor(props: RegionEditorProps) {
       canChange={() => canChange.value}
       onCreated={(region) => navigate(`/regions/${region.id}/edit`)}
     >
-      {({ vm, vl }) => <TextField vm={vm} vl={vl} name="name" label="Name" />}
+      {({ vm, vl }) => (
+        <fieldset
+          class="contents"
+          disabled={props.mode === "add" && regionStore.op.create.value.inProgress}
+        >
+          <TextField vm={vm} vl={vl} name="name" label="Name" />
+        </fieldset>
+      )}
     </CrudEditor>
   )
 }
