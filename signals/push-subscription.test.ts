@@ -1295,6 +1295,51 @@ describe("createPushSubscription: owner scoping with userId", () => {
     })
   }
 
+  for (const stage of ["lookup", "rejected remove"]) {
+    for (const retry of [false, true]) {
+      it(`unsubscribes when the session ends during ${stage} (retry: ${retry})`, async () => {
+        const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+        const browser = fakeBrowser({ permission: "granted", subscribed: true })
+        const server = fakeServer(browser.calls)
+        let userId: string | null = "user-a"
+        const store = createPushSubscription(() => ({
+          publicKey: PUBLIC_KEY,
+          userId,
+          storage,
+          ...browser.ports,
+          save: server.save,
+          remove: server.remove,
+          onError: server.onError,
+        }))
+        if (stage === "lookup") {
+          const lookup = browser.ports.serviceWorker.getRegistration
+          browser.ports.serviceWorker.getRegistration = () => {
+            userId = null
+            return lookup()
+          }
+        } else {
+          server.failRemove = true
+          server.onRemove = () => {
+            userId = null
+          }
+        }
+        browser.state.unsubscribeResult = !retry
+        await store.reset()
+        const calls = stage === "lookup" ? [] : [`remove ${ENDPOINT}`]
+        expect(browser.calls).toEqual([...calls, "unsubscribe"])
+        expect(storage.getItem(OWNER_KEY)).toBe(null)
+        if (stage !== "lookup") expect(server.errors[0]).toEqual(["remove refused", "refresh"])
+        if (retry) {
+          browser.state.unsubscribeResult = true
+          await store.refresh()
+          expect(browser.calls).toEqual([...calls, "unsubscribe", "unsubscribe"])
+        }
+        expect(browser.state.subscription).toBe(null)
+        expect(store.status.value).toBe("off")
+      })
+    }
+  }
+
   it("retries failed reset after sign-out without saving or removing again", async () => {
     const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
     const browser = fakeBrowser({ permission: "granted", subscribed: true })

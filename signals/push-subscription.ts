@@ -692,7 +692,12 @@ export function createPushSubscription(
         await prev
         await syncing
         reads++
-        const { canRemove } = ownership()
+        // Losing the session stops server calls, but the browser still needs cleanup.
+        const canDrop = () => {
+          const recorded = userId === undefined ? null : knownOwner()
+          return recorded === null || recorded === userId
+        }
+        const canRemove = () => userId === read().userId && canDrop()
         let subscription: PushSubscriptionLike | null | undefined = null
         try {
           const registration = await serviceWorker()?.getRegistration()
@@ -700,17 +705,15 @@ export function createPushSubscription(
         } catch (error) {
           report(error)
         }
-        if (userId === read().userId && canRemove()) {
-          const remembered = endpoint
-          if (subscription) await removeQuietly(subscription.endpoint)
-          if (remembered && remembered !== subscription?.endpoint && canRemove()) {
-            await removeQuietly(remembered)
-          }
-          if (subscription && canRemove() && !await drop(subscription) && canRemove()) {
-            pendingDrop = subscription.endpoint
-          }
-          if (canRemove()) clearOwner()
+        const remembered = endpoint
+        if (subscription && canRemove()) await removeQuietly(subscription.endpoint)
+        if (remembered && remembered !== subscription?.endpoint && canRemove()) {
+          await removeQuietly(remembered)
         }
+        if (subscription && canDrop() && !await drop(subscription) && canDrop()) {
+          pendingDrop = subscription.endpoint
+        }
+        if (canDrop()) clearOwner()
         server = "unknown"
         endpoint = null
         failed.value = null
