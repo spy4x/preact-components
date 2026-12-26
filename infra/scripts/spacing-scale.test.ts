@@ -123,8 +123,6 @@ describe("spacing scale", () => {
  * empty. Every other file is held to logical sides now.
  */
 const PHYSICAL_SIDES_LEFT = [
-  "charts/donut-chart.tsx",
-  "charts/line-chart.tsx",
   "map/map.tsx",
   "ui-guide/instructions.tsx",
   "ui-guide/mini-app.tsx",
@@ -132,13 +130,33 @@ const PHYSICAL_SIDES_LEFT = [
   "ui-guide/shell.tsx",
 ]
 
-/** One line per class in `files` that names a physical side: `path:line:column class → logical`. */
-async function physicalSides(files: string[]): Promise<string[]> {
+/**
+ * Files whose remaining physical-side classes are intentional and must not flip in RTL. Each entry
+ * lists the exact classes allowed and why; any other physical class in the file still fails.
+ */
+const PHYSICAL_SIDE_EXCEPTIONS: Readonly<
+  Record<string, { classes: readonly string[]; reason: string }>
+> = {
+  "charts/line-chart.tsx": {
+    classes: ["left-[attr(data-left_type(<percentage>))]"],
+    reason:
+      "aligns HTML dots, crosshair and X-axis labels with the physical left-to-right SVG viewBox plot coordinates",
+  },
+}
+
+/** One line per unexcepted class in `files` that names a physical side: `path:line:column class → logical`. */
+async function physicalSides(
+  files: string[],
+  read: (path: string) => Promise<string> = readSource,
+  exceptions: Readonly<Record<string, { classes: readonly string[] }>> = PHYSICAL_SIDE_EXCEPTIONS,
+): Promise<string[]> {
   const found: string[] = []
   for (const path of files) {
+    const allowed = new Set(exceptions[path]?.classes ?? [])
     for (
-      const { line, column, className, logical } of findPhysicalDirection(await readSource(path))
+      const { line, column, className, logical } of findPhysicalDirection(await read(path))
     ) {
+      if (allowed.has(className)) continue
       found.push(`${path}:${line}:${column} ${className} → ${logical}`)
     }
   }
@@ -156,11 +174,33 @@ describe("logical sides", () => {
     )
   })
 
-  it("lists only files that exist and still name a physical side", async () => {
+  it("still reports unexcepted physical classes in an excepted file", async () => {
+    const sources: Record<string, string> = {
+      "charts/line-chart.tsx":
+        `const OK = "left-[attr(data-left_type(<percentage>))]"\nconst BAD = "right-1"`,
+    }
+    expect(
+      await physicalSides(Object.keys(sources), (path) => Promise.resolve(sources[path])),
+    ).toEqual(["charts/line-chart.tsx:2:14 right-1 → end-1"])
+  })
+
+  it("lists only files and exceptions that exist and still name a physical side", async () => {
     const files = await sourceFiles()
     const stale: string[] = []
     for (const path of PHYSICAL_SIDES_LEFT) {
       if (!files.includes(path) || (await physicalSides([path])).length === 0) stale.push(path)
+    }
+    for (const [path, { classes }] of Object.entries(PHYSICAL_SIDE_EXCEPTIONS)) {
+      if (!files.includes(path)) {
+        stale.push(path)
+        continue
+      }
+      const present = new Set(
+        findPhysicalDirection(await readSource(path)).map((hit) => hit.className),
+      )
+      for (const className of classes) {
+        if (!present.has(className)) stale.push(`${path} ${className}`)
+      }
     }
     expect(stale).toEqual([])
   })
