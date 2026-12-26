@@ -448,7 +448,7 @@ class StubNode extends EventTarget {
   onkeydown = null
   onpointerdown = null
 
-  constructor(tag: string, nodeType = 1) {
+  constructor(readonly ownerDocument: StubDocument, tag: string, nodeType = 1) {
     super()
     this.nodeType = nodeType
     this.localName = tag.toLowerCase()
@@ -471,7 +471,7 @@ class StubNode extends EventTarget {
     return this.childNodes.map((child) => child.textContent).join("")
   }
   set textContent(value: string) {
-    this.childNodes = value ? [new StubNode("#text", 3)] : []
+    this.childNodes = value ? [new StubNode(this.ownerDocument, "#text", 3)] : []
     if (this.childNodes[0]) this.childNodes[0].data = value
   }
   get className(): string {
@@ -552,18 +552,21 @@ class StubNode extends EventTarget {
 }
 
 class StubDocument extends EventTarget {
-  documentElement = new StubNode("html")
-  body = new StubNode("body")
+  documentElement = new StubNode(this, "html")
+  body = new StubNode(this, "body")
   scrollingElement = this.documentElement
   activeElement: StubNode | null = null
+  getSelection(): null {
+    return null
+  }
   createElement(tag: string): StubNode {
-    return new StubNode(tag)
+    return new StubNode(this, tag)
   }
   createElementNS(_ns: string, tag: string): StubNode {
-    return new StubNode(tag)
+    return this.createElement(tag)
   }
   createTextNode(text: string): StubNode {
-    const node = new StubNode("#text", 3)
+    const node = new StubNode(this, "#text", 3)
     node.data = text
     node.nodeValue = text
     return node
