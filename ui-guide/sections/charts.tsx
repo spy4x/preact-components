@@ -415,7 +415,7 @@ export const chartsDemos = {
   },
   DonutChart: {
     summary:
-      "A donut drawn with one CSS `conic-gradient` whose slices show their value and share on hover or by the arrow keys, and whose legend rows turn into links when a slice has an `href`.",
+      "A donut drawn with SVG ring circles under style-src 'self' whose slices show their value and share on hover or by the arrow keys, and whose legend rows turn into links when a slice has an `href`.",
     wide: false,
     props: [
       { name: "data", type: "DonutDatum[]", description: "The slices: a label and a value each." },
