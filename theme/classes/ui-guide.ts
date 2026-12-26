@@ -38,6 +38,7 @@ export const CLASSES: readonly string[] = [
   "[text-align:match-parent]",
   "absolute",
   "absolute!",
+  "accent-(--color-primary-muted)",
   "align-top",
   "aria-[current]:border-selected",
   "aria-[current]:font-medium",

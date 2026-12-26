@@ -15,8 +15,8 @@ import { Button, Cluster, Grid, Stack } from "@spy4x/preact-ui"
 import type { ClassDemoFragment } from "../registry.ts"
 
 /**
- * Every custom property the `.dark[data-theme="ink"]` blocks declare, as a `property → value` map parsed
- * straight out of `INK_CSS` — the same generated constant a consuming app splices into its own
+ * Every custom property the `.dark[data-theme="ink"]` blocks declare, as a `property → value` map
+ * parsed straight out of `INK_CSS` — the same generated constant a consuming app splices into its
  * build. Reading the values here rather than copying them by hand is what {@link InkPaletteDemo}'s
  * swatches need: a literal copy drifts silently the moment `ink.css` changes, and nothing catches
  * that until someone notices the catalogue disagrees with the theme it is showing.
@@ -52,8 +52,9 @@ const INK_SWATCH_LABELS: Record<string, string> = {
  * `ink.css` only paints once `.dark` and `data-theme="ink"` sit together on `<html>`, owned by the
  * host page's colour-scheme toggle. An inner element can wear `.dark` (the terminal `WindowFrame`
  * does, to repaint the default dark palette), but ink's selector never matches below `<html>`. So
- * this card does not fake a scoped `.dark[data-theme="ink"]` locally: the swatches below read the palette's own values straight out
- * of `INK_CSS` (see {@link parseInkDeclarations}), and the real cascade — `<html class="dark"
+ * this card does not fake a scoped `.dark[data-theme="ink"]` locally: the swatches below read the
+ * palette's own values straight out of `INK_CSS` (see {@link parseInkDeclarations}), and the real
+ * cascade — `<html class="dark"
  * data-theme="ink">` repainting a page through the same tokens `preset.css` already reads — is
  * proven in the browser by `pages/checks/theme.ts` instead, which is the only place in this
  * repository that ever toggles `.dark` on `<html>`. A couple of ink's own declarations are
@@ -165,8 +166,8 @@ function ScrollbarDemo() {
 /**
  * The type scale, on paragraphs rather than headings.
  *
- * `.pc-h1`–`.pc-h5` are typography utilities, not elements: applying them to real headings inside the
- * catalogue would nest a second document outline in a page that already has one.
+ * `.pc-h1`–`.pc-h5` are typography utilities, not elements: applying them to real headings inside
+ * the catalogue would nest a second document outline in a page that already has one.
  */
 function TypographyDemo() {
   return (
@@ -197,8 +198,9 @@ function TypographyDemo() {
 /**
  * Data display: the KPI tile and the two numeric conventions that go with it.
  *
- * `.pc-bar` is a width-less bar — the caller sets the length, the preset sets the height, radius and
- * colour — and `.pc-num` right-aligns a cell with tabular figures so a column of numbers lines up.
+ * `.pc-bar` is a width-less bar — the caller sets the length, the preset sets the height, radius
+ * and colour — and `.pc-num` right-aligns a cell with tabular figures so a column of numbers lines
+ * up.
  */
 function DataDisplayDemo() {
   return (
@@ -362,7 +364,10 @@ function WarmPaletteDemo() {
           The heading is serif and the weight is 600 because of <code>--font-heading</code> and{" "}
           <code>--font-weight-medium</code>. Nothing else was styled.
         </p>
-        <div class="bg-surface pc-focus-offset-surface border-subtle rounded-card shadow-raised border p-4">
+        <div
+          class={"bg-surface pc-focus-offset-surface border-subtle rounded-card " +
+            "shadow-raised border p-4"}
+        >
           <Stack gap="sm">
             <p class="font-medium">Meter 4417</p>
             <p class="text-placeholder text-xs">A flat card: --shadow-raised is none.</p>
@@ -372,11 +377,17 @@ function WarmPaletteDemo() {
               <span class="bg-selected text-selected-foreground rounded-control px-2 py-1 text-xs">
                 Chosen day
               </span>
-              <span class="bg-selected-soft text-selected border-selected rounded-control border px-2 py-1 text-xs">
+              <span
+                class={"bg-selected-soft text-selected border-selected rounded-control " +
+                  "border px-2 py-1 text-xs"}
+              >
                 Active tab
               </span>
             </Cluster>
-            <span class="ring-2 ring-focus ring-offset-2 ring-offset-focus rounded-control w-fit px-2 py-1 text-xs">
+            <span
+              class={"ring-2 ring-focus ring-offset-2 ring-offset-focus rounded-control " +
+                "w-fit px-2 py-1 text-xs"}
+            >
               A focus ring: accent, with a card-coloured gap
             </span>
           </Stack>
@@ -448,7 +459,10 @@ function TokenClassesDemo() {
           ring-surface
         </span>
       </Cluster>
-      <div class="bg-scrim-strong border-on-scrim text-scrim-foreground rounded-control flex gap-2 border p-2 text-xs">
+      <div
+        class={"bg-scrim-strong border-on-scrim text-scrim-foreground rounded-control " +
+          "flex gap-2 border p-2 text-xs"}
+      >
         <span class="bg-on-scrim px-2 py-1">bg-scrim-strong bg-on-scrim</span>
         <span class="bg-on-scrim-strong text-on-scrim-muted px-2 py-1">
           bg-on-scrim-strong text-on-scrim-muted
@@ -491,8 +505,9 @@ export const surfaceDemos = {
       "pc-link",
       "text-muted",
     ],
-    summary:
-      "Frames a block of content, with an optional header and footer that bring their own padding and dividers, and gives a focus ring inside it a gap in the card's colour (pc-focus-offset-surface does that for any other surface).",
+    summary: "Frames a block of content, with an optional header and footer that bring their own " +
+      "padding and dividers, and gives a focus ring inside it a gap in the card's colour " +
+      "(pc-focus-offset-surface does that for any other surface).",
     wide: false,
     snippet: `<div class="pc-card">
   <div class="pc-card-header">
@@ -509,8 +524,8 @@ export const surfaceDemos = {
   "class-scrollbar": {
     title: "Scroll container",
     classes: ["pc-scrollbar", "border-subtle", "rounded-primary", "text-muted"],
-    summary:
-      "Lets a row wider than its box, such as a strip of chips, scroll sideways behind a thin themed scrollbar.",
+    summary: "Lets a row wider than its box, such as a strip of chips, scroll sideways behind a " +
+      "thin themed scrollbar.",
     wide: false,
     snippet: `<div class="pc-scrollbar flex gap-3" role="group" aria-label="Months" tabindex={0}>
   {months.map((month) => (
@@ -532,8 +547,9 @@ export const surfaceDemos = {
       "page-layout",
       "text-muted",
     ],
-    summary:
-      "Gives any element a heading size, a bulleted list style or a link style, whatever its tag, with the components' focus ring on a `pc-link` and on a plain link under `.theme-base`.",
+    summary: "Gives any element a heading size, a bulleted list style or a link style, whatever " +
+      "its tag, with the components' focus ring on a `pc-link` and on a plain link under " +
+      "`.theme-base`.",
     wide: false,
     snippet: `<div class="page-layout">
   <p class="pc-h2">Section</p>
@@ -555,8 +571,8 @@ export const surfaceDemos = {
       "border-subtle",
       "text-muted",
     ],
-    summary:
-      "Shows a headline number in a tile with an optional bar, and lines up a column of numbers in a table.",
+    summary: "Shows a headline number in a tile with an optional bar, and lines up a column of " +
+      "numbers in a table.",
     wide: false,
     snippet: `<div class="pc-kpi">
   <span class="pc-kpi-label">Consumed</span>
@@ -590,11 +606,15 @@ export const surfaceDemos = {
       "text-primary-foreground",
       "text-danger-fill-foreground",
     ],
-    summary:
-      "Paints text, fills, borders, the two surfaces and the corner radius from the theme's tokens.",
+    summary: "Paints text, fills, borders, the two surfaces and the corner radius from the " +
+      "theme's tokens.",
     wide: true,
     snippet: `<span class="text-danger">text-danger</span>
-<span class="bg-success rounded-primary px-2 py-1 text-xs text-(--color-success-foreground)">bg-success</span>
+<span
+  class="bg-success rounded-primary px-2 py-1 text-xs text-(--color-success-foreground)"
+>
+  bg-success
+</span>
 <span class="border-control border px-2 py-1 text-xs">border-control</span>
 <span class="bg-canvas border-subtle border px-2 py-1 text-xs">bg-canvas</span>`,
     render: () => <ColourAtomsDemo />,
@@ -667,8 +687,8 @@ export const surfaceDemos = {
       "ring-surface",
       "ring-offset-surface",
     ],
-    summary:
-      "Replaces a fixed gray, white or black class: what is chosen, hovered or dimmed, the text on each fill, the focus ring, the card corner and the two shadows.",
+    summary: "Replaces a fixed gray, white or black class: what is chosen, hovered or dimmed, " +
+      "the text on each fill, the focus ring, the card corner and the two shadows.",
     wide: true,
     snippet: `<span class="bg-selected text-selected-foreground rounded-control px-2 py-1">
   Chosen day
@@ -704,8 +724,8 @@ export const surfaceDemos = {
       "text-selected",
       "text-selected-foreground",
     ],
-    summary:
-      "One wrapper that overrides custom properties only: warm surfaces, a serif heading, a light orange accent with dark text, flat cards and 600 for medium weight.",
+    summary: "One wrapper that overrides custom properties only: warm surfaces, a serif heading, " +
+      "a light orange accent with dark text, flat cards and 600 for medium weight.",
     wide: true,
     snippet: `<style>
 :root {
@@ -724,8 +744,8 @@ export const surfaceDemos = {
   "class-ink-palette": {
     title: "Ink palette",
     classes: ["text-muted", "rounded-primary", "border-subtle"],
-    summary:
-      "An opt-in dark palette that repaints the same tokens with a quieter surface scale and its own focus colour.",
+    summary: "An opt-in dark palette that repaints the same tokens with a quieter surface scale " +
+      "and its own focus colour.",
     wide: true,
     snippet: `<html class="dark" data-theme="ink">
   <body class="theme-base">

@@ -353,11 +353,40 @@ function DropdownRow(
  * records where it was asked to go, so a plain click shows the count below instead of loading the
  * page. The link to another site has the same port, which never sees its clicks. `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
  */
+/**
+ * Restores Tab stops on enabled items in a standing menu outside a `<Dropdown>` wrapper, because
+ * `DropdownItem` sets `tabindex="-1"` for `<Dropdown>`'s roving focus.
+ */
+export function enableStandingMenuTabStops(menu: {
+  querySelectorAll: (selector: string) => Iterable<{
+    tabIndex: number
+    hasAttribute: (name: string) => boolean
+    getAttribute: (name: string) => string | null
+  }>
+}): void {
+  for (const item of menu.querySelectorAll(`[role="menuitem"]`)) {
+    if (item.hasAttribute("disabled") || item.getAttribute("aria-disabled") === "true") continue
+    item.tabIndex = 0
+  }
+}
+
 function DropdownItemDemo() {
   const navigated = useSignal(0)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // DropdownItem sets tabindex="-1" for <Dropdown>'s roving focus, and this standing menu has no
+  // <Dropdown> wrapper, so restore Tab stops on enabled items after mount.
+  useEffect(() => {
+    if (menuRef.current) enableStandingMenuTabStops(menuRef.current)
+  }, [])
   return (
     <Stack gap="sm">
-      <div class="w-56" role="menu" aria-orientation="vertical" aria-label="Item shapes">
+      <div
+        ref={menuRef}
+        class="w-56"
+        role="menu"
+        aria-orientation="vertical"
+        aria-label="Item shapes"
+      >
         <DropdownItem href="#inputs">A link, because it has an href</DropdownItem>
         <DropdownItem
           href="#/system"
@@ -537,15 +566,17 @@ function DropdownItemCheckedDemo() {
         triggerDataE2E="dropdown-checked-trigger"
         menuLabel="Switch group"
       >
-        {GROUPS.map((group) => (
-          <DropdownItem
-            key={group}
-            checked={group === current.value}
-            onClick={() => current.value = group}
-          >
-            {group}
-          </DropdownItem>
-        ))}
+        <div role="group" aria-label="Switch group">
+          {GROUPS.map((group) => (
+            <DropdownItem
+              key={group}
+              checked={group === current.value}
+              onClick={() => current.value = group}
+            >
+              {group}
+            </DropdownItem>
+          ))}
+        </div>
       </Dropdown>
     </DropdownRow>
   )
@@ -2424,11 +2455,13 @@ export const inputDemos = {
   <DropdownItem type="submit">Sign out</DropdownItem>
 </form>
 <DropdownItem busy={signingOut.value} keepOpen onClick={signOut}>Sign out</DropdownItem>
-{groups.map((group) => (
-  <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
-    {group.name}
-  </DropdownItem>
-))}
+<div role="group" aria-label="Switch group">
+  {groups.map((group) => (
+    <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
+      {group.name}
+    </DropdownItem>
+  ))}
+</div>
 <DropdownItem href="/de/" hreflang="de" lang="de" checked={false}>Deutsch</DropdownItem>`,
     render: () => <DropdownItemDemo />,
   },

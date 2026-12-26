@@ -1900,7 +1900,7 @@ function RailShellDemoTop({ place }: { place: RailShellSidebarPlace }) {
       A
     </span>
   )
-  return (
+  const link = (
     <a
       href="#rail-home"
       aria-label={compact ? "Acme home" : undefined}
@@ -1913,6 +1913,7 @@ function RailShellDemoTop({ place }: { place: RailShellSidebarPlace }) {
       {!compact && <span class="truncate text-sm font-medium text-foreground">Acme</span>}
     </a>
   )
+  return compact ? <RailCell tip="Acme">{link}</RailCell> : link
 }
 
 /**
@@ -1928,38 +1929,48 @@ function RailShellDemoAccount(
   },
 ) {
   const compact = place === "rail"
+  const notifications = (
+    <a
+      href="#rail-notifications"
+      class={compact
+        ? `relative flex justify-center rounded-md py-3 text-muted hover:bg-hover ${railFocusRing}`
+        : `flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover ${railFocusRing}`}
+      aria-label={`Notifications, ${unread} unread`}
+      data-e2e={`rail-shell-demo-notifications-${place}`}
+    >
+      <IconBell class="size-6 shrink-0" aria-hidden="true" />
+      <span class={compact ? "sr-only" : "min-w-0 flex-1 truncate"}>Notifications</span>
+      {/* The rail's own counter badge colours: `badge` in `system/rail-parts.tsx`. */}
+      <span
+        class={compact
+          ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground ring-2 ring-surface dark:bg-accent-400 dark:text-canvas"
+          : "h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground dark:bg-accent-400 dark:text-canvas"}
+        aria-hidden="true"
+      >
+        {unread}
+      </span>
+    </a>
+  )
+  const accountMenu = (
+    <AccountMenu
+      user={railShellUser}
+      display={compact ? "avatar" : "full"}
+      header={compact}
+      triggerClasses={compact
+        ? `flex size-12 cursor-pointer items-center justify-center rounded-md hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
+        : undefined}
+      items={[{ label: "Profile", href: "#rail-profile" }]}
+      theme={theme}
+      onThemeChange={onTheme}
+      signOut={{ label: "Sign out", action: "#rail-sign-out", onClick: () => undefined }}
+      labels={{ trigger: `Account: ${railShellUser.name}` }}
+      dataE2E={`rail-shell-demo-account-menu-${place}`}
+    />
+  )
   return (
     <div class="flex flex-col gap-1">
-      <a
-        href="#rail-notifications"
-        class={compact
-          ? `relative flex justify-center rounded-md py-3 text-muted hover:bg-hover ${railFocusRing}`
-          : `flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-hover ${railFocusRing}`}
-        aria-label={`Notifications, ${unread} unread`}
-        data-e2e={`rail-shell-demo-notifications-${place}`}
-      >
-        <IconBell class="size-6 shrink-0" aria-hidden="true" />
-        <span class={compact ? "sr-only" : "min-w-0 flex-1 truncate"}>Notifications</span>
-        {/* The rail's own counter badge colours: `badge` in `system/rail-parts.tsx`. */}
-        <span
-          class={compact
-            ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground ring-2 ring-surface dark:bg-accent-400 dark:text-canvas"
-            : "h-5 min-w-5 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground dark:bg-accent-400 dark:text-canvas"}
-          aria-hidden="true"
-        >
-          {unread}
-        </span>
-      </a>
-      <AccountMenu
-        user={railShellUser}
-        display={compact ? "avatar" : "full"}
-        items={[{ label: "Profile", href: "#rail-profile" }]}
-        theme={theme}
-        onThemeChange={onTheme}
-        signOut={{ label: "Sign out", action: "#rail-sign-out", onClick: () => undefined }}
-        labels={{ trigger: `Account: ${railShellUser.name}` }}
-        dataE2E={`rail-shell-demo-account-menu-${place}`}
-      />
+      {compact ? <RailCell tip="Notifications">{notifications}</RailCell> : notifications}
+      {compact ? <RailCell tip={railShellUser.name}>{accountMenu}</RailCell> : accountMenu}
     </div>
   )
 }
@@ -3626,6 +3637,10 @@ useEffect(() => {
       <AccountMenu
         user={{ name: session.name, email: session.email }}
         display={place === "rail" ? "avatar" : "full"}
+        header={place === "rail"}
+        triggerClasses={place === "rail"
+          ? \`flex size-12 cursor-pointer items-center justify-center rounded-md hover:bg-hover \${railFocusRing}\`
+          : undefined}
         theme={theme}
         onThemeChange={setTheme}
         signOut={{ label: "Sign out", action: "/sign-out" }}
