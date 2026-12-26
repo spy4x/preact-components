@@ -265,7 +265,7 @@ export function Modal(
   const dialogRef = useRef<HTMLDialogElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const syncBodyRef = useRef<() => void>(() => {})
-  const restoresFocus = useRef<FocusableElement | null>(null)
+  const teardown = useRef<() => void>()
   const hasTitle = Boolean(title)
   // What the *latest* render passed, kept where the Escape listener can reach it.
   //
@@ -344,17 +344,11 @@ export function Modal(
     return true
   }
 
-  /**
-   * Layout cleanup restores focus in the commit that sets `open` to false. Waiting until after
-   * paint would lose keys typed immediately after a controlled dialog closes.
-   *
-   * Deliberately a single effect rather than an open/close one plus a lock one. With two, Preact runs
-   * the *new* open/close effect before the previous lock effect's cleanup, so on close the dialog was
-   * already `close()`d when the cleanup ran and every decision it made about focus was made too late —
-   * measured in headless Chromium, where the trigger never got focus back. Sequence and teardown are
-   * one concern here: open, lock, close, unlock, restore.
-   */
-  useLayoutEffect(() => {
+  // Restore focus during the closing commit so immediate typing reaches the opener.
+  useLayoutEffect(() => () => teardown.current?.(), [isOpen])
+
+  // Wait for the launching menu or sheet to return focus before capturing the opener.
+  useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
 
@@ -391,8 +385,9 @@ export function Modal(
     }
 
     // The trigger focus comes back to: captured before `showModal()` moves focus into the dialog.
+    let target: FocusableElement | null = null
     if (!dialog.matches(":modal")) {
-      restoresFocus.current = document.activeElement as FocusableElement | null
+      target = document.activeElement as FocusableElement | null
       show()
     }
     if (!openModals.includes(dialog)) openModals.push(dialog)
@@ -564,7 +559,8 @@ export function Modal(
     dialog.prepend(startGuard)
     dialog.append(endGuard)
 
-    return () => {
+    teardown.current = () => {
+      teardown.current = undefined
       disposed = true
       const stackIndex = openModals.indexOf(dialog)
       if (stackIndex !== -1) openModals.splice(stackIndex, 1)
@@ -583,8 +579,6 @@ export function Modal(
       // Nothing here asks whether the dialog still holds focus — see `shouldRetargetFocus` for why
       // that question cannot decide anything. What the restore is for, and what covers it, is the
       // focus-restore paragraph on `Modal`.
-      const target = restoresFocus.current
-
       if (dialog.open || dialog.matches(":modal")) closeDialog(dialog)
       if (!shouldRetargetFocus(target)) return
       restoreFocus(target)
