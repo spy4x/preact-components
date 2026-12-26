@@ -120,6 +120,7 @@ export const CLASSES: readonly string[] = [
   "[text-align:left]",
   "[text-align:match-parent]",
   "[tr:hover>&]:text-danger-on-hover",
+  "[view-transition-name:attr(data-view-transition-name_type(<custom-ident>),none)]",
   "absolute",
   "after:-inset-x-2",
   "after:-translate-y-px",

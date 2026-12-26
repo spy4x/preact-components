@@ -360,6 +360,7 @@ export function DashboardGrid(
               data-min-stat-width={minStatWidth}
               ref={(element) => {
                 if (element) {
+                  element.style.gridTemplateColumns = ""
                   element.style.gridTemplateColumns =
                     `repeat(auto-fit, minmax(min(${minStatWidth}, calc(50% - 0.5rem)), 1fr))`
                 }

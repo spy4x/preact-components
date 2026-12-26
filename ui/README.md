@@ -82,7 +82,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CopyBlock` (`copy-block`): `text`, `singleLine?`, `textLabel?` (names `singleLine` text that overflows), `copy?` (clipboard port), `copyLabel?`, `copiedLabel?`, `failedLabel?` — built on `CopyButton`
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
 - `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `recentLabel?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `showClearButton?`, `clearLabel?`, `requiredMessage?`, `class?`
-- `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
+- `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row; server-rendered `minStatWidth` uses typed CSS `attr()` under `style-src 'self'`, and browsers without typed `attr()` render one column until hydration applies it via CSSOM
 - `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `announce?` (`true` default), `labels?` (`noResults`, `rowCount`, `pageRowCount`), `class?`
 - `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
@@ -486,7 +486,8 @@ reaching the page underneath; left out, an outside press still reaches its targe
 below its trigger but fits above it, as for the last row of a long table. When it fits neither
 way it opens down and scrolls the page just enough to show itself, so near the top of a short
 window it never runs off the top over the page's header; a downward menu that runs past the bottom
-of the viewport scrolls the page the same way.
+of the viewport scrolls the page the same way. Both subtract `scroll-padding-bottom` so menus clear
+fixed bottom bars such as `RailShell`'s phone tab bar.
 It is measured each time the menu opens, before the browser draws it, so an upward menu is never
 drawn downward first. The server renders it downward, which is where a menu without JavaScript
 would open. `"up"` and `"down"` fix the direction. It measures against the viewport only, and once
@@ -495,7 +496,7 @@ and scrolling while the menu is open does not flip it. An upward panel carries `
 `panelClasses` that place the panel themselves can follow the flip.
 
 `dropdownOpensUp(trigger, panelHeight, viewportHeight)` is that decision on its own, a pure function
-of the trigger's `top` and `bottom`, the panel's height and the viewport's height. It opens up when
+of the trigger's `top` and `bottom`, the panel's height and the unobstructed viewport bottom. It opens up when
 the panel and its 8px gap do not fit below and do fit above.
 
 A menu is at most the screen's width less 32 px. One that would run past a side of the screen,
@@ -542,7 +543,9 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   default), under the sheet's title on a phone, and outside the menu role, which may hold only
   items. Typing narrows the options by name with `matchesQuery`, as `Combobox` does: case and
   accents do not count ("cafe" finds "Café"), each query word must start a word of the label, in
-  any order, and a word of four letters or more may carry one typo. `anyLabel` and `header` stay.
+  any order, and a word of four letters or more may carry one typo. `header` stays; `anyLabel`
+  hides while the field holds text (so Arrow Down reaches the first match) and returns when the
+  query is empty.
   With nothing left, a muted "No matches" line (`noMatchesLabel`) is announced. Opening focuses the
   field; Arrow Down reaches the first item, Home and End stay in the field, Escape closes the menu
   and hands focus back to the trigger. The query empties when the menu closes. A chosen option the
@@ -1284,7 +1287,9 @@ JavaScript.
 A photo's `variants` are what `responsiveImage` of `@spy4x/platform/universal/srcset` takes: the
 widths it is stored at, cropped to 3:4. For the photo to grow from the tile into the item page,
 give the item page's photo the tile's `viewTransitionName` and put
-`@view-transition { navigation: auto; }` in both pages' CSS.
+`@view-transition { navigation: auto; }` in both pages' CSS. Before hydration, or with scripts off,
+`viewTransitionName` depends on browser support for typed CSS `attr()` (so strict `style-src 'self'`
+works without inline styles); browsers without typed `attr()` apply the name on hydration.
 
 A shop's blog lists its posts as `StoryTile`s in the same `LookGrid`, so a post looks like an item.
 Mark the newest one `lead`: from `lg` it spans two columns with a 3:2 cover. A post with no cover
@@ -3495,8 +3500,8 @@ build on it.
   destructive decision, `"primary"` otherwise. Use it to give the button that opens the dialog the
   same variant.
 - `hasQuestion(body)` is exported for the package's own components and tests: it decides whether the
-  dialog's body has content to point `aria-describedby` at, looking through lists and fragments for
-  anything that renders.
+  dialog's body has content to point `aria-describedby` at, looking through lists and fragments
+  (including precompiled JSX fragments) for anything that renders.
 
 ### Modal (`./modal`)
 

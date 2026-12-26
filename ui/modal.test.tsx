@@ -15,7 +15,9 @@ import {
   escapeCloseStrategy,
   eventTargetsModal,
   focusEdgeStop,
+  focusInitialField,
   guardWrapDirection,
+  type InitialField,
   isBackdropClick,
   isDismissKey,
   isTabWrapEvent,
@@ -1293,5 +1295,148 @@ describe("modalBodyScrollAttrs", () => {
       "aria-labelledby": null,
       "aria-label": null,
     })
+  })
+})
+
+describe("focusInitialField", () => {
+  interface StubState {
+    active: unknown
+  }
+
+  function field(
+    state: StubState,
+    attrs: Omit<InitialField, "focus"> = {},
+    acceptsFocus = true,
+  ): InitialField {
+    const el: InitialField = {
+      ...attrs,
+      focus: () => {
+        if (acceptsFocus) state.active = el
+      },
+    }
+    return el
+  }
+
+  const radio = (
+    state: StubState,
+    name: string,
+    checked = false,
+    form?: unknown,
+    acceptsFocus = true,
+  ): InitialField =>
+    field(state, { tagName: "INPUT", type: "radio", name, checked, form }, acceptsFocus)
+
+  const text = (state: StubState, acceptsFocus = true): InitialField =>
+    field(state, { tagName: "INPUT", type: "text" }, acceptsFocus)
+
+  it("focuses the checked radio whether it is first, middle, or last", () => {
+    for (const checkedIndex of [0, 1, 2]) {
+      const state: StubState = { active: null }
+      const radios = [0, 1, 2].map((i) => radio(state, "role", i === checkedIndex))
+      expect(focusInitialField(radios, () => state.active)).toBe(radios[checkedIndex])
+      expect(state.active).toBe(radios[checkedIndex])
+    }
+  })
+
+  it("focuses the last checked radio when more than one radio in the group is checked", () => {
+    const state: StubState = { active: null }
+    const first = radio(state, "role", false)
+    const second = radio(state, "role", true)
+    const third = radio(state, "role", true)
+    expect(focusInitialField([first, second, third], () => state.active)).toBe(third)
+    expect(state.active).toBe(third)
+  })
+
+  it("focuses the first radio when none is checked", () => {
+    const state: StubState = { active: null }
+    const first = radio(state, "role")
+    const second = radio(state, "role")
+    expect(focusInitialField([first, second], () => state.active)).toBe(first)
+    expect(state.active).toBe(first)
+  })
+
+  it("falls back to the first focusable radio when the checked radio refuses focus", () => {
+    const state: StubState = { active: null }
+    const first = radio(state, "role")
+    const checked = radio(state, "role", true, undefined, false)
+    expect(focusInitialField([first, checked], () => state.active)).toBe(first)
+    expect(state.active).toBe(first)
+  })
+
+  it("continues past a refused first radio and refused checked radio to the next radio", () => {
+    const state: StubState = { active: null }
+    const first = radio(state, "role", false, undefined, false)
+    const second = radio(state, "role")
+    const checked = radio(state, "role", true, undefined, false)
+    expect(focusInitialField([first, second, checked], () => state.active)).toBe(second)
+    expect(state.active).toBe(second)
+  })
+
+  it("does not group unnamed radios or radios without a name property", () => {
+    const state: StubState = { active: null }
+    const emptyName = radio(state, "")
+    const checkedEmpty = radio(state, "", true)
+    expect(focusInitialField([emptyName, checkedEmpty], () => state.active)).toBe(emptyName)
+
+    const missingState: StubState = { active: null }
+    const missingName = field(missingState, { tagName: "INPUT", type: "radio", checked: false })
+    const checkedMissing = field(missingState, { tagName: "INPUT", type: "radio", checked: true })
+    expect(focusInitialField([missingName, checkedMissing], () => missingState.active)).toBe(
+      missingName,
+    )
+  })
+
+  it("scopes radio groups by form and treats null and undefined as the same scope", () => {
+    const formA = { id: "a" }
+    const formB = { id: "b" }
+
+    const separateForms: StubState = { active: null }
+    const a1 = radio(separateForms, "role", false, formA)
+    const a2 = radio(separateForms, "role", false, formA)
+    const b1 = radio(separateForms, "role", true, formB)
+    expect(focusInitialField([a1, a2, b1], () => separateForms.active)).toBe(a1)
+
+    const looseState: StubState = { active: null }
+    const looseUndef = radio(looseState, "role", false, undefined)
+    const looseNull = radio(looseState, "role", true, null)
+    expect(focusInitialField([looseUndef, looseNull], () => looseState.active)).toBe(looseNull)
+
+    const mixedState: StubState = { active: null }
+    const looseFirst = radio(mixedState, "role", false, null)
+    const scopedChecked = radio(mixedState, "role", true, formA)
+    expect(focusInitialField([looseFirst, scopedChecked], () => mixedState.active)).toBe(looseFirst)
+  })
+
+  it("keeps distinct radio names separate within the same form", () => {
+    const form = { id: "a" }
+    const state: StubState = { active: null }
+    const roleFirst = radio(state, "role", false, form)
+    const planChecked = radio(state, "plan", true, form)
+    expect(focusInitialField([roleFirst, planChecked], () => state.active)).toBe(roleFirst)
+  })
+
+  it("focuses a non-radio field before a checked radio group", () => {
+    const state: StubState = { active: null }
+    const name = text(state)
+    const roleFirst = radio(state, "role")
+    const roleChecked = radio(state, "role", true)
+    expect(focusInitialField([name, roleFirst, roleChecked], () => state.active)).toBe(name)
+  })
+
+  it("skips a non-radio field that refuses focus and lands on the checked radio", () => {
+    const state: StubState = { active: null }
+    const locked = text(state, false)
+    const roleFirst = radio(state, "role")
+    const roleChecked = radio(state, "role", true)
+    expect(focusInitialField([locked, roleFirst, roleChecked], () => state.active)).toBe(
+      roleChecked,
+    )
+  })
+
+  it("returns undefined when no field exists or every field refuses focus", () => {
+    const state: StubState = { active: null }
+    expect(focusInitialField([], () => state.active)).toBeUndefined()
+    const refused = radio(state, "role", false, undefined, false)
+    expect(focusInitialField([refused], () => state.active)).toBeUndefined()
   })
 })

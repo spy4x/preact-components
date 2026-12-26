@@ -317,7 +317,10 @@ export function labelOr(label: string | undefined, fallback: string): string {
  * behind. A blank string is what an unfilled template renders to. And a **list** is the one that
  * reads as content while holding none: `{rows.map(…)}` over an empty collection arrives as `[]`,
  * and a fragment can wrap exactly the same nothing. Both are checked through, recursively, because
- * a list of blanks and a fragment around an empty list are the same nothing one layer down.
+ * a list of blanks and a fragment around an empty list are the same nothing one layer down. A
+ * precompiled JSX fragment (`"jsx": "precompile"`) holds static chunks in `props.tpl` and
+ * interpolated values in `props.exprs` instead of `props.children`, so `tpl` is checked for
+ * non-whitespace text and `exprs` is checked recursively.
  *
  * **Where it is wrong, and why it stays wrong.** A caller's own component that renders nothing —
  * `<EmptyNote />` returning `null` — counts as a question here, and so does a fragment around one.
@@ -335,7 +338,17 @@ export function hasQuestion(body: ComponentChildren): boolean {
   if (typeof body === "string") return body.trim() !== ""
   if (Array.isArray(body)) return body.some(hasQuestion)
   if (isValidElement(body) && body.type === Fragment) {
-    return hasQuestion((body.props as { children?: ComponentChildren }).children)
+    const props = body.props as {
+      children?: ComponentChildren
+      tpl?: readonly string[]
+      exprs?: ComponentChildren
+    }
+    if (Array.isArray(props.tpl)) {
+      return props.tpl.some((part) => typeof part === "string" && part.trim() !== "")
+        ? true
+        : hasQuestion(props.exprs)
+    }
+    return hasQuestion(props.children)
   }
   return true
 }
