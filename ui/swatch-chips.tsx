@@ -45,11 +45,13 @@ export function SwatchChips({ options, ...props }: SwatchChipsProps): JSX.Elemen
         inputAttributes: option.inputAttributes,
         label: (
           <>
-            <span
+            <svg
               aria-hidden="true"
+              viewBox="0 0 16 16"
               class="size-4 shrink-0 rounded-full border border-strong group-has-[:checked]/chip:ring-2 group-has-[:checked]/chip:ring-current"
-              style={{ backgroundColor: option.color }}
-            />
+            >
+              <circle cx="8" cy="8" r="8" fill={option.color} />
+            </svg>
             {option.name}
           </>
         ),

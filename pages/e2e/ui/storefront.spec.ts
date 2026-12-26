@@ -1,5 +1,6 @@
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { checkStrictCspParity } from "./shared.ts"
 
 /**
  * `LookTile`, `StoryTile`, `LookGrid`, `SwatchChips` and `OrderBar`: the storefront patterns. The
@@ -167,6 +168,54 @@ function storefrontSpecs(): Spec[] {
         if (!left) throw new Error("Tab stayed inside the group: more than one tab stop")
       },
     },
+    ...([false, true] as const).map((javaScriptEnabled): Spec => ({
+      name: `SwatchChips: style-src 'self' keeps swatch colours matching unrestricted rendering ${
+        javaScriptEnabled ? "after hydration" : "before hydration"
+      }`,
+      pageId: "ui",
+      run: async (page, operation) =>
+        await checkStrictCspParity(
+          page,
+          javaScriptEnabled,
+          "#demo-SwatchChips",
+          operation,
+          async (demo) => {
+            const swatches = await demo.locator("#demo-SwatchChips label").evaluateAll((labels) =>
+              labels.map((label) => {
+                const circle = label.querySelector("svg circle")
+                if (!(circle instanceof SVGElement)) {
+                  throw new Error(`missing swatch circle in "${label.textContent?.trim() ?? ""}"`)
+                }
+                return {
+                  name: label.textContent?.trim() ?? "",
+                  fill: getComputedStyle(circle).fill,
+                }
+              })
+            )
+            const expected = [
+              "Brown:rgb(122, 82, 48)",
+              "Grey:rgb(138, 141, 145)",
+              "Black:rgb(29, 29, 31)",
+              "White:rgb(255, 255, 255)",
+            ].join(",")
+            if (swatches.map((s) => `${s.name}:${s.fill}`).join(",") !== expected) {
+              throw new Error(`unexpected swatch colours: ${JSON.stringify(swatches)}`)
+            }
+            return swatches
+          },
+          async (demo) => {
+            const group = demo.locator("#demo-SwatchChips").getByRole("group", { name: "Colour" })
+            await group.locator("label").filter({ hasText: "Grey" }).click()
+            await group.getByRole("radio", { name: "Grey", exact: true, checked: true }).waitFor()
+            const greyFill = await group.locator("label").filter({ hasText: "Grey" }).locator(
+              "svg circle",
+            ).evaluate((el) => getComputedStyle(el).fill)
+            if (greyFill !== "rgb(138, 141, 145)") {
+              throw new Error(`after selecting Grey, swatch fill was ${greyFill}`)
+            }
+          },
+        ),
+    })),
     {
       name:
         "OrderBar: on a phone it sticks to the bottom of the screen and shows short words; from 1440 px the full words",

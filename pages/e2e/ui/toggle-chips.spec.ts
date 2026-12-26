@@ -1,6 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { checkStrictCspParity } from "./shared.ts"
 
 /** Where one chip sits: its left edge, width and top, in CSS pixels. */
 interface ChipBox {
@@ -110,6 +111,148 @@ export const specs: readonly Spec[] = [
       return `${sizes.length} chips, the narrowest "${narrowest.text}" ${narrowest.width} px wide`
     },
   },
+  ...([false, true] as const).map((javaScriptEnabled): Spec => ({
+    name:
+      `ToggleChips: style-src 'self' keeps chip and dot colours matching unrestricted rendering ${
+        javaScriptEnabled ? "after hydration" : "before hydration"
+      }`,
+    pageId: "ui",
+    run: async (page, operation) =>
+      await checkStrictCspParity(
+        page,
+        javaScriptEnabled,
+        "#demo-ToggleChips",
+        operation,
+        async (demo) => {
+          const chips = await demo.locator('#demo-ToggleChips [role="group"] button').evaluateAll(
+            (buttons) =>
+              buttons.map((button) => {
+                const style = getComputedStyle(button)
+                const dot = button.querySelector('span[aria-hidden="true"]') as HTMLElement | null
+                const dotStyle = dot ? getComputedStyle(dot) : null
+                return {
+                  group: button.closest('[role="group"]')?.getAttribute("aria-label") ?? "",
+                  label: button.textContent?.trim() ?? "",
+                  pressed: button.getAttribute("aria-pressed"),
+                  bg: style.backgroundColor,
+                  color: style.color,
+                  border: style.borderTopColor,
+                  dotBg: dotStyle?.backgroundColor ?? null,
+                  dotBorder: dotStyle?.borderTopColor ?? null,
+                }
+              }),
+          )
+          const urgent = chips.find((c) => c.group === "Coloured tags" && c.label === "Urgent")
+          const ideas = chips.find((c) => c.group === "Coloured tags" && c.label === "Ideas")
+          if (
+            urgent?.bg !== "rgb(220, 38, 38)" || urgent.color !== "rgb(255, 255, 255)" ||
+            urgent.border !== "rgb(220, 38, 38)" || urgent.dotBg !== "rgb(255, 255, 255)"
+          ) {
+            throw new Error(`unexpected pressed Urgent chip: ${JSON.stringify(urgent)}`)
+          }
+          if (ideas?.dotBg !== "rgb(253, 224, 71)") {
+            throw new Error(`unexpected unpressed Ideas chip: ${JSON.stringify(ideas)}`)
+          }
+          return chips
+        },
+        async (demo) => {
+          const group = demo.locator(
+            '#demo-ToggleChips [role="group"][aria-label="Coloured tags"]',
+          )
+          const read = (label: string) =>
+            group.getByRole("button", { name: label }).evaluate((button) => {
+              const style = getComputedStyle(button)
+              const dot = button.querySelector('span[aria-hidden="true"]') as HTMLElement
+              const dotStyle = getComputedStyle(dot)
+              return {
+                pressed: button.getAttribute("aria-pressed"),
+                bg: style.backgroundColor,
+                color: style.color,
+                border: style.borderTopColor,
+                dotBg: dotStyle.backgroundColor,
+                dotBorder: dotStyle.borderTopColor,
+              }
+            })
+
+          const waitForColours = async (
+            label: string,
+            expected: {
+              bg: string
+              color: string
+              border: string
+              dotBg: string
+              dotBorder?: string
+            },
+          ) => {
+            await demo.mouse.move(0, 0)
+            await demo.waitForFunction(
+              ([lbl, exp]) => {
+                const buttons = [
+                  ...document.querySelectorAll(
+                    '#demo-ToggleChips [role="group"][aria-label="Coloured tags"] button',
+                  ),
+                ]
+                const button = buttons.find((b) => b.textContent?.trim() === lbl)
+                if (!button) return false
+                const style = getComputedStyle(button)
+                const dot = button.querySelector('span[aria-hidden="true"]') as HTMLElement | null
+                if (!dot) return false
+                const dotStyle = getComputedStyle(dot)
+                return style.backgroundColor === exp.bg &&
+                  style.color === exp.color &&
+                  style.borderTopColor === exp.border &&
+                  dotStyle.backgroundColor === exp.dotBg &&
+                  (exp.dotBorder === undefined || dotStyle.borderTopColor === exp.dotBorder)
+              },
+              [label, expected] as const,
+            ).catch(async () => {
+              throw new Error(
+                `${label} did not settle to ${JSON.stringify(expected)}; got ${
+                  JSON.stringify(await read(label))
+                }`,
+              )
+            })
+          }
+
+          const ideasBefore = await read("Ideas")
+          const strongBorder = ideasBefore.dotBorder
+          const unpressedBg = ideasBefore.bg
+          const unpressedColor = ideasBefore.color
+          const unpressedBorder = ideasBefore.border
+
+          await group.getByRole("button", { name: "Ideas", pressed: false }).click()
+          await group.getByRole("button", { name: "Ideas", pressed: true }).waitFor()
+          if (strongBorder === "rgb(253, 224, 71)") {
+            throw new Error(`expected strongBorder distinct from #fde047, got ${strongBorder}`)
+          }
+          await waitForColours("Ideas", {
+            bg: "rgb(253, 224, 71)",
+            color: "rgb(0, 0, 0)",
+            border: strongBorder,
+            dotBg: "rgb(0, 0, 0)",
+          })
+
+          await group.getByRole("button", { name: "Urgent", pressed: true }).click()
+          await group.getByRole("button", { name: "Urgent", pressed: false }).waitFor()
+          await waitForColours("Urgent", {
+            bg: unpressedBg,
+            color: unpressedColor,
+            border: unpressedBorder,
+            dotBg: "rgb(220, 38, 38)",
+            dotBorder: strongBorder,
+          })
+
+          await group.getByRole("button", { name: "Urgent", pressed: false }).click()
+          await group.getByRole("button", { name: "Urgent", pressed: true }).waitFor()
+          await waitForColours("Urgent", {
+            bg: "rgb(220, 38, 38)",
+            color: "rgb(255, 255, 255)",
+            border: "rgb(220, 38, 38)",
+            dotBg: "rgb(255, 255, 255)",
+          })
+        },
+      ),
+  })),
 ]
 
 /** Each element's text and own box size in CSS pixels, whether or not its row scrolled it away. */
