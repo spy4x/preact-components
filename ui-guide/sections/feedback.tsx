@@ -1996,7 +1996,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   Modal: {
     summary:
-      "A native `<dialog>` that keeps focus inside and respects `autofocus`. If the browser focuses the header’s close button on open, the dialog moves focus to the first editable field. If that field is a named radio group, its selected radio button gets focus.",
+      "A native `<dialog>` that keeps focus inside, respects `autofocus` and moves focus from the close button to the first editable field on open (the selected radio button if a named group comes first).",
     wide: true,
     props: [
       {
