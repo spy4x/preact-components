@@ -84,9 +84,7 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-command-palette.tsx": 70_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
-  // Strict CSP for `DotPlot` adds typed `attr()`, CSSOM `ref` writes and colour classes:
-  // 37,183 B, up from 36,984 B after `Bars`' strict CSP (#2250, #2542).
-  "island-explorable-bars.tsx": 38_000,
+  "island-explorable-bars.tsx": 37_000,
   // Below the default: a docs page's only island, Preact and the clipboard helper alone. 14.1 KB.
   "island-prose-code-copy.tsx": 16_000,
   // Below the default: a server-rendered blog index's tiny island, Preact hooks alone.

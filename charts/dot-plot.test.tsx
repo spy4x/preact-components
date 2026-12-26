@@ -193,16 +193,15 @@ describe("DotPlot", () => {
     const dot = { style: { insetInlineStart: "" } }
     const zero = { style: { insetInlineStart: "" } }
     const band = { style: { insetInlineStart: "", width: "" } }
-    const refs: Array<(element: HTMLElement | null) => void> = []
+    const refs: Array<(element: null) => void> = []
     const previous = options.vnode
     options.vnode = (node) => {
       if (typeof node.ref === "function") {
-        const ref = node.ref as (element: HTMLElement | null) => void
-        refs.push(ref)
+        refs.push(node.ref)
         const props = node.props as Record<string, unknown>
-        if ("data-dot" in props) ref(dot as unknown as HTMLElement)
-        else if (props["data-fill"] !== undefined) ref(band as unknown as HTMLElement)
-        else if ("data-at" in props) ref(zero as unknown as HTMLElement)
+        if ("data-dot" in props) node.ref(dot)
+        else if (props["data-fill"] !== undefined) node.ref(band)
+        else if ("data-at" in props) node.ref(zero)
       }
       previous?.(node)
     }
