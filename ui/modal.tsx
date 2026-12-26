@@ -573,7 +573,15 @@ export function Modal(
       // focus-restore paragraph on `Modal`.
       const target = restoresFocus.current
 
-      if (dialog.open || dialog.matches(":modal")) dialog.close()
+      if (dialog.open || dialog.matches(":modal")) {
+        // A click can leave the caret in the closing dialog. Chromium then restores focus
+        // to the field underneath but drops its keystrokes until the caret moves.
+        const selection = dialog.ownerDocument.getSelection()
+        if (selection?.isCollapsed && dialog.contains(selection.anchorNode)) {
+          selection.removeAllRanges()
+        }
+        dialog.close()
+      }
       if (!shouldRetargetFocus(target)) return
       restoreFocus(target)
       // A dialog nested in this one and unmounting in the same render is still modal here, so the

@@ -661,7 +661,7 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           <p class="flex-1 text-sm text-muted">
             Open a list, the date panel or the help, then press Escape: only that closes. A hint
             shown on a field or the info button goes the same way. Press Escape again to close the
-            dialog.
+            dialog. If a question opens while you type, dismiss it to keep typing in the same field.
           </p>
           <Tooltip
             ariaLabel="About Escape"
