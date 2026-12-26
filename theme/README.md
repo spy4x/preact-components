@@ -150,8 +150,8 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   The old `readTextFile` option is deprecated; given, it wins over `fs`. List it before `deno()`.
 - `denoModuleIds()` gives each module `@deno/vite-plugin` loads one id: its resolved URL, such
   as `https://jsr.io/@spy4x/preact-ui/19.0.0/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
-  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^19.0.0/format`
-  by the app and as `jsr:/@spy4x/preact-ui@19.0.0/format` or by its URL inside the library ran once
+  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^20.0.0/format`
+  by the app and as `jsr:/@spy4x/preact-ui@20.0.0/format` or by its URL inside the library ran once
   per name. A context then split in two: the app's provider filled one copy and a screen read the
   other. List it first, before `npmSpecifiers()` and `deno()`, so it sees every id the Deno plugin
   gives; it needs no options.
@@ -479,7 +479,7 @@ the import map, so the version is written out here:
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^19.0.0/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^20.0.0/lint"]
   }
 }
 ```
