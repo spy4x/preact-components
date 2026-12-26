@@ -480,6 +480,8 @@ describe("DonutChart", () => {
 
       const tooltipClass = () => tooltip.getAttribute("class") ?? tooltip.className
       expect(tooltipClass()).toContain("invisible")
+      expect(tooltipClass()).toContain("start-0")
+      expect(tooltipClass()).not.toContain("left-0")
 
       act(() => {
         const focusHandlers = ring.listeners.get("focusin") ?? ring.listeners.get("focus") ?? []
@@ -487,7 +489,8 @@ describe("DonutChart", () => {
         for (const handler of focusHandlers) handler.call(ring, { type })
       })
       expect(tooltipClass()).not.toContain("invisible")
-      expect(tooltip.style.left).toBeDefined()
+      expect(tooltip.style.insetInlineStart).toBeDefined()
+      expect(tooltip.style.left).toBeUndefined()
       expect(tooltip.style.top).toBeDefined()
       const activeDot = () => tooltip.findAll((node) => node.tagName === "svg")[2]
       expect(activeDot().getAttribute("color")).toBe("#111111")
