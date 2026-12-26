@@ -101,8 +101,14 @@ describe("the catalogue's own names", () => {
 
 describe("demoUrl", () => {
   it("builds the link that goes into an issue thread", () => {
-    expect(demoUrl("https://spy4x.github.io", "/preact-components/", "ToggleSwitch")).toBe(
-      "https://spy4x.github.io/preact-components/#toggle-switch",
+    expect(demoUrl("https://ui.antonshubin.com", "/", "ToggleSwitch")).toBe(
+      "https://ui.antonshubin.com/#toggle-switch",
+    )
+  })
+
+  it("keeps a custom subpath when one is given", () => {
+    expect(demoUrl("https://example.com", "/guide/", "ToggleSwitch")).toBe(
+      "https://example.com/guide/#toggle-switch",
     )
   })
 })

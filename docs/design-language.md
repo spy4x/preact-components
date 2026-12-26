@@ -12,7 +12,7 @@ elevation, motion, icons, components, layouts and words are the same everywhere.
 
 This page decides what an app looks like. The library already implements most of it: the tokens
 in [`theme/README.md`](../theme/README.md), the spacing rules in [`spacing.md`](./spacing.md), and
-the components in the [live guide](https://spy4x.github.io/preact-components). Where this page
+the components in the [live guide](https://ui.antonshubin.com). Where this page
 asks for something the library cannot do yet, "What the library still lacks" at the end says so.
 
 ## Why one language

@@ -17,11 +17,11 @@ export const AUTHOR = {
   href: "https://antonshubin.com/tools/preact-components",
 } as const
 
-/** The project-site subpath `actions/deploy-pages` serves this demo from. */
-export const DEFAULT_BASE = "/preact-components/"
+/** The path the custom domain serves this demo from. */
+export const DEFAULT_BASE = "/"
 
-/** GitHub Pages' origin for the account that owns the repository. */
-export const DEFAULT_ORIGIN = "https://spy4x.github.io"
+/** Origin of the custom domain that serves the live guide. */
+export const DEFAULT_ORIGIN = "https://ui.antonshubin.com"
 
 /** Title of the deployed document; deep links rewrite it to `<Component> — <title>`. */
 export const PAGE_TITLE = "preact-components — live UI guide"
@@ -47,7 +47,7 @@ export const FAVICON =
  * Normalise a base path to the shape every consumer here expects.
  *
  * @param value Base path, with or without leading and trailing slashes.
- * @returns The base with both, e.g. `/preact-components/`.
+ * @returns The base with both, e.g. `/` or `/preact-components/`.
  */
 export function normalizeBase(value: string): string {
   const withLeading = value.startsWith("/") ? value : `/${value}`
