@@ -1454,7 +1454,8 @@ export const crudDemos = {
       {
         name: "store",
         type: "CrudEditorStore<M>",
-        description: "Where the row is read from and where `create` and `update` go.",
+        description:
+          "Reads and saves the row. A change to the optional `sessionGeneration` signal clears drafts, errors and pending save results.",
       },
       {
         name: "mode",
@@ -1497,7 +1498,7 @@ export const crudDemos = {
         type: "(row: M, draft?: M) => void",
         default: "none",
         description:
-          "Called with the created row after a successful add, plus `draft` when the form changed while the create was in flight.",
+          "Called only if the original Add form stayed open. Includes a `draft` with edits made while saving.",
       },
       {
         name: "onSaveError",

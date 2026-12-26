@@ -109,6 +109,21 @@ describe("RegionList", () => {
 })
 
 describe("RegionEditor", () => {
+  it("locks Name only while adding a region before full-page navigation", () => {
+    const idle = regionStore.op.create
+    try {
+      regionStore.op.create = signal({ inProgress: true, result: null, error: null })
+      const lockedName = /<fieldset[^>]*disabled[^>]*>.*?name="name"/
+      const busy = render(<RegionEditor mode="add" />)
+      expect(busy).toMatch(lockedName)
+      expect(busy).toContain("Save")
+      regionStore.op.create = idle
+      expect(render(<RegionEditor mode="add" />)).not.toMatch(lockedName)
+    } finally {
+      regionStore.op.create = idle
+    }
+  })
+
   it("titles the add form for a new region", () => {
     expect(render(<RegionEditor mode="add" />)).toContain("Add region")
   })
