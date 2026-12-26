@@ -15,9 +15,9 @@ reader has been run against the components yet ([#210](https://github.com/spy4x/
 deno add jsr:@spy4x/preact-ui
 ```
 
-[**Live guide →**](https://spy4x.github.io/preact-components) ·
+[**Live guide →**](https://ui.antonshubin.com) ·
 [Install and use](docs/usage.md) ·
-[llms.txt](https://spy4x.github.io/preact-components/llms.txt) for language models · [Credits](CREDITS.md)
+[llms.txt](https://ui.antonshubin.com/llms.txt) for language models · [Credits](CREDITS.md)
 
 The design system and the original markup are by [Eirene](https://github.com/Eirene)
 ([isorokina.com](https://isorokina.com/)) — see [Credits](#credits).
@@ -28,7 +28,7 @@ The design system and the original markup are by [Eirene](https://github.com/Eir
 
 You install one package, import a component, and it renders with the shared design tokens: the same
 button, table, chart and CRUD scaffold in every app, written once. The
-[live guide](https://spy4x.github.io/preact-components) runs every component with its code next to
+[live guide](https://ui.antonshubin.com) runs every component with its code next to
 it, so you can try one before you install it.
 
 The components were extracted from real products, so the same pieces are not rebuilt for the next

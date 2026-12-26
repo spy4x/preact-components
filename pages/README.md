@@ -1,6 +1,6 @@
 # `pages/` — the public demo deployment
 
-The live catalogue on GitHub Pages: **<https://spy4x.github.io/preact-components/>**
+The live catalogue on GitHub Pages: **<https://ui.antonshubin.com/>**
 
 Anyone can open that URL and touch every component — no clone, no build, no local setup. It is the
 "try before you adopt" surface for the library, and the fastest way to show a component to someone in
@@ -54,7 +54,7 @@ loads, so every demo can be checked mirrored, the way an Arabic page lays it out
 ```bash
 deno task --cwd pages build      # → pages/dist: index.html, assets/main.<hash>.{js,css}
 deno task --cwd pages verify     # static checks, then the browser checks
-deno task --cwd pages preview    # serve the built directory at /preact-components/
+deno task --cwd pages preview    # serve the built directory at /
 deno task --cwd pages screenshots  # retake docs/screenshots/ from the built directory
 ```
 
@@ -557,10 +557,10 @@ a cached island.
 The catalogue is multipage, and every page is a **hash route**:
 
 ```
-https://spy4x.github.io/preact-components/#/ui                     a package's page
-https://spy4x.github.io/preact-components/#/inputs                 a section, on its package's page
-https://spy4x.github.io/preact-components/#/inputs/toggle-switch   a demo card, on its package's page
-https://spy4x.github.io/preact-components/#toggle-switch           the legacy deep link, still resolved
+https://ui.antonshubin.com/#/ui                     a package's page
+https://ui.antonshubin.com/#/inputs                 a section, on its package's page
+https://ui.antonshubin.com/#/inputs/toggle-switch   a demo card, on its package's page
+https://ui.antonshubin.com/#toggle-switch           the legacy deep link, still resolved
 ```
 
 The grammar and the shell both live in the library — `@spy4x/preact-ui-guide`, described in
@@ -584,7 +584,7 @@ are the guide's own.
 
 Why hash rather than per-route prerendered files:
 
-- **Pages serves files only.** `/preact-components/inputs` would be a 404 — there is no rewrite rule
+- **Pages serves files only.** `/inputs` would be a 404 — there is no rewrite rule
   that could point it at `index.html`. One prerendered document per route would work, but it needs a
   build-system change (a document per route plus a link-rewriting pass) to buy nothing a fragment
   does not already give, and it would leave the demo unable to move to a custom domain unchanged.

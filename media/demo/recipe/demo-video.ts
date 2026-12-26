@@ -9,6 +9,7 @@
  *   deno task demo-video --url <guide>   record another copy of the guide, such as the live one
  */
 import { serveDist } from "../../../pages/serve.ts"
+import { DEFAULT_BASE } from "../../../pages/src/site.ts"
 import { encodeDemo } from "./encode.ts"
 import { record } from "./record.ts"
 
@@ -34,7 +35,7 @@ if (!encodeOnly) {
       stderr: "inherit",
     }).output()
     if (!build.success) throw new Error("the guide's build failed")
-    const server = await serveDist(`${root}pages/dist`, "/preact-components/")
+    const server = await serveDist(`${root}pages/dist`, DEFAULT_BASE)
     try {
       await record(server.url, take)
     } finally {

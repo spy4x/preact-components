@@ -21,11 +21,15 @@ describe("serveDist", () => {
     await Deno.writeTextFile(join(sibling, "x"), "secret sibling")
     await Deno.writeTextFile(join(temp, "outside.txt"), "secret parent")
 
-    const server = await serveDist(dist, "/preact-components/", 0)
+    const server = await serveDist(dist, "/", 0)
     try {
       const ok = await fetch(`${server.url}index.html`)
       expect(ok.status).toBe(200)
       expect(await ok.text()).toBe("<h1>ok</h1>")
+
+      const root = await fetch(server.url)
+      expect(root.status).toBe(200)
+      expect(await root.text()).toBe("<h1>ok</h1>")
 
       const dotDotFile = await fetch(`${server.url}..notes.txt`)
       expect(dotDotFile.status).toBe(200)
@@ -42,6 +46,19 @@ describe("serveDist", () => {
       await parentResponse.body?.cancel()
     } finally {
       await server.close()
+    }
+
+    const subServer = await serveDist(dist, "/sub/", 0)
+    try {
+      const outsideBase = await fetch(`http://127.0.0.1:${subServer.port}/index.html`)
+      expect(outsideBase.status).toBe(404)
+      await outsideBase.body?.cancel()
+
+      const insideBase = await fetch(`${subServer.url}index.html`)
+      expect(insideBase.status).toBe(200)
+      expect(await insideBase.text()).toBe("<h1>ok</h1>")
+    } finally {
+      await subServer.close()
       await Deno.remove(temp, { recursive: true })
     }
   })
