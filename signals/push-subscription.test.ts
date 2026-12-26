@@ -1068,6 +1068,10 @@ describe("createPushSubscription: signing out with reset", () => {
       expect(entry.store.status.value).toBe("off")
       expect(entry.store.failed.value).toBe(null)
       expect(storage.getItem(OWNER_KEY)).toBe(null)
+      entry.browser.state.unsubscribeResult = true
+      await entry.store.refresh()
+      expect(entry.browser.calls).toEqual([`remove ${ENDPOINT}`, "unsubscribe", "unsubscribe"])
+      expect(entry.store.status.value).toBe("off")
       expect(entry.server.errors).toEqual([
         [
           result === "throw"
@@ -1266,24 +1270,205 @@ describe("createPushSubscription: owner scoping with userId", () => {
     expect(storage.getItem(OWNER_KEY)).toBe(null)
   })
 
-  it("stays off and clears owner when unsubscribing another userId's leftover subscription fails", async () => {
+  for (const result of [false, "throw"] as const) {
+    it(`retries foreign cleanup after unsubscribe failure (${result})`, async () => {
+      const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+      const { store, browser, server } = setup(
+        { permission: "granted", subscribed: true },
+        { userId: "user-b", storage },
+      )
+      browser.state.unsubscribeResult = result
+      await store.refresh()
+      expect(store.status.value).toBe("off")
+      expect(storage.getItem(OWNER_KEY)).toBe("user-a")
+      expect(server.errors).toEqual([[
+        result === "throw"
+          ? "unsubscribe broke"
+          : "createPushSubscription: the browser kept the subscription",
+        "refresh",
+      ]])
+      browser.state.unsubscribeResult = true
+      await store.refresh()
+      expect(browser.calls).toEqual(["unsubscribe", "unsubscribe"])
+      expect(server.stored).toEqual([])
+      expect(storage.getItem(OWNER_KEY)).toBe(null)
+    })
+  }
+
+  for (const stage of ["lookup", "rejected remove"]) {
+    for (const retry of [false, true]) {
+      it(`unsubscribes when the session ends during ${stage} (retry: ${retry})`, async () => {
+        const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+        const browser = fakeBrowser({ permission: "granted", subscribed: true })
+        const server = fakeServer(browser.calls)
+        let userId: string | null = "user-a"
+        const store = createPushSubscription(() => ({
+          publicKey: PUBLIC_KEY,
+          userId,
+          storage,
+          ...browser.ports,
+          save: server.save,
+          remove: server.remove,
+          onError: server.onError,
+        }))
+        if (stage === "lookup") {
+          const lookup = browser.ports.serviceWorker.getRegistration
+          browser.ports.serviceWorker.getRegistration = () => {
+            userId = null
+            return lookup()
+          }
+        } else {
+          server.failRemove = true
+          server.onRemove = () => {
+            userId = null
+          }
+        }
+        browser.state.unsubscribeResult = !retry
+        await store.reset()
+        const calls = stage === "lookup" ? [] : [`remove ${ENDPOINT}`]
+        expect(browser.calls).toEqual([...calls, "unsubscribe"])
+        expect(storage.getItem(OWNER_KEY)).toBe(null)
+        if (stage !== "lookup") expect(server.errors[0]).toEqual(["remove refused", "refresh"])
+        if (retry) {
+          browser.state.unsubscribeResult = true
+          await store.refresh()
+          expect(browser.calls).toEqual([...calls, "unsubscribe", "unsubscribe"])
+        }
+        expect(browser.state.subscription).toBe(null)
+        expect(store.status.value).toBe("off")
+      })
+    }
+  }
+
+  it("retries failed reset after sign-out without saving or removing again", async () => {
     const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
-    const { store, browser, server } = setup(
-      { permission: "granted", subscribed: true },
-      { userId: "user-b", storage },
-    )
+    const browser = fakeBrowser({ permission: "granted", subscribed: true })
+    const server = fakeServer(browser.calls)
+    let userId: string | null = "user-a"
+    const store = createPushSubscription(() => ({
+      publicKey: PUBLIC_KEY,
+      userId,
+      storage,
+      ...browser.ports,
+      save: server.save,
+      remove: server.remove,
+    }))
     browser.state.unsubscribeResult = false
-
+    await store.reset()
+    userId = null
+    browser.state.unsubscribeResult = true
     await store.refresh()
-
+    expect(browser.calls).toEqual([`remove ${ENDPOINT}`, "unsubscribe", "unsubscribe"])
     expect(store.status.value).toBe("off")
-    expect(browser.calls).toEqual(["unsubscribe"])
-    expect(server.stored).toEqual([])
-    expect(storage.getItem(OWNER_KEY)).toBe(null)
-    expect(server.errors).toEqual([
-      ["createPushSubscription: the browser kept the subscription", "refresh"],
-    ])
   })
+
+  for (const stage of ["permission", "save"]) {
+    for (const next of ["user-b", null]) {
+      it(`stops enable when the user changes to ${next} during ${stage}`, async () => {
+        const storage = memoryStorage()
+        const browser = fakeBrowser()
+        const server = fakeServer(browser.calls)
+        let userId: string | null = "user-a"
+        const started = Promise.withResolvers<void>()
+        const resume = Promise.withResolvers<void>()
+        const pause = () => {
+          started.resolve()
+          return resume.promise
+        }
+        if (stage === "permission") {
+          browser.ports.notification.requestPermission = async () => {
+            await pause()
+            return "granted"
+          }
+        }
+        const store = createPushSubscription(() => ({
+          publicKey: PUBLIC_KEY,
+          userId,
+          storage,
+          ...browser.ports,
+          save: stage === "save" ? pause : server.save,
+          remove: server.remove,
+        }))
+        const enabling = store.enable()
+        await started.promise
+        userId = next
+        resume.resolve()
+        await enabling
+        expect(browser.calls).not.toContain("save")
+        expect(browser.calls).not.toContain(`remove ${ENDPOINT}`)
+        expect(browser.state.subscription).toBe(null)
+        expect(store.status.value).toBe("off")
+        expect(storage.getItem(OWNER_KEY)).toBe(null)
+      })
+    }
+  }
+
+  for (const action of ["reset", "disable"] as const) {
+    it(`leaves a newer tab's subscription intact on stale ${action}`, async () => {
+      const storage = memoryStorage()
+      const browser = fakeBrowser({ permission: "granted" })
+      const server = fakeServer(browser.calls)
+      const options = {
+        publicKey: PUBLIC_KEY,
+        storage,
+        ...browser.ports,
+        save: server.save,
+        remove: server.remove,
+      }
+      const first = createPushSubscription({ ...options, userId: "user-a" })
+      const second = createPushSubscription({ ...options, userId: "user-b" })
+      await first.enable()
+      await second.enable()
+      browser.calls.length = 0
+      await first[action]()
+      expect(browser.calls).toEqual([])
+      expect(browser.state.subscription?.endpoint).toBe(ENDPOINT_2)
+      expect(storage.getItem(OWNER_KEY)).toBe("user-b")
+      expect(first.status.value).toBe("off")
+    })
+
+    it(`stops ${action} if ownership changes during remove`, async () => {
+      const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+      const { store, browser, server } = setup({ permission: "granted", subscribed: true }, {
+        userId: "user-a",
+        storage,
+      })
+      server.onRemove = () => storage.setItem(OWNER_KEY, "user-b")
+      await store[action]()
+      expect(browser.calls).toEqual([`remove ${ENDPOINT}`])
+      expect(storage.getItem(OWNER_KEY)).toBe("user-b")
+    })
+  }
+
+  it("leaves another tab's subscription intact when a late save fails", async () => {
+    const storage = memoryStorage()
+    const { store, browser } = setup({ permission: "granted" }, {
+      userId: "user-a",
+      storage,
+      save: () => {
+        storage.setItem(OWNER_KEY, "user-b")
+        throw new Error("save refused")
+      },
+    })
+    await store.enable()
+    expect(browser.calls).toEqual(["subscribe userVisibleOnly=true"])
+    expect(storage.getItem(OWNER_KEY)).toBe("user-b")
+    expect(store.status.value).toBe("off")
+  })
+
+  for (const operation of ["enable", "refresh"] as const) {
+    it(`preserves the new owner when ${operation} finishes saving`, async () => {
+      const storage = memoryStorage({ [OWNER_KEY]: "user-a" })
+      const { store } = setup({ permission: "granted", subscribed: true }, {
+        userId: "user-a",
+        storage,
+        save: () => storage.setItem(OWNER_KEY, "user-b"),
+      })
+      await store[operation]()
+      expect(storage.getItem(OWNER_KEY)).toBe("user-b")
+      expect(store.status.value).toBe("off")
+    })
+  }
 
   it("unsubscribes an unowned leftover subscription and subscribes fresh when user-b enables", async () => {
     const storage = memoryStorage()

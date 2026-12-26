@@ -566,7 +566,11 @@ hears what went wrong.
   place. `remove` must succeed for a subscription that is already gone.
 - **Sign-out** calls `await push.reset()` before ending the session: it waits for any in-flight
   sync or action, calls `remove` and unsubscribes even when `remove` fails, and clears the store
-  and stored owner id. `usePushSubscription` returns `PushSettingsState` (no `reset`), so an app
+  and stored owner id. Neither reset nor disable removes another tab's differently owned
+  subscription. If sign-out fails to unsubscribe, the store retries the unowned endpoint on
+  refresh. A failed cleanup of another person's subscription keeps their owner id for retry.
+  An account change during permission or save cancels turn-on.
+  `usePushSubscription` returns `PushSettingsState` (no `reset`), so an app
   that signs out creates one store with `createPushSubscription(() => ({ ... }))` (function options
   so `userId` stays current), calls `push.start()` and re-reads with `push.refresh()` whenever the
   signed-in user changes (for example in an `effect`, so a profile that loads after startup still
