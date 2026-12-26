@@ -1335,8 +1335,7 @@ the array when filtering or reordering. Supply positive estimated heights in pix
 measures rendered items and keeps the section heading and focused row mounted. Render semantic
 headings and a keyboard stop in each interactive row so native Tab can move between rows.
 A visible row is drawn again only when its item object, `renderItem` or a signal it reads changes,
-so replace an item instead of mutating it, and keep `renderItem` stable where scrolling must be
-fast.
+so replace an item instead of mutating it.
 
 ```tsx
 const list = useRef<VirtualListHandle>(null)
