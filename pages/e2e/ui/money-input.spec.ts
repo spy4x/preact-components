@@ -390,6 +390,52 @@ export const specs: readonly Spec[] = [
   },
   {
     name:
+      "MoneyInput: with forced colours only the focused input shows a 2 px outline, and normal mode shows none",
+    pageId: "ui",
+    run: async (page) => {
+      const input = page.locator("#guide-money-input")
+      await input.waitFor()
+      const readOutline = () =>
+        input.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            color: style.outlineColor,
+          }
+        })
+      await page.emulateMedia({ forcedColors: "active" })
+      await input.blur()
+      const unfocused = await readOutline()
+      if (unfocused.style !== "none") {
+        throw new Error(
+          `unfocused forced-colors outline is ${unfocused.style} ${unfocused.width}`,
+        )
+      }
+      await input.focus()
+      const focused = await readOutline()
+      if (
+        focused.style !== "solid" ||
+        focused.width !== "2px" ||
+        focused.color === "transparent" ||
+        focused.color === "rgba(0, 0, 0, 0)"
+      ) {
+        throw new Error(
+          `focused forced-colors outline is ${focused.style} ${focused.width} ${focused.color}`,
+        )
+      }
+      await page.emulateMedia({ forcedColors: "none" })
+      const stillFocused = await input.evaluate((element) => document.activeElement === element)
+      if (!stillFocused) throw new Error("input lost focus after turning forced colours off")
+      const normal = await readOutline()
+      if (normal.style !== "none") {
+        throw new Error(`focused normal-mode outline is ${normal.style} ${normal.width}`)
+      }
+      return `unfocused ${unfocused.style}, focused ${focused.width} ${focused.style} ${focused.color}, normal ${normal.style}`
+    },
+  },
+  {
+    name:
       "MoneyInput currency picker: keyboard selection reformats across decimals and clears decimals errors",
     pageId: "ui",
     run: async (page) => {

@@ -1407,6 +1407,8 @@ function FileInputDemo() {
   const singleRefused = useSignal<string[]>([])
   const buttonChosen = useSignal<string[]>([])
   const buttonRefused = useSignal<string[]>([])
+  const formCalls = useSignal(0)
+  const formFiles = useSignal<string[]>([])
 
   return (
     <Stack gap="lg">
@@ -1505,8 +1507,20 @@ function FileInputDemo() {
         <form action="form-demo/" method="post" encType="multipart/form-data">
           <Stack gap="sm">
             <Field id="guide-file-input-form" label="Attachment">
-              <FileInput id="guide-file-input-form" name="attachment" />
+              <FileInput
+                id="guide-file-input-form"
+                name="attachment"
+                accept="image/png,application/pdf"
+                onFiles={(files) => {
+                  formCalls.value = formCalls.peek() + 1
+                  formFiles.value = files.map((f) => f.name)
+                }}
+              />
             </Field>
+            <Note e2e="file-input-form-onfiles">
+              calls: {formCalls.value}, files:{" "}
+              {formFiles.value.length === 0 ? "none" : formFiles.value.join(", ")}
+            </Note>
             <Cluster>
               <Button type="submit" variant="outline">Send</Button>
             </Cluster>

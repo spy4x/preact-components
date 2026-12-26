@@ -63,7 +63,7 @@ export type ToggleChangeProps =
 export type ToggleSwitchProps = ToggleSwitchBaseProps & ToggleChangeProps
 
 const track =
-  "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
+  "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden forced-colors:forced-color-adjust-none forced-colors:focus-visible:outline-[CanvasText] disabled:cursor-not-allowed disabled:opacity-50"
 
 /**
  * An invisible box that takes taps above and below the 24 px track: 44 px tall on a phone, 36 px
@@ -73,7 +73,7 @@ const track =
 const hitArea = "before:absolute before:inset-x-0 before:-inset-y-3 sm:before:-inset-y-2"
 
 const knob =
-  "pointer-events-none inline-block size-5 transform rounded-full bg-surface shadow-raised ring-0 transition duration-200 ease-in-out"
+  "pointer-events-none inline-block size-5 transform rounded-full bg-surface shadow-raised ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
 
 /**
  * The knob's dark fill. On, it takes the label colour of the selected fill: the track is a light
@@ -134,7 +134,9 @@ export function ToggleSwitch(
       class={cn(
         track,
         hitArea,
-        value ? "bg-selected" : "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",
+        value
+          ? "bg-selected forced-colors:border-[Highlight] forced-colors:bg-[Highlight]"
+          : "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))] forced-colors:border-[ButtonText] forced-colors:bg-[ButtonFace]",
         className,
       )}
       role="switch"
@@ -155,8 +157,8 @@ export function ToggleSwitch(
         class={cn(
           knob,
           value
-            ? `${knobOnDark} translate-x-5 [&:dir(rtl)]:-translate-x-5`
-            : `${knobOffDark} translate-x-0`,
+            ? `${knobOnDark} translate-x-5 [&:dir(rtl)]:-translate-x-5 forced-colors:bg-[HighlightText]`
+            : `${knobOffDark} translate-x-0 forced-colors:bg-[ButtonText]`,
         )}
       />
     </button>
