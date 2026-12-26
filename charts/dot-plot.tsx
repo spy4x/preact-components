@@ -83,10 +83,24 @@ export function dotPercent(value: number, domain: readonly [number, number]): nu
  * 3.67:1 in the dark one and 3.81:1 in the light one. 60% is the darker step. A dot is the text
  * colour with a 2 px ring of the surface, so it stays apart from a band it sits on.
  */
-const FOREGROUND = "var(--color-foreground, oklch(0.13 0.028 261.692))"
-const SURFACE = "var(--color-surface, oklch(1 0 0))"
-const bandColor = (strength: 1 | 2) =>
-  `color-mix(in oklab, ${FOREGROUND} ${strength === 2 ? 60 : 45}%, ${SURFACE})`
+const ROOT_VARS =
+  "[--fg:var(--color-foreground,oklch(0.13_0.028_261.692))] [--sf:var(--color-surface,oklch(1_0_0))]"
+const BAND_1 = "bg-[color-mix(in_oklab,var(--fg)_45%,var(--sf))]"
+const BAND_2 = "bg-[color-mix(in_oklab,var(--fg)_60%,var(--sf))]"
+const bandClass = (strength: 1 | 2) => strength === 2 ? BAND_2 : BAND_1
+const DOT_REGULAR = "bg-(--fg) border-(--sf)"
+const DOT_MUTED = "bg-(--sf) border-(--fg) shadow-[0_0_0_2px_var(--sf)]"
+const AT = "[inset-inline-start:attr(data-at_type(<percentage>))]"
+/** Positions an element through typed `attr()` for no-JS SSR and CSSOM writes under `style-src 'self'`. */
+const place = (at: string, fill?: string) => ({
+  "data-at": at,
+  "data-fill": fill,
+  ref(element: HTMLElement | null) {
+    if (!element) return
+    element.style.insetInlineStart = at
+    if (fill !== undefined) element.style.width = fill
+  },
+})
 
 /**
  * A server-rendered dot plot: one row per item, a dot on a shared scale, and shaded bands.
@@ -119,7 +133,7 @@ export function DotPlot({
   const zeroAt = zero && domain[0] < 0 && domain[1] > 0 ? dotPercent(0, domain) : null
   const track = { domain, zeroAt, bands }
   return (
-    <div class={join("flex min-w-0 flex-col gap-3 text-sm", className)}>
+    <div class={join("flex min-w-0 flex-col gap-3 text-sm", ROOT_VARS, className)}>
       <ul role="list" aria-label={ariaLabel} class="flex flex-col">
         {rows.map((row) => (
           <DotPlotItem key={row.id} row={row} format={format} missing={missingLabel} {...track} />
@@ -148,8 +162,7 @@ export function DotPlot({
             <li key={`${band.from}-${band.to}`} class="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                class="h-2 w-4 rounded-sm"
-                style={{ background: bandColor(band.strength) }}
+                class={`h-2 w-4 rounded-sm ${bandClass(band.strength)}`}
               />
               {band.label}
             </li>
@@ -200,19 +213,17 @@ function DotPlotItem(
           return (
             <span
               key={`${band.from}-${band.to}`}
-              class="absolute top-1/2 h-2 -translate-y-1/2"
-              style={{
-                insetInlineStart: `${from}%`,
-                width: `${to - from}%`,
-                background: bandColor(band.strength),
-              }}
+              class={`absolute top-1/2 h-2 -translate-y-1/2 ${AT} w-[attr(data-fill_type(<percentage>))] ${
+                bandClass(band.strength)
+              }`}
+              {...place(`${from}%`, `${to - from}%`)}
             />
           )
         })}
         {zeroAt !== null && (
           <span
-            class="absolute inset-y-0 w-px bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]"
-            style={{ insetInlineStart: `${zeroAt}%` }}
+            class={`absolute inset-y-0 w-px bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))] ${AT}`}
+            {...place(`${zeroAt}%`)}
           />
         )}
         {position !== null && (
@@ -221,22 +232,19 @@ function DotPlotItem(
             class={join(
               "absolute top-1/2 -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 -translate-y-1/2 rounded-full border-2",
               summary ? "size-4" : "size-3",
+              AT,
+              row.muted ? DOT_MUTED : DOT_REGULAR,
             )}
-            style={{
-              insetInlineStart: `${position}%`,
-              background: row.muted ? SURFACE : FOREGROUND,
-              borderColor: row.muted ? FOREGROUND : SURFACE,
-              boxShadow: row.muted ? `0 0 0 2px ${SURFACE}` : undefined,
-            }}
+            {...place(`${position}%`)}
           />
         )}
       </span>
       <span
-        class={[
+        class={join(
           "text-end tabular-nums",
           summary && "font-semibold",
           row.value === null || row.muted ? "text-muted" : "text-foreground",
-        ].filter(Boolean).join(" ")}
+        )}
       >
         {row.value === null ? missing : format(row.value)}
       </span>
