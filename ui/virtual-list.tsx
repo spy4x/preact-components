@@ -48,11 +48,11 @@ export function VirtualList<T extends VirtualListItem>(
   ])
   const visible = layout.window(viewport.value.top, viewport.value.height, focused.value)
   // Preact skips a child whose vnode is the one it drew last time.
-  const previous = useRef(new Map<T, JSX.Element>())
-  const drawn: typeof previous.current = new Map()
+  const lastDrawn = useRef(new Map<T, JSX.Element>())
+  const drawn: typeof lastDrawn.current = new Map()
   for (const i of visible) {
     const item = items[i]
-    const kept = previous.current.get(item)
+    const kept = lastDrawn.current.get(item)
     drawn.set(
       item,
       kept?.props.renderItem === renderItem
@@ -60,7 +60,7 @@ export function VirtualList<T extends VirtualListItem>(
         : <DrawnItem item={item} renderItem={renderItem} />,
     )
   }
-  previous.current = drawn
+  lastDrawn.current = drawn
 
   useLayoutEffect(() => {
     const node = root.current!

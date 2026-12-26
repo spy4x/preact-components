@@ -9,7 +9,7 @@ const items = Array.from({ length: 10000 }, (_, i): VirtualListItem => ({
   kind: i % 100 === 0 ? "heading" : "row",
 }))
 
-/** Just the elements Preact mounts for a list whose renderItem returns null. */
+/** Just the elements Preact mounts for a list whose rows are empty or one plain element. */
 class Box extends EventTarget {
   onfocusin = null
   onfocusout = null
@@ -200,7 +200,7 @@ function mountCounted() {
     calls,
     picked,
     renderItem,
-    content: (key: string) => list.row(key)?.children[0].dataset.key,
+    content: (key: string) => list.row(key)?.children[0]?.dataset.key,
     scroll(y: number) {
       calls.length = 0
       list.moveTo(-y)
