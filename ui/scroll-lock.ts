@@ -226,8 +226,8 @@ const browserPage: ScrollLockPage = {
     const { documentElement, body } = document
     const ownBody = bodyScrolls && page.html !== "visible"
     const bodyOnly = bodyScrolls && !ownBody
-    const x = scrollX
-    const y = scrollY
+    const x = globalThis.scrollX ?? 0
+    const y = globalThis.scrollY ?? 0
     const bodyTop = body.scrollTop
     const bodyLeft = body.scrollLeft
     const docBefore = documentElement.clientWidth
@@ -258,7 +258,9 @@ const browserPage: ScrollLockPage = {
       ownBody,
     )
     // Clamping before padding is written can shift scroll via anchoring; restore the saved offset.
-    if (scrollY !== y || scrollX !== x) scrollTo({ left: x, top: y, behavior: "instant" })
+    if ((globalThis.scrollY ?? 0) !== y || (globalThis.scrollX ?? 0) !== x) {
+      globalThis.scrollTo?.({ left: x, top: y, behavior: "instant" })
+    }
     if (body.scrollTop !== bodyTop) body.scrollTop = bodyTop
     if (body.scrollLeft !== bodyLeft) body.scrollLeft = bodyLeft
     return lock
