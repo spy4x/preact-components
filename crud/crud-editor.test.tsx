@@ -42,8 +42,9 @@ interface FakeStore {
  * A store with no network behind it: it records what it was asked to do and answers with a row.
  *
  * @param failure When set, the answer is this error instead of a row.
+ * @param pending Hold the answer until this promise settles.
  */
-function fakeStore(failure?: { message: string }): FakeStore {
+function fakeStore(failure?: { message: string }, pending?: Promise<void>): FakeStore {
   const created: Region[] = []
   const updated: [string | number, Region][] = []
   const idle = { inProgress: false, result: null, error: null }
@@ -57,21 +58,19 @@ function fakeStore(failure?: { message: string }): FakeStore {
         create: signal(idle),
         update: () => signal(undefined),
       },
-      create: (data) => {
+      create: async (data) => {
         created.push(data)
-        return Promise.resolve(
-          failure === undefined
-            ? { error: null, result: { ...data, id: 7 } } as const
-            : { error: failure, result: null } as const,
-        )
+        if (pending) await pending
+        return failure === undefined
+          ? { error: null, result: { ...data, id: 7 } } as const
+          : { error: failure, result: null } as const
       },
-      update: (id, data) => {
+      update: async (id, data) => {
         updated.push([id, data])
-        return Promise.resolve(
-          failure === undefined
-            ? { error: null, result: data } as const
-            : { error: failure, result: null } as const,
-        )
+        if (pending) await pending
+        return failure === undefined
+          ? { error: null, result: data } as const
+          : { error: failure, result: null } as const
       },
     },
   }
@@ -1125,18 +1124,26 @@ describe("CrudEditor draft lifetime", () => {
     const result = refuse ? "failure" : "success"
     for (const operation of ["create", "update"] as const) {
       it(`ignores ${operation} ${result} after a reset`, async () => {
-        const writes = fakeStore(refuse ? { message: "Private" } : undefined)
+        const reset = Promise.withResolvers<void>()
+        const writes = refuse ? fakeStore({ message: "Private" }, reset.promise) : fakeStore()
         fake.store.create = writes.store.create
         fake.store.update = writes.store.update
         open(operation === "create" ? undefined : 3)
+        const saved = save()
         await act(async () => {
-          const saved = save()
           vm.value = region({ name: "Private edits" })
           sessionGeneration.value++
           row.value = region({ name: "New" })
-          await saved
+          if (!refuse) await saved
         })
         expect(operation === "create" ? writes.created : writes.updated).toHaveLength(1)
+        if (refuse) {
+          expect(vm.value.name).toBe(operation === "create" ? "" : "New")
+          await act(async () => {
+            reset.resolve()
+            await saved
+          })
+        }
         expect(created).toEqual([])
         expect(failed).toEqual([])
         expect(host.textContent).not.toContain("Private")
