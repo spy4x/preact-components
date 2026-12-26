@@ -197,7 +197,8 @@ export interface PushSubscriptionStore {
   disable(): Promise<void>
   /**
    * Clear this device's push state at sign-out. Waits for any in-flight sync or action, calls
-   * `remove` and unsubscribes even when `remove` fails, and clears the store and stored owner id.
+   * `remove` and unsubscribes even when `remove` fails. Leaves another owner's subscription
+   * alone. A failed unsubscribe clears ownership but this store retries on refresh.
    * Never rejects.
    */
   reset(): Promise<void>
@@ -276,6 +277,8 @@ export function createPushSubscription(
   let resetting = 0
   /** The owner id recorded in this page load, used when storage is unavailable or fails. */
   let owner: string | null = null
+  /** Unowned endpoint to retry after a failed unsubscribe, never to repair. */
+  let pendingDrop: string | null = null
   /** `true` after a storage read, write, or remove throws, until a write or remove succeeds. */
   let storageBroken = false
 
@@ -331,6 +334,33 @@ export function createPushSubscription(
     return owner
   }
 
+  /** Capture both the session in this tab and the shared owner before yielding. */
+  function ownership() {
+    const { userId } = read()
+    const recorded = userId === undefined ? null : knownOwner()
+    const current = () =>
+      read().userId === userId &&
+      (userId === undefined || knownOwner() === recorded)
+    return { current, canRemove: () => current() && (recorded === null || recorded === userId) }
+  }
+
+  function detach(): void {
+    server = "unknown"
+    endpoint = null
+    status.value = "off"
+  }
+
+  /** Keep retry evidence until the browser confirms removal. */
+  async function drop(subscription: PushSubscriptionLike): Promise<boolean> {
+    try {
+      if (await subscription.unsubscribe()) return true
+      report(new Error("createPushSubscription: the browser kept the subscription"))
+    } catch (error) {
+      report(error)
+    }
+    return false
+  }
+
   const serviceWorker = (): PushServiceWorker | null =>
     port(
       read().serviceWorker,
@@ -370,7 +400,7 @@ export function createPushSubscription(
     status: PushStatus
     manager?: PushManagerLike
     subscription?: PushSubscriptionLike | null
-    /** A subscription belonging to a different known owner, unsubscribed in `refresh()`. */
+    /** A different owner's subscription or a pending cleanup, unsubscribed in `refresh()`. */
     foreign?: PushSubscriptionLike
     /** When `true`, `refresh()` clears `server` and `endpoint` without calling `remove`. */
     detached?: boolean
@@ -384,19 +414,22 @@ export function createPushSubscription(
         (!current.userId || knownOwner() !== current.userId)
       return { status: known, detached }
     }
-    if (current.userId !== undefined && !current.userId) {
+    const signedOut = current.userId !== undefined && !current.userId
+    if (signedOut && !pendingDrop) {
       return { status: "off", detached: true }
     }
     const registration = await serviceWorker()?.getRegistration()
     const manager = registration?.pushManager
     if (registration && !manager) return { status: "unsupported" }
     const subscription = await manager?.getSubscription()
-    if (current.userId !== undefined && knownOwner() !== current.userId) {
+    const recorded = current.userId === undefined ? null : knownOwner()
+    if (signedOut || (current.userId !== undefined && recorded !== current.userId)) {
+      const retry = recorded === null ? subscription?.endpoint === pendingDrop : !signedOut
       return {
         status: "off",
         manager,
         subscription: null,
-        foreign: subscription && knownOwner() !== null ? subscription : undefined,
+        foreign: subscription && retry ? subscription : undefined,
         detached: true,
       }
     }
@@ -433,25 +466,33 @@ export function createPushSubscription(
     manager: PushManagerLike,
     old: PushSubscriptionLike,
     publicKey: string,
-  ): Promise<PushSubscriptionLike> {
+    current: () => boolean,
+  ): Promise<PushSubscriptionLike | null> {
     if (!await old.unsubscribe()) {
       throw new Error("createPushSubscription: the browser kept the old subscription")
     }
+    if (!current()) return null
     await removeQuietly(old.endpoint)
-    return subscribe(manager, publicKey)
+    return current() ? subscribe(manager, publicKey) : null
   }
 
   /**
    * Bring the server in step with a subscription the browser already held when the page loaded:
    * replace it when it was made with another key, then `save` it again.
    */
-  async function sync(manager: PushManagerLike, found: PushSubscriptionLike): Promise<void> {
+  async function sync(
+    manager: PushManagerLike,
+    found: PushSubscriptionLike,
+    valid: () => boolean,
+  ): Promise<void> {
     const current = read()
     if (!current.publicKey) return
     const subscription = madeWith(found, decodeBase64Url(current.publicKey))
       ? found
-      : await replace(manager, found, current.publicKey)
+      : await replace(manager, found, current.publicKey, valid)
+    if (!subscription || !valid()) return
     await current.save(subscription.toJSON())
+    if (!valid()) return
     server = "told"
     endpoint = subscription.endpoint
     if (current.userId) writeOwner(current.userId)
@@ -459,6 +500,7 @@ export function createPushSubscription(
 
   async function refresh(): Promise<void> {
     const mine = ++reads
+    const { current } = ownership()
     let next: Reading
     try {
       next = await lookUp()
@@ -469,29 +511,28 @@ export function createPushSubscription(
     }
     // An action or `reset()` sets the status itself; a newer refresh has fresher facts.
     if (mine !== reads || busy.value !== null || resetting > 0) return
+    if (!current()) return detach()
     if (next.detached) {
       server = "unknown"
       endpoint = null
     }
     status.value = next.status
     if (next.foreign) {
-      const foreignOwner = knownOwner()
-      try {
-        if (!await next.foreign.unsubscribe()) {
-          report(new Error("createPushSubscription: the browser kept the subscription"))
-        }
-      } catch (error) {
-        report(error)
+      if (current() && await drop(next.foreign) && current()) {
+        pendingDrop = null
+        clearOwner()
       }
-      if (knownOwner() === foreignOwner) clearOwner()
     } else if (next.status === "on" && server === "unknown" && !syncing && next.manager) {
-      syncing = sync(next.manager, next.subscription!).catch(report)
+      syncing = sync(next.manager, next.subscription!, current).catch(report)
       await syncing
       syncing = null
+      if (mine === reads && !current()) return detach()
       // A replacement that failed half-way may have left no subscription: read again.
       if (server === "unknown" && mine === reads && busy.value === null && resetting === 0) {
         const after = await lookUp().catch(() => next)
-        if (mine === reads && busy.value === null && resetting === 0) status.value = after.status
+        if (mine === reads && busy.value === null && resetting === 0) {
+          status.value = current() ? after.status : "off"
+        }
       }
     } else if ((next.status === "off" || next.status === "blocked") && endpoint) {
       // The server still holds a subscription this device no longer uses.
@@ -505,6 +546,7 @@ export function createPushSubscription(
   /** Run one action: one at a time, never rejecting, with `busy` and `failed` kept for it. */
   async function run(action: PushAction, work: () => Promise<void>): Promise<void> {
     if (busy.value !== null || active !== null) return
+    const session = ownership()
     busy.value = action
     failed.value = null
     sent.value = false
@@ -514,7 +556,8 @@ export function createPushSubscription(
     const task = (async () => {
       try {
         await syncing
-        await work()
+        if (session.current()) await work()
+        else detach()
       } catch (error) {
         failure = { error }
       }
@@ -523,7 +566,8 @@ export function createPushSubscription(
       failed.value = action
       read().onError?.(failure.error, action)
       // Whatever went wrong, show what the browser holds now.
-      if (resetting === 0) await refresh()
+      if (!session.current()) detach()
+      else if (resetting === 0) await refresh()
     })()
     active = task
     try {
@@ -539,6 +583,7 @@ export function createPushSubscription(
       if (current.userId !== undefined && !current.userId) {
         throw new Error("createPushSubscription: no signed-in user")
       }
+      let { current: valid } = ownership()
       const permission = notification()
       const worker = serviceWorker()
       if (!permission || !worker || !current.publicKey) {
@@ -547,6 +592,7 @@ export function createPushSubscription(
       const answer = permission.permission === "default"
         ? await permission.requestPermission()
         : permission.permission
+      if (!valid()) return detach()
       if (answer !== "granted") {
         // "denied" is blocked; anything else is a prompt the person closed, so nothing changed.
         status.value = answer === "denied" ? "blocked" : "off"
@@ -563,14 +609,18 @@ export function createPushSubscription(
       if (!manager) throw new Error("createPushSubscription: this browser has no push manager")
       if (current.userId !== undefined) {
         const existing = await manager.getSubscription()
+        if (!valid()) return detach()
         if (existing && knownOwner() !== current.userId) {
           if (!await existing.unsubscribe()) {
             throw new Error("createPushSubscription: the browser kept the old subscription")
           }
+          if (!valid()) return detach()
           clearOwner()
+          valid = ownership().current
         }
       }
-      let subscription: PushSubscriptionLike
+      if (!valid()) return detach()
+      let subscription: PushSubscriptionLike | null
       try {
         subscription = await subscribe(manager, current.publicKey)
       } catch (error) {
@@ -579,24 +629,31 @@ export function createPushSubscription(
           ? await manager.getSubscription()
           : null
         if (!old) throw error
-        subscription = await replace(manager, old, current.publicKey)
+        if (!valid()) return detach()
+        subscription = await replace(manager, old, current.publicKey, valid)
       }
+      if (!subscription) return detach()
+      // A save can already have reached the previous account. Stop delivery without
+      // calling remove under the new account or touching a subscription another tab claimed.
+      const abandon = async () => {
+        detach()
+        if (current.userId && knownOwner() === null && !await drop(subscription)) {
+          pendingDrop = subscription.endpoint
+        }
+      }
+      if (!valid()) return abandon()
       try {
         await current.save(subscription.toJSON())
       } catch (error) {
         // The save may have reached the server before the connection dropped.
+        if (!valid()) return abandon()
         await removeQuietly(subscription.endpoint)
-        // The browser should not stay subscribed for a server that does not know it.
-        try {
-          if (!await subscription.unsubscribe()) {
-            report(new Error("createPushSubscription: the browser kept the subscription"))
-          }
-        } catch (unsubscribeError) {
-          report(unsubscribeError)
-        }
-        clearOwner()
+        if (!valid()) return abandon()
+        await drop(subscription)
+        if (valid()) clearOwner()
         throw error
       }
+      if (!valid()) return abandon()
       server = "told"
       endpoint = subscription.endpoint
       if (current.userId) writeOwner(current.userId)
@@ -606,10 +663,13 @@ export function createPushSubscription(
 
   function disable(): Promise<void> {
     return run("disable", async () => {
+      const { canRemove } = ownership()
       const registration = await serviceWorker()?.getRegistration()
       const subscription = await registration?.pushManager?.getSubscription()
+      if (!canRemove()) return detach()
       if (subscription) {
         await read().remove(subscription.endpoint)
+        if (!canRemove()) return detach()
         // Should the browser keep it, the next reading saves it again, so the two still agree.
         server = "unknown"
         endpoint = null
@@ -617,12 +677,13 @@ export function createPushSubscription(
           throw new Error("createPushSubscription: the browser kept the subscription")
         }
       }
-      clearOwner()
+      if (canRemove()) clearOwner()
       status.value = settled() ?? "off"
     })
   }
 
   function reset(): Promise<void> {
+    const userId = read().userId
     const prev = active
     resetting++
     reads++
@@ -631,6 +692,7 @@ export function createPushSubscription(
         await prev
         await syncing
         reads++
+        const { canRemove } = ownership()
         let subscription: PushSubscriptionLike | null | undefined = null
         try {
           const registration = await serviceWorker()?.getRegistration()
@@ -638,21 +700,19 @@ export function createPushSubscription(
         } catch (error) {
           report(error)
         }
-        const remembered = endpoint
-        if (subscription) await removeQuietly(subscription.endpoint)
-        if (remembered && remembered !== subscription?.endpoint) await removeQuietly(remembered)
-        if (subscription) {
-          try {
-            if (!await subscription.unsubscribe()) {
-              report(new Error("createPushSubscription: the browser kept the subscription"))
-            }
-          } catch (error) {
-            report(error)
+        if (userId === read().userId && canRemove()) {
+          const remembered = endpoint
+          if (subscription) await removeQuietly(subscription.endpoint)
+          if (remembered && remembered !== subscription?.endpoint && canRemove()) {
+            await removeQuietly(remembered)
           }
+          if (subscription && canRemove() && !await drop(subscription) && canRemove()) {
+            pendingDrop = subscription.endpoint
+          }
+          if (canRemove()) clearOwner()
         }
         server = "unknown"
         endpoint = null
-        clearOwner()
         failed.value = null
         sent.value = false
         status.value = settled() ?? "off"
