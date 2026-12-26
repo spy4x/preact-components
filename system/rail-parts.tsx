@@ -264,13 +264,22 @@ export function hasCount(counter: number | undefined): counter is number {
 
 /**
  * Whether a slot's render left nothing to draw: `null`, `undefined`, a boolean, an empty string,
- * or a list or fragment of those. A component that renders `null` is not detected, since that
- * needs a render.
+ * or a list or fragment of those (including a precompiled JSX fragment whose `tpl` strings are
+ * empty and whose `exprs` hold nothing to draw). A component that renders `null` is not detected,
+ * since that needs a render.
  */
 export function isEmptySlot(node: ComponentChildren): boolean {
   if (node === null || node === undefined || typeof node === "boolean" || node === "") return true
   if (isValidElement(node) && node.type === Fragment) {
-    return isEmptySlot((node.props as { children?: ComponentChildren }).children)
+    const props = node.props as {
+      children?: ComponentChildren
+      tpl?: readonly string[]
+      exprs?: ComponentChildren
+    }
+    if (Array.isArray(props.tpl)) {
+      return props.tpl.some((part) => part !== "") ? false : isEmptySlot(props.exprs)
+    }
+    return isEmptySlot(props.children)
   }
   return Array.isArray(node) && node.every((child) => isEmptySlot(child))
 }
