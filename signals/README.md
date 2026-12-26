@@ -179,6 +179,11 @@ request was made in, the order the requests were made in, a freshness check on a
 same check deciding whether a remote delete replaces the row or only archives it, and that check
 again between the answer to one of your own requests and the row the list is holding when it lands.
 
+**A draft belongs to one session.** Watch `store.sessionGeneration?.value` to discard it even if
+the next session loads the same row id. Every built store supplies this read-only signal. It starts
+at zero and advances once per reset, including sign-out and resets of an empty store. Observers see
+the new generation together with the cleared state. Ordinary row changes leave it alone.
+
 **An answer is only ever applied to the session that asked for it.** `reset()` raises a generation
 number; every request reads it when it starts and compares it when its answer lands. An answer from
 an earlier generation is handed back to its caller and otherwise ignored, so a save still on the
@@ -884,7 +889,7 @@ socket.on(`settings`, (record) => settings.apply(record))
 
   The rule is about the request's own session, so a request issued _during_ a reset — from inside
   `onReset`, or by an effect reacting to the list being cleared — belongs to the **new** session and
-  its answer is applied normally. The generation rises on the first line of `reset()`, before the
+  its answer is applied normally. The generation rises at the start of `reset()`, before the
   slices are cleared and before `onReset` runs, which is also why a cleanup that throws partway
   through a reset still leaves the old session's requests disowned.
 
