@@ -162,16 +162,22 @@ describe("submitEditor", () => {
     expect(outcome.error?.message).toBe("server said no")
   })
 
-  it("returns the error of a store that throws instead of rejecting", async () => {
+  it("replaces thrown create and update details with safe retry advice", async () => {
     const fake = fakeStore()
     const offline = () => Promise.reject(new Error("network is down"))
-    const store = { ...fake.store, create: offline, update: offline }
+    const store = {
+      ...fake.store,
+      create: offline,
+      update: () => {
+        throw "private"
+      },
+    }
 
     const added = await submitEditor({ mode: "add", store, value: region() })
     const edited = await submitEditor({ mode: "edit", id: 3, store, value: region() })
 
-    expect(added).toEqual({ created: null, updated: false, error: { message: "network is down" } })
-    expect(edited).toEqual({ created: null, updated: false, error: { message: "network is down" } })
+    expect(added).toEqual({ created: null, updated: false, error: { message: "Try again." } })
+    expect(edited).toEqual({ created: null, updated: false, error: { message: "Try again." } })
   })
 })
 
@@ -471,7 +477,7 @@ describe("CrudEditor header", () => {
     const archived = (label?: string) =>
       render(
         <CrudEditor
-          store={fakeStore().store}
+          store={{ ...fakeStore().store, one: { byId: () => signal(region()) } }}
           mode="edit"
           editId={3}
           blank={region()}
@@ -500,8 +506,10 @@ describe("CrudEditor header", () => {
     )
   })
 
-  it("shows notFoundLabel on a settled empty store, and stays waiting while op.list is still loading", () => {
-    const withList = (list: { inProgress: boolean; result: Region[] | null; error: null }) =>
+  it("distinguishes a failed load from a settled empty list and a pending load", () => {
+    const withList = (
+      list: { inProgress: boolean; result: Region[] | null; error: null | { message: string } },
+    ) =>
       render(
         <CrudEditor
           store={{
@@ -517,6 +525,13 @@ describe("CrudEditor header", () => {
           {() => null}
         </CrudEditor>,
       )
+
+    const failed = withList({ inProgress: false, result: [], error: { message: "private" } })
+    expect(failed).toContain("Couldn't load this record.")
+    expect(failed).not.toContain("private")
+    expect(failed).not.toContain("Couldn't find")
+    expect(failed).not.toContain("<form")
+    expect(failed).not.toContain("Try again")
 
     const settled = withList({ inProgress: false, result: [], error: null })
     expect(settled).toContain("Couldn't find this Region")
@@ -589,9 +604,11 @@ describe("CrudEditor while saving", () => {
     expect(html).not.toMatch(/<form[^>]*aria-busy/)
   })
 
-  it("disables the fields for a viewer who may not change the row, and for a rowless edit", () => {
+  it("disables viewer fields and omits the form for an absent row without list status", () => {
     expect(editor({ canChange: () => false })).toContain("<fieldset disabled")
-    expect(editor({ mode: "edit" })).toContain("<fieldset disabled")
+    const absent = editor({ mode: "edit" })
+    expect(absent).toContain("Couldn't find this Region")
+    expect(absent).not.toContain("<form")
   })
 })
 
@@ -829,6 +846,7 @@ describe("CrudEditor remote changes", () => {
 })
 
 class StubNode extends EventTarget {
+  onclick = null
   onsubmit = null
   // Keep Preact's event proxy so the test can await the async submit handler itself.
   submit?: (event: Event) => unknown
@@ -961,7 +979,7 @@ describe("CrudEditor draft lifetime", () => {
   })
 
   /** Keep one editor mounted across route changes and observe the values handed to its slot. */
-  function open(id?: number) {
+  function open(id?: number, onRetryLoad?: () => void) {
     const mode = id === undefined ? { mode: "add" } as const : { mode: "edit", editId: id } as const
     act(() => {
       mountRender(
@@ -971,6 +989,8 @@ describe("CrudEditor draft lifetime", () => {
           blank={region({ id: 0, name: "" })}
           entity="Region"
           cancelHref="/regions"
+          onRetryLoad={onRetryLoad}
+          labels={{ saveRetryLabel: "Please retry." }}
           onCreated={(saved) => created.push(saved)}
           onSaveError={({ values }) => failed.push(values)}
         >
@@ -989,6 +1009,63 @@ describe("CrudEditor draft lifetime", () => {
     if (!form?.submit) throw new Error("missing editor form")
     return form.submit(new Event("submit", { cancelable: true }))
   }
+
+  it("shows custom save advice and keeps the draft when an update throws", async () => {
+    fake.store.update = () => Promise.reject(new Error("private"))
+    open(3)
+    await act(async () => {
+      vm.value = region({ name: "Draft" })
+      await save()
+    })
+    expect(host.textContent).toContain("Couldn't save: Please retry.")
+    expect(host.textContent).not.toContain("private")
+    expect(vm.value.name).toBe("Draft")
+  })
+
+  it("keeps retry available after a throw or rejection and opens the row on success", async () => {
+    row.value = undefined
+    fake.store.op.list = signal({ inProgress: false, result: null, error: { message: "private" } })
+    let attempts = 0
+    open(3, () => {
+      attempts++
+      if (attempts === 1) throw new Error("private")
+      if (attempts === 2) return Promise.reject("private")
+      row.value = region()
+    })
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      expect(host.textContent).toContain("Try again")
+      expect(host.textContent).not.toContain("private")
+      const button = host.findByAttr("type", "button")
+      if (!button) throw new Error("missing retry button")
+      await act(async () => {
+        button.dispatchEvent(new Event("click"))
+        await Promise.resolve()
+      })
+      expect(attempts).toBe(attempt)
+    }
+    expect(host.textContent).not.toContain("Couldn't load")
+    expect(vm.value).toEqual(region())
+  })
+
+  it("blocks a vanished row before render and keeps its draft until the row returns", async () => {
+    open(3)
+    await act(async () => {
+      vm.value = region({ name: "Draft" })
+      row.value = undefined
+      await save()
+    })
+    expect(fake.updated).toEqual([])
+    expect(host.textContent).toContain("Copy your changes")
+    expect(vm.value.name).toBe("Draft")
+    act(() => {
+      row.value = region()
+    })
+    expect(host.textContent).not.toContain("Copy your changes")
+    await act(async () => {
+      await save()
+    })
+    expect(fake.updated).toEqual([[3, region({ name: "Draft" })]])
+  })
 
   it("refuses the old draft before reset renders and loads the same id afresh", async () => {
     open(3)

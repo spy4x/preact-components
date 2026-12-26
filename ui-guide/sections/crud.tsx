@@ -665,6 +665,8 @@ function CrudEditorArchiveDemo() {
   const childActive = useSignal(true)
   // Keeps the list loading, the way a cold edit link meets a store that has not answered yet.
   const loading = useSignal(false)
+  const failedLoad = useSignal(false)
+  const throwSave = useSignal(false)
   // Holds the store's answer to an update until released, so a row can be switched mid-save.
   const holdingSave = useSignal(false)
   const heldSaves = useMemo<(() => void)[]>(() => [], [])
@@ -677,6 +679,7 @@ function CrudEditorArchiveDemo() {
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
     update: (id, data) => {
+      if (throwSave.value) throw new Error("internal details")
       if (!holdingSave.value) return store.update(id, data)
       savingId.value = id
       return new Promise((resolve) =>
@@ -687,7 +690,8 @@ function CrudEditorArchiveDemo() {
       )
     },
     one: {
-      byId: (id) => computed(() => loading.value ? undefined : store.one.byId(id).value),
+      byId: (id) =>
+        computed(() => loading.value || failedLoad.value ? undefined : store.one.byId(id).value),
     },
     op: {
       ...store.op,
@@ -696,7 +700,11 @@ function CrudEditorArchiveDemo() {
           savingId.value === id ? { inProgress: true, result: null, error: null } : undefined
         ),
       list: computed(() =>
-        loading.value ? { inProgress: true, result: null, error: null } : store.op.list.value
+        failedLoad.value
+          ? { inProgress: false, result: null, error: { message: "internal details" } }
+          : loading.value
+          ? { inProgress: true, result: null, error: null }
+          : store.op.list.value
       ),
     },
   }), [])
@@ -783,6 +791,27 @@ function CrudEditorArchiveDemo() {
         <Button
           variant="outline"
           size="sm"
+          data-e2e="fail-load"
+          onClick={() => {
+            missing.value = false
+            other.value = !other.value
+            failedLoad.value = true
+          }}
+        >
+          Fail to load the other team
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={throwSave.value}
+          data-e2e="throw-save"
+          onClick={() => throwSave.value = !throwSave.value}
+        >
+          Throw an exception on Save
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           aria-pressed={holdingSave.value}
           data-e2e="hold-save"
           onClick={() => setHoldingSave(!holdingSave.value)}
@@ -854,6 +883,11 @@ function CrudEditorArchiveDemo() {
         headingLevel={4}
         cancelHref="#crud"
         saveLabel="Save the team"
+        onRetryLoad={() => {
+          failedLoad.value = false
+          loading.value = false
+        }}
+        labels={{ retryLabel: "Try loading the team again" }}
         notFoundLabel={missing.value ? "That team is no longer here" : undefined}
         changedElsewhereLabel={wordedConflict.value
           ? "Another person edited this team. Your draft stays here."
@@ -1479,6 +1513,17 @@ export const crudDemos = {
         default: "may change",
         description:
           "Whether the viewer may change the row; `false` disables the fields and leaves Cancel alone in the footer.",
+      },
+      {
+        name: "onRetryLoad",
+        type: "() => void | Promise<void>",
+        description: "Show a retry button after a failed load and call this to reload the list.",
+      },
+      {
+        name: "labels",
+        type: "object",
+        description:
+          "Override loadErrorLabel, retryLabel, unavailableLabel or saveRetryLabel for recovery messages.",
       },
       {
         name: "saveErrorLabel",

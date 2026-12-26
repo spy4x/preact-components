@@ -236,7 +236,12 @@ The harness is the six parts, once:
    rows needs no `key`. "Not found" waits until the store's `op.list` has settled, so a cold edit
    link shows no error while the list is still loading. While the row is on its way, the form is
    `aria-busy` and its fields give way to a `LoadingSkeleton` with one field bar per field row and no card of its own, shown after 300 ms; a row that is not
-   found leaves the fields disabled. Either way nothing typed into a blank form is lost. While the
+   found after a successful load (or without list status) leaves only a message and Cancel.
+   A failed load shows a separate error. Pass `onRetryLoad` to offer a retry that updates the store.
+   A row already in the store remains usable even when a refresh fails. If the row disappears,
+   the editor warns above the fields and blocks Save until the row returns. Copy the draft before
+   leaving. Override the messages through `labels.loadErrorLabel`, `labels.retryLabel`,
+   `labels.unavailableLabel` and `labels.saveRetryLabel`. While the
    form stays open, later updates to that row in the store are merged against the last row loaded
    (`reconcileRemoteRow`): untouched fields (including `deletedAt`, so a remote archive or restore
    survives Save) adopt the newer value, and edited fields keep what was typed. When both sides
@@ -264,8 +269,9 @@ The harness is the six parts, once:
    in flight, and the editor also carries that draft forward if switched to edit the created row).
    For full-page navigation, preserve the draft yourself or lock the fields during creation as
    in the Regions example below.
-   An edit calls `update` and reloads the row from the store. A save the store refuses, or one that
-   throws, is shown above Save in an `ErrorState` (a `role="alert"`) as `Couldn't save: <the store's message>`
+   An edit calls `update` and reloads the row from the store. A refusal shows the store's message
+   above Save in an `ErrorState` (a `role="alert"`). An exception shows `Couldn't save: Try again.`
+   without the exception text. The message starts with `Couldn't save`
    (`saveErrorLabel` replaces the first part) and stays until the next save. While the save is in
    flight the form and Save are `aria-busy`, and Save is `aria-disabled` and ignores presses, but
    by default nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
@@ -597,10 +603,10 @@ the same rules.
   editor's buttons show: whether the form is valid, whether it is busy, and whether Save is enabled.
   Save needs a loaded, valid row, a user who may change it, no request in flight and nothing
   blocking the archive.
-- `submitEditor({ mode, store, value, id, blocked })` sends a submit to the store and returns a
+- `submitEditor({ mode, store, value, id, blocked }, exceptionMessage?)` sends a submit to the store and returns a
   promise of the outcome: an add creates the row and returns it as `created`, an edit updates it and
   returns `updated: true`, and an edit whose archive is blocked writes nothing. A store error is
-  returned, never thrown, and a store that throws has its error returned the same way.
+  returned, never thrown. Exceptions become `exceptionMessage` (default `"Try again."`).
 - `routeSaveOutcome({ savedKey, currentKey, savedId, sent, current, mounted, formUnchanged, outcome })`
   decides where a save's answer goes: a failure into the form while its row is on screen, otherwise
   to `onSaveError`; a create to `onCreated` (with merged `draft` when `current` changed since Save)

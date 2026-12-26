@@ -19,9 +19,14 @@ export default {
   "CrudEditor.changedElsewhereLabel":
     "Este registro foi alterado em outro lugar. Suas edições foram mantidas.",
   "CrudEditor.editTitle": "Editar {entity}",
+  "CrudEditor.loadErrorLabel": "Não foi possível carregar este registro.",
   "CrudEditor.notFoundLabel": "Não foi possível encontrar {entity}",
+  "CrudEditor.retryLabel": "Tentar de novo",
   "CrudEditor.saveErrorLabel": "Não foi possível salvar",
   "CrudEditor.saveLabel": "Salvar",
+  "CrudEditor.saveRetryLabel": "Tente de novo.",
+  "CrudEditor.unavailableLabel":
+    "Este registro está indisponível. Copie suas alterações antes de sair.",
   "CrudList.actionsLabel": "Ações",
   "CrudList.addLabel": "Adicionar",
   "CrudList.emptyTitle": "Nada por aqui ainda",

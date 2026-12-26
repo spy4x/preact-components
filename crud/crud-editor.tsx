@@ -1,5 +1,6 @@
 import { IconSpinner } from "@spy4x/preact-icons"
 import { cn } from "@spy4x/preact-cn"
+import { Button } from "@spy4x/preact-ui/button"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -240,17 +241,17 @@ export type CrudSubmitInput<M extends CrudRow> =
  *
  * Split out of the component so the routing is testable against a fake store: an add creates and
  * hands the new row back for navigation, an edit patches and asks for a reload, and an edit whose
- * archive is blocked writes nothing. A store failure is returned, never thrown, and so is a store
- * that throws: its error comes back as the outcome's `error`, so the form can show it.
+ * archive is blocked writes nothing. Structured refusals keep their messages. A thrown exception
+ * is replaced with safe retry advice before it reaches the form or the caller.
  */
 export async function submitEditor<M extends CrudRow>(
   input: CrudSubmitInput<M>,
+  exceptionMessage = CRUD_EDITOR_LABELS.saveRetryLabel,
 ): Promise<CrudSubmitOutcome<M>> {
   try {
     return await writeThroughStore(input)
-  } catch (thrown) {
-    const message = thrown instanceof Error ? thrown.message : String(thrown)
-    return { created: null, updated: false, error: { message } }
+  } catch {
+    return { created: null, updated: false, error: { message: exceptionMessage } }
   }
 }
 
@@ -539,6 +540,15 @@ export interface CrudEditorBaseProps<M extends CrudRow> {
   headingLevel?: PageHeaderProps["headingLevel"]
   /** Shown when `mode="edit"` names a row the store does not hold. Defaults to `Couldn't find this <entity>`. */
   notFoundLabel?: string
+  /** Retry a failed list load. Update the store's list state or supply the row on success. */
+  onRetryLoad?: () => void | Promise<void>
+  /** Override the catalog wording for load failures, unavailable rows and save exceptions. */
+  labels?: {
+    loadErrorLabel?: string
+    retryLabel?: string
+    unavailableLabel?: string
+    saveRetryLabel?: string
+  }
   /** Where Cancel points. */
   cancelHref: string
   /** Label of the Cancel link. Defaults to `"Cancel"`. */
@@ -649,6 +659,10 @@ const CRUD_EDITOR_LABELS = {
   cancelLabel: "Cancel",
   saveLabel: "Save",
   saveErrorLabel: "Couldn't save",
+  loadErrorLabel: "Couldn't load this record.",
+  retryLabel: "Try again",
+  unavailableLabel: "This record is unavailable. Copy your changes before leaving.",
+  saveRetryLabel: "Try again.",
   changedElsewhereLabel: "This record was changed elsewhere. Your edits were kept.",
   archiveLabel: "Archived",
 }
@@ -675,8 +689,8 @@ const CRUD_EDITOR_LABELS = {
  * `ErrorState` (a `role="alert"`, the same panel `CrudList` shows a failed load in), and stays
  * until the next save. One that fails after its row left the screen goes to `onSaveError` instead.
  *
- * An edit whose row the store does not hold shows `notFoundLabel` in the same `ErrorState`, and in
- * place of the form only Cancel, so there is no empty form to type into and still a way back.
+ * An absent row shows a load error or `notFoundLabel` in place of the form. If a row disappears
+ * after editing starts, keep the draft mounted for copying and disable Save until the row returns.
  */
 export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Element {
   // Remount the fields too: a slot can hold its own draft even after the model is cleared.
@@ -711,6 +725,7 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     "CrudEditor",
     CRUD_EDITOR_LABELS,
     {
+      ...props.labels,
       cancelLabel,
       saveLabel,
       saveErrorLabel,
@@ -723,7 +738,6 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
   const vm = useSignal<M>(structuredClone(blank))
   const vl = useSignal<ValidationModel<M>>({})
   const initialized = useSignal(false)
-  const missing = useSignal(false)
   const saveError = useSignal("")
   const baseline = useRef<M | null>(null)
   const changedElsewhere = useSignal(false)
@@ -740,13 +754,7 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     }
 
     const row = store.one.byId(props.editId).value
-    if (row === undefined) {
-      // `undefined` also means "not loaded yet": say "not found" only once the list has settled,
-      // or failed. A store with no `op.list` cannot tell the two apart, so it is told at once.
-      const load = store.op.list?.value
-      missing.value = load === undefined || listSettled(load) || load.error !== null
-      return
-    }
+    if (row === undefined) return
 
     const pending = pendingDraft.current
     if (pending?.key === rowKey) {
@@ -759,7 +767,6 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     }
     baseline.current = structuredClone(row)
     changedElsewhere.value = false
-    missing.value = false
     initialized.value = true
   }
 
@@ -785,7 +792,6 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     if (pendingDraft.current?.key !== rowKey) pendingDraft.current = null
     vm.value = structuredClone(blank)
     vl.value = {}
-    missing.value = false
     saveError.value = ""
     baseline.current = null
     changedElsewhere.value = false
@@ -886,7 +892,8 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     blockedCount: number,
   ): EditorStateInput<M> {
     return {
-      initialized: read(initialized),
+      initialized: read(initialized) &&
+        (props.mode === "add" || read(store.one.byId(props.editId)) !== undefined),
       validation: read(vl),
       canChange: canChange?.() ?? true,
       inProgress: props.mode === "add"
@@ -905,18 +912,15 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
   // An edit form with no row in it yet — the list is loading, or the row was not found — takes no
   // input: whatever was typed into the blank form would be thrown away when the row arrives.
   const rowless = props.mode === "edit" && !initialized.value
-  const editRow = props.mode === "edit" ? store.one.byId(props.editId).value : undefined
-  const load = props.mode === "edit" ? store.op.list?.value : undefined
-  // Rowless because the row is not there: the message stands alone, with no form under it.
-  // Computed on render from `words` rather than stored in a signal so a settled store renders the
-  // error on the first pass (including SSR) and a language change updates the wording at once.
-  const notFound = rowless && editRow === undefined &&
-    (missing.value || (load !== undefined && (listSettled(load) || load.error !== null)))
-  const notFoundMessage = notFound ? (notFoundLabel ?? words.notFoundLabel(entity)) : ""
-  // Rowless because the row has not arrived, rather than because it is not there: the fields give
-  // way to a skeleton. A row the store already holds is copied in by the effect above before the
-  // next paint, so it never flashes the skeleton.
-  const waiting = rowless && !notFound && editRow === undefined
+  const absent = props.mode === "edit" && store.one.byId(props.editId).value === undefined
+  const load = rowless && absent ? store.op.list?.value : undefined
+  const failed = load !== undefined && load.error !== null
+  const waiting = load !== undefined && !failed && !listSettled(load)
+  const unavailable = rowless && absent && !waiting
+  let message = ""
+  if (failed) message = words.loadErrorLabel
+  else if (unavailable) message = notFoundLabel ?? words.notFoundLabel(entity)
+  else if (absent && initialized.value) message = words.unavailableLabel
   // The design language's loading rule: nothing for the first 300 ms, then the skeleton.
   const skeletonShown = useSignal(false)
   useEffect(() => {
@@ -993,14 +997,14 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     if (savedId !== undefined) savingInFlight.current = true
     try {
       outcome = savedId === undefined
-        ? await submitEditor({ mode: "add", store, value: sent })
+        ? await submitEditor({ mode: "add", store, value: sent }, words.saveRetryLabel)
         : await submitEditor({
           mode: "edit",
           id: savedId,
           store,
           value: sent,
           blocked: blockers.length,
-        })
+        }, words.saveRetryLabel)
     } finally {
       if (savedGeneration === loadGeneration.current) savingInFlight.current = false
     }
@@ -1059,15 +1063,22 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
         heading={title === undefined || typeof title === "string" ? undefined : title}
         headingLevel={headingLevel}
       />
-      {
-        /*
-        "Not found" is an assertive region added to the page together with its text, like the failed
-        save below. An edit with no row to show renders no empty form under it, only Cancel, which
-        otherwise lives in the form's footer and is the way back.
-      */
-      }
-      <ErrorState message={notFoundMessage} class="mx-0 max-w-none text-start" />
-      {notFound
+      <ErrorState message={message} class="mx-0 max-w-none wrap-anywhere text-start" />
+      {failed && props.onRetryLoad && (
+        <Button
+          class="h-auto max-w-full self-start whitespace-normal wrap-anywhere"
+          onClick={async () => {
+            try {
+              await props.onRetryLoad?.()
+            } catch {
+              // The failed load stays visible. Never show an exception from the host.
+            }
+          }}
+        >
+          {words.retryLabel}
+        </Button>
+      )}
+      {unavailable
         ? <a href={cancelHref} class="btn btn-link self-start">{words.cancelLabel}</a>
         : (
           <form
@@ -1123,7 +1134,10 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
               failure; the rule above is for polite `role="status"` regions.
             */
                 }
-                <ErrorState message={saveError.value} class="mx-0 mt-4 max-w-none text-start" />
+                <ErrorState
+                  message={saveError.value}
+                  class="mx-0 mt-4 max-w-none wrap-anywhere text-start"
+                />
               </div>
               {
                 /*
