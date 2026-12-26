@@ -1492,7 +1492,136 @@ async function donutPolicy(page: Page) {
   }
 }
 
+/** Compare painted dot plots in the server document and the interactive guide, with and without CSP. */
+async function dotPlotPolicy(page: Page) {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  for (const javaScriptEnabled of [false, true]) {
+    let baseline = ""
+    for (const strict of [false, true]) {
+      const context = await browser.newContext({ javaScriptEnabled })
+      try {
+        const demo = await context.newPage()
+        if (strict) {
+          await demo.addInitScript(() => {
+            document.addEventListener("securitypolicyviolation", ({ target }) => {
+              if (target instanceof Element && target.closest("#demo-DotPlot")) {
+                document.documentElement.dataset.blockedDotPlot = "true"
+              }
+            })
+          })
+          await demo.route(page.url().split("#")[0], async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+              response,
+              headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+            })
+          })
+        }
+        const response = await demo.goto(page.url())
+        if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+          throw new Error("missing style policy")
+        }
+        if (javaScriptEnabled) {
+          await demo.locator('html[data-shown-page="charts"]').waitFor({ state: "attached" })
+        }
+        const result = await demo.evaluate(async () => {
+          await document.fonts.ready
+          const round = (value: number) => Math.round(value * 10) / 10
+          const root = document.querySelector("#demo-DotPlot")!
+          const scale = [...root.querySelectorAll(".justify-between.tabular-nums > span")].map((
+            span,
+          ) => span.textContent ?? "")
+          const rows = [...root.querySelectorAll<HTMLElement>("li[data-dot-row]")].map((li) => {
+            const label = li.firstElementChild!.firstElementChild!.textContent ?? ""
+            const value = li.lastElementChild!.textContent ?? ""
+            const track = li.querySelector("span[aria-hidden='true']")!
+            const trackBox = track.getBoundingClientRect()
+            const band = track.querySelector("[data-fill]")!
+            const bandBox = band.getBoundingClientRect()
+            const bandStyle = getComputedStyle(band)
+            const dot = track.querySelector("[data-dot]")
+            const dotBox = dot?.getBoundingClientRect()
+            const dotStyle = dot ? getComputedStyle(dot) : null
+            return {
+              label,
+              value,
+              kind: li.dataset.dotRow ?? "",
+              muted: li.dataset.muted === "true",
+              bandPct: {
+                start: round(100 * (bandBox.left - trackBox.left) / trackBox.width),
+                width: round(100 * bandBox.width / trackBox.width),
+                bg: bandStyle.backgroundColor,
+              },
+              dot: dot && dotBox && dotStyle
+                ? {
+                  center: round(dotBox.left + dotBox.width / 2 - trackBox.left),
+                  expected: round((parseFloat(value) - 5) / 4 * trackBox.width),
+                  size: round(dotBox.width),
+                  bg: dotStyle.backgroundColor,
+                  border: dotStyle.borderTopColor,
+                  shadow: dotStyle.boxShadow,
+                }
+                : null,
+            }
+          })
+          const swatch = root.querySelectorAll("ul[role='list']")[1]?.querySelector(
+            "span[aria-hidden='true']",
+          )
+          const swatchBg = swatch ? getComputedStyle(swatch).backgroundColor : ""
+          const dots = rows.flatMap((row) => row.dot ? [row] : [])
+          const regularDot = dots.find((row) => row.kind === "row" && !row.muted)!
+          const mutedDot = dots.find((row) => row.muted)!
+          const summaryDot = dots.find((row) => row.kind === "summary")!
+          const expectedValues = [7.6, 6.9, 6.4, 6.8, 7.9, 7]
+          if (
+            scale.join("|") !== "5 h|9 h" ||
+            rows.length !== 7 ||
+            !rows.some((row) => row.value === "No data") ||
+            !rows.some((row) => row.label === "Everyone") ||
+            dots.length !== expectedValues.length ||
+            dots.some((row, index) =>
+              parseFloat(row.value) !== expectedValues[index] ||
+              Math.abs(row.dot!.center - row.dot!.expected) > 1
+            ) ||
+            !(summaryDot.dot!.size > regularDot.dot!.size) ||
+            rows.some((row) =>
+              Math.abs(row.bandPct.start - 50) > 0.5 ||
+              Math.abs(row.bandPct.width - 50) > 0.5 ||
+              row.bandPct.bg === "rgba(0, 0, 0, 0)" ||
+              row.bandPct.bg !== swatchBg
+            ) ||
+            regularDot.dot!.bg === mutedDot.dot!.bg ||
+            regularDot.dot!.border === mutedDot.dot!.border ||
+            mutedDot.dot!.shadow === "none"
+          ) {
+            throw new Error(
+              `unexpected DotPlot geometry or paint: ${JSON.stringify({ scale, swatchBg, rows })}`,
+            )
+          }
+          return { scale, swatchBg, rows }
+        })
+        if (!strict) baseline = JSON.stringify(result)
+        else if (JSON.stringify(result) !== baseline) {
+          throw new Error(`CSP changed DotPlot: ${baseline} vs ${JSON.stringify(result)}`)
+        }
+        if (await demo.locator("html[data-blocked-dot-plot]").count()) {
+          throw new Error("blocked DotPlot style")
+        }
+      } finally {
+        await context.close()
+      }
+    }
+  }
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name:
+      "DotPlot retains dot positions, bands, labels and colours under style-src 'self' with and without JavaScript",
+    pageId: "charts",
+    run: dotPlotPolicy,
+  },
   {
     name:
       "DonutChart retains ring geometry, legend, colours and tooltip updates under style-src 'self' with and without JavaScript",
