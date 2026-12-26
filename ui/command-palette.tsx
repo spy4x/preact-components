@@ -72,7 +72,8 @@ export interface CommandPaletteOption {
   state?: string
   /**
    * Why the command cannot run now, such as `"Needs a connection"`. The row stays listed, dimmed,
-   * with this in place of its `detail`; Enter or a click runs nothing and says this instead.
+   * with this in place of its `detail`. Enter, a click or Tab into a submenu or text prompt
+   * says this instead of activating the row.
    */
   disabledReason?: string
   /**
@@ -845,6 +846,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
        * the first starts on the first row; a submenu entered meanwhile keeps its own highlight.
        */
       const list = (next: Remote<T>) => {
+        // A native dismissal can close the dialog a frame before its close event.
+        if (!dialog.current?.open) return
         const before = rows()
         const kept = remote.value.early
           ? before[Math.min(activeIndex.value, before.length - 1)]
@@ -967,7 +970,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
     event.preventDefault()
     open(typed)
   }
-  const close = () => dialog.current?.close()
+  const close = () => {
+    cancel()
+    dialog.current?.close()
+  }
 
   /** Opens `option`'s submenu or text mode, with the field emptied. */
   const enter = (option: T) => {
@@ -1076,7 +1082,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
       highlighted !== level && (highlighted.children !== undefined || highlighted.takesText)
     ) {
       event.preventDefault()
-      return enter(highlighted)
+      return choose(highlighted)
     }
     if (pickWhenAnswered.current !== null && MOVEMENT_KEY.test(event.key)) {
       // An Enter waits for this query's answer and picks its first row; the rows listed meanwhile

@@ -4106,6 +4106,18 @@ function paletteCommands(
           children: [
             { id: "password", label: "Password" },
             { id: "two-step", label: "Two-step sign-in" },
+            {
+              id: "devices",
+              label: "Devices",
+              disabledReason: "Needs a connection",
+              children: [{ id: "sessions", label: "Active sessions" }],
+            },
+            {
+              id: "recovery",
+              label: "Add recovery email",
+              disabledReason: "Verify your password first",
+              takesText: true,
+            },
           ],
         },
       ],
