@@ -182,7 +182,6 @@ function makeAssociationStore() {
   const refusal = { error: { message: "the server refused the change" }, result: null }
   // Makes both endings throw, the way a dropped connection does in a store that lets it through.
   const throwing = signal(false)
-  const dropped = () => new Error("the connection dropped")
   let release: (() => void)[] = []
   const answer = <T,>(result: T): Promise<T> =>
     held.value
@@ -227,7 +226,7 @@ function makeAssociationStore() {
       if (row === undefined) return { error: { message: `no row ${id}` }, result: null }
       const ended: Team = { ...row, deletedAt: new Date("2026-03-01T00:00:00.000Z") }
       await answer(null)
-      if (throwing.value) throw dropped()
+      if (throwing.value) throw new Error("the connection dropped")
       if (refusing.value) return refusal
       rows.value = rows.value.map((entry) => (entry.id === id ? ended : entry))
       return { error: null, result: ended }
@@ -238,7 +237,7 @@ function makeAssociationStore() {
       if (row === undefined) return { error: { message: `no row ${id}` }, result: null }
       const restored: Team = { ...row, deletedAt: null }
       await answer(null)
-      if (throwing.value) throw dropped()
+      if (throwing.value) throw "the connection dropped"
       if (refusing.value) return refusal
       rows.value = rows.value.map((entry) => (entry.id === id ? restored : entry))
       return { error: null, result: restored }
@@ -1727,11 +1726,11 @@ export const crudDemos = {
         description: "The name of the cross in the dialog's corner.",
       },
       {
-        name: "deleteErrorLabel",
+        name: "deleteErrorLabel / restoreErrorLabel",
         type: "string",
-        default: `"Couldn't delete"`,
+        default: `"Couldn't delete" / "Couldn't restore"`,
         description:
-          "What a refused Delete is introduced with in its dialog, before the store's own message; `restoreErrorLabel` is its twin.",
+          "The alert shows this label alone if the store throws. If the store refuses the action, its explanation follows the label.",
       },
       {
         name: "removedLabel",

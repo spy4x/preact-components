@@ -200,13 +200,11 @@ export interface AssociationEditorBaseProps<M extends CrudRow> {
   /** Label of the restore button. Defaults to `"Restore"`. */
   restoreLabel?: string
   /**
-   * What a failed removal is introduced with, before the store's own message. Defaults to
-   * `"Couldn't delete"`.
+   * Shown when removal fails. A refusal adds the store's message. Defaults to `"Couldn't delete"`.
    */
   deleteErrorLabel?: string
   /**
-   * What a failed restore is introduced with, before the store's own message. Defaults to
-   * `"Couldn't restore"`.
+   * Shown when restore fails. A refusal adds the store's message. Defaults to `"Couldn't restore"`.
    */
   restoreErrorLabel?: string
   /**
@@ -400,7 +398,7 @@ interface ConfirmWording {
   message: string
   /** Label of the dialog's cancelling action; the dialog's own default when left out. */
   cancelLabel?: string
-  /** What a failure is introduced with, before the store's own message. */
+  /** Shown alone for exceptions and before the store's explanation for refusals. */
   errorLabel: string
   /** Name of the cross in the dialog's corner; the dialog's own default when left out. */
   closeLabel?: string
@@ -415,7 +413,7 @@ type ActionOutcome = { error: StoreErrorLike | null } | null | undefined
  *
  * The dialog stays open, busy, while `run` is in flight. When the store answers without an error it
  * closes, so focus goes back to a button that is enabled again. When the store refuses, or throws,
- * the dialog stays and shows why in an `ErrorState`, a `role="alert"` that takes focus, so the
+ * the dialog stays and reports failure in an `ErrorState`, a `role="alert"` that takes focus, so the
  * person is told and can try again or leave. A store that throws is logged as well, so the app's
  * error reporting still sees it.
  */
@@ -446,7 +444,7 @@ function ConfirmedAction(
     failure.value = ""
     confirming.value = false
   }
-  const fail = (message: string) => {
+  const fail = (message?: string) => {
     if (!mounted.current) return
     running.value = false
     failure.value = message ? `${wording.errorLabel}: ${message}` : wording.errorLabel
@@ -480,7 +478,7 @@ function ConfirmedAction(
               (outcome) => outcome?.error ? fail(outcome.error.message) : close(),
               (error) => {
                 console.error(`${wording.label} failed`, error)
-                fail(error instanceof Error ? error.message : String(error))
+                fail()
               },
             )
           }}

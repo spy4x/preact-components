@@ -853,9 +853,11 @@ export const specs: readonly Spec[] = [
 
       await remove.click()
       await confirm.click()
-      await dialog.getByRole("alert")
-        .filter({ hasText: "Couldn't delete: the server refused the change" })
-        .and(focused).waitFor()
+      const alert = dialog.getByRole("alert")
+      await alert.and(focused).waitFor()
+      if (await alert.textContent() !== "Couldn't delete: the server refused the change") {
+        throw new Error("Delete did not show the store's refusal")
+      }
       await dialog.filter({ hasText: "It can be attached again later." }).waitFor()
       await rows.filter({ hasText: "1 of them removed" }).waitFor()
 
@@ -1089,32 +1091,73 @@ export const specs: readonly Spec[] = [
       await refusal.waitFor()
     },
   },
-  {
+  ...(["Delete", "Restore", "Restore duplicate"] as const).map((operation): Spec => ({
     name:
-      "AssociationEditor: a store that throws on Delete leaves the dialog open with what went wrong, and the row as it was",
+      `AssociationEditor: a store that throws on ${operation} shows only the failure label and allows recovery`,
     pageId: "crud",
     expectedConsoleError: (message) =>
       message.args().length === 2 &&
-      /^Delete failed Error: the connection dropped(?:\n\s+at |$)/.test(message.text()),
+      (operation === "Delete"
+        ? /^Delete failed Error: the connection dropped(?:\n\s+at |$)/.test(message.text())
+        : message.text() === "Restore failed the connection dropped"),
     run: async (page) => {
       const card = page.locator("#demo-AssociationEditor")
       const rows = card.locator(`[data-e2e="association-rows"]`)
-      const calls = card.locator(`[data-e2e="association-calls"]`)
       const throwing = card.locator(`[data-e2e="throw-endings"]`)
-      const dialog = page.getByRole("alertdialog", { name: "Detach this supplier?" })
+      const dialog = page.getByRole("alertdialog")
+      const confirm = dialog.locator(`[data-e2e="confirm-dialog-confirm"]`)
+      const remove = card.getByRole("button", { name: "Delete", exact: true })
+      const action = operation === "Delete"
+        ? remove
+        : card.getByRole("button", { name: "Restore", exact: true })
 
-      await card.locator(`[data-e2e="edit-association"]`).click()
+      if (operation === "Restore duplicate") {
+        await card.getByLabel("Supplier name").fill("Ink supplier")
+        await page.keyboard.press("Tab")
+      } else {
+        await card.locator(`[data-e2e="edit-association"]`).click()
+        if (operation === "Restore") {
+          await remove.click()
+          await confirm.click()
+          await action.waitFor()
+        }
+      }
       await throwing.click()
       await throwing.and(page.locator(`[aria-pressed="true"]`)).waitFor()
-      await card.getByRole("button", { name: "Delete", exact: true }).click()
-      await dialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
-      await calls.filter({ hasText: "asked to delete 1 times" }).waitFor()
-      await dialog.getByRole("alert")
-        .filter({ hasText: "Couldn't delete: the connection dropped" })
-        .and(page.locator(":focus")).waitFor()
-      await rows.filter({ hasText: "1 of them removed" }).waitFor()
+      await action.click()
+      await confirm.click()
+      const alert = dialog.getByRole("alert")
+      await alert.and(page.locator(":focus")).waitFor()
+      const label = {
+        Delete: "Couldn't delete",
+        Restore: "The supplier was not attached again",
+        "Restore duplicate": "Couldn't restore",
+      }[operation]
+      const message = await alert.textContent()
+      if (message !== label) throw new Error(`Expected "${label}", got "${message}"`)
+      const calls = card.locator(`[data-e2e="association-calls"]`)
+      await calls.filter({
+        hasText: operation === "Delete" ? "asked to delete 1 times" : "to restore 1 times",
+      }).waitFor()
+      if (!await confirm.isEnabled()) throw new Error("Retry is disabled")
+      const cancel = dialog.locator(`[data-e2e="confirm-dialog-cancel"]`)
+      if (!await cancel.isEnabled()) throw new Error("Cancel is disabled")
+      await axeCleanIn(page, `[role="alertdialog"]`)
+      await rows.filter({
+        hasText: operation === "Restore" ? "2 of them removed" : "1 of them removed",
+      }).waitFor()
+      if (operation === "Delete") {
+        await throwing.dispatchEvent("click")
+        await throwing.and(page.locator(`[aria-pressed="false"]`)).waitFor()
+        await confirm.click()
+        await rows.filter({ hasText: "2 of them removed" }).waitFor()
+      } else {
+        await cancel.click()
+        await action.and(page.locator(":focus")).waitFor()
+      }
+      await dialog.waitFor({ state: "detached" })
     },
-  },
+  })),
   {
     name:
       "CrudEditor: the sentence above what blocks an archive is the app's own when it gives one, " +
