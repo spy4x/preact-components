@@ -152,7 +152,7 @@ interface EscapeReading {
   closed: boolean
   modal: boolean
   busy: boolean
-  bodyOverflow: string
+  rootOverflow: string
 }
 
 /**
@@ -223,12 +223,12 @@ function confirmDialogBusyFallbackSpecs(): Spec[] {
           modal: element.matches(":modal"),
           busy: element.querySelector('[data-e2e="confirm-dialog-confirm"]')
             ?.getAttribute("aria-busy") === "true",
-          bodyOverflow: document.body.style.overflow,
+          rootOverflow: document.documentElement.style.overflow,
         }))
         if (!seen.cancelled || !seen.closed) {
           throw new Error(`the platform did not close the panel on Escape: ${JSON.stringify(seen)}`)
         }
-        if (!seen.modal || !seen.busy || seen.bodyOverflow !== "hidden") {
+        if (!seen.modal || !seen.busy || seen.rootOverflow !== "hidden") {
           throw new Error(
             `the platform closed the busy panel and it was not shown again, modal, ` +
               `busy and locked: ${JSON.stringify(seen)}`,

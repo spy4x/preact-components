@@ -2373,6 +2373,156 @@ function matchHighlightSpecs(): Spec[] {
   ]
 }
 
+/**
+ * https://github.com/spy4x/preact-components/issues/2420: scroll preservation on a full-height
+ * body, and hash-jump commands opened from a field at the top of the page.
+ */
+function scrollLockFullHeightSpecs(): Spec[] {
+  return [
+    {
+      name:
+        "CommandPalette on a full-height body: keeps the scroll position and locks the page behind",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await page.evaluate(() => {
+          const style = document.createElement("style")
+          style.id = "e2e-palette-full-height"
+          style.textContent = "html, body { height: 100% }"
+          document.head.append(style)
+        })
+        try {
+          const trigger = page.locator(`#demo-CommandPalette [data-e2e="palette-local-open"]`)
+          await trigger.evaluate((element) =>
+            element.scrollIntoView({ behavior: "instant", block: "center" })
+          )
+          const scrollBefore = await page.evaluate(async () => {
+            for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done))
+            return globalThis.scrollY
+          })
+          if (scrollBefore < 200) {
+            throw new Error(`expected scrollY >= 200 before opening palette, got ${scrollBefore}`)
+          }
+          await trigger.click()
+          const dialog = page.locator(`dialog[data-e2e="palette-local"]`)
+          await dialog.getByRole("combobox").and(page.locator(":focus")).waitFor()
+          const openState = await page.evaluate(async () => {
+            for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+            return {
+              scrollY: globalThis.scrollY,
+              overflow: getComputedStyle(document.scrollingElement!).overflowY,
+              bodyOverflow: document.body.style.overflow,
+            }
+          })
+          if (openState.scrollY !== scrollBefore) {
+            throw new Error(
+              `opening CommandPalette moved scrollY from ${scrollBefore} to ${openState.scrollY}`,
+            )
+          }
+          if (openState.overflow !== "hidden") {
+            throw new Error(`scrollingElement overflowY while open is "${openState.overflow}"`)
+          }
+          if (openState.bodyOverflow !== "") {
+            throw new Error(
+              `expected body.style.overflow untouched, got "${openState.bodyOverflow}"`,
+            )
+          }
+          await page.mouse.move(8, 700)
+          await page.mouse.wheel(0, -600)
+          const scrollAfterWheel = await page.evaluate(async () => {
+            for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
+            return globalThis.scrollY
+          })
+          if (scrollAfterWheel !== scrollBefore) {
+            throw new Error(
+              `wheel while palette open moved scrollY from ${scrollBefore} to ${scrollAfterWheel}`,
+            )
+          }
+          await page.keyboard.press("Escape")
+          await dialog.waitFor({ state: "hidden" })
+          const scrollAfterClose = await page.evaluate(async () => {
+            for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+            return globalThis.scrollY
+          })
+          if (scrollAfterClose !== scrollBefore) {
+            throw new Error(
+              `closing CommandPalette moved scrollY from ${scrollBefore} to ${scrollAfterClose}`,
+            )
+          }
+        } finally {
+          await page.evaluate(() => document.getElementById("e2e-palette-full-height")?.remove())
+        }
+      },
+    },
+    {
+      name: "CommandPalette: a command calling location.assign(#billing) scrolls there and stays " +
+        "after close when opened from a field at the top of the page",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await page.evaluate(() => {
+          const style = document.createElement("style")
+          style.id = "e2e-top-opener-style"
+          style.textContent = "html { scroll-behavior: auto !important }"
+          document.head.append(style)
+          const input = document.createElement("input")
+          input.id = "e2e-top-opener"
+          input.setAttribute("aria-label", "Top opener")
+          document.body.prepend(input)
+          globalThis.scrollTo({ top: 0, behavior: "instant" })
+        })
+        try {
+          const opener = page.locator("#e2e-top-opener")
+          await opener.focus()
+          await page.keyboard.press("ControlOrMeta+Shift+K")
+          const dialog = page.locator(`dialog[data-e2e="palette-icon"]`)
+          await dialog.getByRole("combobox").and(page.locator(":focus")).waitFor()
+          await dialog.evaluate((el) =>
+            el.addEventListener(
+              "close",
+              () => setTimeout(() => el.setAttribute("data-close-ran", "")),
+              { once: true },
+            )
+          )
+          await page.keyboard.type("billing")
+          await dialog.getByRole("option", { name: "Jump to Billing" }).waitFor()
+          await page.keyboard.press("Enter")
+          await dialog.and(page.locator("[data-close-ran]")).waitFor({ state: "attached" })
+          await page.evaluate(async () => {
+            for (let i = 0; i < 6; i++) await new Promise((done) => requestAnimationFrame(done))
+          })
+          const result = await page.evaluate(() => {
+            const rect = document.getElementById("billing")?.getBoundingClientRect()
+            return {
+              hash: location.hash,
+              scrollY: globalThis.scrollY,
+              top: rect?.top ?? null,
+              active: document.activeElement?.id ?? null,
+            }
+          })
+          if (result.active !== "e2e-top-opener") {
+            throw new Error(`expected opener to regain focus, got ${JSON.stringify(result)}`)
+          }
+          if (
+            result.hash !== "#billing" || result.scrollY < 200 || result.top === null ||
+            Math.abs(result.top) > 200
+          ) {
+            throw new Error(
+              `expected to stay at #billing, got ${JSON.stringify(result)}`,
+            )
+          }
+          return JSON.stringify(result)
+        } finally {
+          await page.evaluate(() => {
+            document.getElementById("e2e-top-opener")?.remove()
+            document.getElementById("e2e-top-opener-style")?.remove()
+          })
+        }
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...remotePaletteSpecs(),
   ...earlyAnswerSpecs(),
@@ -2384,6 +2534,7 @@ export const specs: readonly Spec[] = [
   ...pinnedRowSpecs(),
   ...customTriggerSpecs(),
   ...iconTriggerSpecs(),
+  ...scrollLockFullHeightSpecs(),
   {
     name:
       "CommandPalette: with forced colours the active row has a solid 2 px CanvasText outline and only the focused search field shows an outline",

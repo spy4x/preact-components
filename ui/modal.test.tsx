@@ -797,16 +797,39 @@ describe("applyScrollLock", () => {
     }
   }
 
-  it("locks the scrolling element, not just the body", () => {
-    // `body { overflow: hidden }` alone does not stop a document scrolling — the built page kept
-    // scrolling to 1623px under it in headless Chromium. The lock goes on the element the platform
-    // says scrolls.
+  it("locks the scrolling element without touching body overflow when body is not the scroller", () => {
+    // Setting `overflow: hidden` on `body` as well resets scroll position on a full-height body
+    // (`html, body { height: 100% }`), so the lock touches only `scrollingElement` unless `body`
+    // scrolls itself.
     const document = stubDocument()
 
-    applyScrollLock(document, 15)
+    const lock = applyScrollLock(document, 15)
 
     expect(document.scrollingElement.style.overflow).toBe("hidden")
-    expect(document.body.style.overflow).toBe("hidden")
+    expect(document.body.style.overflow).toBe("")
+    lock.release()
+    expect(document.scrollingElement.style.overflow).toBe("")
+    expect(document.body.style.overflow).toBe("")
+  })
+
+  it("locks and restores body overflow when body scrolls itself or is the scrolling element", () => {
+    const bodyScroller = { style: { overflow: "auto", paddingRight: "2px" } }
+    const quirksDoc = { scrollingElement: bodyScroller, body: bodyScroller }
+    const quirksLock = applyScrollLock(quirksDoc, 15)
+    expect(bodyScroller.style.overflow).toBe("hidden")
+    expect(bodyScroller.style.paddingRight).toBe("15px")
+    quirksLock.release()
+    expect(bodyScroller.style.overflow).toBe("auto")
+    expect(bodyScroller.style.paddingRight).toBe("2px")
+
+    const separateBody = stubDocument("", "auto", "3px")
+    const separateLock = applyScrollLock(separateBody, 15, true)
+    expect(separateBody.scrollingElement.style.overflow).toBe("hidden")
+    expect(separateBody.body.style.overflow).toBe("hidden")
+    separateLock.release()
+    expect(separateBody.scrollingElement.style.overflow).toBe("")
+    expect(separateBody.body.style.overflow).toBe("auto")
+    expect(separateBody.body.style.paddingRight).toBe("3px")
   })
 
   it("clamps the scrolling element itself, which body-only does not achieve", () => {

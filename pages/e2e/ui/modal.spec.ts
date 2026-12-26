@@ -288,6 +288,307 @@ const nestedConfirmFocusSpec: Spec = {
 }
 
 /**
+ * https://github.com/spy4x/preact-components/issues/2420: on a full-height body (`html, body {
+ * height: 100% }`), opening and closing a `Modal` keeps the scroll position and locks the page
+ * behind it.
+ */
+const fullHeightScrollLockSpec: Spec = {
+  name: "Modal on a full-height body: keeps the scroll position and locks the page behind",
+  pageId: "ui",
+  run: async (page: Page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.evaluate(() => {
+      const style = document.createElement("style")
+      style.id = "e2e-full-height-body"
+      style.textContent = "html, body { height: 100% }"
+      document.head.append(style)
+    })
+    try {
+      const trigger = page.locator(`#demo-Modal [data-e2e="modal-form-open"]`)
+      await trigger.evaluate((element) =>
+        element.scrollIntoView({ behavior: "instant", block: "center" })
+      )
+      const scrollBefore = await page.evaluate(async () => {
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (scrollBefore < 200) {
+        throw new Error(`expected scrollY >= 200 before opening Modal, got ${scrollBefore}`)
+      }
+      await trigger.click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-form"]`)
+      await dialog.and(page.locator(":modal")).waitFor()
+      const openState = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollY: globalThis.scrollY,
+          overflow: getComputedStyle(document.scrollingElement!).overflowY,
+          bodyOverflow: document.body.style.overflow,
+        }
+      })
+      if (openState.scrollY !== scrollBefore) {
+        throw new Error(
+          `opening Modal moved scrollY from ${scrollBefore} to ${openState.scrollY}`,
+        )
+      }
+      if (openState.overflow !== "hidden") {
+        throw new Error(`scrollingElement overflowY while open is "${openState.overflow}"`)
+      }
+      if (openState.bodyOverflow !== "") {
+        throw new Error(`expected body.style.overflow untouched, got "${openState.bodyOverflow}"`)
+      }
+      await page.mouse.move(8, 700)
+      await page.mouse.wheel(0, -600)
+      const scrollAfterWheel = await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (scrollAfterWheel !== scrollBefore) {
+        throw new Error(
+          `wheel while Modal open moved scrollY from ${scrollBefore} to ${scrollAfterWheel}`,
+        )
+      }
+      await dialog.getByRole("button", { name: "Close" }).click()
+      await dialog.waitFor({ state: "detached" })
+      const scrollAfterClose = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (scrollAfterClose !== scrollBefore) {
+        throw new Error(
+          `closing Modal moved scrollY from ${scrollBefore} to ${scrollAfterClose}`,
+        )
+      }
+      // Viewport-propagated body overflow: `body { overflow-x: hidden }` computes `overflow-y:
+      // auto`, so locking `html` would collapse the viewport scroll position. `position: relative`
+      // on `body` keeps the guide's own `.sr-only` (`position: absolute`) nodes inside `body` so
+      // they do not mask the collapse by holding `documentElement.scrollHeight` open.
+      await page.evaluate(() => {
+        const style = document.getElementById("e2e-full-height-body") as HTMLStyleElement
+        style.textContent =
+          "html, body { height: 100%; scroll-behavior: auto !important } body { overflow-x: hidden; position: relative }"
+      })
+      await trigger.evaluate((element) =>
+        element.scrollIntoView({ behavior: "instant", block: "center" })
+      )
+      const hiddenBefore = await page.evaluate(async () => {
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (hiddenBefore < 200) {
+        throw new Error(
+          `expected scrollY >= 200 with body { overflow-x: hidden }, got ${hiddenBefore}`,
+        )
+      }
+      await trigger.click()
+      await dialog.and(page.locator(":modal")).waitFor()
+      const hiddenOpen = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollY: globalThis.scrollY,
+          bodyOverflow: getComputedStyle(document.body).overflowY,
+          htmlInlineOverflow: document.documentElement.style.overflow,
+        }
+      })
+      if (hiddenOpen.scrollY !== hiddenBefore) {
+        throw new Error(
+          `opening Modal with body { overflow-x: hidden } moved scrollY from ${hiddenBefore} to ${hiddenOpen.scrollY}`,
+        )
+      }
+      if (hiddenOpen.bodyOverflow !== "hidden") {
+        throw new Error(
+          `body overflowY with body { overflow-x: hidden } while open is "${hiddenOpen.bodyOverflow}"`,
+        )
+      }
+      if (hiddenOpen.htmlInlineOverflow !== "") {
+        throw new Error(
+          `expected html.style.overflow untouched with body { overflow-x: hidden }, got "${hiddenOpen.htmlInlineOverflow}"`,
+        )
+      }
+      await page.mouse.move(8, 700)
+      await page.mouse.wheel(0, -600)
+      const hiddenAfterWheel = await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (hiddenAfterWheel !== hiddenBefore) {
+        throw new Error(
+          `wheel with body { overflow-x: hidden } moved scrollY from ${hiddenBefore} to ${hiddenAfterWheel}`,
+        )
+      }
+      await dialog.getByRole("button", { name: "Close" }).click()
+      await dialog.waitFor({ state: "detached" })
+      const hiddenAfterClose = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollY: globalThis.scrollY,
+          bodyInlineOverflow: document.body.style.overflow,
+          bodyOverflow: getComputedStyle(document.body).overflowY,
+        }
+      })
+      if (
+        hiddenAfterClose.scrollY !== hiddenBefore ||
+        hiddenAfterClose.bodyInlineOverflow !== "" ||
+        hiddenAfterClose.bodyOverflow !== "auto"
+      ) {
+        throw new Error(
+          `closing Modal with body { overflow-x: hidden } gave ${
+            JSON.stringify(hiddenAfterClose)
+          }, wanted ${hiddenBefore} / "" / auto`,
+        )
+      }
+      // Body-scrolling layout: `html` hides overflow and `body` scrolls itself.
+      await page.evaluate(() => {
+        const style = document.getElementById("e2e-full-height-body") as HTMLStyleElement
+        style.textContent =
+          "html { height: 100%; overflow: hidden } body { height: 100%; overflow-y: auto }"
+      })
+      await trigger.evaluate((element) =>
+        element.scrollIntoView({ behavior: "instant", block: "center" })
+      )
+      const bodyBefore = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return document.body.scrollTop
+      })
+      if (bodyBefore < 200) {
+        throw new Error(`expected body.scrollTop >= 200 before opening Modal, got ${bodyBefore}`)
+      }
+      await trigger.click()
+      await dialog.and(page.locator(":modal")).waitFor()
+      const bodyOpen = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollTop: document.body.scrollTop,
+          overflow: getComputedStyle(document.body).overflowY,
+        }
+      })
+      if (bodyOpen.scrollTop !== bodyBefore) {
+        throw new Error(
+          `opening Modal on body scroller moved scrollTop from ${bodyBefore} to ${bodyOpen.scrollTop}`,
+        )
+      }
+      if (bodyOpen.overflow !== "hidden") {
+        throw new Error(`body overflowY while open is "${bodyOpen.overflow}"`)
+      }
+      await page.mouse.move(8, 700)
+      await page.mouse.wheel(0, -600)
+      const bodyAfterWheel = await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
+        return document.body.scrollTop
+      })
+      if (bodyAfterWheel !== bodyBefore) {
+        throw new Error(
+          `wheel on body scroller moved scrollTop from ${bodyBefore} to ${bodyAfterWheel}`,
+        )
+      }
+      await dialog.getByRole("button", { name: "Close" }).click()
+      await dialog.waitFor({ state: "detached" })
+      const bodyAfterClose = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollTop: document.body.scrollTop,
+          overflow: getComputedStyle(document.body).overflowY,
+        }
+      })
+      if (bodyAfterClose.scrollTop !== bodyBefore || bodyAfterClose.overflow !== "auto") {
+        throw new Error(
+          `closing Modal on body scroller gave ${
+            JSON.stringify(bodyAfterClose)
+          }, wanted ${bodyBefore} / auto`,
+        )
+      }
+    } finally {
+      await page.evaluate(() => document.getElementById("e2e-full-height-body")?.remove())
+    }
+  },
+}
+
+/**
+ * https://github.com/spy4x/preact-components/issues/2420: when both `html` and `body` set
+ * `overflow-x: hidden` without a fixed height, both compute `overflow-y: auto` while the viewport
+ * owns the scrollbar, so locking must still compensate for the viewport scrollbar width.
+ */
+const overflowXBothScrollLockSpec: Spec = {
+  name: "Modal with html and body overflow-x: hidden keeps content width and scroll position",
+  pageId: "ui",
+  run: async (page: Page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.evaluate(() => {
+      const style = document.createElement("style")
+      style.id = "e2e-overflow-x-both"
+      style.textContent = "html, body { overflow-x: hidden; scroll-behavior: auto !important }"
+      document.head.append(style)
+    })
+    try {
+      const trigger = page.locator(`#demo-Modal [data-e2e="modal-form-open"]`)
+      await trigger.evaluate((element) =>
+        element.scrollIntoView({ behavior: "instant", block: "center" })
+      )
+      const before = await page.evaluate(async () => {
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done))
+        const probe = document.createElement("div")
+        probe.id = "e2e-width-probe"
+        probe.style.width = "100%"
+        document.body.append(probe)
+        return { scrollY: globalThis.scrollY, width: probe.getBoundingClientRect().width }
+      })
+      if (before.scrollY < 200) {
+        throw new Error(`expected scrollY >= 200 before opening Modal, got ${before.scrollY}`)
+      }
+      await trigger.click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-form"]`)
+      await dialog.and(page.locator(":modal")).waitFor()
+      const openState = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        const probe = document.getElementById("e2e-width-probe")!
+        return {
+          scrollY: globalThis.scrollY,
+          width: probe.getBoundingClientRect().width,
+          paddingRight: document.body.style.paddingRight,
+        }
+      })
+      if (Math.abs(openState.width - before.width) > 1) {
+        throw new Error(
+          `opening Modal widened content from ${before.width} to ${openState.width} (paddingRight="${openState.paddingRight}")`,
+        )
+      }
+      if (openState.scrollY !== before.scrollY) {
+        throw new Error(
+          `opening Modal moved scrollY from ${before.scrollY} to ${openState.scrollY}`,
+        )
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click()
+      await dialog.waitFor({ state: "detached" })
+      const afterClose = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        const probe = document.getElementById("e2e-width-probe")!
+        return {
+          scrollY: globalThis.scrollY,
+          width: probe.getBoundingClientRect().width,
+          paddingRight: document.body.style.paddingRight,
+        }
+      })
+      if (
+        Math.abs(afterClose.width - before.width) > 1 ||
+        afterClose.scrollY !== before.scrollY ||
+        afterClose.paddingRight !== ""
+      ) {
+        throw new Error(
+          `closing Modal gave ${
+            JSON.stringify(afterClose)
+          }, wanted width=${before.width}, scrollY=${before.scrollY}, paddingRight=""`,
+        )
+      }
+    } finally {
+      await page.evaluate(() => {
+        document.getElementById("e2e-width-probe")?.remove()
+        document.getElementById("e2e-overflow-x-both")?.remove()
+      })
+    }
+  },
+}
+
+/**
  * At 320 px, a 60-letter word without spaces in a `Modal` title stays inside the dialog box and
  * does not push Close outside, in both LTR and RTL.
  */
@@ -330,6 +631,77 @@ const longTitleWrapSpec: Spec = {
       }
       await dialog.getByRole("button", { name: "Close", exact: true }).click()
       await dialog.waitFor({ state: "detached" })
+    }
+  },
+}
+
+/**
+ * https://github.com/spy4x/preact-components/issues/2420: on a 390 px mobile viewport with a
+ * 600 px overflowing child, `innerWidth` grows to the overflowing width while `clientWidth` stays
+ * 390 px, so measuring against `innerWidth` squeezes the page with 210 px of padding.
+ */
+const mobileOverflowScrollLockSpec: Spec = {
+  name: "Modal at 390 px mobile viewport with 600 px overflow writes 0 px padding",
+  pageId: "ui",
+  run: async (page: Page) => {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 800,
+      deviceScaleFactor: 2,
+      mobile: true,
+    })
+    await page.evaluate(() => {
+      const wide = document.createElement("div")
+      wide.id = "e2e-wide-overflow"
+      wide.style.width = "600px"
+      wide.style.height = "1px"
+      document.body.append(wide)
+      const probe = document.createElement("div")
+      probe.id = "e2e-mobile-probe"
+      probe.style.width = "100%"
+      document.body.append(probe)
+    })
+    try {
+      const before = await page.evaluate(async () => {
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done))
+        const probe = document.getElementById("e2e-mobile-probe")!
+        return {
+          innerWidth: globalThis.innerWidth,
+          clientWidth: document.documentElement.clientWidth,
+          width: probe.getBoundingClientRect().width,
+        }
+      })
+      const trigger = page.locator(`#demo-Modal [data-e2e="modal-form-open"]`)
+      await trigger.scrollIntoViewIfNeeded()
+      await trigger.click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-form"]`)
+      await dialog.and(page.locator(":modal")).waitFor()
+      const openState = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        const probe = document.getElementById("e2e-mobile-probe")!
+        return {
+          paddingRight: document.body.style.paddingRight,
+          width: probe.getBoundingClientRect().width,
+        }
+      })
+      if (openState.paddingRight !== "0px") {
+        throw new Error(
+          `expected 0px paddingRight on 390px mobile viewport with 600px overflow (innerWidth=${before.innerWidth}, clientWidth=${before.clientWidth}), got "${openState.paddingRight}" (content width ${before.width} -> ${openState.width})`,
+        )
+      }
+      if (Math.abs(openState.width - before.width) > 1) {
+        throw new Error(
+          `opening Modal changed content width from ${before.width} to ${openState.width}`,
+        )
+      }
+    } finally {
+      await page.evaluate(() => {
+        document.getElementById("e2e-mobile-probe")?.remove()
+        document.getElementById("e2e-wide-overflow")?.remove()
+      })
+      await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {})
+      await cdp.detach().catch(() => {})
     }
   },
 }
@@ -509,6 +881,9 @@ export const specs: readonly Spec[] = [
   desktopCloseSpec,
   nestedDialogSpec,
   nestedConfirmFocusSpec,
+  fullHeightScrollLockSpec,
+  overflowXBothScrollLockSpec,
+  mobileOverflowScrollLockSpec,
   longTitleWrapSpec,
   ...escapeWithoutClosedBySpecs(),
   {

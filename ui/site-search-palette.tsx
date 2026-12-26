@@ -102,7 +102,8 @@ function openHref(href: string, newTab: boolean): void {
   const target = document.getElementById(hashTarget(url.hash))
   if (target === null) return
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1")
-  target.focus()
+  target.scrollIntoView()
+  target.focus({ preventScroll: true })
 }
 
 /**

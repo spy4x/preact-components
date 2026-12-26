@@ -824,6 +824,53 @@ export const specs: readonly Spec[] = [
       }
     },
   },
+  {
+    // https://github.com/spy4x/preact-components/issues/2420: picking the same same-page section
+    // twice must scroll to it both times, not only the first time when location.hash changes.
+    name: "SiteSearch: picking the same same-page section twice scrolls to it both times",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const search = siteSearch(page)
+      const waitSettled = () =>
+        page.evaluate(async () => {
+          let previous = -1
+          let stable = 0
+          for (let i = 0; i < 60 && stable < 5; i++) {
+            await new Promise((done) => requestAnimationFrame(done))
+            const now = globalThis.scrollY
+            if (now === previous) stable++
+            else stable = 0
+            previous = now
+          }
+          const rect = document.getElementById("demo-Timeline")?.getBoundingClientRect()
+          return { scrollY: globalThis.scrollY, top: rect?.top ?? null, hash: location.hash }
+        })
+      await search.trigger.scrollIntoViewIfNeeded()
+      await search.trigger.click()
+      await search.field.fill("timeline")
+      await search.options.filter({ hasText: "Timeline" }).waitFor()
+      await page.keyboard.press("Enter")
+      await search.dialog.waitFor({ state: "hidden" })
+      const first = await waitSettled()
+      if (first.scrollY < 200 || first.top === null || Math.abs(first.top) > 200) {
+        throw new Error(`first pick did not scroll to #demo-Timeline: ${JSON.stringify(first)}`)
+      }
+      await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: "instant" }))
+      const reset = await page.evaluate(() => globalThis.scrollY)
+      if (reset !== 0) throw new Error(`expected scrollY 0 before second pick, got ${reset}`)
+      await page.keyboard.press(CARD_HOTKEY)
+      await search.field.and(page.locator(":focus")).waitFor()
+      await search.field.fill("timeline")
+      await search.options.filter({ hasText: "Timeline" }).waitFor()
+      await page.keyboard.press("Enter")
+      await search.dialog.waitFor({ state: "hidden" })
+      const second = await waitSettled()
+      if (second.scrollY < 200 || second.top === null || Math.abs(second.top) > 200) {
+        throw new Error(`second pick did not scroll to #demo-Timeline: ${JSON.stringify(second)}`)
+      }
+    },
+  },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `SiteSearch in the ${colorScheme} palette: axe finds no violation on either trigger or ` +
       "in the dialog with results, colour contrast and label-content-name-mismatch included",

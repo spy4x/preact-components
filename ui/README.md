@@ -3498,10 +3498,12 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `backdropDismissesByDefault` is `true`: a click on the backdrop dismisses a `Modal` whose
   `closeOnBackdrop` is left out.
 - From the package root (`@spy4x/preact-ui`), not `./modal`: `clientWidthWithoutScrollbar(host)`,
-  `scrollLockPadding(before, locked)` and `applyScrollLock(document, padding)` are the scroll lock in three steps: measure the layout width
-  with the scrollbar hidden, turn the two widths into the right padding that keeps the page from
-  shifting, then lock scrolling and get back a `release()` that restores the previous inline styles.
-  Use them to lock some other document behind an overlay of your own.
+  `scrollLockPadding(before, locked)` and `applyScrollLock(document, padding, lockBody?)` are the
+  scroll lock in three steps: measure the layout width with the scrollbar hidden, turn the two
+  widths into the right padding that keeps the page from shifting, then lock scrolling and get back
+  a `release()` that restores the previous inline styles. `body`'s own `overflow` is locked only
+  when `body` is the scrolling element (or there is none) or `lockBody` is `true` for a body that
+  scrolls itself. Use them to lock some other document behind an overlay of your own.
 - `acquireScrollLock()` holds the page's scroll lock that `Modal` and `CommandPalette` share and
   returns a `release()`. It counts its holders: the first locks the page, unless an app's own class
   or style already does, and the last to release restores the page's styles, in whatever order the
