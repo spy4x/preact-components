@@ -1989,7 +1989,9 @@ function pinnedRowSpecs(): Spec[] {
             const palette = await openPinnedPalette(page, "palette-recent", width)
             await palette.firstGroupIs("Recent", ["Sign out"])
             if (width === 1440) await palette.keys.waitFor()
-            return await axeCleanIn(page, `dialog[data-e2e="palette-recent"]`)
+            return await axeCleanIn(page, `dialog[data-e2e="palette-recent"]`, [
+              "aria-allowed-role",
+            ])
           },
         },
         {

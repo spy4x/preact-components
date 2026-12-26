@@ -5,17 +5,45 @@ import { hold } from "../../checks/harness.ts"
 import { beforeAndAfterHydration, filterBarCard, holdTimer } from "./shared.ts"
 
 /**
- * A highlighted danger `DropdownItem` keeps its text at 4.5:1, in each palette: the row under the
- * pointer, then the row with keyboard focus, each checked by axe's colour-contrast rule.
+ * A highlighted danger `DropdownItem` uses `--color-danger-on-hover` and keeps its text at 4.5:1,
+ * in each palette: the row under the pointer, then the row with keyboard focus. In the dark
+ * palette, `--color-danger-on-hover` must differ from `--color-danger` so the colour check cannot
+ * pass vacuously.
  */
 function dangerItemContrastSpecs(): Spec[] {
   return (["light", "dark"] as const).map((colorScheme) => ({
-    name: `DropdownItem danger in the ${colorScheme} palette: its text passes axe's contrast ` +
-      "check while the row is hovered and while it has focus",
+    name: `DropdownItem danger in the ${colorScheme} palette: its text uses ` +
+      "--color-danger-on-hover and passes axe's contrast check while hovered and while focused",
     pageId: "ui",
     colorScheme,
     run: async (page: Page) => {
       const item = page.locator(`[data-e2e="dropdown-item-danger"]`)
+      const checkColor = async (state: string) => {
+        const colors = await item.evaluate((element) => {
+          const host = element.parentElement ?? document.body
+          const probe = host.appendChild(document.createElement("span"))
+          try {
+            probe.style.color = "var(--color-danger-on-hover)"
+            const onHover = getComputedStyle(probe).color
+            probe.style.color = "var(--color-danger)"
+            const danger = getComputedStyle(probe).color
+            return { actual: getComputedStyle(element).color, onHover, danger }
+          } finally {
+            probe.remove()
+          }
+        })
+        if (colorScheme === "dark" && colors.onHover === colors.danger) {
+          throw new Error(
+            `${state}: --color-danger-on-hover equals --color-danger (${colors.onHover})`,
+          )
+        }
+        if (colors.actual !== colors.onHover) {
+          throw new Error(
+            `${state}: expected colour ${colors.onHover} (--color-danger-on-hover), ` +
+              `got ${colors.actual}`,
+          )
+        }
+      }
       const contrast = async (state: string) => {
         try {
           await axeCleanIn(page, `[data-e2e="dropdown-item-danger"]`)
@@ -26,10 +54,12 @@ function dangerItemContrastSpecs(): Spec[] {
         }
       }
       await item.hover()
+      await checkColor("hovered")
       await contrast("hovered")
       await page.mouse.move(0, 0)
       await item.focus()
       await item.and(page.locator(":focus")).waitFor()
+      await checkColor("focused")
       await contrast("focused")
     },
   }))

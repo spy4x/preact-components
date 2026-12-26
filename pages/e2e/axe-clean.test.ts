@@ -1,5 +1,10 @@
-import { assertEquals } from "@std/assert"
-import { type AxeNodeLike, isOpaqueSurface, isPartiallyObscuredContrastNode } from "./axe-clean.ts"
+import { assertEquals, assertThrows } from "@std/assert"
+import {
+  assertNoIncompleteAllowedRole,
+  type AxeNodeLike,
+  isOpaqueSurface,
+  isPartiallyObscuredContrastNode,
+} from "./axe-clean.ts"
 
 Deno.test("isOpaqueSurface accepts opaque CSS colors with opacity 1", () => {
   const cases: readonly (readonly [string, string])[] = [
@@ -95,4 +100,30 @@ Deno.test("isPartiallyObscuredContrastNode rejects other, mixed, missing, and no
   for (const [label, node] of cases) {
     assertEquals(isPartiallyObscuredContrastNode(node), false, label)
   }
+})
+
+Deno.test("assertNoIncompleteAllowedRole passes when aria-allowed-role is absent", () => {
+  assertNoIncompleteAllowedRole("#demo", [])
+  assertNoIncompleteAllowedRole("#demo", [
+    { id: "color-contrast", nodes: [{ target: ["span"] }] },
+  ])
+})
+
+Deno.test("assertNoIncompleteAllowedRole throws on undecided aria-allowed-role nodes", () => {
+  assertThrows(
+    () =>
+      assertNoIncompleteAllowedRole("#demo", [
+        {
+          id: "aria-allowed-role",
+          nodes: [{ target: ['li[role="group"]'] }, { target: ["iframe", "li"] }],
+        },
+      ]),
+    Error,
+    '#demo: axe could not decide aria-allowed-role on li[role="group"], iframe li',
+  )
+  assertThrows(
+    () => assertNoIncompleteAllowedRole("#demo", [{ id: "aria-allowed-role", nodes: [] }]),
+    Error,
+    "#demo: axe could not decide aria-allowed-role",
+  )
 })

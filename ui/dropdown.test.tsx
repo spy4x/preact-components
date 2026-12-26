@@ -283,14 +283,6 @@ describe("DropdownItem", () => {
     expect(html).not.toContain("text-foreground")
   })
 
-  it("colours a highlighted danger item with the theme's danger-on-hover token, as red-400 fails on the dark hover grey", () => {
-    const html = render(<DropdownItem danger onClick={() => {}}>Archive</DropdownItem>)
-
-    expect(html).toContain("hover:text-danger-on-hover")
-    expect(html).toContain("focus:text-danger-on-hover")
-    expect(html).not.toContain("red-300")
-  })
-
   it("dims a disabled item and only a disabled one, as a disabled Button is dimmed", () => {
     // The dimming is `disabled:opacity-50`, which every item carries; what sets it off is the
     // `disabled` attribute, so the test needs both on the same button and neither attribute on an
