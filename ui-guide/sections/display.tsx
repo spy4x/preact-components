@@ -4341,6 +4341,13 @@ function CommandPaletteDemo() {
           {mango.value ? "Remove Mango in 1 s" : "Add Mango in 1 s"}
         </Button>
       </Cluster>
+      <ToggleField
+        id="palette-local-reopen"
+        label="Reopen once on close"
+        description="When on, onOpenChange(false) reopens the Own options palette once."
+        value={reopenOnce.value}
+        onChange={(value) => reopenOnce.value = value}
+      />
       {/* Centred on its own row, so the tooltip under the magnifier fits the column. */}
       <Cluster justify="center">
         <Labelled caption="Icon trigger">
@@ -4392,13 +4399,6 @@ function CommandPaletteDemo() {
         value={commandsTrigger.value}
         onChange={(value) => commandsTrigger.value = value}
       />
-      <ToggleField
-        id="palette-local-reopen"
-        label="Reopen once on close"
-        description="When on, onOpenChange(false) reopens the local palette once."
-        value={reopenOnce.value}
-        onChange={(value) => reopenOnce.value = value}
-      />
       <Cluster>
         <Labelled caption="Recent picks">
           <CommandPalette
@@ -4446,7 +4446,9 @@ function CommandPaletteDemo() {
         </Button>
       </Cluster>
       <DemoNote e2e="palette-picked">
-        Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; fruit{" "}
+        Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; open log{" "}
+        <span data-e2e="palette-local-open-log">{openLog.value.join(", ") || "none"}</span>; fruit
+        {" "}
         <span data-e2e="palette-remote-picked">{pickedRemote.value}</span>; searches started{" "}
         <span data-e2e="palette-remote-searches">{searches.value}</span>; answered{" "}
         <span data-e2e="palette-remote-answered">{answered.value}</span>; aborted{" "}
@@ -4455,12 +4457,10 @@ function CommandPaletteDemo() {
         </span>; component{" "}
         <span data-e2e="palette-forgiving-picked">{pickedForgiving.value}</span>; theme{" "}
         <span data-e2e="palette-commands-theme">{theme.value}</span>; ran{" "}
-        <span ref={log} tabIndex={-1} data-e2e="palette-commands-ran">{ran.value}</span>; open log
-        {" "}
-        <span data-e2e="palette-local-open-log">{openLog.value.join(", ") || "none"}</span>. One
-        letter answers slowly, longer queries quickly, “slow” never answers, “dragon” finds a long
-        name, and “boom” fails. The field above opens on “combobx”; try “ещфые” or “календарь”. In
-        the commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
+        <span ref={log} tabIndex={-1} data-e2e="palette-commands-ran">{ran.value}</span>. One letter
+        answers slowly, longer queries quickly, “slow” never answers, “dragon” finds a long name,
+        and “boom” fails. The field above opens on “combobx”; try “ещфые” or “календарь”. In the
+        commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
         lists only commands, Tab enters Account or Add a task, Backspace goes back, PageDown jumps a
         group, and Ctrl+Enter picks the alternative way. “dark” pins Theme as the best match. The
         “Recent picks” palette remembers its picks across reloads and lists them on the empty query.

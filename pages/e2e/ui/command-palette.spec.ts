@@ -2542,7 +2542,7 @@ function onOpenChangeSpecs(): Spec[] {
         const log = page.locator("#demo-CommandPalette [data-e2e='palette-local-open-log']")
         await trigger.click()
         await dialog.getByRole("combobox").and(page.locator(":focus")).waitFor()
-        const seen = await dialog.evaluate(async (element, selector) => {
+        const syncCloses = await dialog.evaluate(async (element, selector) => {
           const dlg = element as HTMLDialogElement
           let count = 0
           const both = new Promise<void>((resolve) => {
@@ -2554,13 +2554,13 @@ function onOpenChangeSpecs(): Spec[] {
           dlg.close()
           document.querySelector<HTMLElement>(selector)!.click()
           dlg.close()
-          const syncCloses = count
+          const beforeTaskEnd = count
           await both
           for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
-          return { syncCloses, totalCloses: count }
+          return beforeTaskEnd
         }, localOpenSelector)
-        if (seen.syncCloses !== 0) {
-          throw new Error(`expected 0 synchronous close events, got ${seen.syncCloses}`)
+        if (syncCloses !== 0) {
+          throw new Error(`expected 0 synchronous close events, got ${syncCloses}`)
         }
         await dialog.waitFor({ state: "hidden" })
         await nextFrames(page, 2)
@@ -2616,7 +2616,11 @@ function onOpenChangeSpecs(): Spec[] {
             `expected scrollingElement overflowY "hidden" while open, got "${sync.overflow}"`,
           )
         }
+        await dialog.evaluate((el) =>
+          el.addEventListener("close", () => el.setAttribute("data-close-ran", ""), { once: true })
+        )
         await page.keyboard.press("Escape")
+        await dialog.and(page.locator("[data-close-ran]")).waitFor({ state: "attached" })
         await dialog.waitFor({ state: "hidden" })
         await nextFrames(page, 2)
         const overflowAfter = await page.evaluate(() =>
