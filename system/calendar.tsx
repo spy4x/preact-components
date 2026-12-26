@@ -430,8 +430,10 @@ export function Calendar(
 
 const disabledClass = "text-placeholder cursor-not-allowed"
 const noneLeftClass = "line-through decoration-control"
-const selectedClass = "bg-selected font-semibold text-selected-foreground hover:bg-selected-hover"
-const todayClass = "bg-selected-soft font-semibold text-selected hover:bg-selected-soft-hover"
+const selectedClass =
+  "bg-selected font-semibold text-selected-foreground hover:bg-selected-hover forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:hover:bg-[Highlight] forced-colors:focus-visible:outline-[CanvasText]"
+const todayClass =
+  "bg-selected-soft font-semibold text-selected hover:bg-selected-soft-hover forced-colors:border forced-colors:border-[CanvasText]"
 const selectableClass = "text-foreground hover:bg-hover"
 
 /**

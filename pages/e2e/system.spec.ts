@@ -3939,6 +3939,221 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Calendar: with forced colours the chosen day uses Highlight fill, today has a border, " +
+      "and focus stays visible",
+    pageId: "system",
+    run: async (page) => {
+      await page.emulateMedia({ forcedColors: "active" })
+      const card = page.locator("#demo-Calendar")
+      const colors = await card.evaluate((element) => {
+        const probe = (color: string) => {
+          const span = document.createElement("span")
+          span.style.color = color
+          element.append(span)
+          const resolved = getComputedStyle(span).color
+          span.remove()
+          return resolved
+        }
+        return {
+          highlight: probe("Highlight"),
+          highlightText: probe("HighlightText"),
+          canvasText: probe("CanvasText"),
+        }
+      })
+      const read = async (locator: Locator) => {
+        // `cellBase` uses `transition-colors`, which transitions `outline-color` in Tailwind v4;
+        // wait for CSS transitions on the cell to settle before reading computed colours.
+        const handle = await locator.elementHandle()
+        if (!handle) throw new Error(`element not found for ${locator}`)
+        try {
+          await page.waitForFunction(
+            (element) =>
+              element.getAnimations().every((animation) => !(animation instanceof CSSTransition)),
+            handle,
+          )
+          return await handle.evaluate((element) => {
+            const style = getComputedStyle(element)
+            const rect = element.getBoundingClientRect()
+            const sides = ["Top", "Right", "Bottom", "Left"] as const
+            return {
+              bg: style.backgroundColor,
+              fg: style.color,
+              borders: sides.map((side) => ({
+                style: style[`border${side}Style`],
+                width: style[`border${side}Width`],
+                color: style[`border${side}Color`],
+              })),
+              outlineStyle: style.outlineStyle,
+              outlineWidth: style.outlineWidth,
+              outlineColor: style.outlineColor,
+              width: Math.round(rect.width * 100) / 100,
+              height: Math.round(rect.height * 100) / 100,
+            }
+          })
+        } finally {
+          await handle.dispose()
+        }
+      }
+      type CellStyle = Awaited<ReturnType<typeof read>>
+      const isChosen = (s: CellStyle) => s.bg === colors.highlight && s.fg === colors.highlightText
+      const hasBorder = (s: CellStyle) =>
+        s.borders.every((b) =>
+          b.style === "solid" && b.width === "1px" && b.color === colors.canvasText
+        )
+      const noBorder = (s: CellStyle) =>
+        s.borders.every((b) => b.style === "none" || b.width === "0px")
+      const isTransparent = (value: string) =>
+        value === "transparent" || value === "rgba(0, 0, 0, 0)"
+      const hasFocusOutline = (s: CellStyle) =>
+        s.outlineStyle === "solid" && s.outlineWidth === "2px" &&
+        s.outlineColor === colors.canvasText
+      const hasVisibleFocusOutline = (s: CellStyle) =>
+        s.outlineStyle === "solid" && s.outlineWidth === "2px" &&
+        !isTransparent(s.outlineColor) && s.outlineColor !== s.bg
+      const unhover = async (locator: Locator) => {
+        await page.mouse.move(0, 0)
+        await locator.and(page.locator(":not(:hover)")).waitFor()
+      }
+
+      const localeDemo = card.locator(`[data-e2e="calendar-locale"]`)
+      const chosenLink = localeDemo.locator(`[data-calendar-date="2026-03-12"]`)
+      const todayLink = localeDemo.locator(`[data-calendar-date="2026-03-10"]`)
+      const ordinaryLink = localeDemo.locator(`[data-calendar-date="2026-03-11"]`)
+      const disabledLink = localeDemo.locator(`[data-calendar-date="2026-03-13"]`)
+      await chosenLink.waitFor()
+      await unhover(chosenLink)
+      const chosenLinkRest = await read(chosenLink)
+      const todayLinkRest = await read(todayLink)
+      const ordinaryLinkRest = await read(ordinaryLink)
+      const disabledLinkRest = await read(disabledLink)
+      if (
+        !isChosen(chosenLinkRest) ||
+        chosenLinkRest.bg === todayLinkRest.bg ||
+        chosenLinkRest.bg === ordinaryLinkRest.bg
+      ) {
+        throw new Error(
+          `link chosen day is ${chosenLinkRest.bg}/${chosenLinkRest.fg}, expected ` +
+            `${colors.highlight}/${colors.highlightText} distinct from today ` +
+            `(${todayLinkRest.bg}) and ordinary (${ordinaryLinkRest.bg})`,
+        )
+      }
+      if (
+        todayLinkRest.bg === colors.highlight ||
+        !hasBorder(todayLinkRest) ||
+        todayLinkRest.width !== ordinaryLinkRest.width ||
+        todayLinkRest.height !== ordinaryLinkRest.height
+      ) {
+        throw new Error(
+          `link today is ${JSON.stringify(todayLinkRest)}, ordinary is ` +
+            `${JSON.stringify(ordinaryLinkRest)}, expected 1px solid ${colors.canvasText} border`,
+        )
+      }
+      if (ordinaryLinkRest.bg === colors.highlight || !noBorder(ordinaryLinkRest)) {
+        throw new Error(`link ordinary day is ${JSON.stringify(ordinaryLinkRest)}`)
+      }
+      if (disabledLinkRest.bg === colors.highlight || !noBorder(disabledLinkRest)) {
+        throw new Error(`link disabled day is ${JSON.stringify(disabledLinkRest)}`)
+      }
+      await chosenLink.hover()
+      await chosenLink.and(page.locator(":hover")).waitFor()
+      const chosenLinkHovered = await read(chosenLink)
+      if (!isChosen(chosenLinkHovered)) {
+        throw new Error(`link chosen hovered is ${chosenLinkHovered.bg}/${chosenLinkHovered.fg}`)
+      }
+      await unhover(chosenLink)
+      await ordinaryLink.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenLink.and(page.locator(":focus-visible")).waitFor()
+      const chosenLinkFocused = await read(chosenLink)
+      if (!isChosen(chosenLinkFocused) || !hasFocusOutline(chosenLinkFocused)) {
+        throw new Error(
+          `link chosen focused is ${JSON.stringify(chosenLinkFocused)}, expected ` +
+            `${colors.highlight}/${colors.highlightText} and 2px solid ${colors.canvasText}`,
+        )
+      }
+      await ordinaryLink.focus()
+      await page.keyboard.press("ArrowLeft")
+      await todayLink.and(page.locator(":focus-visible")).waitFor()
+      const todayLinkFocused = await read(todayLink)
+      if (!hasBorder(todayLinkFocused) || !hasVisibleFocusOutline(todayLinkFocused)) {
+        throw new Error(
+          `link today focused is ${JSON.stringify(todayLinkFocused)}, expected 1px border and ` +
+            `a visible 2px solid outline`,
+        )
+      }
+
+      const interactiveDemo = card.locator(`[data-e2e="calendar-interactive"]`)
+      const chosenButton = interactiveDemo.locator(`[data-calendar-date="2026-03-12"]`)
+      const ordinaryButton = interactiveDemo.locator(`[data-calendar-date="2026-03-11"]`)
+      const disabledTodayButton = interactiveDemo.locator(`[data-calendar-date="2026-03-10"]`)
+      await chosenButton.click()
+      await interactiveDemo.locator(`[data-e2e="calendar-picked"]`, { hasText: "2026-03-12" })
+        .waitFor()
+      await unhover(chosenButton)
+      const chosenButtonRest = await read(chosenButton)
+      const ordinaryButtonRest = await read(ordinaryButton)
+      const disabledTodayRest = await read(disabledTodayButton)
+      if (!isChosen(chosenButtonRest)) {
+        throw new Error(`button chosen day is ${chosenButtonRest.bg}/${chosenButtonRest.fg}`)
+      }
+      if (ordinaryButtonRest.bg === colors.highlight || !noBorder(ordinaryButtonRest)) {
+        throw new Error(`button ordinary day is ${JSON.stringify(ordinaryButtonRest)}`)
+      }
+      if (disabledTodayRest.bg === colors.highlight || !noBorder(disabledTodayRest)) {
+        throw new Error(`button disabled today is ${JSON.stringify(disabledTodayRest)}`)
+      }
+      await chosenButton.hover()
+      await chosenButton.and(page.locator(":hover")).waitFor()
+      const chosenButtonHovered = await read(chosenButton)
+      if (!isChosen(chosenButtonHovered)) {
+        throw new Error(
+          `button chosen hovered is ${chosenButtonHovered.bg}/${chosenButtonHovered.fg}`,
+        )
+      }
+      await unhover(chosenButton)
+      await ordinaryButton.focus()
+      await page.keyboard.press("ArrowRight")
+      await chosenButton.and(page.locator(":focus-visible")).waitFor()
+      const chosenButtonFocused = await read(chosenButton)
+      if (!isChosen(chosenButtonFocused) || !hasFocusOutline(chosenButtonFocused)) {
+        throw new Error(
+          `button chosen focused is ${JSON.stringify(chosenButtonFocused)}, expected ` +
+            `${colors.highlight}/${colors.highlightText} and 2px solid ${colors.canvasText}`,
+        )
+      }
+
+      const firstWeekdayDemo = card.locator(`[data-e2e="calendar-first-weekday"]`)
+      const todayAndChosen = firstWeekdayDemo.locator(`[data-calendar-date="2026-08-05"]`)
+      await unhover(todayAndChosen)
+      const todayBeforeClick = await read(todayAndChosen)
+      if (todayBeforeClick.bg === colors.highlight || !hasBorder(todayBeforeClick)) {
+        throw new Error(`button today before click is ${JSON.stringify(todayBeforeClick)}`)
+      }
+      await todayAndChosen.click()
+      await firstWeekdayDemo.locator(`[role="gridcell"][aria-selected="true"]`)
+        .locator(`[data-calendar-date="2026-08-05"]`).waitFor()
+      await unhover(todayAndChosen)
+      const todayAfterClick = await read(todayAndChosen)
+      if (!isChosen(todayAfterClick)) {
+        throw new Error(`chosen === today is ${todayAfterClick.bg}/${todayAfterClick.fg}`)
+      }
+
+      await page.emulateMedia({ forcedColors: "none" })
+      await unhover(todayLink)
+      const normalChosen = await read(chosenLink)
+      const normalToday = await read(todayLink)
+      if (!noBorder(normalToday) || normalChosen.bg === normalToday.bg) {
+        throw new Error(
+          `normal mode today ${JSON.stringify(normalToday)} vs chosen ${normalChosen.bg}`,
+        )
+      }
+      const axe = await axeCleanIn(page, "#demo-Calendar")
+      return `chosen ${chosenLinkRest.bg}/${chosenLinkRest.fg}, today border 1px ` +
+        `${colors.canvasText}, focus ${chosenLinkFocused.outlineWidth} ` +
+        `${chosenLinkFocused.outlineStyle} ${chosenLinkFocused.outlineColor}; ${axe}`
+    },
+  },
+  {
     name: "RailShell right to left from md: the column stands on the right edge, its tooltip " +
       "opens 8 px to its left, and the skip link shows at the right",
     pageId: "system",
