@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert"
-import { isOpaqueSurface } from "./axe-clean.ts"
+import { type AxeNodeLike, isOpaqueSurface, isPartiallyObscuredContrastNode } from "./axe-clean.ts"
 
 Deno.test("isOpaqueSurface accepts opaque CSS colors with opacity 1", () => {
   const cases: readonly (readonly [string, string])[] = [
@@ -44,5 +44,55 @@ Deno.test("isOpaqueSurface rejects translucent, transparent, empty, and non-opaq
       false,
       `${backgroundColor} / ${opacity}`,
     )
+  }
+})
+
+Deno.test("isPartiallyObscuredContrastNode accepts elmPartiallyObscured in any, all, or none", () => {
+  const cases: readonly (readonly [string, AxeNodeLike])[] = [
+    ["in any", { any: [{ data: { messageKey: "elmPartiallyObscured" } }], all: [], none: [] }],
+    ["in all", { any: [], all: [{ data: { messageKey: "elmPartiallyObscured" } }], none: [] }],
+    ["in none", { any: [], all: [], none: [{ data: { messageKey: "elmPartiallyObscured" } }] }],
+    [
+      "across buckets",
+      {
+        any: [{ data: { messageKey: "elmPartiallyObscured" } }],
+        all: [{ data: {} }],
+        none: [{ data: { messageKey: "elmPartiallyObscured" } }],
+      },
+    ],
+  ]
+  for (const [label, node] of cases) {
+    assertEquals(isPartiallyObscuredContrastNode(node), true, label)
+  }
+})
+
+Deno.test("isPartiallyObscuredContrastNode rejects other, mixed, missing, and non-string keys", () => {
+  const cases: readonly (readonly [string, AxeNodeLike])[] = [
+    [
+      "elmPartiallyObscuring",
+      { any: [{ data: { messageKey: "elmPartiallyObscuring" } }], all: [], none: [] },
+    ],
+    ["bgGradient", { any: [{ data: { messageKey: "bgGradient" } }], all: [], none: [] }],
+    ["bgImage", { any: [{ data: { messageKey: "bgImage" } }], all: [], none: [] }],
+    ["imgNode", { any: [{ data: { messageKey: "imgNode" } }], all: [], none: [] }],
+    ["pseudoContent", { any: [{ data: { messageKey: "pseudoContent" } }], all: [], none: [] }],
+    [
+      "mixed elmPartiallyObscured and bgGradient",
+      {
+        any: [{ data: { messageKey: "elmPartiallyObscured" } }],
+        all: [{ data: { messageKey: "bgGradient" } }],
+        none: [],
+      },
+    ],
+    ["missing data", { any: [{}], all: [], none: [] }],
+    ["null data", { any: [{ data: null }], all: [], none: [] }],
+    ["missing messageKey", { any: [{ data: { contrastRatio: 1.5 } }], all: [], none: [] }],
+    ["numeric messageKey", { any: [{ data: { messageKey: 42 } }], all: [], none: [] }],
+    ["null messageKey", { any: [{ data: { messageKey: null } }], all: [], none: [] }],
+    ["empty string messageKey", { any: [{ data: { messageKey: "" } }], all: [], none: [] }],
+    ["empty check arrays", { any: [], all: [], none: [] }],
+  ]
+  for (const [label, node] of cases) {
+    assertEquals(isPartiallyObscuredContrastNode(node), false, label)
   }
 })

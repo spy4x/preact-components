@@ -3508,9 +3508,9 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   overlays close. Call it when an overlay of your own opens on the page, and release it when that
   overlay closes. Releasing one holder twice counts once.
 - The decision helpers behind `Modal` and `Lightbox` (the backdrop hit-test, which event carries
-  Escape on a platform, Tab wrapping inside an open dialog, where focus goes back to on close, the
-  title's id) live in `ui/modal-internals.ts`, which is not an entry point: they change without a
-  major.
+  Escape on a platform, whether a `document` Escape targets the modal, scrolling-body attributes,
+  Tab wrapping inside an open dialog, where focus goes back to on close, the title's id) live in
+  `ui/modal-internals.ts`, which is not an entry point: they change without a major.
 
 ### Combobox (`./combobox`)
 

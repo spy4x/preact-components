@@ -13,11 +13,13 @@ import {
   DISMISS_KEY,
   type EscapeCloseHandlers,
   escapeCloseStrategy,
+  eventTargetsModal,
   focusEdgeStop,
   guardWrapDirection,
   isBackdropClick,
   isDismissKey,
   isTabWrapEvent,
+  modalBodyScrollAttrs,
   platformCloseHandler,
   type RadioStop,
   restoreFocus,
@@ -1146,5 +1148,127 @@ describe("collapseRadioGroups", () => {
     const stops = [close, u1, u2]
     expect(collapseRadioGroups(stops, close, false)).toEqual(stops)
     expect(collapseRadioGroups(stops, close, true)).toEqual(stops)
+  })
+})
+
+describe("bindEscapeClose keydownTarget", () => {
+  const handlers: EscapeCloseHandlers = { keydown: () => {}, cancel: () => {} }
+
+  function recordingTarget() {
+    const calls: (string | ((event: Event) => void))[] = []
+    return {
+      calls,
+      addEventListener(type: string, listener: (event: Event) => void) {
+        calls.push(type, listener)
+      },
+      removeEventListener(type: string, listener: (event: Event) => void) {
+        calls.push(`-${type}`, listener)
+      },
+    }
+  }
+
+  it("binds keydown on keydownTarget and cancel on target, then unbinds both", () => {
+    const dialog = recordingTarget()
+    const doc = recordingTarget()
+
+    const unbind = bindEscapeClose(dialog, escapeCloseStrategy(false), handlers, doc)
+
+    expect(doc.calls).toEqual(["keydown", handlers.keydown])
+    expect(dialog.calls).toEqual(["cancel", handlers.cancel])
+
+    unbind()
+
+    expect(doc.calls).toEqual(["keydown", handlers.keydown, "-keydown", handlers.keydown])
+    expect(dialog.calls).toEqual(["cancel", handlers.cancel, "-cancel", handlers.cancel])
+  })
+})
+
+describe("eventTargetsModal", () => {
+  const outer = { name: "outer" }
+  const inner = { name: "inner" }
+  const unmanaged = { name: "lightbox" }
+
+  it("accepts events targeting the dialog itself regardless of stack position", () => {
+    expect(eventTargetsModal(outer, outer, [outer, inner], [outer, inner])).toBe(true)
+    expect(eventTargetsModal(inner, inner, [outer, inner], [outer, inner])).toBe(true)
+  })
+
+  it("refuses events targeting a different dialog", () => {
+    expect(eventTargetsModal(inner, outer, [outer, inner], [outer, inner])).toBe(false)
+    expect(eventTargetsModal(unmanaged, outer, [outer], [outer, unmanaged])).toBe(false)
+  })
+
+  it("accepts events outside every dialog only for the top modal with no unmanaged modal open", () => {
+    expect(eventTargetsModal(null, outer, [outer], [outer])).toBe(true)
+    expect(eventTargetsModal(null, inner, [outer, inner], [outer, inner])).toBe(true)
+    expect(eventTargetsModal(null, outer, [outer, inner], [outer, inner])).toBe(false)
+    expect(eventTargetsModal(null, outer, [outer], [outer, unmanaged])).toBe(false)
+    expect(eventTargetsModal(null, inner, [outer, inner], [outer, inner, unmanaged])).toBe(false)
+  })
+})
+
+describe("modalBodyScrollAttrs", () => {
+  it("removes all scroll and region attributes when the body does not overflow", () => {
+    expect(
+      modalBodyScrollAttrs({
+        overflows: false,
+        headingId: "modal-title-1",
+        hasTitle: true,
+        ariaLabel: "Fallback",
+      }),
+    ).toEqual({
+      tabindex: null,
+      role: null,
+      "aria-labelledby": null,
+      "aria-label": null,
+    })
+  })
+
+  it("prefers the heading id when the modal overflows and has a title", () => {
+    expect(
+      modalBodyScrollAttrs({
+        overflows: true,
+        headingId: "modal-title-1",
+        hasTitle: true,
+        ariaLabel: "Ignored",
+      }),
+    ).toEqual({
+      tabindex: "0",
+      role: "region",
+      "aria-labelledby": "modal-title-1",
+      "aria-label": null,
+    })
+  })
+
+  it("falls back to ariaLabel when the modal overflows without a title", () => {
+    expect(
+      modalBodyScrollAttrs({
+        overflows: true,
+        headingId: "modal-title-1",
+        hasTitle: false,
+        ariaLabel: "Keyboard shortcuts",
+      }),
+    ).toEqual({
+      tabindex: "0",
+      role: "region",
+      "aria-labelledby": null,
+      "aria-label": "Keyboard shortcuts",
+    })
+  })
+
+  it("keeps tabindex without role or dangling labels when neither title nor ariaLabel exists", () => {
+    expect(
+      modalBodyScrollAttrs({
+        overflows: true,
+        headingId: "modal-title-1",
+        hasTitle: false,
+        ariaLabel: "   ",
+      }),
+    ).toEqual({
+      tabindex: "0",
+      role: null,
+      "aria-labelledby": null,
+      "aria-label": null,
+    })
   })
 })

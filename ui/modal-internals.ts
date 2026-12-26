@@ -247,12 +247,15 @@ export interface EscapeCloseHandlers {
  * @param target The dialog element, or a stub that records what was registered.
  * @param strategy The plan; see {@link escapeCloseStrategy}.
  * @param handlers Both handlers; each is registered when its strategy flag is set.
+ * @param keydownTarget Where `keydown` is attached; defaults to `target`. `Modal` passes
+ *   `document` so Escape still closes the topmost dialog when focus falls to `document.body`.
  * @returns Removes every registered listener, and nothing else.
  */
 export function bindEscapeClose(
   target: EscapeCloseTarget,
   strategy: EscapeCloseStrategy,
   handlers: EscapeCloseHandlers,
+  keydownTarget: EscapeCloseTarget = target,
 ): () => void {
   const unbind: (() => void)[] = []
   if (strategy.listensForKeydown) {
@@ -260,8 +263,8 @@ export function bindEscapeClose(
     // registered for, which `keydown` always delivers. One cast, at the one place the DOM's typing is
     // wider than the port — same shape as the cast in `dialogHeldFocus`.
     const listener = handlers.keydown as (event: Event) => void
-    target.addEventListener("keydown", listener)
-    unbind.push(() => target.removeEventListener("keydown", listener))
+    keydownTarget.addEventListener("keydown", listener)
+    unbind.push(() => keydownTarget.removeEventListener("keydown", listener))
   }
   if (strategy.listensForCancel) {
     const listener = handlers.cancel
@@ -590,4 +593,62 @@ export function modalTabStops(
   backward: boolean,
 ): readonly HTMLElement[] {
   return collapseRadioGroups(collectTabStops(container), active, backward)
+}
+
+/**
+ * Whether a `keydown` event heard on `document` belongs to `dialog`.
+ *
+ * Returns `true` when the event target sits inside `dialog` with no closer `<dialog>`, or when the
+ * target sits outside every `<dialog>` while `dialog` is the topmost open `Modal` and every open
+ * `:modal` dialog is in `stack` (so a `Lightbox` or `CommandPalette` above a `Modal` is never
+ * bypassed).
+ */
+export function eventTargetsModal(
+  closestDialog: unknown,
+  dialog: unknown,
+  stack: readonly unknown[],
+  activeModals: readonly unknown[],
+): boolean {
+  if (closestDialog === dialog) return true
+  if (closestDialog !== null) return false
+  return stack.at(-1) === dialog && activeModals.every((el) => stack.includes(el))
+}
+
+/** Attributes synced onto a {@link Modal}'s body container while open. */
+export interface ModalBodyScrollAttrs {
+  readonly tabindex: "0" | null
+  readonly role: "region" | null
+  readonly "aria-labelledby": string | null
+  readonly "aria-label": string | null
+}
+
+/**
+ * Decide keyboard-focus and accessible-name attributes for a {@link Modal}'s body container.
+ *
+ * Sets `tabindex="0"` only while the body overflows so a non-scrolling dialog gains no extra Tab
+ * stop. Names the region after the dialog heading (`hasTitle` + `headingId`) or `ariaLabel`, and
+ * omits `role` and label attributes when neither is present so no dangling `aria-labelledby` is
+ * written.
+ */
+export function modalBodyScrollAttrs(input: {
+  overflows: boolean
+  headingId: string
+  hasTitle: boolean
+  ariaLabel?: string
+}): ModalBodyScrollAttrs {
+  if (!input.overflows) {
+    return { tabindex: null, role: null, "aria-labelledby": null, "aria-label": null }
+  }
+  if (input.hasTitle) {
+    return { tabindex: "0", role: "region", "aria-labelledby": input.headingId, "aria-label": null }
+  }
+  if (input.ariaLabel?.trim()) {
+    return {
+      tabindex: "0",
+      role: "region",
+      "aria-labelledby": null,
+      "aria-label": input.ariaLabel,
+    }
+  }
+  return { tabindex: "0", role: null, "aria-labelledby": null, "aria-label": null }
 }
