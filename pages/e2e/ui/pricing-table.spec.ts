@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 const DEMO = "#demo-PricingTable"
 const SWITCH = `${DEMO} fieldset:has([data-pricing-interval])`
@@ -37,7 +38,7 @@ async function expectFailures(page: Page, step: string, a: boolean, b: boolean):
   }
 }
 
-/** Specs proving `PricingTable`'s billing switch radius (#1800) and where a failure shows (#1338). */
+/** Specs for the billing switch and where a choice failure shows. */
 export const specs: readonly Spec[] = [
   {
     name: "PricingTable: a failure shows only under the plan whose Choose was pressed last, " +
@@ -98,6 +99,124 @@ export const specs: readonly Spec[] = [
       }
       await axeCleanIn(page, SWITCH)
       return evidence
+    },
+  },
+  {
+    name: "PricingTable: a yearly choice before hydration survives a parent render",
+    pageId: "ui",
+    run: async (page) => {
+      const demo = page.locator(DEMO)
+      let before = true
+      await beforeAndAfterHydration(page, async () => {
+        if (before) {
+          await demo.locator("label:has([data-pricing-interval=year])").click()
+        } else {
+          await demo.locator("[data-e2e=pricing-fail-toggle]").check()
+        }
+        if (
+          !await demo.locator("[data-pricing-interval=year]").isChecked() ||
+          !await demo.locator("[data-plan=pro-year]").isVisible() ||
+          await demo.locator("[data-plan=pro-month]").isVisible()
+        ) {
+          const step = before ? "Before hydration" : "After the parent render"
+          throw new Error(`${step}: expected Yearly checked and only the yearly Pro price visible`)
+        }
+        before = false
+      })
+      if (await demo.locator("[data-e2e=pricing-calls]").textContent() !== "0") {
+        throw new Error("Changing the billing period should not choose a plan")
+      }
+      await axeCleanIn(page, `${DEMO} ul`)
+      return "Yearly stays checked with the yearly Pro price and no plan chosen"
+    },
+  },
+  {
+    name: "PricingTable: a delayed yearly failure stays visible after switching to monthly",
+    pageId: "ui",
+    expectedPageError: "The demo's onChoose failed on purpose",
+    run: async (page) => {
+      const demo = page.locator(DEMO)
+      const month = demo.locator("[data-pricing-interval=month]")
+      const year = demo.locator("[data-pricing-interval=year]")
+      const delay = demo.locator("[data-e2e=pricing-delay]")
+      const reject = async () => {
+        const reported = page.waitForEvent("pageerror")
+        // Complete the request without moving keyboard focus away from the switch.
+        await delay.evaluate((input: HTMLInputElement) => input.click())
+        await reported
+      }
+      let before = true
+      await beforeAndAfterHydration(page, async () => {
+        if (before) await month.press("ArrowRight")
+        if (!await year.isChecked()) {
+          throw new Error("Yearly should stay selected through hydration")
+        }
+        before = false
+      })
+      await delay.check()
+      await demo.locator("[data-e2e=pricing-fail-toggle]").check()
+      await demo.locator("[data-plan=pro-year] button").press("Enter")
+      if (await demo.locator("[data-e2e=pricing-chosen]").textContent() !== "pro-year") {
+        throw new Error("Expected the yearly Pro plan id")
+      }
+      await year.press("ArrowLeft")
+      await reject()
+      const failures = demo.locator('[role="status"]').filter({ hasText: FAILED })
+      if (await failures.count() !== 1 || !await failures.isVisible()) {
+        throw new Error("Expected one visible failure after switching to monthly")
+      }
+      if (
+        !await month.isChecked() || !await month.evaluate((input) => input.matches(":focus")) ||
+        await failures.textContent() !== `Pro (Yearly) — ${FAILED}`
+      ) throw new Error("Expected focus on Monthly and a failure naming Pro (Yearly)")
+      await axeCleanIn(page, `${SWITCH} + [role=status]`)
+      await choose(page, A, false)
+      if (await failures.count()) throw new Error("A successful retry should clear the failure")
+      await delay.check()
+      await choose(page, A, true)
+      await choose(page, "free", true)
+      await month.press("ArrowRight")
+      await reject()
+      if (await failures.count() !== 1 || !await failure(page, "free", true).isVisible()) {
+        throw new Error("A late rejection should leave only the newer Free failure inline")
+      }
+      return "One yearly Pro failure, focus on Monthly, cleared by a monthly retry"
+    },
+  },
+  {
+    name: "PricingTable: both billing labels fit at 320 px and respond to taps at both edges",
+    pageId: "ui",
+    run: async (page) => {
+      const session = await page.context().newCDPSession(page)
+      await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
+      await page.setViewportSize({ width: 320, height: 812 })
+      const fieldset = page.locator(SWITCH)
+      for (const edge of ["top", "bottom"]) {
+        for (const period of ["year", "month"]) {
+          await fieldset.scrollIntoViewIfNeeded()
+          const frame = await fieldset.locator(":scope > div").boundingBox()
+          if (!frame || frame.x < 0 || frame.x + frame.width > 320) {
+            throw new Error(`Billing switch must fit at 320 px before tapping ${period}`)
+          }
+          const label = fieldset.locator(`label:has([data-pricing-interval=${period}])`)
+          const box = await label.boundingBox()
+          if (!box || box.height < 44) {
+            throw new Error(`${period} label is ${box?.height} px tall, expected at least 44 px`)
+          }
+          const radio = label.locator("input")
+          if (await radio.isChecked()) throw new Error(`${period} was already selected`)
+          const x = box.x + box.width / 2
+          const y = box.y + (edge === "top" ? 1 : box.height - 1)
+          await session.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ x, y }],
+          })
+          await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+          if (!await radio.isChecked()) throw new Error(`${edge} tap did not select ${period}`)
+        }
+      }
+      await axeCleanIn(page, SWITCH)
+      return "Each billing label is at least 44 px tall and accepts top and bottom taps"
     },
   },
 ]

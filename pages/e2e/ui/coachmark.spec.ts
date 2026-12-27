@@ -349,6 +349,58 @@ function coachmarkSpecs(): Spec[] {
       },
     })),
     {
+      name: "Coachmark: repeating Go to cannot activate a newly exposed button, but a moved " +
+        "click, Enter and a later click can",
+      pageId: "ui",
+      run: async (page) => {
+        const { target, surface, open, closed } = await coachmarkCard(page, 1280, 800)
+        await open("bottom")
+        const go = surface.getByRole("button", { name: /^Go to/ })
+        const box = await go.boundingBox()
+        if (!box) throw new Error("Go to has no box")
+        const x = Math.floor(box.x + box.width / 2)
+        const y = Math.floor(box.y + box.height / 2)
+        await target.evaluate((element, { x, y }) => {
+          element.addEventListener("click", () => {
+            const action = document.createElement("button")
+            action.textContent = "Exposed action"
+            action.style.cssText = "position: fixed; z-index: 9999; width: 120px; height: 40px;" +
+              `left: ${x - 40}px; top: ${y - 20}px`
+            action.dataset.clicks = "0"
+            action.onclick = () => action.dataset.clicks = String(Number(action.dataset.clicks) + 1)
+            document.body.append(action)
+          })
+        }, { x, y })
+        await page.clock.install()
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+        await page.mouse.click(x, y)
+        await closed()
+        const action = page.getByRole("button", { name: "Exposed action" })
+        const expectClicks = async (count: number) => {
+          const clicks = await action.getAttribute("data-clicks")
+          if (clicks !== String(count)) throw new Error(`Expected ${count} clicks, got ${clicks}`)
+        }
+        for (const offset of [0, 3]) {
+          await page.clock.runFor(150)
+          await page.mouse.click(x + offset, y)
+          await expectClicks(0)
+          if (!await target.evaluate((node) => node === document.activeElement)) {
+            throw new Error("Repeat moved focus off the target")
+          }
+        }
+        await action.dispatchEvent("click", { detail: 0, clientX: x, clientY: y })
+        await expectClicks(1)
+        await page.mouse.click(x + 30, y)
+        await expectClicks(2)
+        await action.press("Enter")
+        await expectClicks(3)
+        await page.clock.runFor(250)
+        await page.mouse.click(x, y)
+        await expectClicks(4)
+        return "Only the rapid pointer repeats were blocked"
+      },
+    },
+    {
       name: "Coachmark: Go to on a target that cannot take focus clicks it once, asks to close " +
         "with goto, keeps focus on it instead of the opener, and takes its tabindex away after",
       pageId: "ui",

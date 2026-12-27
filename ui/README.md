@@ -152,7 +152,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `previousName?`, `nextName?` (the two buttons' accessible names, `"Previous page"` / `"Next page"`), `pageLabel`
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, named "Show password" or "Hide password" for what a press does, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?`, `align?` (`"start"` or `"end"`, the side it is aligned to) — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
-- `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
+- `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `secondPrice?` (`{ price, notes? }`, a second way to pay for the same plan), `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
 - `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text in a narrow list and 224 px wide beside it once the list itself is at least 576 px (36 rem) wide), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`, `chooseAttributes?` for that plan's "Choose" button's `data-*`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?`, `data-*?` (on the root) — one posting form per plan
@@ -1663,8 +1663,10 @@ stuck forever. A submit's own id is bumped on that reset too, so if the abandone
 later anyway, the stale `.then`/`.catch` finds its id no longer current and does nothing rather than
 overwriting a newer submit already in progress.
 
-An `onSubmit` that throws or rejects is not swallowed: the error goes to the global `reportError`,
-so it reaches the console and the app's `error` listener, and the status still ends at `"failed"`.
+If the current `onSubmit` throws or rejects, the status becomes `"failed"`. The app's global
+`error` listener receives a fresh `Error("EnhancedForm submission failed")` through `reportError`.
+Without `reportError`, the form logs that same diagnostic with `console.error`. The form never
+forwards the callback's error or its cause, which could contain submitted values.
 
 `onSubmit(data)` holds only what controls post under a `name`. Given a `name`, these post their
 value: `Input`, `Textarea`, `Select`, `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`,
@@ -3395,8 +3397,9 @@ parked on the form goes back to its button.
 A callback that throws or rejects is not swallowed: the error goes to the global `reportError`, so
 it reaches the console and the app's `error` listener, and the form shows and announces the `failed`
 label ("Something went wrong. Try again.") under its button until the next submit. In
-`PricingTable`, that is the next submit of any plan, so a failure never shows under a plan the
-visitor has since moved away from.
+`PricingTable`, only the latest choice can show a failure. While the billing switch hides that
+plan, the message appears below the switch with the plan name and billing period. Choosing any
+plan clears it.
 
 The app owns `pending`, so the app clears it when the browser restores the page from its
 back/forward cache. Otherwise a visitor who comes Back from checkout finds every "Choose" still
