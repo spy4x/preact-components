@@ -100,6 +100,12 @@ function resolveTarget(target: CoachmarkTarget): HTMLElement | null {
   return null
 }
 
+/** Keep the highlighted match even when another match appears earlier on the page. */
+function stillTarget(target: CoachmarkTarget, element: HTMLElement, box?: DOMRect): boolean {
+  return (typeof target === "string" ? element.matches(target) : target.current === element) &&
+    isVisible(element, box)
+}
+
 /** Whether a box overlaps the viewport. */
 function inViewport(box: DOMRect): boolean {
   return box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth
@@ -320,14 +326,30 @@ export function Coachmark(
     // two boxes and renders only when the place changed.
     let frame = 0
     let width = innerWidth
+    // Only watch for DOM changes while waiting for a match. Coalesce changes into the next layout.
+    let changed = false
+    const observer = new MutationObserver(() => changed = true)
+    const watch = () => {
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden"],
+      })
+    }
+    if (!element) watch()
     const layout = () => {
       frame = requestAnimationFrame(layout)
       if (armed && !sawScroll && idleFrames++ >= 4) disarm()
       let at = element?.getBoundingClientRect()
-      // Retry an absent selector only on resize, never on every frame.
-      if (element ? !isVisible(element, at) : width !== innerWidth) {
+      if (element ? !stillTarget(target, element, at) : changed || width !== innerWidth) {
+        changed = false
         element = resolveTarget(target)
-        mark(element)
+        if (element !== targetRef.current) {
+          mark(element)
+          if (element) observer.disconnect()
+          else watch()
+        }
         at = element?.getBoundingClientRect()
       }
       width = innerWidth
@@ -355,6 +377,7 @@ export function Coachmark(
 
     return () => {
       cancelAnimationFrame(frame)
+      observer.disconnect()
       disarm()
       mark(null)
       if (!openRef.current) {
@@ -392,7 +415,10 @@ export function Coachmark(
   // the close does not hand it back. A target that cannot take focus gets a tabindex for as long as
   // it holds focus: taking it away on close would drop focus to the page.
   const goTo = ({ detail, clientX, clientY }: MouseEvent) => {
-    const element = resolveTarget(target)
+    const highlighted = targetRef.current
+    const element = highlighted && stillTarget(target, highlighted)
+      ? highlighted
+      : resolveTarget(target)
     if (!element || element.matches(":disabled")) return
     // The next press can land on a control the target just revealed. Keep focus on the
     // target and swallow repeat clicks at this spot even after the coachmark unmounts.

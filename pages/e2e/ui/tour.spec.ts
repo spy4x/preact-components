@@ -157,6 +157,62 @@ export const specs: Spec[] = [
     },
   },
   {
+    name: "Tour: at fixed width Go to follows highlighted Help despite an earlier match",
+    pageId: "ui",
+    run: async (page) => {
+      const { step, next, help } = await startedTour(page, 1440)
+      for (let i = 0; i < 3; i++) await next.press("Enter")
+      await onStep(step, "Ask for help")
+      await help.evaluate((link) => {
+        const other = document.createElement("a")
+        other.dataset.tour = "help"
+        other.href = "#other"
+        other.textContent = "Other"
+        link.before(other)
+      })
+      await twoFrames(page)
+      if (!await help.evaluate((link) => link.style.outline)) {
+        throw new Error("Help lost its outline")
+      }
+      await step.getByRole("button", { name: "Go to Help" }).press("Enter")
+      await twoFrames(page)
+      if (new URL(page.url()).hash !== "#tour-demo-help") {
+        throw new Error("Go to followed a different link from highlighted Help")
+      }
+      return "Go to followed the highlighted link"
+    },
+  },
+  {
+    name: "Tour: at fixed width New project returns after a gap, even as a replacement",
+    pageId: "ui",
+    run: async (page) => {
+      const { step, next, newProject } = await startedTour(page)
+      await next.press("Enter")
+      const go = step.getByRole("button", { name: "Go to New project" })
+      await go.waitFor()
+      const body = await newProject.getAttribute("aria-describedby")
+      for (const replace of [false, true]) {
+        await newProject.evaluate((el) => el.style.display = "none")
+        await twoFrames(page)
+        if (await go.isVisible() || await newProject.getAttribute("aria-describedby")) {
+          throw new Error("Hidden New project kept Go to or its description")
+        }
+        await newProject.evaluate((el, replace) => {
+          el.style.display = ""
+          if (replace) el.replaceWith(el.cloneNode(true))
+        }, replace)
+        await twoFrames(page)
+        if (
+          !await go.isVisible() || !await newProject.evaluate((el) => el.style.outline) ||
+          !body || await newProject.getAttribute("aria-describedby") !== body
+        ) {
+          throw new Error("New project did not regain Go to, outline and description")
+        }
+      }
+      return "Both the original and replacement recovered"
+    },
+  },
+  {
     name: "Tour: resizing transfers Help to the compact link without moving heading focus",
     pageId: "ui",
     run: async (page) => {

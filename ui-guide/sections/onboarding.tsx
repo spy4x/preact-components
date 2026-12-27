@@ -520,7 +520,7 @@ const index = useSignal(0)
         name: "target",
         type: "string | RefObject<HTMLElement>",
         description:
-          "A ref or selector. If the target disappears, the first visible match takes its place. Go to waits for disabled controls.",
+          "A ref or selector. Go to follows the highlighted match until it disappears or becomes hidden, then waits for a visible match. It stays disabled for disabled controls.",
       },
       {
         name: "stepId",
