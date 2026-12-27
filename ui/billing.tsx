@@ -610,9 +610,9 @@ export interface PlanCardProps {
   priceNote?: string
   /**
    * A second way to pay for the same plan, such as `{ price: "or $99 once" }`: the price as the
-   * caller formatted it, and muted lines under it. It sits beside `price` on a card at least 28rem
-   * wide, and below `priceNote` on a narrower one (the query is on the price block, 23.5rem). One
-   * `action` serves both.
+   * caller formatted it, and muted lines under it. It needs `price`. It sits beside `price` on a
+   * card at least 28rem wide, and below `priceNote` on a narrower one (the query is on the price
+   * block, 23.5rem). One `action` serves both.
    */
   secondPrice?: { price: string; notes?: string[] }
   /** What the plan includes, one item per line, each after a check mark, as a list. */
@@ -822,7 +822,7 @@ export function PlanCard(
             // The container is this block, not the card: containment on a subgrid item would cut
             // the card off from its parent's rows.
             <div class="@container">
-              <div class="grid gap-4 @min-[23.5rem]:grid-cols-2 @min-[23.5rem]:items-baseline">
+              <div class="grid gap-4 @min-[23.5rem]:grid-cols-2 @min-[23.5rem]:gap-x-6 @min-[23.5rem]:items-baseline">
                 <div class="flex flex-col gap-2">{mainPrice}</div>
                 <div class="flex flex-col gap-2">
                   <p class="text-xl font-semibold">{secondPrice.price}</p>

@@ -67,8 +67,9 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "PlanCard with secondPrice: the two prices share a baseline in equal columns on a wide " +
-      "card, stack 16px apart on a narrow one, and nothing overflows at 390 px",
+    name:
+      "PlanCard with secondPrice: the two prices share a baseline in equal columns 24px apart " +
+      "on a wide card, stack 16px apart on a narrow one, and nothing overflows at 390 px",
     pageId: "ui",
     run: async (page) => {
       const wide = await twoPrices(page, 1440)
@@ -76,6 +77,7 @@ export const specs: readonly Spec[] = [
       if (
         wide.second.left <= wide.first.left ||
         Math.abs(wide.first.width - wide.second.width) > 0.5 ||
+        Math.abs(wide.second.left - wide.first.left - wide.first.width - 24) > 0.5 ||
         Math.abs(wide.first.baseline - wide.second.baseline) > 0.5
       ) {
         throw new Error(`the wide card's prices are not side by side on a baseline: ${evidence}`)
