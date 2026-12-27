@@ -82,9 +82,9 @@ export interface QuickAddProps {
    *
    * A returned promise keeps the line, and the form busy, until it settles: resolved, the field
    * empties; rejected, the line stays for another try. Either way, focus returns to the field
-   * unless the person moved it to another control. The rejection is caught, so the app shows its
-   * own message and no unhandled rejection is raised. Any other return value counts as added, and
-   * the field empties at once.
+   * unless the person moved it to a control outside the form. The rejection is caught, so the app
+   * shows its own message and no unhandled rejection is raised. Any other return value counts as
+   * added, and the field empties at once.
    */
   onAdd: (parsed: QuickAddResult) => unknown
   /**
