@@ -54,6 +54,22 @@ function formParts(page: Page, card: string) {
   }
 }
 
+/** Each spec has its own browser context. Keep the actual objects to inspect non-enumerable data. */
+function captureReports(page: Page, sink: string) {
+  return page.evaluateHandle((sink) => {
+    const seen: unknown[] = []
+    globalThis.addEventListener("error", (event) => seen.push(event.error))
+    if (sink === "console") {
+      Object.defineProperty(globalThis, "reportError", { value: undefined })
+    }
+    console.error = (...args) => {
+      if (sink !== "console") seen.push("unexpected console fallback")
+      seen.push(...args)
+    }
+    return seen
+  }, sink)
+}
+
 /** Focus after a submit settles lands on text a sighted visitor can see (#1542). */
 const focusSpecs: Spec[] = [
   {
@@ -198,9 +214,71 @@ const focusSpecs: Spec[] = [
   },
 ]
 
-/** An empty required control says what it needs in the app's words, not the browser's (#1256). */
 export const specs: Spec[] = [
   ...focusSpecs,
+  ...["listener", "console"].flatMap((sink) =>
+    ["throw-sync", "fail"].map((toggle): Spec => ({
+      name:
+        `EnhancedForm diagnostic: ${toggle} gives ${sink} only a fresh generic error and allows retry`,
+      pageId: "ui",
+      run: async (page) => {
+        const { submit, region, slot } = formParts(page, "enhanced-form")
+        const failure = page.locator(`[data-e2e="enhanced-form-${toggle}-toggle"]`)
+        await failure.check()
+        const reports = await captureReports(page, sink)
+        await submit.click()
+        await region.filter({ hasText: "Something went wrong. Try again." }).waitFor()
+        await submit.click()
+        await region.filter({ hasText: "Something went wrong. Try again." }).waitFor()
+        await reports.evaluate((seen) => {
+          if (seen.length !== 2 || seen[0] === seen[1]) throw new Error("expected two fresh errors")
+          for (const error of seen) {
+            if (
+              !(error instanceof Error) ||
+              error.message !== "EnhancedForm submission failed" ||
+              Reflect.ownKeys(error).some((key) => key !== "message" && key !== "stack") ||
+              error.stack?.includes("simulated")
+            ) throw new Error("expected only a generic EnhancedForm error without callback data")
+          }
+        })
+        await failure.uncheck()
+        await submit.click()
+        await slot.filter({ hasText: "Done." }).waitFor()
+        if (await reports.evaluate((seen) => seen.length) !== 2) {
+          throw new Error("the successful retry reported an error")
+        }
+      },
+    }))
+  ),
+  {
+    name:
+      "EnhancedForm diagnostic: a rejection after pageshow leaves the next submit busy and silent",
+    pageId: "ui",
+    run: async (page) => {
+      const { form, submit, slot } = formParts(page, "enhanced-form")
+      const failure = page.locator('[data-e2e="enhanced-form-fail-toggle"]')
+      await failure.check()
+      const reports = await captureReports(page, "listener")
+      await page.clock.install()
+      await page.clock.pauseAt(Date.now() + 60_000)
+      await submit.click()
+      // The demo checks its failure toggle after 200 ms. Stagger the attempts by 100 ms.
+      await page.clock.runFor(100)
+      await page.evaluate(() => {
+        globalThis.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+      })
+      await submit.click()
+      await page.clock.runFor(100)
+      if (await reports.evaluate((seen) => seen.length)) {
+        throw new Error("the retired submit reported a failure")
+      }
+      await form.locator("fieldset[disabled]").waitFor({ state: "attached" })
+      await failure.uncheck()
+      await page.clock.runFor(100)
+      await slot.filter({ hasText: "Done." }).waitFor()
+    },
+  },
+  // An empty required control says what it needs in the app's words, not the browser's (#1256).
   {
     name:
       "EnhancedForm: an empty required field, checkbox, radio group and select each get the catalog's message, and TagInput keeps its own",
