@@ -15,6 +15,7 @@ import {
   BADGE_OUTLINE_GRAY,
   GRID_COLUMNS_MD,
 } from "./plain-classes.ts"
+import { TOUCH_HEIGHT } from "./touch-target.ts"
 
 /** How often a plan bills. */
 export enum BillingInterval {
@@ -419,7 +420,7 @@ export function PricingTable(
             {intervals.map((each) => (
               <label
                 key={each}
-                class="group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus"
+                class={`group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
               >
                 <input
                   type="radio"

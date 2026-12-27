@@ -366,7 +366,7 @@ function PlanOfferPair() {
 export const billingDemos = {
   PricingTable: {
     summary:
-      "Plans side by side, each with a Choose form that posts its ID, and a monthly or yearly toggle that needs no script.",
+      "Plans side by side, each with a Choose form that posts its ID. The monthly and yearly options work without JavaScript and are at least 44 px tall on phones and 36 px from sm up.",
     wide: true,
     props: [
       {
