@@ -111,9 +111,9 @@ export interface EnhancedFormProps {
    * uses for a callback-less step. `data` includes the pressed submit button's `name` and `value`,
    * as a native post does.
    *
-   * A rejected promise, and a synchronous throw, both resolve to `"failed"` — the sending state
-   * always ends, whichever way this callback fails. The error is not swallowed: it goes to the
-   * global `reportError`, so it reaches the console and the app's `error` listener.
+   * A throw or rejection sets the current submit to `"failed"`. Global `reportError` (or
+   * `console.error` without it) receives a fresh `Error("EnhancedForm submission failed")`.
+   * The callback's error may contain submitted values and stays private.
    */
   onSubmit?: (data: FormData) => Promise<void> | void
   /** The form's fields. Rendered inside a `<fieldset>` this component disables while sending. */
@@ -413,14 +413,13 @@ export function EnhancedForm(
         busyRef.current = false
         if (mountedRef.current) setStatus("done")
       })
-      .catch((error) => {
-        // Swallowed into `"failed"` for the visitor, but still reported for the developer. Safari
-        // before 15.4 has no `reportError`.
-        if (typeof globalThis.reportError === "function") globalThis.reportError(error)
-        else console.error(error)
+      .catch(() => {
         if (submitIdRef.current !== id) return
         busyRef.current = false
         if (mountedRef.current) setStatus("failed")
+        // A callback can throw anything, including the submitted values themselves.
+        const report = globalThis.reportError ?? console.error
+        report(new Error("EnhancedForm submission failed"))
       })
   }
 

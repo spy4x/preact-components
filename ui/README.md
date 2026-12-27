@@ -1663,8 +1663,10 @@ stuck forever. A submit's own id is bumped on that reset too, so if the abandone
 later anyway, the stale `.then`/`.catch` finds its id no longer current and does nothing rather than
 overwriting a newer submit already in progress.
 
-An `onSubmit` that throws or rejects is not swallowed: the error goes to the global `reportError`,
-so it reaches the console and the app's `error` listener, and the status still ends at `"failed"`.
+If the current `onSubmit` throws or rejects, the status becomes `"failed"`. The app's global
+`error` listener receives a fresh `Error("EnhancedForm submission failed")` through `reportError`.
+Without `reportError`, the form logs that same diagnostic with `console.error`. The form never
+forwards the callback's error or its cause, which could contain submitted values.
 
 `onSubmit(data)` holds only what controls post under a `name`. Given a `name`, these post their
 value: `Input`, `Textarea`, `Select`, `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`,

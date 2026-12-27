@@ -533,7 +533,8 @@ const index = useSignal(0)
         name: "goToLabel",
         type: "(targetName: string) => string",
         default: "`Go to ${targetName}`",
-        description: "The button that focuses and clicks the target, then asks to close.",
+        description: "The button that focuses and clicks the target, then asks to close. " +
+          "A quick second click in the same spot is ignored.",
       },
       { name: "footer", type: "ComponentChildren", description: "Controls of the app's own." },
       {

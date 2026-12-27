@@ -379,9 +379,24 @@ export function Coachmark(
   // Go to activates the target and asks to close. Focus stays where the target's click left it, so
   // the close does not hand it back. A target that cannot take focus gets a tabindex for as long as
   // it holds focus: taking it away on close would drop focus to the page.
-  const goTo = () => {
+  const goTo = ({ detail, clientX, clientY }: MouseEvent) => {
     const element = targetRef.current
     if (element === null) return
+    // The next press can land on a control the target just revealed. Keep focus on the
+    // target and swallow repeat clicks at this spot even after the coachmark unmounts.
+    if (detail > 0) {
+      const guard = new AbortController()
+      const options = { capture: true, signal: guard.signal }
+      const blockRepeat = (event: MouseEvent) => {
+        if (event.type === "click" && event.detail === 0) return
+        if (Math.hypot(event.clientX - clientX, event.clientY - clientY) > 6) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      document.addEventListener("pointerdown", blockRepeat, options)
+      document.addEventListener("click", blockRepeat, options)
+      setTimeout(() => guard.abort(), 400)
+    }
     if (element.tabIndex < 0 && !element.hasAttribute("tabindex")) {
       element.setAttribute("tabindex", "-1")
       element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true })
