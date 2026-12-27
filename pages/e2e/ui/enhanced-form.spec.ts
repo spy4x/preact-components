@@ -272,7 +272,9 @@ export const specs: Spec[] = [
       if (await reports.evaluate((seen) => seen.length)) {
         throw new Error("the retired submit reported a failure")
       }
-      await form.locator("fieldset[disabled]").waitFor({ state: "attached" })
+      if (await form.locator("fieldset[disabled]").count() !== 1) {
+        throw new Error("the retired submit released the next submit's busy state")
+      }
       await failure.uncheck()
       await page.clock.runFor(100)
       await slot.filter({ hasText: "Done." }).waitFor()
