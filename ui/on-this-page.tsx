@@ -27,8 +27,8 @@ export interface OnThisPageProps {
 
 /** The fold and the open list, per breakpoint, written out so Tailwind finds every class. */
 const BREAKPOINTS = {
-  lg: { folded: "lg:hidden", open: "hidden lg:sticky lg:top-24 lg:block" },
-  xl: { folded: "xl:hidden", open: "hidden xl:sticky xl:top-24 xl:block" },
+  lg: { folded: "lg:hidden", open: "hidden lg:block", nav: "lg:sticky lg:top-24" },
+  xl: { folded: "xl:hidden", open: "hidden xl:block", nav: "xl:sticky xl:top-24" },
 } as const
 
 const LINK =
@@ -60,7 +60,7 @@ export function OnThisPage(
     </ul>
   )
   return (
-    <nav aria-label={label} data-e2e="on-this-page">
+    <nav aria-label={label} data-e2e="on-this-page" class={breakpoint.nav}>
       <details class={`rounded-card border border-subtle bg-surface px-4 ${breakpoint.folded}`}>
         <summary class="cursor-pointer py-3 font-medium">{label}</summary>
         <div class="pb-3">{list}</div>

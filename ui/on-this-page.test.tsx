@@ -25,10 +25,12 @@ describe("OnThisPage", () => {
   it("folds below 1024 px by default and below 1280 px when asked to open from xl", () => {
     const lg = render(<OnThisPage links={LINKS} />)
     expect(lg).toMatch(/<details class="[^"]*\blg:hidden\b/)
-    expect(lg).toMatch(/<div class="hidden lg:sticky lg:top-24 lg:block">/)
+    expect(lg).toMatch(/<nav [^>]*class="lg:sticky lg:top-24"/)
+    expect(lg).toContain('<div class="hidden lg:block">')
     const xl = render(<OnThisPage links={LINKS} openFrom="xl" />)
     expect(xl).toMatch(/<details class="[^"]*\bxl:hidden\b/)
-    expect(xl).toMatch(/<div class="hidden xl:sticky xl:top-24 xl:block">/)
+    expect(xl).toMatch(/<nav [^>]*class="xl:sticky xl:top-24"/)
+    expect(xl).toContain('<div class="hidden xl:block">')
     expect(xl).not.toContain("lg:")
   })
 
