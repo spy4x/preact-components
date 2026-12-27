@@ -632,6 +632,43 @@ async function keyboardCard(page: Page) {
 function toastrKeyboardSpecs(): Spec[] {
   return [
     {
+      name: "Toastr: Alt+T skips Details, reaches Undo once, then Dismiss and the previous toast",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack, undoLong, undoLongToast, pressButton, expectFocus } = await keyboardCard(
+          page,
+        )
+        const push = page.locator('[data-e2e="toast-deferred"]')
+        await pressButton(undoLong)
+        await pressButton(push)
+        const newest = stack.locator('[data-e2e="guide-toast-deferred"]')
+        const undo = newest.getByRole("button", { name: "Undo", exact: true })
+        const details = newest.getByRole("button", { name: "Details" })
+        await details.waitFor()
+        await page.keyboard.press("Alt+t")
+        await expectFocus(undo, "Undo after Details")
+        await page.keyboard.press("Enter")
+        await expectFocus(push, "the button that pushed the toast")
+        if (await details.getAttribute("aria-expanded") !== "false") {
+          throw new Error("Undo also opened Details")
+        }
+        if (await page.locator('[data-e2e="toast-undo-count"]').textContent() !== "1") {
+          throw new Error("Undo did not run exactly once")
+        }
+        if (!await undo.isDisabled()) throw new Error("Undo stayed enabled after use")
+        await page.keyboard.press("Alt+t")
+        await expectFocus(newest.getByRole("button", { name: "Dismiss" }), "Dismiss after Undo")
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+        await page.keyboard.press("Enter")
+        await newest.waitFor({ state: "detached" })
+        await page.keyboard.press("Alt+t")
+        await expectFocus(
+          undoLongToast.getByRole("button", { name: "Restore the twelve deleted tasks" }),
+          "the previous toast's action",
+        )
+      },
+    },
+    {
       name:
         "Toastr: Alt+T moves focus to the newest toast's Undo and holds its timer past its duration, and Escape returns focus to the button that pushed it, after which the toast times out",
       pageId: "ui",
