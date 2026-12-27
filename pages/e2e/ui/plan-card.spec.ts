@@ -2,8 +2,36 @@ import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 const ROW = `[data-e2e="plan-card-row"]`
+const TWO_WAYS = `[data-e2e="plan-card-two-ways"]`
 
-/** Specs proving a row of `PlanCard`s with `subgrid` lines its titles up. */
+/** Where the two prices of the `secondPrice` demo card sit, at a viewport of `width`. */
+async function twoPrices(page: Parameters<Spec["run"]>[0], width: number) {
+  await page.setViewportSize({ width, height: 900 })
+  const card = page.locator(TWO_WAYS)
+  await card.scrollIntoViewIfNeeded()
+  return await card.evaluate((root) => {
+    const columns = root.querySelector(".pc-card-body .grid")?.children
+    if (columns?.length !== 2) throw new Error("the card has no two price columns")
+    const [first, second] = [...columns].map((column) => {
+      // An empty inline block sits on the first line's baseline, so its bottom is that baseline.
+      const probe = document.createElement("span")
+      probe.style.display = "inline-block"
+      const line = column.querySelector("p > span") ?? column.querySelector("p")
+      line?.prepend(probe)
+      const baseline = probe.getBoundingClientRect().bottom
+      probe.remove()
+      const { left, top, bottom, width } = column.getBoundingClientRect()
+      return { left, top, bottom, width, baseline }
+    })
+    const overflow = [root, ...root.querySelectorAll("*")].filter((element) =>
+      element.clientWidth > 0 && element.scrollWidth > element.clientWidth
+    ).length
+    const page = document.documentElement
+    return { first, second, overflow: overflow + Number(page.scrollWidth > page.clientWidth) }
+  })
+}
+
+/** Specs for `PlanCard`: a `subgrid` row lines its titles up, and two prices share a card. */
 export const specs: readonly Spec[] = [
   {
     name: "PlanCard with subgrid: at 1440 px the three titles of a row start at the same height, " +
@@ -36,6 +64,34 @@ export const specs: readonly Spec[] = [
       }
       await axeCleanIn(page, ROW)
       return evidence
+    },
+  },
+  {
+    name:
+      "PlanCard with secondPrice: the two prices share a baseline in equal columns 24px apart " +
+      "on a wide card, stack 16px apart on a narrow one, and nothing overflows at 390 px",
+    pageId: "ui",
+    run: async (page) => {
+      const wide = await twoPrices(page, 1440)
+      const evidence = JSON.stringify(wide)
+      if (
+        wide.second.left <= wide.first.left ||
+        Math.abs(wide.first.width - wide.second.width) > 0.5 ||
+        Math.abs(wide.second.left - wide.first.left - wide.first.width - 24) > 0.5 ||
+        Math.abs(wide.first.baseline - wide.second.baseline) > 0.5
+      ) {
+        throw new Error(`the wide card's prices are not side by side on a baseline: ${evidence}`)
+      }
+      await axeCleanIn(page, TWO_WAYS)
+      const narrow = await twoPrices(page, 390)
+      const stacked = JSON.stringify(narrow)
+      if (
+        Math.abs(narrow.second.left - narrow.first.left) > 0.5 ||
+        Math.abs(narrow.second.top - narrow.first.bottom - 16) > 0.5 || narrow.overflow > 0
+      ) {
+        throw new Error(`the narrow card's prices do not stack 16px apart: ${stacked}`)
+      }
+      return `wide ${evidence}; narrow ${stacked}`
     },
   },
 ]
