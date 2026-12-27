@@ -925,22 +925,35 @@ function AssociationEditorDemo() {
   const otherRow = useSignal(false)
   const refusingSaves = useSignal(false)
   const holdingSaves = useSignal(false)
-  const heldSaves = useMemo<(() => void)[]>(() => [], [])
+  const heldSaves = useSignal<{ id: string | number; release: () => void }[]>([])
   const lateSaveError = useSignal("nothing yet")
   const setHoldingSaves = (next: boolean) => {
     holdingSaves.value = next
-    if (!next) heldSaves.splice(0).forEach((release) => release())
+    if (next) return
+    const pending = heldSaves.value
+    heldSaves.value = []
+    for (const save of pending) save.release()
   }
   const demoStore = useMemo<CrudAssociationStore<Team>>(() => ({
     ...store,
+    op: {
+      ...store.op,
+      update: (id) =>
+        computed(() =>
+          heldSaves.value.some((save) => save.id === id)
+            ? { inProgress: true, result: null, error: null }
+            : undefined
+        ),
+    },
     update: (id, data) => {
       const answer = () =>
         refusingSaves.value
           ? Promise.resolve({ error: { message: "the server refused the change" }, result: null })
           : store.update(id, data)
-      return holdingSaves.value
-        ? new Promise((resolve) => heldSaves.push(() => resolve(answer())))
-        : answer()
+      if (!holdingSaves.value) return answer()
+      return new Promise((resolve) => {
+        heldSaves.value = [...heldSaves.value, { id, release: () => resolve(answer()) }]
+      })
     },
   }), [])
   // Everything but the mode. The row being edited is not its own duplicate.
@@ -1003,6 +1016,7 @@ function AssociationEditorDemo() {
         class="self-start"
         aria-pressed={holdingSaves.value}
         data-e2e="hold-association-saves"
+        data-pending={heldSaves.value.length}
         onClick={() => setHoldingSaves(!holdingSaves.value)}
       >
         Hold the store's answer to association saves
