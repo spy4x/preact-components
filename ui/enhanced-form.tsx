@@ -418,9 +418,8 @@ export function EnhancedForm(
         busyRef.current = false
         if (mountedRef.current) setStatus("failed")
         // A callback can throw anything, including the submitted values themselves.
-        const error = new Error("EnhancedForm submission failed")
-        if (typeof globalThis.reportError === "function") globalThis.reportError(error)
-        else console.error(error)
+        const report = globalThis.reportError ?? console.error
+        report(new Error("EnhancedForm submission failed"))
       })
   }
 
