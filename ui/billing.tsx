@@ -15,6 +15,7 @@ import {
   BADGE_OUTLINE_GRAY,
   GRID_COLUMNS_MD,
 } from "./plain-classes.ts"
+import { TOUCH_HEIGHT } from "./touch-target.ts"
 
 /** How often a plan bills. */
 export enum BillingInterval {
@@ -426,7 +427,7 @@ export function PricingTable(
             {intervals.map((each) => (
               <label
                 key={each}
-                class="group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus"
+                class={`group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
               >
                 <input
                   type="radio"
@@ -630,6 +631,13 @@ export interface PlanCardProps {
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
   priceNote?: string
+  /**
+   * A second way to pay for the same plan, such as `{ price: "or $99 once" }`: the price as the
+   * caller formatted it, and muted lines under it. It needs `price`. It sits beside `price` on a
+   * card at least 28rem wide, and below `priceNote` on a narrower one (the query is on the price
+   * block, 23.5rem). One `action` serves both.
+   */
+  secondPrice?: { price: string; notes?: string[] }
   /** What the plan includes, one item per line, each after a check mark, as a list. */
   features?: string[]
   /**
@@ -753,6 +761,7 @@ export function PlanCard(
     description,
     price,
     priceNote,
+    secondPrice,
     features,
     action,
     notes,
@@ -793,6 +802,22 @@ export function PlanCard(
     : status === SubscriptionStatus.Incomplete
     ? words.incomplete
     : null
+  const mainPrice = (
+    <>
+      {hasPrice && (
+        <p class="flex flex-wrap items-baseline gap-1">
+          <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
+            {typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale)}
+          </span>
+          {typeof price !== "string" && price.interval !== undefined &&
+            words.per[price.interval] && (
+            <span class="text-sm text-muted">{words.per[price.interval]}</span>
+          )}
+        </p>
+      )}
+      {priceNote && <p class="text-sm text-muted">{priceNote}</p>}
+    </>
+  )
 
   return (
     <div
@@ -815,20 +840,23 @@ export function PlanCard(
         {statusWord && <span class={join(pillClasses, BADGE_OUTLINE_GRAY)}>{statusWord}</span>}
       </div>
       <div class="pc-card-body flex flex-1 flex-col gap-2">
-        {hasPrice && (
-          <p class="flex flex-wrap items-baseline gap-1">
-            <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
-              {typeof price === "string"
-                ? price
-                : formatPrice(`"${planName}"`, price, formatLocale)}
-            </span>
-            {typeof price !== "string" && price.interval !== undefined &&
-              words.per[price.interval] && (
-              <span class="text-sm text-muted">{words.per[price.interval]}</span>
-            )}
-          </p>
-        )}
-        {priceNote && <p class="text-sm text-muted">{priceNote}</p>}
+        {secondPrice
+          ? (
+            // The container is this block, not the card: containment on a subgrid item would cut
+            // the card off from its parent's rows.
+            <div class="@container">
+              <div class="grid gap-4 @min-[23.5rem]:grid-cols-2 @min-[23.5rem]:gap-x-6 @min-[23.5rem]:items-baseline">
+                <div class="flex flex-col gap-2">{mainPrice}</div>
+                <div class="flex flex-col gap-2">
+                  <p class="text-xl font-semibold">{secondPrice.price}</p>
+                  {secondPrice.notes?.map((note, index) => (
+                    <p key={index} class="text-sm text-muted">{note}</p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )
+          : mainPrice}
         {date && <p class="text-sm text-muted">{date}</p>}
         {warning && (
           <p

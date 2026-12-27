@@ -308,6 +308,7 @@ function PlanOfferDemo() {
   return (
     <Stack>
       <PlanOfferPair />
+      <PlanOfferTwoWays />
       <PlanOfferTrio />
     </Stack>
   )
@@ -342,6 +343,25 @@ function PlanOfferTrio() {
         headingLevel={4}
       />
     </Grid>
+  )
+}
+
+/** One plan paid two ways: the second price beside the first, or below it on a narrow card. */
+function PlanOfferTwoWays() {
+  return (
+    <div class="max-w-md" data-e2e="plan-card-two-ways">
+      <PlanCard
+        planName="Household"
+        description="One plan, paid monthly or once"
+        price="$6 a month"
+        priceNote="or $60 a year, 2 months free"
+        secondPrice={{ price: "or $150 once", notes: ["One payment, no renewal"] }}
+        features={["Up to 6 people", "Export everything to a file at any time"]}
+        action={{ href: "#plan-card-offer", children: "Create an account" }}
+        notes={<p>30-day money-back guarantee.</p>}
+        headingLevel={4}
+      />
+    </div>
   )
 }
 
@@ -388,7 +408,7 @@ function PlanOfferPair() {
 export const billingDemos = {
   PricingTable: {
     summary:
-      "Plans side by side, each with a Choose form that posts its ID, and a monthly or yearly toggle that needs no script.",
+      "Compare plans and switch between monthly and yearly billing without JavaScript using labels at least 44 px tall on phones and 36 px tall from sm up.",
     wide: true,
     props: [
       {
@@ -492,6 +512,12 @@ export const billingDemos = {
         description: 'A second price line, such as "or $40 a year".',
       },
       {
+        name: "secondPrice",
+        type: "{ price: string; notes?: string[] }",
+        description:
+          "A second way to pay for the same plan, such as once: beside the price on a wide card, below it on a narrow one.",
+      },
+      {
         name: "features",
         type: "string[]",
         description: "What the plan includes, a list with a check mark per line.",
@@ -590,6 +616,13 @@ export const billingDemos = {
   notes={<p>30-day money-back guarantee.</p>}
   highlighted
   subgrid
+/>
+
+<PlanCard
+  planName="Household"
+  price="$6 a month"
+  secondPrice={{ price: "or $150 once", notes: ["One payment, no renewal"] }}
+  action={{ href: "/signup", children: "Create an account" }}
 />`,
     render: () => <PlanCardDemo />,
   },
