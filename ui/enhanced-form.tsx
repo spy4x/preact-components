@@ -1,6 +1,7 @@
 import { cn } from "@spy4x/preact-cn"
+import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useCallback, useEffect, useRef, useState } from "preact/hooks"
+import { useCallback, useEffect, useRef } from "preact/hooks"
 import { enhancedFormFocusMove } from "./enhanced-form-internals.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -288,12 +289,11 @@ export function EnhancedForm(
   }: EnhancedFormProps,
 ): JSX.Element {
   const copy = useLabels<Required<EnhancedFormLabels>>("EnhancedForm", defaultLabels, labels)
-  const [ownStatus, setStatus] = useState<EnhancedFormStatus>("idle")
-  const status = controlledStatus ?? ownStatus
+  const ownStatus = useSignal<EnhancedFormStatus>("idle")
+  const status = controlledStatus ?? ownStatus.value
   // Checked synchronously, before either branch of `handleSubmit` runs, so two submits that arrive
   // in the same tick — a fast double click, or a `requestSubmit()` racing the disabled button — both
-  // see the flag the first one set, however far the `useState` update above has (or has not) been
-  // applied yet.
+  // see the flag the first one set, even before the disabled fieldset renders.
   const busyRef = useRef(false)
   const mountedRef = useRef(true)
   const regionRef = useRef<HTMLParagraphElement>(null)
@@ -333,16 +333,12 @@ export function EnhancedForm(
   }, [])
 
   useEffect(() => {
-    // A page restored from the back/forward cache is the same JS heap this component was already
-    // running in — nothing remounts, so a `"sending"` left over from before the visitor navigated
-    // away stays `"sending"` forever unless something resets it. The promise that would have settled
-    // it belonged to the page that was frozen, and it is never coming back — and bumping the id here
-    // is what keeps it from being mistaken for a still-current one if it settles anyway.
+    // A frozen request may never settle. Retire only that request, keeping any result on screen.
     const onPageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return
+      if (!event.persisted || !busyRef.current) return
       submitIdRef.current++
       busyRef.current = false
-      setStatus("idle")
+      ownStatus.value = "idle"
     }
     globalThis.addEventListener("pageshow", onPageShow)
     return () => globalThis.removeEventListener("pageshow", onPageShow)
@@ -401,7 +397,7 @@ export function EnhancedForm(
 
     const data = new FormData(event.currentTarget, event.submitter)
     busyRef.current = true
-    setStatus("sending")
+    ownStatus.value = "sending"
     const id = ++submitIdRef.current
 
     // `Promise.resolve().then(...)` folds a synchronous throw from `onSubmit` into the same
@@ -411,7 +407,7 @@ export function EnhancedForm(
       .then(() => {
         if (submitIdRef.current !== id) return // Superseded by a newer submit or a pageshow reset.
         busyRef.current = false
-        if (mountedRef.current) setStatus("done")
+        if (mountedRef.current) ownStatus.value = "done"
       })
       .catch((error) => {
         // Swallowed into `"failed"` for the visitor, but still reported for the developer. Safari
@@ -420,7 +416,7 @@ export function EnhancedForm(
         else console.error(error)
         if (submitIdRef.current !== id) return
         busyRef.current = false
-        if (mountedRef.current) setStatus("failed")
+        if (mountedRef.current) ownStatus.value = "failed"
       })
   }
 
