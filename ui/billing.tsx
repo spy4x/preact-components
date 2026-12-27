@@ -4,7 +4,7 @@ import { formatMoney, type MoneyOptions } from "@spy4x/platform/universal/money-
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
-import { useSignal } from "@preact/signals"
+import { type ReadonlySignal, useSignal } from "@preact/signals"
 import { Button, type ButtonLinkProps } from "./button.tsx"
 import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
@@ -120,8 +120,8 @@ export interface PricingTableLabels {
    */
   pending: string
   /**
-   * Shown and announced under a plan's "Choose" when `onChoose` threw or its promise rejected,
-   * until any plan's "Choose" is pressed again.
+   * Shown and announced after `onChoose` throws or rejects, until the next choice. Appears under
+   * the button, or below the billing switch with the plan and period while that plan is hidden.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -188,7 +188,7 @@ export interface PricingTableProps {
    * Called with the chosen plan instead of posting its form: the table's submit port. Left out,
    * "Choose" posts the form to `action`, which also happens whenever the page runs no script. While
    * a promise it returns is outstanding, that plan's form refuses another submit. A throw or a
-   * rejection goes to the global `reportError` and shows the `failed` label under that plan. Typed
+   * rejection goes to the global `reportError` and shows the `failed` label for the last choice. Typed
    * `unknown` rather than `Promise<void> | void` so a callback written for the older `void` type,
    * such as an arrow that returns an assignment, still type-checks.
    */
@@ -269,6 +269,8 @@ interface BillingFormProps {
   pending: boolean
   /** Whether this form's submit started the work last; a failure shows only while it holds. */
   current?: boolean
+  /** Let the table follow this form's failure while another period hides the form. */
+  onStart?: (failed: ReadonlySignal<boolean>) => void
   /** Announced while `pending`; `""` keeps the region silent. */
   pendingLabel: string
   /** Shown and announced after `onSubmit` threw or rejected. */
@@ -293,7 +295,7 @@ interface BillingFormProps {
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
 function BillingForm(
-  { action, onSubmit, pending, current = true, pendingLabel, failedLabel, children }:
+  { action, onSubmit, pending, current = true, onStart, pendingLabel, failedLabel, children }:
     BillingFormProps,
 ): JSX.Element {
   const failed = useSignal(false)
@@ -328,6 +330,7 @@ function BillingForm(
         onSubmit={onSubmit &&
           (async () => {
             failed.value = false
+            onStart?.(failed)
             try {
               await onSubmit()
             } catch (error) {
@@ -397,11 +400,15 @@ export function PricingTable(
   const switchRef = useRef<HTMLFieldSetElement>(null)
   // The plan whose "Choose" started the current work: only its form announces `pending`, so a
   // screen reader hears it once rather than once per plan.
-  const chosenId = useSignal<string | null>(null)
+  const choice = useSignal<{ plan: PricingPlan; failed: ReadonlySignal<boolean> }>()
+  const chosen = choice.value?.plan
   const intervals = [BillingInterval.Month, BillingInterval.Year].filter((each) =>
     plans.some((plan) => plan.interval === each)
   )
   const toggled = intervals.length > 1
+  const period = chosen?.interval
+  const hidden = toggled && period !== undefined && period !== interval.value
+  const hiddenFailure = hidden && !pending && choice.value?.failed.value
   // Read a native choice made before hydration before another render restores the default.
   useLayoutEffect(() => {
     const checked = switchRef.current?.querySelector<HTMLInputElement>("input:checked")
@@ -436,6 +443,22 @@ export function PricingTable(
             ))}
           </div>
         </fieldset>
+      )}
+      {toggled && (
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          class={hiddenFailure
+            ? "max-w-lg self-center text-center text-base text-pretty wrap-anywhere text-danger"
+            : "sr-only"}
+        >
+          {hiddenFailure && (
+            <>
+              <bdi>{chosen?.name}</bdi> ({words.intervals[period]}) — {words.failed}
+            </>
+          )}
+        </p>
       )}
       <ul class={join("grid gap-4", GRID_COLUMNS_MD)}>
         {plans.map((plan) => (
@@ -488,13 +511,12 @@ export function PricingTable(
               <BillingForm
                 action={action}
                 pending={pending}
-                current={chosenId.value === plan.id}
-                onSubmit={onChoose &&
-                  (() => {
-                    chosenId.value = plan.id
-                    return onChoose(plan)
-                  })}
-                pendingLabel={chosenId.value === plan.id ? words.pending : ""}
+                current={chosen?.id === plan.id && !hidden}
+                onStart={(failed) => choice.value = { plan, failed }}
+                onSubmit={onChoose
+                  ? () => onChoose(plan)
+                  : undefined}
+                pendingLabel={chosen?.id === plan.id ? words.pending : ""}
                 failedLabel={words.failed}
               >
                 <input type="hidden" name={fieldName} value={plan.id} />

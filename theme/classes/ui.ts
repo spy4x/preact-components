@@ -679,6 +679,7 @@ export const CLASSES: readonly string[] = [
   "max-w-[calc(100cqi-3rem)]",
   "max-w-[calc(100vw-2rem)]",
   "max-w-full",
+  "max-w-lg",
   "max-w-md",
   "max-w-none",
   "max-w-prose",

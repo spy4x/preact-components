@@ -87,9 +87,14 @@ Deno.test("a spec can excuse only the resource failure it injected", async () =>
   })
 })
 
-Deno.test("only the PricingTable failure spec allows the deliberate onChoose exception", async () => {
+Deno.test("only PricingTable failure specs allow the deliberate onChoose exception", async () => {
   const failure = "The demo's onChoose failed on purpose"
-  const [spec, switchSpec] = pricing
+  const [spec, switchSpec, hydration, delayed] = pricing
+  assertEquals(await run(failure, [], false, delayed), { ok: true, detail: "evidence" })
+  assertEquals(await run(failure, [], false, hydration), {
+    ok: false,
+    detail: `exception: ${failure}`,
+  })
   assertEquals(await run(failure, [], false, spec), { ok: true, detail: "evidence" })
   assertEquals(await run([failure, failure + "!"], ["broken"], false, spec), {
     ok: false,
