@@ -140,8 +140,8 @@ const JOINED_BUTTON_ISLANDS = [
 ]
 
 /**
- * Islands that carry `tailwind-merge` since #861, each with a ceiling about 3 KB over what it
- * bundled then: its size before #861 plus the ~27.5 KB `tailwind-merge` added. Measured when #861
+ * Islands that carry `tailwind-merge` since #861. The original ceilings were about 3 KB above
+ * each island's size after `tailwind-merge` added ~27.5 KB. Measured when #861
  * merged: `Button` 53.5 KB, `Field` 41.6 KB, `EnhancedForm` 44.8 KB and `PricingTable` 64.8 KB.
  * `PricingTable` has grown since with the `@spy4x/*` libraries it bundles: 66.7 KB on their
  * 1.127.0 and 67.2 KB on 1.139.0, and 67.5 KB in December 2026. It renders an `EnhancedForm`, so
@@ -152,8 +152,7 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // page and menu keys (#2121).
   "island-button.tsx": 57_000,
   "island-field.tsx": 45_000,
-  // `EnhancedForm` keeps its status in `useState`. `useSignal` would bring in signals and raise
-  // the bundle to 54,002 bytes.
+  // `EnhancedForm` now uses `useSignal` for its own status. With signals, the bundle is about 54 KB.
   "island-enhanced-form.tsx": 55_000,
   // The standalone table with signals for the billing choice and form state measures 77.0 KB.
   "island-pricing-table.tsx": 78_000,
