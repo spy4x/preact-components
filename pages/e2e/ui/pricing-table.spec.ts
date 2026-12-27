@@ -130,4 +130,40 @@ export const specs: readonly Spec[] = [
       return "Yearly stays checked with the yearly Pro price and no plan chosen"
     },
   },
+  {
+    name: "PricingTable: both billing labels fit at 320 px and respond to taps at both edges",
+    pageId: "ui",
+    run: async (page) => {
+      const session = await page.context().newCDPSession(page)
+      await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
+      await page.setViewportSize({ width: 320, height: 812 })
+      const fieldset = page.locator(SWITCH)
+      for (const edge of ["top", "bottom"]) {
+        for (const period of ["year", "month"]) {
+          await fieldset.scrollIntoViewIfNeeded()
+          const frame = await fieldset.locator(":scope > div").boundingBox()
+          if (!frame || frame.x < 0 || frame.x + frame.width > 320) {
+            throw new Error(`Billing switch must fit at 320 px before tapping ${period}`)
+          }
+          const label = fieldset.locator(`label:has([data-pricing-interval=${period}])`)
+          const box = await label.boundingBox()
+          if (!box || box.height < 44) {
+            throw new Error(`${period} label is ${box?.height} px tall, expected at least 44 px`)
+          }
+          const radio = label.locator("input")
+          if (await radio.isChecked()) throw new Error(`${period} was already selected`)
+          const x = box.x + box.width / 2
+          const y = box.y + (edge === "top" ? 1 : box.height - 1)
+          await session.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ x, y }],
+          })
+          await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+          if (!await radio.isChecked()) throw new Error(`${edge} tap did not select ${period}`)
+        }
+      }
+      await axeCleanIn(page, SWITCH)
+      return "Each billing label is at least 44 px tall and accepts top and bottom taps"
+    },
+  },
 ]
