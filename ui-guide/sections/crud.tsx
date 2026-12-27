@@ -1516,7 +1516,8 @@ export const crudDemos = {
       {
         name: "onRetryLoad",
         type: "() => void | Promise<void>",
-        description: "Show a retry button after a failed load and call this to reload the list.",
+        description:
+          "Show a retry button after a failed load and call this to reload the list. If you switch rows before the first one loads, retry opens the selected row.",
       },
       {
         name: "labels",
