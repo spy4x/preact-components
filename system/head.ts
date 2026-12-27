@@ -17,11 +17,14 @@
 import { type Signal, signal } from "@preact/signals"
 import type { Crumb } from "@spy4x/platform/universal/seo"
 
-/** Open Graph object type a page declares. */
+/**
+ * Open Graph `og:type` value for `PageHead` and `SEOHead`: `"profile"`, `"article"`, `"website"`,
+ * or `"service"`.
+ */
 export type OgType = "profile" | "article" | "website" | "service"
 
 /**
- * `twitter:card` value a page can publish.
+ * `twitter:card` value for `PageHead` and `SEOHead`: `"summary"` or `"summary_large_image"`.
  *
  * `app` and `player` are Twitter/X card types too, but each needs data this component has no
  * field for — an app id per platform, a player iframe URL and its pixel size — so a caller who
@@ -88,11 +91,13 @@ export interface PageHead {
    * The page in every language it is published in, `x-default` allowed, the page itself included.
    *
    * Each entry becomes one `<link rel="alternate" hreflang="…" href="…">`, its `url` normalised
-   * like `canonical`. With `locale` set, each entry that is not this page also becomes an
-   * `og:locale:alternate`, its `lang` written with `_` (`pt-BR` → `pt_BR`). The shape is ts-libs'
-   * `SitemapEntry.alternates`, so a site hands one list to its head and its sitemap.
+   * like `canonical` and its `lang` unchanged. With `locale` set, each distinct other locale gets
+   * an `og:locale:alternate`. Set `ogLocale` to supply it verbatim (e.g. `ru_RU` for `ru`).
+   * Otherwise it comes from `lang` (`pt-br` → `pt_BR`), skipping invalid language tags.
+   * Entries for this page, `x-default` and empty overrides keep only their links.
+   * A site can reuse ts-libs' `SitemapEntry.alternates` for its head and sitemap.
    */
-  alternates?: readonly { lang: string; url: string }[]
+  alternates?: readonly { lang: string; url: string; ogLocale?: string }[]
   /** Extra JSON-LD entities appended to the `@graph`, ahead of the breadcrumb node. */
   jsonLd?: readonly unknown[]
   /**
@@ -105,7 +110,8 @@ export interface PageHead {
 }
 
 /**
- * A head signal with the defaults it was created from, so `resetHead()` is exact.
+ * Head state returned by {@link createHeadStore}: reactive `head` signal, merging
+ * `setHead(patch)`, and `resetHead()` back to initial defaults.
  *
  * `T` is the head the app keeps: {@link PageHead} itself, or `PageHead` plus fields of the app's
  * own, such as a `pageName` its layout prints. `SEOHead` reads only the `PageHead` part.
@@ -132,7 +138,8 @@ export interface HeadStore<T extends PageHead = PageHead> {
 }
 
 /**
- * Build a head store from defaults.
+ * Create a per-request (or app-level) {@link HeadStore} from default `PageHead` fields, returning
+ * `{ head, setHead, resetHead }`.
  *
  * **Create one per request, not one per module.** A module-level store is a single signal shared
  * by every request a server handles, so one visitor's title can be rendered onto another

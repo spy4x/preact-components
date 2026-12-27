@@ -81,7 +81,7 @@ function dismissSpecs(): Spec[] {
     ),
     dismissSpec("TagInput", async (page) => {
       const input = page.locator("#guide-tag-input")
-      await input.focus()
+      await input.click()
       return input
     }),
     dismissSpec(

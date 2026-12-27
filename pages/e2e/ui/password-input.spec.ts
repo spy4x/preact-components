@@ -1,5 +1,5 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** Specs of the `PasswordInput` card. */
@@ -29,11 +29,7 @@ export const specs: readonly Spec[] = [
         .waitFor()
       if ((await input.inputValue()) !== "hunter22") throw new Error("the toggle lost the text")
 
-      const { violations } = await new AxeBuilder({ page }).include("#demo-PasswordInput")
-        .analyze()
-      if (violations.length > 0) {
-        throw new Error(`axe: ${violations.map((violation) => violation.id).join(", ")}`)
-      }
+      await axeCleanIn(page, "#demo-PasswordInput")
     },
   },
   ...[{ width: 390, side: 44, exact: false }, { width: 1024, side: 36, exact: true }].map(

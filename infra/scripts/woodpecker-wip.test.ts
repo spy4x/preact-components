@@ -11,7 +11,7 @@ interface When {
 
 interface Workflow {
   when: When[]
-  steps: Record<string, { when?: When | When[] }>
+  steps: Record<string, { when?: When | When[]; depends_on?: string[] }>
 }
 
 const read = async (name: string) =>
@@ -57,14 +57,10 @@ describe("the [WIP] pull request workflows", () => {
     expect(missing).toEqual([])
   })
 
-  it("runs no browser step on a push to main", () => {
-    const browser = Object.entries(full.steps)
-      .filter(([name]) => name === "pages-build" || name.startsWith("verify-"))
+  it("keeps all eleven browser steps for the nightly run", () => {
+    const browser = Object.keys(full.steps)
+      .filter((name) => name === "pages-build" || name.startsWith("verify-"))
     expect(browser.length).toBe(11)
-    const onPush = browser.filter(([, step]) =>
-      !step.when || [step.when].flat().some((w) => !w.event || events(w).includes("push"))
-    ).map(([name]) => name)
-    expect(onPush).toEqual([])
   })
 
   it("keeps wip.yml's check step equal to woodpecker.yml's", () => {
@@ -73,28 +69,43 @@ describe("the [WIP] pull request workflows", () => {
   })
 })
 
-Deno.test("browser steps skip server code, and only DevTools steps skip spec-only edits", () => {
+Deno.test("publish-dry waits for check and reuses its Deno cache", () => {
+  const environment = { DENO_DIR: "/woodpecker/deno-dir" }
+  expect(full.steps, "In woodpecker.yml, share DENO_DIR and run publish-dry after check")
+    .toMatchObject({
+      check: { environment },
+      "publish-dry": { depends_on: ["check"], environment },
+    })
+})
+
+Deno.test("the browser steps run on the nightly cron alone: GitHub runs them on pull requests", () => {
   for (const [name, step] of Object.entries(full.steps)) {
     if (name !== "pages-build" && !name.startsWith("verify-")) continue
-    const exclude = ["*.md", "**/*.md", "server/*.ts"]
-    if (name === "verify-ui" || name === "verify-rest") {
-      exclude.push("pages/e2e/*.spec.ts")
-    }
-    expect(step.when, `Restore the ${name} path filters in woodpecker.yml so runner edits run it`)
-      .toEqual([
-        { event: ["pull_request", "pull_request_metadata"], path: { exclude } },
-        { event: "cron", cron: "nightly" },
-      ])
+    expect(step.when, `In woodpecker.yml, give ${name} the nightly-only when (browser.yml has PRs)`)
+      .toEqual([{ event: "cron", cron: "nightly" }])
   }
 })
 
-Deno.test("the first shard pair still waits for the build when other checks are absent", () => {
-  for (const name of ["verify-e2e-1", "verify-e2e-2"]) {
-    expect(full.steps[name]).toMatchObject({
-      depends_on: ["pages-build", { name: "verify-ui", optional: true }, {
-        name: "verify-rest",
-        optional: true,
-      }],
-    })
+Deno.test("nightly browser steps run one at a time in sequence", () => {
+  const expected: Record<string, string[]> = {
+    "pages-build": ["check"],
+    "verify-ui": ["pages-build"],
+    "verify-rest": ["verify-ui"],
+    "verify-e2e-1": ["verify-rest"],
+    "verify-e2e-2": ["verify-e2e-1"],
+    "verify-e2e-3": ["verify-e2e-2"],
+    "verify-e2e-4": ["verify-e2e-3"],
+    "verify-e2e-5": ["verify-e2e-4"],
+    "verify-e2e-6": ["verify-e2e-5"],
+    "verify-e2e-7": ["verify-e2e-6"],
+    "verify-e2e-8": ["verify-e2e-7"],
+    "notify-nightly": ["publish-dry", "verify-e2e-8", "audit"],
   }
+  const actual = Object.fromEntries(
+    Object.keys(expected).map((name) => [name, full.steps[name]?.depends_on]),
+  )
+  expect(
+    actual,
+    "In woodpecker.yml, chain nightly browser steps sequentially and alert after verify-e2e-8",
+  ).toEqual(expected)
 })

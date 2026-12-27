@@ -96,7 +96,7 @@ export const PRESET_CSS: string = `/*
  * Arabic type (#876, docs/design-language.md → "Type"). Arabic letters join, so any tracking pulls
  * a word apart: every \`tracking-*\` step reads 0 here, and so does the inherited letter-spacing.
  * Arabic's marks sit above and below the line, so each \`text-*\` size gets a line about a quarter
- * rem taller, and the body 1.75rem. Arabic has no italic: a slanted Arabic face is a synthetic
+ * rem taller, and the body 1.75. Arabic has no italic: a slanted Arabic face is a synthetic
  * oblique that reads as broken, so \`em\`, \`i\` and the \`italic\` class stay upright. The variables
  * apply because Tailwind's \`tracking-*\` and \`text-*\` read them where they are used.
  */
@@ -126,7 +126,7 @@ export const PRESET_CSS: string = `/*
   }
 
   .theme-base:lang(ar) {
-    line-height: 1.75rem;
+    line-height: 1.75;
   }
 }
 
@@ -432,7 +432,7 @@ export const PRESET_CSS: string = `/*
 
 /* A secondary button's edge, at 3:1 or more against the page and a card in every palette. */
 @utility border-button {
-  border-color: var(--color-border-button, oklch(0.551 0.027 264.364));
+  border-color: var(--color-border-button, oklch(0.64 0.025 264.364));
 }
 
 @utility decoration-control {
@@ -633,6 +633,13 @@ export const PRESET_CSS: string = `/*
   & :where(a:hover) {
     @apply decoration-2;
   }
+  /* Give the ring one box around the block image instead of two empty inline fragments. */
+  & :where(a:has(> img:only-child:not([class~="inline"], [class~="inline-block"]))) {
+    @apply block w-fit max-w-full rounded-primary;
+    &:hover > :where(img) {
+      @apply opacity-90;
+    }
+  }
   & :where(a:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
@@ -757,6 +764,21 @@ export const PRESET_CSS: string = `/*
      the region clip absolute children such as \`sr-only\` text too. */
   & :where([data-prose-table]) {
     @apply relative overflow-x-auto rounded-sm;
+  }
+  /* Keep the shades on the region, composed with its focus ring. Putting a gradient behind
+     the text instead would prevent contrast checks from reading the cells' background. */
+  & :where([data-prose-table]:has(> table)) {
+    --table-ground: var(--color-canvas, oklch(0.967 0.003 264.542));
+    --table-shade: color-mix(in oklab, currentColor 24%, transparent);
+    --table-shadows:
+      inset 14px 0 12px -12px var(--table-shade), inset -14px 0 12px -12px var(--table-shade);
+    @apply shadow-(--table-shadows);
+    background-color: var(--table-ground);
+  }
+  /* Each cover travels with the table and hides the shade when its edge is in view. */
+  & :where([data-prose-table] > table) {
+    box-shadow:
+      inset 28px 0 12px -12px var(--table-ground), inset -28px 0 12px -12px var(--table-ground);
   }
   & :where([data-prose-table]:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
@@ -1281,6 +1303,65 @@ export const PRESET_CSS: string = `/*
   border-radius: 0.1875rem;
   background-color: var(--color-primary, oklch(0.381 0.176 304.987));
   vertical-align: middle;
+}
+
+@keyframes pc-progress-drift {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: 1rem 0;
+  }
+}
+
+@keyframes pc-progress-drift-rtl {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: -1rem 0;
+  }
+}
+
+/*
+ * Diagonal-striped mask for an indeterminate \`Progress\` bar. The fill stays at full opacity so its
+ * contrast against the track matches the determinate bar; motion runs only when reduced motion is
+ * not requested, and both angle and drift mirror under \`dir="rtl"\`.
+ */
+@utility pc-progress-indeterminate {
+  mask-image: linear-gradient(
+    -45deg,
+    oklch(0 0 0) 25%,
+    transparent 25%,
+    transparent 50%,
+    oklch(0 0 0) 50%,
+    oklch(0 0 0) 75%,
+    transparent 75%,
+    transparent
+  );
+  mask-size: 1rem 1rem;
+  mask-repeat: repeat;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pc-progress-drift 1s linear infinite;
+  }
+
+  &:dir(rtl) {
+    mask-image: linear-gradient(
+      45deg,
+      oklch(0 0 0) 25%,
+      transparent 25%,
+      transparent 50%,
+      oklch(0 0 0) 50%,
+      oklch(0 0 0) 75%,
+      transparent 75%,
+      transparent
+    );
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pc-progress-drift-rtl 1s linear infinite;
+    }
+  }
 }
 
 /* #endregion Data display */

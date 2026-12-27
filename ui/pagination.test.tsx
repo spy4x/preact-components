@@ -430,11 +430,15 @@ describe("Pagination", () => {
     const other = html.match(/<button[^>]*aria-label="Page 3"[^>]*>/)?.[0] ?? ""
 
     // The tint a pressed `FilterBar` trigger uses: the soft accent fill, its text and edge in the
-    // selected colour. Never the accent fill, which belongs to the view's one primary action.
+    // selected colour. Never the accent fill, which belongs to the view's one primary action. The
+    // other pages carry the outline variant's `aria-pressed:` tint (#1747), inert without
+    // `aria-pressed`, so only an unprefixed token counts.
     for (const token of ["bg-selected-soft", "text-selected", "border-selected"]) {
-      expect(current).toMatch(new RegExp(`(?<![:\\w-])${token}(?![\\w-])`))
-      expect(other).not.toContain(token)
+      const unprefixed = new RegExp(`(?<![:\\w-])${token}(?![\\w-])`)
+      expect(current).toMatch(unprefixed)
+      expect(other).not.toMatch(unprefixed)
     }
+    expect(other).not.toMatch(/\saria-pressed=/)
     expect(current).not.toMatch(/(?<![:\w-])bg-(surface|hover|primary)(?![\w-])/)
     expect(other).toMatch(/(?<![:\w-])bg-surface(?![\w-])/)
   })

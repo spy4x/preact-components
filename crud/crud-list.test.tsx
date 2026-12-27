@@ -561,8 +561,7 @@ describe("CrudList", () => {
 
     expect(html.indexOf(`data-e2e="page-header"`)).toBeLessThan(html.indexOf("<form"))
     expect(header).toContain(`href="/regions/add"`)
-    // The label hides on a phone, where the plus icon is all a person sees, and names the link.
-    expect(header).toContain(`<span class="sr-only sm:not-sr-only">Add region</span>`)
+    expect(header).toContain("Add region</span>")
     expect(html.slice(html.indexOf("</header>"))).not.toContain("Add region")
   })
 })

@@ -16,10 +16,17 @@ export default {
   "CrudEditor.addTitle": "Ajouter : {entity}",
   "CrudEditor.archiveLabel": "Archivé",
   "CrudEditor.cancelLabel": "Annuler",
+  "CrudEditor.changedElsewhereLabel":
+    "Cet enregistrement a été modifié ailleurs. Vos modifications ont été conservées.",
   "CrudEditor.editTitle": "Modifier : {entity}",
+  "CrudEditor.loadErrorLabel": "Impossible de charger cet enregistrement.",
   "CrudEditor.notFoundLabel": "Élément introuvable ({entity})",
+  "CrudEditor.retryLabel": "Réessayer",
   "CrudEditor.saveErrorLabel": "Enregistrement impossible",
   "CrudEditor.saveLabel": "Enregistrer",
+  "CrudEditor.saveRetryLabel": "Réessayez.",
+  "CrudEditor.unavailableLabel":
+    "Cet enregistrement est indisponible. Copiez vos modifications avant de quitter la page.",
   "CrudList.actionsLabel": "Actions",
   "CrudList.addLabel": "Ajouter",
   "CrudList.emptyTitle": "Rien pour l’instant",

@@ -104,7 +104,7 @@ export const mapDemos = {
         name: "statusLabels",
         type: "{ on?, off?, unknown? }",
         description:
-          "The status word each pin's name and list row say after the label. Defaults to on, off and status unknown.",
+          "The status word each pin's tooltip and name and list row say after the label. Defaults to on, off and status unknown.",
       },
       {
         name: "listHeadingLevel",

@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 
@@ -58,6 +58,29 @@ export async function holdTimer(page: Page, delay: number): Promise<() => Promis
 }
 
 /**
+ * Hides the prerendered `[data-guide-page="all"]` shell while a JS-enabled guide navigation or
+ * reload runs, matching `runner.ts` so specs do not lay out the full catalogue before hydration
+ * replaces it. Never use this with `javaScriptEnabled: false` or when asserting on the
+ * prerendered all-pages layout.
+ */
+export async function skipTransientCatalogue<T>(
+  page: Page,
+  navigate: () => Promise<T>,
+): Promise<T> {
+  const setup = await page.addInitScript(() => {
+    if (globalThis.self !== globalThis.top) return
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('[data-guide-page="all"] { display: none !important }')
+    document.adoptedStyleSheets.push(sheet)
+  })
+  try {
+    return await navigate()
+  } finally {
+    await setup.dispose()
+  }
+}
+
+/**
  * Reloads the page with its scripts held back, runs `measure` on the prerendered markup once its
  * stylesheets and fonts are in, lets the scripts through, waits for hydration, and runs `measure`
  * again. A spec compares the two to prove that hydrating moves nothing.
@@ -106,24 +129,6 @@ export async function withoutScripts<T>(page: Page, use: (bare: Page) => Promise
   }
 }
 
-/**
- * Throws with each violation's rule and targets when axe finds any in the given areas. Ignores
- * contrast axe could not decide; new specs call `axeCleanIn` (#2017 removes this).
- */
-export async function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
-  let builder = new AxeBuilder({ page })
-  for (const selector of selectors) builder = builder.include(selector)
-  const { violations, passes } = await builder.analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) =>
-        `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-      ).join(" | "),
-    )
-  }
-  return `${passes.length} rules pass`
-}
-
 /** The palettes a focus ring has to hold 3:1 in. */
 export const RING_PALETTES = ["light", "dark", "ink"] as const
 
@@ -142,23 +147,6 @@ export function filterBarCard(page: Page) {
     stateHas: (text: string) => state.filter({ hasText: text }).waitFor(),
     /** Waits for the focus to be on one element. */
     focusIsOn: (target: Locator) => target.and(page.locator(":focus")).waitFor(),
-  }
-}
-
-/**
- * Throws when axe finds a violation inside the selected elements. Ignores contrast axe could not
- * decide; new specs call `axeCleanIn` (#2017 removes this).
- *
- * @param page The page.
- * @param selector What to scan.
- */
-export async function axeClean(page: Page, selector: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.target.join(" ")).join(", ")}`)
-        .join(" | "),
-    )
   }
 }
 
@@ -290,7 +278,7 @@ export function firstLineSpec(card: "Checkbox" | "Radio"): Spec {
         }
       }
       await root.evaluate((element) => element.removeAttribute("dir"))
-      return `${seen.join("; ")}; ${await axePasses(page, [`#demo-${card}`])}`
+      return `${seen.join("; ")}; ${await axeCleanIn(page, [`#demo-${card}`])}`
     },
   }
 }
@@ -384,4 +372,122 @@ export async function showArabic(page: Page, card: string): Promise<Locator> {
   const stage = page.locator(`${card} [data-card-part="demo"][lang="ar"]`)
   await stage.waitFor()
   return stage
+}
+
+/**
+ * The `Tour` card's parts, in a 1280x900 window unless told otherwise, with the tour started by
+ * Enter on Start.
+ */
+export async function startedTour(page: Page, width = 1280, height = 900) {
+  await page.setViewportSize({ width, height })
+  const card = page.locator("#demo-Tour")
+  const step = card.locator("[data-coachmark-mode]")
+  const start = card.locator(`[data-e2e="tour-start"]`)
+  const search = card.locator(`[data-e2e="tour-search"]`)
+  // Let Playwright scroll to the stable target before Enter can start a competing focus scroll.
+  await search.click({ trial: true })
+  const target = await search.boundingBox()
+  if (!target || target.y < 0 || target.y + target.height > height) {
+    throw new Error(`Search is outside the viewport before Start: ${JSON.stringify(target)}`)
+  }
+  await start.press("Enter")
+  await step.and(page.locator(":popover-open")).getByRole("heading", { name: "Search everything" })
+    .waitFor()
+  return {
+    step,
+    search,
+    newProject: card.locator(`[data-e2e="tour-new"]`),
+    help: card.locator(`[data-e2e="tour-help"]`),
+    helpCompact: card.locator(`[data-e2e="tour-help-compact"]`),
+    next: step.getByRole("button", { name: "Next", exact: true }),
+    skip: step.getByRole("button", { name: "Skip tour", exact: true }),
+  }
+}
+
+/**
+ * Compares `measure` on `cardSelector` between an unrestricted load and one served with
+ * `content-security-policy: style-src 'self'`, with scripts off or on, and fails on any
+ * `securitypolicyviolation` originating inside `cardSelector`. When scripts are on, `afterCsp`
+ * exercises post-hydration updates under the same policy before checking recorded violations.
+ */
+export async function checkStrictCspParity<T>(
+  page: Page,
+  javaScriptEnabled: boolean,
+  cardSelector: string,
+  operation: (step: string) => void,
+  measure: (demo: Page) => Promise<T>,
+  afterCsp?: (demo: Page) => Promise<void>,
+): Promise<string> {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  const open = async (strict: boolean) => {
+    const context = await browser.newContext({ javaScriptEnabled })
+    const demo = await context.newPage()
+    if (strict) {
+      await demo.addInitScript((selector) => {
+        document.addEventListener("securitypolicyviolation", (event) => {
+          if (event.target instanceof Element && event.target.closest(selector)) {
+            const list = document.documentElement.dataset.cspViolations
+            const entry = `${event.target.tagName}:${event.violatedDirective}`
+            document.documentElement.dataset.cspViolations = list ? `${list},${entry}` : entry
+          }
+        })
+      }, cardSelector)
+      await demo.route(page.url().split("#")[0], async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({
+          response,
+          headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+        })
+      })
+    }
+    const response = javaScriptEnabled
+      ? await skipTransientCatalogue(demo, () => demo.goto(page.url()))
+      : await demo.goto(page.url())
+    if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+      await context.close()
+      throw new Error("missing style policy on the guide")
+    }
+    if (javaScriptEnabled) {
+      await demo.locator('html[data-hydrated="true"]').waitFor()
+      await demo.locator('html[data-shown-page="ui"]').waitFor({ state: "attached" })
+    }
+    return { context, demo }
+  }
+
+  operation(`measuring ${cardSelector} without CSP (scripts ${javaScriptEnabled})`)
+  const plain = await open(false)
+  let expected: T
+  try {
+    expected = await measure(plain.demo)
+  } finally {
+    await plain.context.close()
+  }
+
+  operation(`measuring ${cardSelector} under style-src 'self' (scripts ${javaScriptEnabled})`)
+  const strict = await open(true)
+  try {
+    const actual = await measure(strict.demo)
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw new Error(
+        `${cardSelector} under style-src 'self' (scripts ${javaScriptEnabled}) differs from ` +
+          `unrestricted:\nactual:   ${JSON.stringify(actual)}\nexpected: ${
+            JSON.stringify(expected)
+          }`,
+      )
+    }
+    if (javaScriptEnabled && afterCsp) {
+      operation(`exercising ${cardSelector} after hydration under style-src 'self'`)
+      await afterCsp(strict.demo)
+    }
+    const violations = await strict.demo.evaluate(() =>
+      document.documentElement.dataset.cspViolations ?? ""
+    )
+    if (violations) {
+      throw new Error(`CSP violations in ${cardSelector}: ${violations}`)
+    }
+    return JSON.stringify(actual)
+  } finally {
+    await strict.context.close()
+  }
 }

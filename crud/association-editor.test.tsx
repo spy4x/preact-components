@@ -12,6 +12,7 @@ import {
   conflictIssue,
   type CrudAssociationStore,
   isRestorable,
+  shouldApplyAssociationOutcome,
 } from "./association-editor.tsx"
 import { TextField } from "./field.tsx"
 import type { CrudRow, OperationState } from "./types.ts"
@@ -135,6 +136,18 @@ describe("isRestorable", () => {
   })
 })
 
+describe("shouldApplyAssociationOutcome", () => {
+  const base = { error: null, mounted: true, currentId: 101, requestedId: 101 }
+
+  it("applies only a successful answer while mounted on the same row", () => {
+    expect(shouldApplyAssociationOutcome(base)).toBe(true)
+    expect(shouldApplyAssociationOutcome({ ...base, error: { message: "refused" } })).toBe(false)
+    expect(shouldApplyAssociationOutcome({ ...base, mounted: false })).toBe(false)
+    expect(shouldApplyAssociationOutcome({ ...base, currentId: 102 })).toBe(false)
+    expect(shouldApplyAssociationOutcome({ ...base, currentId: "101" })).toBe(false)
+  })
+})
+
 describe("associationActions", () => {
   it("removes a junction row through delete, not undelete", async () => {
     const fake = fakeStore()
@@ -163,7 +176,7 @@ describe("AssociationEditor", () => {
   }
 
   it("offers removal in edit mode and no removal on a row that does not exist", () => {
-    const store = fakeStore().store
+    const store = fakeStore([row({ id: 1 })]).store
     const html = render(
       <AssociationEditor {...shared} mode="edit" editId={1} store={store}>
         {({ vm, vl }) => <TextField vm={vm} vl={vl} name="zoneId" label="Zone" />}
@@ -180,13 +193,14 @@ describe("AssociationEditor", () => {
   })
 
   it("offers restore in place of removal for a row that was removed", () => {
+    const removed = row({ id: 1, deletedAt: new Date("2025-01-01T00:00:00Z") })
     const html = render(
       <AssociationEditor
         {...shared}
         mode="edit"
         editId={1}
-        store={fakeStore().store}
-        blank={row({ id: 1, deletedAt: new Date("2025-01-01T00:00:00Z") })}
+        store={fakeStore([removed]).store}
+        blank={removed}
       >
         {({ vm, vl }) => <TextField vm={vm} vl={vl} name="zoneId" label="Zone" />}
       </AssociationEditor>,
@@ -199,13 +213,14 @@ describe("AssociationEditor", () => {
 
   it("titles the removal time the way CrudEditor does, not with Date.toString", () => {
     const at = new Date("2025-01-01T00:00:00Z")
+    const removed = row({ id: 1, deletedAt: at })
     const html = render(
       <AssociationEditor
         {...shared}
         mode="edit"
         editId={1}
-        store={fakeStore().store}
-        blank={row({ id: 1, deletedAt: at })}
+        store={fakeStore([removed]).store}
+        blank={removed}
       >
         {({ vm, vl }) => <TextField vm={vm} vl={vl} name="zoneId" label="Zone" />}
       </AssociationEditor>,
@@ -256,7 +271,7 @@ describe("AssociationEditor", () => {
         {...shared}
         mode="edit"
         editId={1}
-        store={fakeStore().store}
+        store={fakeStore([removed]).store}
         blank={removed}
         saveLabel="Keep changes"
         cancelLabel="Back"
@@ -307,7 +322,12 @@ describe("AssociationEditor", () => {
 
   it("adds no archive toggle: a junction row is removed, never archived", () => {
     const html = render(
-      <AssociationEditor {...shared} mode="edit" editId={1} store={fakeStore().store}>
+      <AssociationEditor
+        {...shared}
+        mode="edit"
+        editId={1}
+        store={fakeStore([row({ id: 1 })]).store}
+      >
         {({ vm, vl }) => <TextField vm={vm} vl={vl} name="zoneId" label="Zone" />}
       </AssociationEditor>,
     )

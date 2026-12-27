@@ -178,18 +178,58 @@ describe("ToggleField", () => {
     expect(idsIn(html)).toEqual(
       expect.arrayContaining(["archive-error", "archive-hint"]),
     )
-    expect(html).toContain('aria-live="polite"')
-    expect(html).toContain("The plan does not include archiving")
-    expect(html).toContain('class="mt-2 text-sm text-danger"')
+    expect(html).toContain(
+      '<p id="archive-error" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">The plan does not include archiving</p>',
+    )
   })
 
-  it("renders no error paragraph for an empty error", () => {
+  it("links the error alone through aria-describedby and puts it in the live region", () => {
     const html = render(
-      <ToggleField id="archive" label="Archive" value onChange={onChange} error="" />,
+      <ToggleField
+        id="archive"
+        label="Archive"
+        value
+        onChange={onChange}
+        error="The plan does not include archiving"
+      />,
     )
 
-    expect(html).not.toContain("archive-error")
-    expect(html).not.toContain('aria-describedby="')
+    expect(describedIds(html)).toEqual([["archive-error"]])
+    expect(idsIn(html)).toContain("archive-error")
+    expect(html).toContain(
+      '<p id="archive-error" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">The plan does not include archiving</p>',
+    )
+  })
+
+  it("keeps an empty error live region with no id, no class and no wiring without an error", () => {
+    for (const error of [undefined, null, ""]) {
+      const html = render(
+        <ToggleField id="archive" label="Archive" value onChange={onChange} error={error} />,
+      )
+
+      expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
+      expect(html).not.toContain("archive-error")
+      expect(html).not.toContain('aria-describedby="')
+    }
+  })
+
+  it("keeps only the description in aria-describedby when error is absent, null or empty", () => {
+    for (const error of [undefined, null, ""]) {
+      const html = render(
+        <ToggleField
+          id="archive"
+          label="Archive"
+          value
+          onChange={onChange}
+          description="Hidden from the active list"
+          error={error}
+        />,
+      )
+
+      expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
+      expect(html).not.toContain("archive-error")
+      expect(describedIds(html)).toEqual([["archive-hint"]])
+    }
   })
 
   it("says nothing about describing the switch when neither message is set", () => {
@@ -198,6 +238,66 @@ describe("ToggleField", () => {
     const html = render(<ToggleField id="archive" label="Archive" value onChange={onChange} />)
 
     expect(html).not.toContain('aria-describedby="')
+  })
+
+  it("marks the switch invalid while an error shows (#2137)", () => {
+    const cases: {
+      name: string
+      props: Pick<ToggleFieldProps, "description" | "error" | "disabled">
+      describedBy: string[]
+    }[] = [
+      {
+        name: "error alone",
+        props: { error: "The plan does not include archiving" },
+        describedBy: ["archive-error"],
+      },
+      {
+        name: "error with description",
+        props: {
+          description: "Hidden from the active list",
+          error: "The plan does not include archiving",
+        },
+        describedBy: ["archive-error", "archive-hint"],
+      },
+      {
+        name: "error while disabled",
+        props: { error: "The plan does not include archiving", disabled: true },
+        describedBy: ["archive-error"],
+      },
+    ]
+
+    for (const testCase of cases) {
+      const html = render(
+        <ToggleField id="archive" label="Archive" value onChange={onChange} {...testCase.props} />,
+      )
+      const [button] = buttonTags(html)
+
+      expect(button, testCase.name).toContain('aria-invalid="true"')
+      expect(describedIds(html), testCase.name).toEqual([testCase.describedBy])
+      if (testCase.props.disabled) {
+        expect(button, testCase.name).toMatch(/\sdisabled(\s|>|$)/)
+      }
+    }
+  })
+
+  it("omits aria-invalid on the switch when error is absent, null or empty (#2137)", () => {
+    for (const error of [undefined, null, ""]) {
+      for (const description of [undefined, "Hidden from the active list"]) {
+        const html = render(
+          <ToggleField
+            id="archive"
+            label="Archive"
+            value
+            onChange={onChange}
+            description={description}
+            error={error}
+          />,
+        )
+        const [button] = buttonTags(html)
+
+        expect(button).not.toMatch(/\saria-invalid\b/)
+      }
+    }
   })
 
   it("disables the switch itself and dims the label", () => {
@@ -280,6 +380,14 @@ describe("ToggleField", () => {
 
     expect(html.indexOf("Archive</label>")).toBeLessThan(html.indexOf("<button"))
     expect(html.indexOf("<button")).toBeLessThan(html.indexOf("Hidden from the active list"))
+  })
+
+  it("hands its name to the switch, so an on row posts under it", () => {
+    const html = render(
+      <ToggleField id="archive" label="Archive" name="archived" value onChange={onChange} />,
+    )
+
+    expect(html).toMatch(/<input\b[^>]*type="hidden"[^>]*name="archived"[^>]*value="on"/)
   })
 })
 

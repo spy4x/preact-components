@@ -50,7 +50,7 @@ describe("SettingRow", () => {
 
   it("keeps the action beside the text at every width without stack", () => {
     const action = <button type="button">Edit name</button>
-    const expected = `<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 ` +
+    const expected = `<div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 ` +
       `gap-y-1 px-4 py-4 sm:px-6"><dt class="col-start-1 text-sm font-medium text-foreground">` +
       `Name</dt><dd class="col-start-1 min-w-0 text-sm text-muted">Ada</dd>` +
       `<dd class="col-start-2 row-span-2 row-start-1 flex items-center">` +
@@ -67,6 +67,7 @@ describe("SettingRow", () => {
     const row = html.match(/^<div class="([^"]+)"/)?.[1].split(" ") ?? []
     expect(row).toContain("grid-cols-1")
     expect(row).toContain("sm:grid-cols-[minmax(0,1fr)_auto]")
+    expect(row).toContain("items-start")
     expect(row).not.toContain("grid-cols-[minmax(0,1fr)_auto]")
     const cell = html.match(/<dd class="([^"]+)"><button/)?.[1].split(" ") ?? []
     expect(cell).toEqual(expect.arrayContaining(["col-start-1", "justify-self-start", "mt-2"]))

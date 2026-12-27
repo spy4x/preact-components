@@ -25,8 +25,9 @@ export interface SettingsSaveRequest {
 }
 
 /**
- * How the store talks to the server. Both functions reject when the server cannot be reached; a
- * refused save is a resolved {@link SettingsSaveResult}, the shape `saveSettings` returns.
+ * Server transport port with `load()` and `save(request)` methods for {@link createSettingsStore}.
+ * Both functions reject when the server cannot be reached; a refused save is a resolved
+ * {@link SettingsSaveResult}, the shape `saveSettings` returns.
  */
 export interface SettingsTransport {
   /** The person's record, or `null` when nothing was saved yet. */
@@ -35,13 +36,13 @@ export interface SettingsTransport {
   save(request: SettingsSaveRequest): Promise<SettingsSaveResult<unknown>>
 }
 
-/** Outcome of {@link SettingsSignals.save}. */
+/** Outcome returned by {@link SettingsSignals.save}: a server `SettingsSaveResult` or a `failed` transport/reset error. */
 export type SettingsSaveOutcome<T> =
   | SettingsSaveResult<T>
   /** The transport rejected (no network), or the store was reset while the save was out. */
   | { ok: false; reason: "failed"; error: unknown }
 
-/** A synced settings store. */
+/** Reactive store for versioned user settings with optimistic updates, queued saves, conflict state, and remote `apply`. */
 export interface SettingsSignals<T> {
   /** The last record the server confirmed. Version `0` with the defaults until one arrives. */
   readonly record: ReadonlySignal<VersionedSettings<T>>
@@ -67,8 +68,9 @@ export interface SettingsSignals<T> {
    * before it have been answered, based on the version the server confirmed last.
    *
    * - Accepted: {@link record} becomes the server's answer.
-   * - Conflict: {@link record} becomes the record that won, every change still waiting is dropped
-   *   (it was made on a value the person no longer sees), and {@link conflict} holds that record.
+   * - Conflict: {@link record} moves to the answer only when its version is higher than the one
+   *   held, every change still waiting is dropped (it was made on a value the person no longer
+   *   sees), and {@link conflict} holds the record that won.
    * - Invalid or too large (checked here first, then by the server): only this change is dropped.
    * - Failed (the transport rejected): this change is dropped and {@link record} stays as it was.
    *
@@ -78,15 +80,17 @@ export interface SettingsSignals<T> {
   save(patch: Partial<T>): Promise<SettingsSaveOutcome<T>>
   /**
    * Take a record another device saved, as the app's socket delivers it. Returns whether it was
-   * newer than the one held: an older or equal version (an echo of this device's own save) is
-   * ignored. Changes still waiting stay on top of it.
+   * applied: ignored until {@link load} has finished (including after {@link reset}), and when it
+   * is older than or equal to the one held (an echo of this device's own save). Changes still
+   * waiting stay on top of it.
    */
   apply(remote: StoredSettings): boolean
   /** Clear {@link conflict} once the UI has shown it. */
   dismissConflict(): void
   /**
    * Forget the person: back to the defaults, not loaded, nothing waiting. For sign-out. An answer
-   * to a save or load sent before the reset is ignored.
+   * to a save or load sent before the reset, and any {@link apply} before the next {@link load}
+   * finishes, is ignored.
    */
   reset(): void
 }
@@ -97,7 +101,8 @@ interface PendingChange<T> {
 }
 
 /**
- * Create a synced settings store for one app's settings definition.
+ * Create a reactive store for versioned user settings with optimistic writes, queued saves,
+ * conflict rollback, and remote updates.
  *
  * Reads nothing on creation: the first request is the caller's {@link SettingsSignals.load}.
  *
@@ -169,13 +174,15 @@ export function createSettingsStore<T extends object>(
     }
     if (answer.reason === "conflict") {
       const current = definition.resolve(answer.current)
+      const held = record.peek()
+      const winner = current.version > held.version ? current : held
       generation++
       batch(() => {
         pending.value = []
-        record.value = current
-        conflict.value = current
+        if (current.version > held.version) record.value = current
+        conflict.value = winner
       })
-      return { ok: false, reason: "conflict", current }
+      return { ok: false, reason: "conflict", current: winner }
     }
     remove(change)
     return answer
@@ -205,6 +212,7 @@ export function createSettingsStore<T extends object>(
   }
 
   const apply = (remote: StoredSettings): boolean => {
+    if (!loaded.peek()) return false
     const resolved = definition.resolve(remote)
     if (resolved.version <= record.peek().version) return false
     record.value = resolved

@@ -1,13 +1,19 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import { createIndex } from "@spy4x/search"
-import type { Page } from "playwright-core"
+import type { ConsoleMessage, Page } from "playwright-core"
 import { hold, poll } from "../../checks/harness.ts"
-import type { Spec } from "../runner.ts"
+import { FAVICON } from "../../src/site.ts"
+import { abortedResource, type Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
-import { SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
+import { SITE_SEARCH_BUSY_EVENT, SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
 
 /** The pretend site's index, as `pages/build.ts` writes it. */
 const INDEX = "**/site-search-demo/search.json"
+
+function indexFailure(message: ConsoleMessage): boolean {
+  return message.args().length === 0 && message.location().url.endsWith(INDEX.slice(2)) &&
+    message.text().startsWith("Failed to load resource: the server responded with a status of 500")
+}
 
 /**
  * A `SiteSearch` on its card: its trigger, its dialog, and the note that shows what `onSearched`
@@ -42,6 +48,22 @@ function siteSearch(page: Page, e2e = "site-search") {
 
 /** The chunk `deno bundle` splits `SiteSearch`'s palette into: it loads on the first interaction. */
 const PALETTE_CHUNK = "**/assets/site-search-palette-*.js"
+
+function paletteFailure(message: ConsoleMessage): boolean {
+  return abortedResource(message, /\/assets\/site-search-palette-[^/]+\.js$/)
+}
+
+/** The guide has no search results page. Serve only the exact destination under test. */
+async function serveSearchPage(page: Page, path: string) {
+  const destination = new URL(path, page.url()).href
+  const matches = (url: URL) => url.href === destination
+  const body = `<!doctype html><link rel="icon" href="${FAVICON}"><title>Search</title>`
+  await page.route(
+    matches,
+    (route) => route.fulfill({ status: 200, contentType: "text/html", body }),
+  )
+  return matches
+}
 
 /**
  * Holds every request for the palette's chunk until `release` is called, so a spec acts while the
@@ -316,6 +338,7 @@ export const specs: readonly Spec[] = [
     name:
       "SiteSearch: after its palette failed to load on hover, a key typed on the trigger goes " +
       "to the search page with that key as the query",
+    expectedConsoleError: paletteFailure,
     pageId: "ui",
     run: async (page) => {
       await page.route(PALETTE_CHUNK, (route) => route.abort())
@@ -328,13 +351,15 @@ export const specs: readonly Spec[] = [
       await trigger.hover()
       await failed
       await trigger.focus()
+      const destination = await serveSearchPage(page, "/search?q=p")
       await page.keyboard.press("p")
-      await page.waitForURL(/\/search\?q=p$/, { waitUntil: "commit" })
+      await page.waitForURL(destination, { waitUntil: "commit" })
     },
   },
   {
     name: "SiteSearch: after its palette failed to load, a click on a trigger given its own " +
       "searchPage goes to that page",
+    expectedConsoleError: paletteFailure,
     pageId: "ui",
     run: async (page) => {
       await page.route(PALETTE_CHUNK, (route) => route.abort())
@@ -346,13 +371,15 @@ export const specs: readonly Spec[] = [
       )
       await trigger.hover()
       await failed
+      const destination = await serveSearchPage(page, "/de/search?q=")
       await trigger.click()
-      await page.waitForURL(/\/de\/search\?q=$/, { waitUntil: "commit" })
+      await page.waitForURL(destination, { waitUntil: "commit" })
     },
   },
   {
     name: "SiteSearch: when its palette fails to load after its hotkey, the keys typed on the " +
       "page meanwhile go to the search page as the query",
+    expectedConsoleError: paletteFailure,
     pageId: "ui",
     run: async (page) => {
       const held = await holdPalette(page)
@@ -361,8 +388,9 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press(CARD_HOTKEY)
       await held.requested
       await page.keyboard.type("pa")
+      const destination = await serveSearchPage(page, "/search?q=pa")
       held.release(true)
-      await page.waitForURL(/\/search\?q=pa$/, { waitUntil: "commit" })
+      await page.waitForURL(destination, { waitUntil: "commit" })
     },
   },
   {
@@ -418,6 +446,7 @@ export const specs: readonly Spec[] = [
   {
     name: "SiteSearch: a 500 from the index shows the error, and the next keystroke fetches it " +
       "again and lists results",
+    expectedConsoleError: indexFailure,
     pageId: "ui",
     run: async (page) => {
       let failing = true
@@ -448,6 +477,7 @@ export const specs: readonly Spec[] = [
     name:
       "SiteSearch: while the index fails, moving the pointer or focus inside the open palette " +
       "fetches it no more, and the next keystroke does",
+    expectedConsoleError: indexFailure,
     pageId: "ui",
     run: async (page) => {
       let requests = 0
@@ -631,6 +661,56 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteSearch: closed and reopened before the close event arrives, onSearched hears each " +
+      "session once",
+    pageId: "ui",
+    run: async (page) => {
+      // https://github.com/spy4x/preact-components/issues/2349
+      const search = siteSearch(page)
+      await search.trigger.click()
+      await search.field.fill("search")
+      await search.options.nth(1).waitFor()
+      // Closes the dialog and clicks the trigger in one task, then closes it again if asked.
+      const reopen = (andClose: boolean) =>
+        search.dialog.evaluate((element, andClose) => {
+          const dialog = element as HTMLDialogElement
+          let closes = 0
+          dialog.addEventListener("close", () => closes++, { once: true })
+          dialog.close()
+          document.querySelector<HTMLButtonElement>(`button[data-e2e="site-search-open"]`)?.click()
+          const reopened = dialog.open && closes === 0
+          if (andClose) dialog.close()
+          return reopened
+        }, andClose)
+      const sessions = async (count: number) => {
+        await search.sessionsAre(count).catch(async () => {
+          // Before the first call the note reads "none", which is not JSON.
+          const heard = await search.last().then(JSON.stringify).catch(() => "none")
+          throw new Error(`onSearched's call count never read ${count}; the last call was ${heard}`)
+        })
+        // Two frames, in which a late `close` event runs, and no further call may follow.
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        await search.sessionsAre(count)
+      }
+      if (!await reopen(false)) throw new Error("the palette did not reopen within the task")
+      await sessions(1)
+      const first = await search.last()
+      if (first?.query !== "search") {
+        throw new Error(`the first session reported ${JSON.stringify(first)}`)
+      }
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await sessions(2)
+      await search.trigger.click()
+      await search.field.and(page.locator(":focus")).waitFor()
+      // Close, reopen and close again in one task: two sessions, two calls.
+      if (!await reopen(true)) throw new Error("the palette did not reopen within the task")
+      await sessions(4)
+    },
+  },
+  {
     name: "SiteSearch: the > for commands hint shows on the empty query, and a query starting " +
       "with > lists only the commands",
     pageId: "ui",
@@ -744,6 +824,231 @@ export const specs: readonly Spec[] = [
       }
     },
   },
+  {
+    // https://github.com/spy4x/preact-components/issues/2420: picking the same same-page section
+    // twice must scroll to it both times, not only the first time when location.hash changes.
+    name: "SiteSearch: picking the same same-page section twice scrolls to it both times",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const search = siteSearch(page)
+      const waitSettled = () =>
+        page.evaluate(async () => {
+          let previous = -1
+          let stable = 0
+          for (let i = 0; i < 60 && stable < 5; i++) {
+            await new Promise((done) => requestAnimationFrame(done))
+            const now = globalThis.scrollY
+            if (now === previous) stable++
+            else stable = 0
+            previous = now
+          }
+          const rect = document.getElementById("demo-Timeline")?.getBoundingClientRect()
+          return { scrollY: globalThis.scrollY, top: rect?.top ?? null, hash: location.hash }
+        })
+      await search.trigger.scrollIntoViewIfNeeded()
+      await search.trigger.click()
+      await search.field.fill("timeline")
+      await search.options.filter({ hasText: "Timeline" }).waitFor()
+      await page.keyboard.press("Enter")
+      await search.dialog.waitFor({ state: "hidden" })
+      const first = await waitSettled()
+      if (first.scrollY < 200 || first.top === null || Math.abs(first.top) > 200) {
+        throw new Error(`first pick did not scroll to #demo-Timeline: ${JSON.stringify(first)}`)
+      }
+      await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: "instant" }))
+      const reset = await page.evaluate(() => globalThis.scrollY)
+      if (reset !== 0) throw new Error(`expected scrollY 0 before second pick, got ${reset}`)
+      await page.keyboard.press(CARD_HOTKEY)
+      await search.field.and(page.locator(":focus")).waitFor()
+      await search.field.fill("timeline")
+      await search.options.filter({ hasText: "Timeline" }).waitFor()
+      await page.keyboard.press("Enter")
+      await search.dialog.waitFor({ state: "hidden" })
+      const second = await waitSettled()
+      if (second.scrollY < 200 || second.top === null || Math.abs(second.top) > 200) {
+        throw new Error(`second pick did not scroll to #demo-Timeline: ${JSON.stringify(second)}`)
+      }
+    },
+  },
+  {
+    name: "SiteSearch: Enter pressed on a focused page link while the palette loads keeps the " +
+      "query and does not navigate",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      await search.trigger.scrollIntoViewIfNeeded()
+      const link = page.locator(`[data-e2e="site-search-loading-link"]`)
+      await page.evaluate(() => {
+        const anchor = document.createElement("a")
+        anchor.href = "#demo-Tabs"
+        anchor.textContent = "Go to Tabs"
+        anchor.dataset.e2e = "site-search-loading-link"
+        document.querySelector("#demo-SiteSearch")?.append(anchor)
+      })
+      await link.focus()
+      const before = page.url()
+      await page.keyboard.press(CARD_HOTKEY)
+      await held.requested
+      await page.keyboard.type("react")
+      await page.keyboard.press("Enter")
+      if (page.url() !== before) {
+        throw new Error(`Enter navigated before load: ${before} -> ${page.url()}`)
+      }
+      held.release()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "react") throw new Error(`the field holds "${typed}", not "react"`)
+      if (page.url() !== before) {
+        throw new Error(`Enter navigated to ${page.url()}, expected ${before}`)
+      }
+    },
+  },
+  {
+    name: "SiteSearch: Backspace while the palette loads drops the last letter and is a no-op " +
+      "when the query is empty",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await search.trigger.scrollIntoViewIfNeeded()
+      await page.keyboard.press(CARD_HOTKEY)
+      await held.requested
+      await page.keyboard.press("Backspace")
+      await page.keyboard.type("reacx")
+      await page.keyboard.press("Backspace")
+      await page.keyboard.type("t")
+      held.release()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "react") throw new Error(`the field holds "${typed}", not "react"`)
+      if (errors.length > 0) throw new Error(`the page threw: ${errors.join("; ")}`)
+    },
+  },
+  {
+    name: "SiteSearch: hover prefetch stays idle, opening sets aria-busy and fires " +
+      "SITE_SEARCH_BUSY_EVENT once, and Escape cancels without opening",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      await page.evaluate((type) => {
+        const events: boolean[] = []
+        Object.assign(globalThis, { siteSearchBusyEvents: events })
+        document.addEventListener(type, (event) => {
+          events.push((event as CustomEvent<boolean>).detail)
+        })
+      }, SITE_SEARCH_BUSY_EVENT)
+      const busyEvents = () =>
+        page.evaluate(() =>
+          (globalThis as unknown as { siteSearchBusyEvents: boolean[] }).siteSearchBusyEvents
+        )
+      await search.trigger.scrollIntoViewIfNeeded()
+      await search.trigger.hover()
+      await held.requested
+      if (await search.trigger.getAttribute("aria-busy") !== null) {
+        throw new Error("hover prefetch set aria-busy on the trigger")
+      }
+      const afterHover = await busyEvents()
+      if (afterHover.length !== 0) {
+        throw new Error(`hover prefetch fired busy events: ${JSON.stringify(afterHover)}`)
+      }
+      await page.mouse.move(0, 0)
+      await page.keyboard.press(CARD_HOTKEY)
+      await page.locator(`button[data-e2e="site-search-open"][aria-busy="true"]`).waitFor()
+      const afterOpen = await busyEvents()
+      if (JSON.stringify(afterOpen) !== "[true]") {
+        throw new Error(`opening fired ${JSON.stringify(afterOpen)}, expected [true]`)
+      }
+      await page.keyboard.type("react")
+      const afterTyping = await busyEvents()
+      if (JSON.stringify(afterTyping) !== "[true]") {
+        throw new Error(`typing fired duplicate busy events: ${JSON.stringify(afterTyping)}`)
+      }
+      await page.keyboard.press("Escape")
+      await page.locator(`button[data-e2e="site-search-open"]:not([aria-busy])`).waitFor()
+      const afterEscape = await busyEvents()
+      if (JSON.stringify(afterEscape) !== "[true,false]") {
+        throw new Error(`Escape fired ${JSON.stringify(afterEscape)}, expected [true,false]`)
+      }
+      held.release()
+      await search.dialog.waitFor({ state: "attached" })
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const opened = await search.dialog.evaluate((element) => (element as HTMLDialogElement).open)
+      if (opened) throw new Error("the palette opened after Escape cancelled it")
+      await search.trigger.click()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "") throw new Error(`reopening held "${typed}", not ""`)
+    },
+  },
+  ...(["field", "icon"] as const).flatMap((shape) =>
+    ([390, 1440] as const).map((width): Spec => ({
+      name: `SiteSearch: busy ${shape} trigger keeps its size at ${width}px, shows a spinner, ` +
+        "and restores its icon when the palette opens",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 844 })
+        const e2e = shape === "field" ? "site-search" : "site-search-icon"
+        const search = siteSearch(page, e2e)
+        const held = await holdPalette(page)
+        await search.trigger.scrollIntoViewIfNeeded()
+        const idleBox = await search.trigger.boundingBox()
+        if (idleBox === null) throw new Error("the idle trigger has no box")
+        await search.trigger.click()
+        await held.requested
+        await page.locator(`button[data-e2e="${e2e}-open"][aria-busy="true"]`).waitFor()
+        await search.trigger.locator("svg.animate-spin").waitFor()
+        if (!await search.trigger.isEnabled()) throw new Error("the busy trigger was disabled")
+        const busyBox = await search.trigger.boundingBox()
+        if (busyBox === null) throw new Error("the busy trigger has no box")
+        if (
+          Math.abs(busyBox.width - idleBox.width) > 0.5 ||
+          Math.abs(busyBox.height - idleBox.height) > 0.5
+        ) {
+          throw new Error(
+            `the ${shape} trigger shifted from ${idleBox.width}x${idleBox.height} to ` +
+              `${busyBox.width}x${busyBox.height}`,
+          )
+        }
+        held.release()
+        await search.field.and(page.locator(":focus")).waitFor()
+        if (await search.trigger.getAttribute("aria-busy") !== null) {
+          throw new Error("aria-busy stayed set after the palette opened")
+        }
+        if (await search.trigger.locator("svg.animate-spin").count() !== 0) {
+          throw new Error("the spinner stayed visible after the palette opened")
+        }
+      },
+    }))
+  ),
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `SiteSearch in the ${colorScheme} palette: axe finds no violation while triggers ` +
+      "are busy",
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      const field = siteSearch(page)
+      const icon = siteSearch(page, "site-search-icon")
+      const held = await holdPalette(page)
+      await field.trigger.scrollIntoViewIfNeeded()
+      await field.trigger.click()
+      await held.requested
+      await page.locator(`button[data-e2e="site-search-open"][aria-busy="true"]`).waitFor()
+      await field.trigger.locator("svg.animate-spin").waitFor()
+      await icon.trigger.click()
+      await page.locator(`button[data-e2e="site-search-icon-open"][aria-busy="true"]`).waitFor()
+      await icon.trigger.locator("svg.animate-spin").waitFor()
+      await scan(page, "#demo-SiteSearch")
+      await page.keyboard.press("Escape")
+      held.release()
+    },
+  })),
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `SiteSearch in the ${colorScheme} palette: axe finds no violation on either trigger or ` +
       "in the dialog with results, colour contrast and label-content-name-mismatch included",

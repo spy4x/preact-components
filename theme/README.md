@@ -149,9 +149,9 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   Deno, Node and Bun. A test passes `memoryFileSystem()` from `@spy4x/platform/server/testing`.
   The old `readTextFile` option is deprecated; given, it wins over `fs`. List it before `deno()`.
 - `denoModuleIds()` gives each module `@deno/vite-plugin` loads one id: its resolved URL, such
-  as `https://jsr.io/@spy4x/preact-ui/18.1.4/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
-  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^18.1.4/format`
-  by the app and as `jsr:/@spy4x/preact-ui@18.1.4/format` or by its URL inside the library ran once
+  as `https://jsr.io/@spy4x/preact-ui/19.0.0/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
+  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^20.0.0/format`
+  by the app and as `jsr:/@spy4x/preact-ui@20.0.0/format` or by its URL inside the library ran once
   per name. A context then split in two: the app's provider filled one copy and a screen read the
   other. List it first, before `npmSpecifiers()` and `deno()`, so it sees every id the Deno plugin
   gives; it needs no options.
@@ -479,7 +479,7 @@ the import map, so the version is written out here:
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^18.1.4/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^20.0.0/lint"]
   }
 }
 ```
@@ -671,7 +671,7 @@ won over an app's own `@theme --font-sans`. An app that wants that font sets it 
 
 **Arabic.** Under `:lang(ar)`, inside `.theme-base`, the preset sets letter-spacing to 0 (every
 `tracking-*` step reads 0 there), gives each `text-*` size a line about a quarter rem taller and the
-body 1.75rem, and keeps `em`, `i` and `italic` upright. The face is the app's to self-host, like
+body 1.75, and keeps `em`, `i` and `italic` upright. The face is the app's to self-host, like
 Geist: [`docs/design-language.md`](../docs/design-language.md) → "Type" has the `@font-face` with
 its `unicode-range`, so a page without an Arabic letter never downloads it. The guide does the same
 in `pages/styles.css`, and `pages/e2e/theme.spec.ts` checks it on `pages/src/type-page.ts`'s pages.

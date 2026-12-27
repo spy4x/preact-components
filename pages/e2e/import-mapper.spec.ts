@@ -2,6 +2,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "./runner.ts"
 import { axeCleanIn } from "./axe-clean.ts"
+import { holdTimer } from "./ui/shared.ts"
 
 const CARD = "#demo-ImportMapper"
 
@@ -100,6 +101,7 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       const status = page.locator(`${CARD} [data-e2e="import-mapper-status"]`)
+      const release = await holdTimer(page, 1500)
       await page.locator("#guide-import-setting-decimal").selectOption(".")
       await page.locator(`${CARD} [aria-busy="true"]`).waitFor()
       await status.filter({ hasText: "Reading the file again…" }).waitFor()
@@ -107,6 +109,7 @@ export const specs: readonly Spec[] = [
       if (await page.locator(`${CARD} select:disabled`).count()) {
         throw new Error("a select is disabled while the file is read again")
       }
+      await release()
       await status.filter({ hasText: "Preview updated." }).waitFor()
       await page.locator(`${CARD} [aria-busy="true"]`).waitFor({ state: "detached" })
       const bars = await page.locator(`${CARD} tbody .animate-pulse`).count()
@@ -249,9 +252,10 @@ export const specs: readonly Spec[] = [
       // One observer sees every committed state, so a slow host cannot skip one between two reads.
       const states = await page.evaluate(() => {
         const card = document.querySelector("#demo-ImportMapper")!
-        const seen: { busy: boolean; skeleton: boolean; clean: boolean }[] = []
+        const seen: { at: number; busy: boolean; skeleton: boolean; clean: boolean }[] = []
         const snap = () => {
           seen.push({
+            at: performance.now(),
             busy: !!card.querySelector('[aria-busy="true"]'),
             skeleton: !!card.querySelector("tbody .animate-pulse"),
             clean: [...card.querySelectorAll("p")]
@@ -304,7 +308,12 @@ export const specs: readonly Spec[] = [
       if (last.busy || !last.clean) {
         throw new Error("No problems did not come back after the re-read")
       }
-      return `${states.length} states: ${before.length} busy with No problems, then placeholders, then back`
+      // 290, not 300: a timer never fires early, but the clock rounds and the timer starts in an effect.
+      const gap = states[firstSkeleton].at - states.find((s) => s.busy)!.at
+      if (gap < 290) throw new Error(`placeholders came ${Math.round(gap)} ms after busy, not 300`)
+      return `${states.length} states: ${before.length} busy with No problems for ${
+        Math.round(gap)
+      } ms, then placeholders, then back`
     },
   },
   {

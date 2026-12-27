@@ -11,6 +11,8 @@
  * once, Arabic words among them, so it downloads the face on every first load.
  */
 
+import { FAVICON } from "./site.ts"
+
 /** Where `build.ts` writes the pages, under the artefact root. */
 export const TYPE_DEMO_DIRECTORY = "type-demo"
 
@@ -38,15 +40,17 @@ const ARABIC: TypePageText = {
 }
 
 /**
- * The same page in English. The hyphen and the en dash are on purpose: U+2010 is in the range the
- * upstream package gives its Arabic file, and the page proves it no longer downloads the face.
+ * The same page in English. The hyphen, en dash, ZWNJ (U+200C) and ZWJ (U+200D) are on purpose:
+ * U+200C, U+200D and U+2010 are in the range the upstream package gives its Arabic file, and the
+ * page proves they no longer download the face.
  */
 const ENGLISH: TypePageText = {
   lang: "en",
   dir: "ltr",
   title: "Arabic type, English page",
   heading: "Welcome to the app",
-  body: "A sample text with no Arabic letter in it: a hyphen‐like mark – and a dash.",
+  body:
+    "A sample text with no Arabic letter in it: a hyphen‐like mark – a dash, a zero\u200Cwidth non-joiner and a zero\u200Dwidth joiner.",
   emphasis: "Emphasised text",
   slanted: "Slanted text",
 }
@@ -86,6 +90,7 @@ export function renderTypePage(cssHref: string, language: keyof typeof PAGES): s
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>${text.title}</title>
+    <link rel="icon" href="${FAVICON}">
     <link rel="stylesheet" href="${cssHref}">
   </head>
   <body class="theme-base">

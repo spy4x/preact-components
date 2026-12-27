@@ -8,7 +8,7 @@
  * pin, and a keyboard or screen-reader user Tabs to it there too. What this list gives every visitor,
  * sighted or not, is the same overview: every place's name and status, in one ordinary, readable
  * block of text, with nothing behind an interaction a map alone would require. The status is said in
- * words, visually hidden after the label, as well as shown by the dot's colour.
+ * words, visibly after the label, as well as shown by the dot's colour.
  */
 
 import { cn } from "@spy4x/preact-cn"
@@ -36,12 +36,14 @@ function MarkerListItem(
 ): JSX.Element {
   const status = marker.status ?? "unknown"
   return (
-    <li class="flex items-center gap-2 px-2 py-1 text-sm text-foreground">
-      <span class={cn(STATUS_WRAPPER_CLASS[status], "inline-flex shrink-0")}>
+    <li class="flex items-start gap-2 px-2 py-1 text-sm text-foreground">
+      <span class={cn(STATUS_WRAPPER_CLASS[status], "inline-flex h-5 shrink-0 items-center")}>
         <span class={MARKER_DOT_CLASSES} aria-hidden="true" />
       </span>
-      {marker.label}
-      <span class="sr-only">, {statusLabel}</span>
+      <span class="min-w-0 wrap-anywhere">
+        <bdi>{marker.label}</bdi>
+        <span class="text-muted">, {statusLabel}</span>
+      </span>
     </li>
   )
 }

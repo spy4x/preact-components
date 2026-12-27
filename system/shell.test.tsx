@@ -4,6 +4,7 @@ import { options } from "preact"
 import { render } from "preact-render-to-string"
 import { IconBars3 } from "@spy4x/preact-icons"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
+import { AccountMenu } from "./account-menu.tsx"
 import { Shell, type ShellNavItem, type ShellUser } from "./shell.tsx"
 
 const navItems: ShellNavItem[] = [
@@ -110,6 +111,29 @@ describe("Shell", () => {
     )
     expect(html).toContain("shell-user-menu-button")
     expect(html).toContain("Ada Lovelace")
+  })
+
+  it("aligns the user menu to logical end", () => {
+    let horizontal: unknown
+    const previous = options.vnode
+    options.vnode = (vnode) => {
+      if (vnode.type === AccountMenu) {
+        horizontal = (vnode.props as Record<string, unknown>).horizontal
+      }
+      previous?.(vnode)
+    }
+    let html: string
+    try {
+      html = render(<Shell navItems={navItems} brand="Acme" user={user}>page</Shell>)
+    } finally {
+      options.vnode = previous
+    }
+    const menuHtml = html.slice(html.indexOf('data-e2e="shell-user-menu-button"'))
+    const panelClasses = (menuHtml.match(/<div[^>]*class="([^"]*shadow-popover[^"]*)"/)?.[1] ?? "")
+      .split(/\s+/)
+    expect(horizontal).toBe("end")
+    expect(panelClasses).toContain("end-0")
+    expect(panelClasses).not.toContain("start-0")
   })
 
   it("draws the user menu trigger as the avatar alone, without the e-mail", () => {

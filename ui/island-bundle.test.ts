@@ -79,7 +79,11 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // (#1970).
   // Each row's matched runs drawn as marks, and a line naming a corrected query: 66.6 KB (#1237).
   // A text mode's notice drawn under the field and said again on each empty Enter: 68.2 KB (#2091).
-  "island-command-palette.tsx": 69_000,
+  // `PaletteTrigger`'s optional `busyIcon` prop for `SiteSearch` takes the bundle from 69.0 KB to
+  // 69.1 KB (#2422).
+  // Scroll-lock quirks-mode clamping and `body.scrollTo` (#2549) plus `Translator.has` in i18n
+  // (#2551) bring the bundle from 69,843 B to 70,047 B (#2554).
+  "island-command-palette.tsx": 71_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
@@ -87,20 +91,36 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-prose-code-copy.tsx": 16_000,
   // Below the default: a server-rendered blog index's tiny island, Preact hooks alone.
   "island-link-chips-scroll.tsx": 16_000,
-  // Tabs, the frame chrome, a lightbox and signals, after `buttonClassesJoined`: 36.3 KB (#1477).
-  "island-screen-tour.tsx": 38_000,
+  // Lightbox focus wrap and full-size controls bring signals to ImageGallery (37,375 bytes, #1138).
+  // ScreenTour already carries signals and reaches 40,035 bytes with the same controls (#1138).
+  "island-image-gallery.tsx": 38_000,
+  "island-screen-tour.tsx": 41_000,
   // Chips, a listbox of suggestions and the combobox behaviour they share, after `join`: 36.1 KB.
   // `matchEntry` from `@spy4x/platform` 1.140 returning label runs and a corrected query: 37.6 KB
   // (#1970, #1237).
-  "island-tag-input.tsx": 39_000,
+  // Upward-flip placement via `dropdownOpensUp` brings the bundle from 38,963 B to 39,588 B,
+  // still without `tailwind-merge` (#1709, #2475).
+  "island-tag-input.tsx": 40_500,
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
   // (#1477).
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
   // (#1970).
-  "island-modal-combobox.tsx": 47_000,
+  // Focusing the modal's first field on open brings the bundle to 47.4 KB (#1815).
+  // Wrapping Tab inside an open modal with edge guards (including media, contentEditable,
+  // scrolling areas, and radio groups) brings the bundle to 50,159 bytes (#1996).
+  // Upward-flip placement in Combobox (#1709, #2475) and main's Modal/Combobox updates bring the
+  // bundle to 51,180 B, still without `tailwind-merge`.
+  // Listening for Escape on document with a modal stack and syncing tabindex/region attributes on
+  // an overflowing body with ResizeObserver + MutationObserver brings the bundle to 52,710 bytes
+  // (#2530).
+  // Subtracting `scroll-padding-bottom` via `viewportBottom` in `dropdownOpensUp` callers (#2560)
+  // brings the bundle to 54,044 bytes (still without `tailwind-merge`).
+  "island-modal-combobox.tsx": 55_000,
   // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
   // tooltips and i18n labels included: 41.4 KB (#983).
-  "island-dashboard-charts.tsx": 43_000,
+  // Strict CSP (`#2466`) brought it to 42,939 bytes; isolating `LineChart`'s hover layer
+  // (`#2523` / `#2531`) brings it to 43,780 bytes.
+  "island-dashboard-charts.tsx": 45_000,
 }
 
 /**
@@ -133,7 +153,8 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-button.tsx": 57_000,
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
-  "island-pricing-table.tsx": 69_000,
+  // The standalone table with signals for the billing choice and form state measures 77.0 KB.
+  "island-pricing-table.tsx": 78_000,
   // 67.4 KB; 67.6 KB once `CopyButton` joined its classes (#1490). `CopyBlock` merges its own
   // classes through `cn`, so it carries `tailwind-merge` whatever `CopyButton` does.
   "island-copy-block.tsx": 70_000,

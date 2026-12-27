@@ -17,8 +17,10 @@ import { isRightToLeft } from "./direction.ts"
 import { buttonClassesJoined } from "./button-classes.ts"
 import { FrameChrome } from "./frame-chrome.tsx"
 import { Lightbox } from "./lightbox.tsx"
-import { nextTabIndex } from "./tabs.tsx"
+import { nextStepIndex, screenTourNextIndex } from "./screen-tour-internals.ts"
 import { useLabels } from "./i18n.tsx"
+
+export { nextStepIndex }
 
 /** The screenshot of one {@link ScreenTourStep}. */
 export interface ScreenTourImage {
@@ -156,29 +158,6 @@ function panelId(id: string): string {
   return `${id}-panel`
 }
 
-/**
- * Index of the step a key press on the tab at `current` moves to: `Tabs`' {@link nextTabIndex},
- * with Up and Down stepping like Left and Right, because the list is a column from 1024 px and a
- * row below it. Wraps at both ends; Home and End jump. In a right-to-left page Left and Right swap,
- * and Up and Down still go to the previous and the next step.
- *
- * @param key Value of `KeyboardEvent.key`.
- * @param current Index of the focused tab.
- * @param count Number of steps.
- * @param rtl Whether the list lays out right to left. Defaults to `false`.
- * @returns The index to move to, or `undefined` for a key the tour does not own.
- */
-export function nextStepIndex(
-  key: string,
-  current: number,
-  count: number,
-  rtl = false,
-): number | undefined {
-  const [back, forward] = rtl ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"]
-  const rowKey = key === "ArrowUp" ? back : key === "ArrowDown" ? forward : key
-  return nextTabIndex(rowKey, current, count, [], rtl)
-}
-
 /** The English words of `ScreenTour`, each one a prop of its own. */
 const SCREEN_TOUR_LABELS: Required<Pick<ScreenTourProps, "label" | "viewFullSizeLabel">> = {
   label: "Screens",
@@ -194,7 +173,9 @@ const SCREEN_TOUR_LABELS: Required<Pick<ScreenTourProps, "label" | "viewFullSize
  * selected and every step's caption and text: under `scripting: none` they all show, and where
  * scripts run only the selected one does, already in the server markup, so hydration shifts nothing. Only the first screenshot is in the HTML (and so
  * eager, unless `lazy`); another loads the first time its step is picked. Screenshots and texts cross-fade in
- * 150 ms, and switch at once under reduced motion. "View full size" links to the image and, once
+ * 150 ms, and switch at once under reduced motion. Every screenshot shows whole, in its own shape,
+ * at the top of the frame. From the start the frame fits the tallest step's `width` and `height`,
+ * and a phone screen is at least 9:19, so switching steps never makes the frame jump. "View full size" links to the image and, once
  * hydrated, opens it in `Lightbox`, whose Previous and Next move the tour along with it.
  *
  * @param props The steps, the frame and the labels, see {@link ScreenTourProps}.
@@ -226,10 +207,14 @@ export function ScreenTour(
     { label: labelProp, viewFullSizeLabel: viewFullSizeLabelProp },
   )
   if (steps.length === 0) throw new Error("ScreenTour needs at least one step")
-  for (const step of steps) {
-    if (step.image.alt.trim() === "") {
-      throw new Error(`ScreenTour step "${step.id}" needs an image alt: it is also the caption`)
+  let tallest = steps[0].image
+  let grouped = false
+  for (const { id, image, group } of steps) {
+    if (image.alt.trim() === "") {
+      throw new Error(`ScreenTour step "${id}" needs an image alt: it is also the caption`)
     }
+    if (image.height / image.width > tallest.height / tallest.width) tallest = image
+    if (group !== undefined) grouped = true
   }
 
   const selected = useSignal(steps[0].id)
@@ -244,7 +229,6 @@ export function ScreenTour(
 
   const selectedIndex = Math.max(0, steps.findIndex((step) => step.id === selected.value))
   const current = steps[selectedIndex]
-  const grouped = steps.some((step) => step.group !== undefined)
   const isHydrated = hydrated.value
   // The `id` of the group label in force for each tab, so the tab names its group as its description.
   let groupLabelId: string | undefined
@@ -268,20 +252,19 @@ export function ScreenTour(
 
   const handleKeyDown = (event: KeyboardEvent, index: number) => {
     const rtl = isRightToLeft(event.currentTarget as Element)
-    const next = nextStepIndex(event.key, index, steps.length, rtl)
+    const next = screenTourNextIndex(event, index, steps.length, rtl)
     if (next === undefined) return
     event.preventDefault()
     moveTo(next)
   }
 
-  const imageClass = frame === "phone"
-    ? "h-full w-full object-cover object-top"
-    : "block h-auto w-full"
-
   return (
     <div
       class={join(
-        "grid min-w-0 gap-6 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:items-start",
+        "grid min-w-0 gap-6 lg:items-start",
+        frame === "phone"
+          ? "lg:grid-cols-[minmax(0,16rem)_minmax(0,16rem)] lg:justify-center"
+          : "lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]",
         className,
       )}
     >
@@ -327,16 +310,11 @@ export function ScreenTour(
       </div>
       {
         /*
-         * From 1024 px a phone stays 16 rem wide, so it never towers over the column of tabs, and its
-         * caption, text and button keep to the same centred column, aligned with the phone.
+         * From 1024 px a phone shares a 16 rem track beside the tab column, centred together as a
+         * pair, so its caption, text and button stay aligned with the phone with no wide gap.
          */
       }
-      <div
-        class={join(
-          "flex min-w-0 flex-col gap-4",
-          frame === "phone" && "lg:mx-auto lg:w-full lg:max-w-64",
-        )}
-      >
+      <div class="flex min-w-0 flex-col gap-4">
         <div class="flex flex-col gap-2">
           {
             // Below 1024 px the row of tabs has no group labels, so the selected step's group shows
@@ -353,24 +331,30 @@ export function ScreenTour(
             )
           }
           <FrameChrome variant={frame} title={browserUrl}>
-            <div class={join("grid", frame === "phone" && "h-full")}>
-              {steps.map((step, index) => {
-                if (!visited.value.includes(step.id)) return null
+            <div class="grid">
+              {/* The tallest step's shape from the start, so no step grows the frame. */}
+              <svg
+                aria-hidden="true"
+                viewBox={`0 0 ${tallest.width} ${tallest.height}`}
+                class="invisible block h-auto w-full [grid-area:1/1]"
+              />
+              {steps.map(({ id, image }, index) => {
+                if (!visited.value.includes(id)) return null
                 const isSelected = index === selectedIndex
                 return (
                   <img
-                    key={step.id}
-                    src={step.image.src}
-                    srcset={step.image.srcset}
-                    sizes={step.image.sizes}
-                    alt={step.image.alt}
-                    width={step.image.width}
-                    height={step.image.height}
+                    key={id}
+                    src={image.src}
+                    srcset={image.srcset}
+                    sizes={image.sizes}
+                    alt={image.alt}
+                    width={image.width}
+                    height={image.height}
                     decoding="async"
                     loading={index === 0 && lazy ? "lazy" : undefined}
                     fetchpriority={index === 0 ? fetchPriority : undefined}
-                    data-screen-tour-image={step.id}
-                    class={join(imageClass, layer, isSelected ? shown : gone)}
+                    data-screen-tour-image={id}
+                    class={join("block h-auto w-full", layer, isSelected ? shown : gone)}
                   />
                 )
               })}

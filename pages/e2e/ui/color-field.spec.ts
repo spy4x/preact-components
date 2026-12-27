@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { checkStrictCspParity } from "./shared.ts"
 
 /**
  * `ColorField`: round swatches on native radios. Arrow keys move the choice within one tab stop,
@@ -255,6 +256,131 @@ function colorFieldSpecs(): Spec[] {
         await card(page).getByRole("radio", { name: "No group colour", checked: true }).waitFor()
         return await axeCleanIn(page, ["#demo-ColorField"])
       },
+    })),
+    ...([false, true] as const).map((javaScriptEnabled): Spec => ({
+      name:
+        `ColorField: style-src 'self' keeps swatch, check, wheel and preview colours matching unrestricted rendering ${
+          javaScriptEnabled ? "after hydration" : "before hydration"
+        }`,
+      pageId: "ui",
+      run: async (page, operation) =>
+        await checkStrictCspParity(
+          page,
+          javaScriptEnabled,
+          "#demo-ColorField",
+          operation,
+          async (demo) => {
+            const state = await demo.locator("#demo-ColorField").evaluate((root) => {
+              const fields = [...root.querySelectorAll('fieldset[data-e2e="color-field"]')]
+              const swatches = fields.map((field) =>
+                [...field.querySelectorAll("label")].map((label) => {
+                  const input = label.querySelector('input[type="radio"]') as HTMLInputElement
+                  const swatch = label.querySelector('span[aria-hidden="true"]') as HTMLElement
+                  const check = swatch.firstElementChild as HTMLElement | null
+                  const swatchStyle = getComputedStyle(swatch)
+                  return {
+                    value: input.value,
+                    checked: input.checked,
+                    bg: swatchStyle.backgroundColor,
+                    wheel: swatchStyle.backgroundImage.includes("conic-gradient"),
+                    checkColor: check ? getComputedStyle(check).color : null,
+                  }
+                })
+              )
+              const chip = root.querySelector('[data-e2e="color-field-chip"]') as HTMLElement
+              const chipStyle = getComputedStyle(chip)
+              return {
+                swatches,
+                chip: { bg: chipStyle.backgroundColor, color: chipStyle.color },
+              }
+            })
+            const tagSwatches = state.swatches[0]
+            const sky = tagSwatches.find((s) => s.value === "#0369a1")
+            const yellow = tagSwatches.find((s) => s.value === "#facc15")
+            const blue = tagSwatches.find((s) => s.value === "#1d4ed8")
+            const custom = tagSwatches.find((s) => s.value === "custom")
+            if (sky?.bg !== "rgb(3, 105, 161)" || sky.checkColor !== "rgb(255, 255, 255)") {
+              throw new Error(`unexpected Sky swatch: ${JSON.stringify(sky)}`)
+            }
+            if (yellow?.bg !== "rgb(250, 204, 21)" || blue?.bg !== "rgb(29, 78, 216)") {
+              throw new Error(`unexpected preset swatches: ${JSON.stringify({ yellow, blue })}`)
+            }
+            if (!custom?.wheel) {
+              throw new Error(`unchosen Custom swatch lost wheel: ${JSON.stringify(custom)}`)
+            }
+            if (
+              state.chip.bg !== "rgb(3, 105, 161)" || state.chip.color !== "rgb(255, 255, 255)"
+            ) {
+              throw new Error(`unexpected preview chip: ${JSON.stringify(state.chip)}`)
+            }
+            return state
+          },
+          async (demo) => {
+            const readSwatch = (groupName: string, value: string) =>
+              demo.locator("#demo-ColorField").getByRole("group", { name: groupName }).locator(
+                `label:has(input[value="${value}"])`,
+              ).evaluate((label) => {
+                const swatch = label.querySelector('span[aria-hidden="true"]') as HTMLElement
+                const check = swatch.firstElementChild as HTMLElement | null
+                const mark = label.querySelector('[data-e2e="color-field-custom-mark"]') as
+                  | HTMLElement
+                  | null
+                const style = getComputedStyle(swatch)
+                return {
+                  bg: style.backgroundColor,
+                  wheel: style.backgroundImage.includes("conic-gradient"),
+                  checkColor: check ? getComputedStyle(check).color : null,
+                  markWheel: mark
+                    ? getComputedStyle(mark).backgroundImage.includes("conic-gradient")
+                    : false,
+                }
+              })
+            const readChip = () =>
+              demo.locator('#demo-ColorField [data-e2e="color-field-chip"]').evaluate((chip) => {
+                const style = getComputedStyle(chip)
+                return { bg: style.backgroundColor, color: style.color }
+              })
+
+            const tagGroup = demo.locator("#demo-ColorField").getByRole("group", {
+              name: "Tag colour",
+            })
+            await tagGroup.getByTitle("Yellow").click()
+            const yellow = await readSwatch("Tag colour", "#facc15")
+            const yellowChip = await readChip()
+            if (
+              yellow.bg !== "rgb(250, 204, 21)" || yellow.checkColor !== "rgb(0, 0, 0)" ||
+              yellowChip.bg !== "rgb(250, 204, 21)" || yellowChip.color !== "rgb(0, 0, 0)"
+            ) {
+              throw new Error(`after Yellow: ${JSON.stringify({ yellow, yellowChip })}`)
+            }
+
+            await tagGroup.getByTitle("Blue").click()
+            const blue = await readSwatch("Tag colour", "#1d4ed8")
+            const blueChip = await readChip()
+            if (
+              blue.bg !== "rgb(29, 78, 216)" || blue.checkColor !== "rgb(255, 255, 255)" ||
+              blueChip.bg !== "rgb(29, 78, 216)" || blueChip.color !== "rgb(255, 255, 255)"
+            ) {
+              throw new Error(`after Blue: ${JSON.stringify({ blue, blueChip })}`)
+            }
+
+            await tagGroup.getByTitle("Pick a custom colour").click()
+            await tagGroup.getByRole("textbox", { name: "Hex code" }).fill("#59168b")
+            await tagGroup.locator('label:has(input[value="custom"]) [data-bg="#59168b"]').waitFor()
+            const custom = await readSwatch("Tag colour", "custom")
+            if (custom.bg !== "rgb(89, 22, 139)" || !custom.markWheel) {
+              throw new Error(`after custom hex: ${JSON.stringify(custom)}`)
+            }
+
+            await demo.locator("#demo-ColorField").getByRole("button", { name: "Reset to Sky" })
+              .click()
+            await tagGroup.getByRole("radio", { name: "Sky", checked: true }).waitFor()
+            const resetCustom = await readSwatch("Tag colour", "custom")
+            if (resetCustom.bg !== "rgba(0, 0, 0, 0)" || !resetCustom.wheel) {
+              throw new Error(`after reset, Custom kept stale fill: ${JSON.stringify(resetCustom)}`)
+            }
+          },
+        ),
     })),
   ]
 }

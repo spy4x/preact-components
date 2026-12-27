@@ -71,8 +71,9 @@ export default defineConfig({
 })
 ```
 
-`staticFs` is anything with `open(path)` resolving to `{ size, body, close }` or `null`, such as
-`denoStaticFs` from `@spy4x/server/static`.
+`staticFs` is anything with `open(path)` resolving to `{ size, body, close }` or `null`, and an
+optional `openAt(path, start)` for seeking byte ranges, such as `denoStaticFs` from
+`@spy4x/server/static`.
 
 ## The server
 
@@ -120,7 +121,8 @@ export default defineConfig({
 
 - `staticFiles()` — middleware that answers with the build's files: a weak `ETag` and `304` for a
   match, a year and `immutable` for an address with this build's id and for `/assets/`, no caching
-  otherwise, `307` for another build's id and `405` for a method other than `GET` and `HEAD`.
+  otherwise, `Accept-Ranges: bytes` with `206` for a byte range and `416` for an unsatisfiable
+  range, `307` for another build's id and `405` for a method other than `GET` and `HEAD`.
   `staticFiles({ unversionedCacheControl: "no-cache" })` sets the `Cache-Control` of the other
   files, here to revalidate with the `ETag` instead of downloading again.
 - `setStaticFiles(build)` — the build's file list, its folder and how to open a file. Without one,

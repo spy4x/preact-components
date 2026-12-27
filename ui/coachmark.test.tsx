@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { Coachmark } from "./coachmark.tsx"
+import { coachmarkClosesOnKey } from "./coachmark-internals.ts"
 
 const noop = () => {}
 
@@ -64,5 +65,24 @@ describe("Coachmark", () => {
 
   it("renders no Go to button on the server, where there is no target to measure", () => {
     expect(render(<Coachmark open target="#a" title="T" onClose={noop} />)).not.toContain("Go to")
+  })
+})
+
+describe("coachmarkClosesOnKey", () => {
+  const esc = { key: "Escape", defaultPrevented: false }
+
+  it("closes on a plain Escape while open", () => {
+    expect(coachmarkClosesOnKey(esc, true)).toBe(true)
+  })
+
+  it("ignores Escape when closed, already prevented, or another key", () => {
+    expect(coachmarkClosesOnKey(esc, false)).toBe(false)
+    expect(coachmarkClosesOnKey({ ...esc, defaultPrevented: true }, true)).toBe(false)
+    expect(coachmarkClosesOnKey({ key: "Enter", defaultPrevented: false }, true)).toBe(false)
+  })
+
+  it("ignores Escape while an input method is composing", () => {
+    expect(coachmarkClosesOnKey({ ...esc, isComposing: true }, true)).toBe(false)
+    expect(coachmarkClosesOnKey({ ...esc, isComposing: false, keyCode: 229 }, true)).toBe(false)
   })
 })

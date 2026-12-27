@@ -7,8 +7,8 @@ The owner decided this on 2026-09-25
 ## Why one version for every package
 
 `deno publish` writes a sibling import as a caret range: `system` imports `@spy4x/preact-cn`,
-and the published `system` asks for `jsr:@spy4x/preact-cn@^18.0.0`. A caret accepts every later
-`18.x`. If the packages were published at different versions, a consumer's lockfile
+and the published `system` asks for `jsr:@spy4x/preact-cn@^20.0.0`. A caret accepts every later
+`19.x`. If the packages were published at different versions, a consumer's lockfile
 could combine a `ui` with a `cn` that nobody tested together.
 
 Publishing every package at one version, every time, removes that gap: a caret range on the current
@@ -23,10 +23,10 @@ adds to every `.tsx` file, and in the dependency list JSR records. An app must l
 `preact` and one of `@preact/signals`, so those two, `preact/` and `@preact/signals-core` map to
 caret ranges (`npm:preact@^10.29.8`, `npm:@preact/signals@^2.5.1`), and an app on any later
 compatible version resolves the library's imports to its own copy (#370). The `spy4x/ts-libs`
-packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`) are caret
-ranges for the same reason, and so an additive ts-libs type change needs no release here before an
-app can take it (#841). Every other dependency stays an exact pin, published exactly. To see the
-imports a publish will write, read the debug log of a dry run:
+packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`,
+`@spy4x/server`) are caret ranges for the same reason, and so an additive ts-libs type change needs
+no release here before an app can take it (#841). Every other dependency stays an exact pin,
+published exactly. To see the imports a publish will write, read the debug log of a dry run:
 
 ```bash
 DENO_LOG=debug deno publish --dry-run 2>&1 | grep -o 'Unfurled specifier: .*' |
@@ -55,7 +55,12 @@ steps changes the recipe in the same pull request. By hand, the steps are:
 1. In one pull request, set the new version in every published package's `deno.json` and merge
    it. The task writes it into each package in `PUBLISHED_PACKAGES`
    (`infra/scripts/private-names.ts`), and refuses a version that is not a plain `X.Y.Z` or not
-   greater than the current one. `pages/` has no `name` and is never published. The second command
+   greater than the current one. On a major release it also sets the new version in every doc
+   example that names an older major of a published package, the ones `docs-claims.test.ts`
+   checks. This includes `N.x` and `X.Y.Z-rc.1` style prereleases in package examples. Review the root
+   README's publication status, version mentions in prose and links by hand. The task leaves
+   those alone unless they contain a package specifier. `pages/` has no `name` and is
+   never published. The second command
    lists the versions the packages declare, and must print exactly one line:
 
    ```bash

@@ -21,6 +21,7 @@ export default {
   "LineChart.keyboardHint": "Usa las flechas para pasar de un punto a otro.",
   "LineChart.loadingLabel": "Cargando…",
   "LineChart.missingValuesLabel": "Las líneas grises discontinuas marcan huecos en los datos.",
+  "LineChart.reference": "Referencia",
   "LineChart.xLabel": "Punto",
   "changeText.delta": "{change} respecto a {period}",
   "changeText.none": "Sin cambios respecto a {period}",

@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 const ROW = `[data-e2e="plan-card-row"]`
@@ -34,10 +34,7 @@ export const specs: readonly Spec[] = [
       if (Math.max(...tops) - Math.min(...tops) > 0.5) {
         throw new Error(`the titles start at different heights: ${evidence}`)
       }
-      const { violations } = await new AxeBuilder({ page }).include(ROW).analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
-      }
+      await axeCleanIn(page, ROW)
       return evidence
     },
   },

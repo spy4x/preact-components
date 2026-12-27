@@ -2,7 +2,8 @@ import type { Page } from "playwright-core"
 import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { axePasses } from "./shared.ts"
+import { skipTransientCatalogue } from "./shared.ts"
+import { observeTimelineEnd } from "./timeline-end.ts"
 import { TIMELINE_ANNOUNCE_MS } from "../../../ui/timeline.tsx"
 import {
   LIVE_TIMELINE_KEEP,
@@ -53,7 +54,7 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       realClear(id)
     }) as typeof globalThis.clearInterval
   }, LIVE_TIMELINE_TICK_MS)
-  await page.reload()
+  await skipTransientCatalogue(page, () => page.reload())
   await page.locator(`html[data-hydrated="true"]`).waitFor()
   const card = page.locator("#demo-Timeline")
   const box = card.locator(`[data-e2e="timeline-live-box"]`)
@@ -76,17 +77,10 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
   // The timeline sets its observer up in an effect, which may wait for the paused clock's next
   // frame; then the end, on screen at load, must be reported in view before the first step.
   await page.clock.runFor(100)
-  await box.evaluate((element) =>
-    new Promise<void>((resolve) => {
-      const end = element.querySelector("[data-timeline-end]")
-      if (!end) throw new Error("the live timeline has no end marker")
-      new IntersectionObserver(([entry], observer) => {
-        if (!entry.isIntersecting) return
-        observer.disconnect()
-        resolve()
-      }).observe(end)
-    })
-  )
+  await box.evaluate(observeTimelineEnd)
+  const endIs = (state: "in" | "out") =>
+    box.and(page.locator(`[data-e2e-end="${state}"]`)).waitFor()
+  await endIs("in")
   /** The demo adds one step; the clock moves a frame or two, so the timeline's effects run. */
   const step = async () => {
     const held = await page.evaluate(() => {
@@ -141,12 +135,6 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       if (id !== undefined) timers.delete(id)
       realClear(id)
     }) as typeof globalThis.clearTimeout
-    // Whether the end of the list is on screen, as the timeline's own observer sees it.
-    const end = document.querySelector(`#demo-Timeline [data-timeline-end]`)
-    if (!end) throw new Error("the live timeline has no end marker")
-    new IntersectionObserver(([entry]) => {
-      document.body.dataset.e2eEnd = entry.isIntersecting ? "in" : "out"
-    }).observe(end)
     const region = document.querySelector(`#demo-Timeline [data-timeline-announcer]`)
     if (!region) throw new Error("the live timeline has no live region")
     probe.e2eSpoken = []
@@ -154,7 +142,6 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       if (region.textContent) probe.e2eSpoken?.push(region.textContent)
     }).observe(region, { childList: true, characterData: true, subtree: true })
   }, TIMELINE_ANNOUNCE_MS)
-  const endIs = (state: "in" | "out") => page.locator(`body[data-e2e-end="${state}"]`).waitFor()
   const scrolls = () => page.evaluate(() => [...((globalThis as Probe).e2eScrolls ?? [])])
   return {
     run,
@@ -261,17 +248,25 @@ function liveAxe(colorScheme: "light" | "dark"): Spec {
       await tl.scrollBox("top")
       await tl.step()
       await tl.jump.filter({ hasText: "1 new event" }).waitFor()
-      // The jump button sticks to the bottom of the box: scan the box with it in place. axe waits
-      // on timers of its own, so the clock runs again first.
+      // The jump button sticks to the bottom of the box: scan the toolbar and button with it in
+      // place, then dismiss it and unclip the box. axe waits on timers of its own, so the clock
+      // runs again first.
       await page.clock.resume()
-      // Contrast is measured on the toolbar and the button: entries the box clips, or the button
-      // covers, are ones axe cannot measure, and the page's own scan covers the entries. Every
-      // other rule runs on the whole box.
-      return [
-        await axeCleanIn(page, `#demo-Timeline [data-e2e="timeline-live"] > div:first-child`),
-        await axeCleanIn(page, `#demo-Timeline [data-timeline-jump]`),
-        await axePasses(page, [`#demo-Timeline [data-e2e="timeline-live-box"]`]),
-      ].join("; ")
+      const toolbar = await axeCleanIn(
+        page,
+        `#demo-Timeline [data-e2e="timeline-live"] > div:first-child`,
+      )
+      const jump = await axeCleanIn(page, "#demo-Timeline [data-timeline-jump]")
+      // Dismiss the floating jump button and unclip the fixed-height scroll box so axe can
+      // measure every entry's contrast along with the rest of the box rules.
+      await tl.jump.click()
+      await tl.jump.waitFor({ state: "detached" })
+      await tl.box.evaluate((element) => {
+        element.style.height = "auto"
+        element.style.overflow = "visible"
+      })
+      const box = await axeCleanIn(page, `#demo-Timeline [data-e2e="timeline-live-box"]`)
+      return [toolbar, jump, box].join("; ")
     },
   }
 }

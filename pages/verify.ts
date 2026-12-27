@@ -91,6 +91,7 @@ import {
   filteredRunLine,
   lastCheckName,
   msSinceProgress,
+  navigateAndHydrate,
   noteProgress,
   openGuidePage,
   PhaseVerdict,
@@ -943,13 +944,7 @@ async function browserPhase(initialBlocks: readonly CheckBlock<Devtools>[]): Pro
           await devtools.send("Emulation.setCPUThrottlingRate", { rate: CPU_THROTTLE })
         }
 
-        await devtools.send("Page.navigate", { url: server.url })
-        await devtools.next("Page.loadEventFired")
-
-        const hydrated = await poll(
-          () => devtools.evaluate<boolean>("document.documentElement.dataset.hydrated === 'true'"),
-          10_000,
-        )
+        const hydrated = await navigateAndHydrate(devtools, server.url)
         check(
           "the island hydrates the prerendered page",
           hydrated,

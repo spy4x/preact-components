@@ -129,7 +129,7 @@ const NONE = "none"
 const CUSTOM = "custom"
 
 /** The "Custom" swatch before a custom colour is chosen: the colour wheel people know it by. */
-const WHEEL = "conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)"
+const WHEEL = "[background:conic-gradient(#ef4444,#eab308,#22c55e,#06b6d4,#3b82f6,#a855f7,#ef4444)]"
 
 /** The 44 px touch area around each swatch. */
 const touch = "relative inline-flex size-11 items-center justify-center cursor-pointer"
@@ -262,8 +262,8 @@ export function ColorField(
   }
 
   /**
-   * One swatch: an invisible radio over it, the round fill (a CSS `background`, or the surface when left out),
-   * an optional `mark` over its corner, and the name for a screen reader.
+   * One swatch: an invisible radio over it, the round fill (a CSS colour, the wheel class, or the
+   * surface when left out), an optional `mark` over its corner, and the name for a screen reader.
    */
   const option = (
     optionValue: string,
@@ -271,34 +271,53 @@ export function ColorField(
     fill: JSX.Element | null,
     background?: string,
     mark?: JSX.Element,
-  ) => (
-    <label key={optionValue} class={touch} title={label}>
-      <input
-        type="radio"
-        aria-describedby={describedBy}
-        class={radio}
-        name={groupName}
-        value={optionValue}
-        checked={selected === optionValue}
-        onChange={() => choose(optionValue)}
-      />
-      <span
-        class={join(swatch, background === undefined ? "bg-surface text-muted" : "text-foreground")}
-        style={background === undefined ? undefined : { background }}
-        aria-hidden="true"
-      >
-        {fill}
-      </span>
-      {mark}
-      <span class="sr-only">{label}</span>
-    </label>
-  )
+  ) => {
+    const isWheel = background === WHEEL
+    const hasColor = background !== undefined && !isWheel
+    return (
+      <label key={optionValue} class={touch} title={label}>
+        <input
+          type="radio"
+          aria-describedby={describedBy}
+          class={radio}
+          name={groupName}
+          value={optionValue}
+          checked={selected === optionValue}
+          onChange={() => choose(optionValue)}
+        />
+        <span
+          class={join(
+            swatch,
+            background === undefined
+              ? "bg-surface text-muted"
+              : isWheel
+              ? join("text-foreground", WHEEL)
+              : "text-foreground [background-color:attr(data-bg_type(<color>))]",
+          )}
+          data-bg={hasColor ? background : undefined}
+          ref={(el) => {
+            if (el) el.style.backgroundColor = hasColor ? background : ""
+          }}
+          aria-hidden="true"
+        >
+          {fill}
+        </span>
+        {mark}
+        <span class="sr-only">{label}</span>
+      </label>
+    )
+  }
 
   /** The check on a checked swatch, in the text colour that reads on `background`. */
   const check = (background: string, checked: boolean) =>
     checked
       ? (
-        <span class="inline-flex" style={{ color: readableTextColor(background) }}>
+        <span
+          class={join(
+            "inline-flex",
+            readableTextColor(background) === "#000000" ? "[color:#000000]" : "[color:#ffffff]",
+          )}
+        >
           <IconCheck class="size-4" />
         </span>
       )
@@ -331,8 +350,10 @@ export function ColorField(
           customColor ?? WHEEL,
           customColor === null ? undefined : (
             <span
-              class="absolute end-0.5 bottom-0.5 size-3.5 rounded-full border-2 border-surface"
-              style={{ background: WHEEL }}
+              class={join(
+                "absolute end-0.5 bottom-0.5 size-3.5 rounded-full border-2 border-surface",
+                WHEEL,
+              )}
               aria-hidden="true"
               data-e2e="color-field-custom-mark"
             />

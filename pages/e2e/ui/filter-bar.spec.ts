@@ -624,9 +624,9 @@ async function sheetAtBottom(page: Page, sheet: Locator): Promise<void> {
 function activitySpecs(): Spec[] {
   return [
     {
-      name: "FilterBar: a searchable menu opens on its field, narrows by name with accents " +
-        "ignored and Every event kept, Home and End stay in the field, Arrow Down reaches the " +
-        "first item, Escape hands focus back to the trigger, and reopening starts with no query",
+      name: "FilterBar: a searchable menu keeps Every event when empty or blank, hides it while " +
+        "typing so Arrow Down and Enter pick the first match, keeps Home and End in the field, " +
+        "restores Every event when cleared or reopened, and Escape hands focus back to the trigger",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 1280, height: 900 })
@@ -634,9 +634,19 @@ function activitySpecs(): Spec[] {
         await bar.event.focus()
         await page.keyboard.press("Enter")
         await bar.focusIsOn(bar.eventField)
+        await bar.eventsAre(["Every event", ...EVENT_NAMES])
+        await page.keyboard.press("ArrowDown")
+        await bar.focusIsOn(bar.eventMenu.getByRole("menuitemradio", { name: "Every event" }))
 
+        await bar.eventField.fill("   ")
+        await bar.eventsAre(["Every event", ...EVENT_NAMES])
+        await page.keyboard.press("ArrowDown")
+        await bar.focusIsOn(bar.eventMenu.getByRole("menuitemradio", { name: "Every event" }))
+
+        await bar.eventField.fill("")
+        await bar.eventField.focus()
         await page.keyboard.type("resume")
-        await bar.eventsAre(["Every event", "Résumé uploaded"])
+        await bar.eventsAre(["Résumé uploaded"])
         await bar.focusIsOn(bar.eventField)
         await page.keyboard.press("Home")
         await bar.focusIsOn(bar.eventField)
@@ -645,7 +655,10 @@ function activitySpecs(): Spec[] {
         await bar.eventMenu.waitFor()
 
         await page.keyboard.press("ArrowDown")
-        await bar.focusIsOn(bar.eventMenu.getByRole("menuitemradio", { name: "Every event" }))
+        await bar.focusIsOn(bar.eventMenu.getByRole("menuitemradio", { name: "Résumé uploaded" }))
+        await bar.eventField.fill("")
+        await bar.eventsAre(["Every event", ...EVENT_NAMES])
+        await bar.eventField.focus()
         await page.keyboard.press("Escape")
         await bar.eventMenu.waitFor({ state: "hidden" })
         await bar.focusIsOn(bar.event)
@@ -655,23 +668,33 @@ function activitySpecs(): Spec[] {
         const kept = await bar.eventField.inputValue()
         if (kept !== "") throw new Error(`the query outlived the menu: "${kept}"`)
         await bar.eventsAre(["Every event", ...EVENT_NAMES])
+
+        await page.keyboard.type("invite")
+        await bar.eventsAre(["Invite sent", "Invite accepted"])
+        await page.keyboard.press("ArrowDown")
+        await bar.focusIsOn(bar.eventMenu.getByRole("menuitemradio", { name: "Invite sent" }))
+        await page.keyboard.press("Enter")
+        await bar.eventMenu.waitFor({ state: "hidden" })
+        await bar.stateHas("event: invite-sent")
       },
     },
     {
       name: "FilterBar: a query that matches nothing draws no option and announces No matches, " +
-        "and the open menu passes axe",
+        "Arrow Down stays in the field, and the open menu passes axe",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 1280, height: 900 })
         const bar = activityBar(page)
         await bar.event.click()
         await bar.eventField.fill("zzzz")
-        await bar.eventsAre(["Every event"])
+        await bar.eventsAre([])
         const status = bar.root.getByRole("status").filter({ hasText: "No matches" })
         await status.waitFor()
+        await page.keyboard.press("ArrowDown")
+        await bar.focusIsOn(bar.eventField)
         await axeCleanIn(page, `#demo-FilterBar [role="search"]`)
         await bar.eventField.fill("invite")
-        await bar.eventsAre(["Every event", "Invite sent", "Invite accepted"])
+        await bar.eventsAre(["Invite sent", "Invite accepted"])
         await status.waitFor({ state: "detached" })
       },
     },
@@ -690,7 +713,7 @@ function activitySpecs(): Spec[] {
 
         await bar.event.click()
         await bar.eventField.fill("invite")
-        await bar.eventsAre(["Every event", "Invite sent", "Invite accepted"])
+        await bar.eventsAre(["Invite sent", "Invite accepted"])
         await bar.event.and(page.locator(`[aria-label="Event: Role changed"]`)).waitFor()
         await bar.root.getByRole("button", { name: "Remove the Role changed filter" }).waitFor()
       },

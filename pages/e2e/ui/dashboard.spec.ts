@@ -1,5 +1,6 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { checkStrictCspParity, showArabic } from "./shared.ts"
 
 /** Specs of the dashboard cards: `WidgetCard`, `LayoutCustomiser`, and the picker's preset. */
 const dashboardSpecs: Spec[] = [
@@ -106,8 +107,7 @@ const dashboardSpecs: Spec[] = [
         wideLong,
       )
 
-      const { violations } = await new AxeBuilder({ page }).include("#demo-WidgetStat").analyze()
-      expectThat("the card passes axe", violations.length === 0, violations.map((v) => v.id))
+      await axeCleanIn(page, "#demo-WidgetStat")
 
       // Past the last step the value keeps its smallest size and wraps rather than overflowing.
       await longValue.evaluate((el) => (el.textContent = "₫123,456,789,012,345,678"))
@@ -179,6 +179,218 @@ const dashboardSpecs: Spec[] = [
     },
   },
   {
+    name:
+      "LayoutCustomiser: the Move menu reorders a widget, updates change count, announces the move, and keeps focus on the Move trigger",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-LayoutCustomiser")
+      await card.locator(`[data-e2e="layout-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+      await dialog.waitFor()
+      const live = dialog.locator("[data-sortable-live]")
+      const moveTrigger = (id: string) =>
+        dialog.locator(
+          `[data-sortable-item="${id}"] [data-sortable-move] button[aria-haspopup="menu"]`,
+        )
+      const moveMenu = (id: string) =>
+        dialog.locator(`[data-sortable-item="${id}"] [data-sortable-move] [role="menu"]`)
+
+      await moveTrigger("count").click()
+      let menu = moveMenu("count")
+      await menu.waitFor()
+      if (!(await menu.getByRole("menuitem", { name: "Move up", exact: true }).isDisabled())) {
+        throw new Error("Move up is enabled on the first widget")
+      }
+      await menu.getByRole("menuitem", { name: "Move down", exact: true }).click()
+      await card.locator(`[data-e2e="layout-order"]`)
+        .getByText("Shown: Notes changed, Notes, Notes over time", { exact: true }).waitFor()
+      await card.locator(`[data-e2e="layout-changes"]`).getByText("Changes: 1", { exact: true })
+        .waitFor()
+      await live.filter({ hasText: "Moved Notes to position 2 of 3." }).waitFor()
+      await moveTrigger("count").and(page.locator(":focus")).waitFor()
+
+      await moveTrigger("trend").click()
+      menu = moveMenu("trend")
+      await menu.waitFor()
+      if (!(await menu.getByRole("menuitem", { name: "Move down", exact: true }).isDisabled())) {
+        throw new Error("Move down is enabled on the last widget")
+      }
+      await menu.getByRole("menuitem", { name: "Move up", exact: true }).click()
+      await card.locator(`[data-e2e="layout-order"]`)
+        .getByText("Shown: Notes changed, Notes over time, Notes", { exact: true }).waitFor()
+      await card.locator(`[data-e2e="layout-changes"]`).getByText("Changes: 2", { exact: true })
+        .waitFor()
+      await live.filter({ hasText: "Moved Notes over time to position 2 of 3." }).waitFor()
+      await moveTrigger("trend").and(page.locator(":focus")).waitFor()
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `LayoutCustomiser (${colorScheme}): Move menu and hidden row stack cleanly with 44 px targets, no overflow, and axe-clean at 360 and 390 px`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      if (colorScheme === "dark") {
+        await page.locator("html.dark").waitFor({ state: "attached" })
+      }
+      const card = page.locator("#demo-LayoutCustomiser")
+      await card.locator(`[data-e2e="layout-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+      await dialog.waitFor()
+      // Hide the first row so its Hidden badge renders at narrow widths.
+      await dialog.locator(`[data-sortable-item="count"] button[role="switch"]`).click()
+      await dialog.locator(
+        `[data-sortable-item="count"] button[role="switch"][aria-checked="false"]`,
+      )
+        .waitFor()
+
+      const notes: string[] = []
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 844 })
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        const trigger = dialog.locator(
+          `[data-sortable-item="count"] [data-sortable-move] button[aria-haspopup="menu"]`,
+        )
+        const box = await trigger.boundingBox()
+        if (box === null || box.width < 44 || box.height < 44) {
+          throw new Error(
+            `${colorScheme} ${width}px: Move button box ${JSON.stringify(box)}, wanted >= 44`,
+          )
+        }
+        const check = await dialog.evaluate((el) => {
+          const row = el.querySelector(`[data-sortable-item="count"]`)
+          const title = row?.querySelector(`[data-sortable-handle] + div span`)
+          const badge = title?.nextElementSibling
+          const titleRect = title?.getBoundingClientRect()
+          const badgeRect = badge?.getBoundingClientRect()
+          return {
+            pageOverflow: document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+            dialogOverflow: el.scrollWidth - el.clientWidth,
+            titleWidth: titleRect?.width ?? 0,
+            badgeBelow: badgeRect !== undefined && titleRect !== undefined &&
+              badgeRect.top >= titleRect.bottom - 1,
+          }
+        })
+        if (
+          check.pageOverflow > 0 || check.dialogOverflow > 0 || check.titleWidth < 40 ||
+          !check.badgeBelow
+        ) {
+          throw new Error(`${colorScheme} ${width}px: ${JSON.stringify(check)}`)
+        }
+        if (width === 390) {
+          const closed = await axeCleanIn(page, `dialog[data-e2e="layout-customiser"]`)
+          await trigger.click()
+          const menu = dialog.locator(
+            `[data-sortable-item="count"] [data-sortable-move] [role="menu"]`,
+          )
+          await menu.waitFor()
+          const open = await axeCleanIn(
+            page,
+            `dialog[data-e2e="layout-customiser"] [data-sortable-item="count"] [data-sortable-move] [role="menu"]`,
+          )
+          await page.keyboard.press("Escape")
+          // Last row's Move menu opens upward so it does not scroll or clip the modal body.
+          const lastTrigger = dialog.locator(
+            `[data-sortable-item="trend"] [data-sortable-move] button[aria-haspopup="menu"]`,
+          )
+          await lastTrigger.click()
+          const lastMenu = dialog.locator(
+            `[data-sortable-item="trend"] [data-sortable-move] [role="menu"]`,
+          )
+          await lastMenu.waitFor()
+          const lastCheck = await dialog.evaluate((el) => {
+            const body = el.querySelector<HTMLElement>(`[role="group"]`)?.parentElement
+              ?.parentElement
+            const menuEl = el.querySelector<HTMLElement>(
+              `[data-sortable-item="trend"] [data-sortable-move] [role="menu"]`,
+            )
+            const bodyRect = body?.getBoundingClientRect()
+            const menuRect = menuEl?.getBoundingClientRect()
+            return {
+              scrollTop: body?.scrollTop ?? -1,
+              clipsTop: bodyRect && menuRect ? menuRect.top < bodyRect.top : true,
+              clipsBottom: bodyRect && menuRect ? menuRect.bottom > bodyRect.bottom : true,
+            }
+          })
+          if (lastCheck.scrollTop !== 0 || lastCheck.clipsTop || lastCheck.clipsBottom) {
+            throw new Error(
+              `${colorScheme} 390px last-row menu scrolled or clipped: ${
+                JSON.stringify(lastCheck)
+              }`,
+            )
+          }
+          await page.keyboard.press("Escape")
+          notes.push(`390px: ${closed}/${open}`)
+        } else {
+          notes.push(`360px: ${Math.round(box.width)}x${Math.round(box.height)}`)
+        }
+      }
+      return notes.join("; ")
+    },
+  })),
+  {
+    name:
+      "LayoutCustomiser (RTL): Move menu and hidden row stack cleanly with 44 px targets, no overflow, and axe-clean at 360 and 390 px",
+    pageId: "ui",
+    run: async (page) => {
+      await showArabic(page, "#demo-LayoutCustomiser")
+      const card = page.locator("#demo-LayoutCustomiser")
+      await card.locator(`[data-e2e="layout-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+      await dialog.waitFor()
+      await dialog.locator(`[data-sortable-item="count"] button[role="switch"]`).click()
+      await dialog.locator(
+        `[data-sortable-item="count"] button[role="switch"][aria-checked="false"]`,
+      )
+        .waitFor()
+
+      const notes: string[] = []
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 844 })
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        const trigger = dialog.locator(
+          `[data-sortable-item="count"] [data-sortable-move] button[aria-haspopup="menu"]`,
+        )
+        const box = await trigger.boundingBox()
+        if (box === null || box.width < 44 || box.height < 44) {
+          throw new Error(`RTL ${width}px: Move button box ${JSON.stringify(box)}, wanted >= 44`)
+        }
+        const check = await dialog.evaluate((el) => {
+          const row = el.querySelector(`[data-sortable-item="count"]`)
+          const title = row?.querySelector(`[data-sortable-handle] + div span`)
+          const badge = title?.nextElementSibling
+          const titleRect = title?.getBoundingClientRect()
+          const badgeRect = badge?.getBoundingClientRect()
+          return {
+            pageOverflow: document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+            dialogOverflow: el.scrollWidth - el.clientWidth,
+            titleWidth: titleRect?.width ?? 0,
+            badgeBelow: badgeRect !== undefined && titleRect !== undefined &&
+              badgeRect.top >= titleRect.bottom - 1,
+          }
+        })
+        if (
+          check.pageOverflow > 0 || check.dialogOverflow > 0 || check.titleWidth < 40 ||
+          !check.badgeBelow
+        ) {
+          throw new Error(`RTL ${width}px: ${JSON.stringify(check)}`)
+        }
+        if (width === 390) {
+          notes.push(`390px: ${await axeCleanIn(page, `dialog[data-e2e="layout-customiser"]`)}`)
+        } else {
+          notes.push(`360px: ${Math.round(box.width)}x${Math.round(box.height)}`)
+        }
+      }
+      return notes.join("; ")
+    },
+  },
+  {
     name: "DashboardGrid: reordering two stats in one row keeps the row and its cards mounted",
     pageId: "ui",
     run: async (page) => {
@@ -210,6 +422,229 @@ const dashboardSpecs: Spec[] = [
       }
     },
   },
+  ...([false, true] as const).map((javaScriptEnabled): Spec => ({
+    name:
+      `DashboardGrid: style-src 'self' keeps column widths and spans matching unrestricted rendering ${
+        javaScriptEnabled ? "after hydration" : "before hydration"
+      }`,
+    pageId: "ui",
+    run: async (page, operation) => {
+      const viewports = [
+        { width: 390, height: 844 },
+        { width: 768, height: 900 },
+        { width: 1280, height: 900 },
+      ] as const
+      const readGrid = (demo: typeof page, wrapperSelector: string) =>
+        demo.locator(`#demo-DashboardGrid ${wrapperSelector} [role="region"]`).evaluate((grid) => {
+          const round = (n: number) => Math.round(n * 10) / 10
+          const rows = [...grid.children] as HTMLElement[]
+          if (rows.length !== 2) {
+            throw new Error(`expected 2 rows in DashboardGrid, got ${rows.length}`)
+          }
+          const statRow = rows[0]
+          const fullRow = rows[1]
+          const minStatWidth = statRow.dataset.minStatWidth ?? ""
+          const fullHasAttr = fullRow.hasAttribute("data-min-stat-width")
+          const template = getComputedStyle(statRow).gridTemplateColumns
+          const trackWidths = template === "none"
+            ? []
+            : template.trim().split(/\s+/).map((track) => round(parseFloat(track)))
+          const gapPx = parseFloat(getComputedStyle(statRow).columnGap) || 0
+          const gridBox = grid.getBoundingClientRect()
+          const statRowWidth = round(statRow.getBoundingClientRect().width)
+          const stats = [...statRow.children].map((item) => {
+            const box = item.getBoundingClientRect()
+            return {
+              left: round(box.left - gridBox.left),
+              top: round(box.top - gridBox.top),
+              width: round(box.width),
+              height: round(box.height),
+            }
+          })
+          const fullBox = fullRow.getBoundingClientRect()
+          const full = {
+            left: round(fullBox.left - gridBox.left),
+            top: round(fullBox.top - gridBox.top),
+            width: round(fullBox.width),
+            height: round(fullBox.height),
+          }
+          const firstRowTop = stats[0]?.top ?? 0
+          const row1Count = stats.filter((stat) => Math.abs(stat.top - firstRowTop) <= 1).length
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+          const minPx = minStatWidth.endsWith("rem")
+            ? parseFloat(minStatWidth) * rem
+            : parseFloat(minStatWidth)
+          return {
+            minStatWidth,
+            fullHasAttr,
+            minPx: round(minPx),
+            gapPx: round(gapPx),
+            gridWidth: round(gridBox.width),
+            statRowWidth,
+            template,
+            trackCount: trackWidths.length,
+            trackWidths,
+            row1Count,
+            stats,
+            full,
+          }
+        })
+      const settle = (demo: typeof page) =>
+        demo.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+      const assertGrid = (
+        label: string,
+        viewport: { width: number; height: number },
+        expectedMin: string,
+        grid: Awaited<ReturnType<typeof readGrid>>,
+      ) => {
+        if (grid.minStatWidth !== expectedMin) {
+          throw new Error(
+            `${label} ${viewport.width}px: expected data-min-stat-width="${expectedMin}", got "${grid.minStatWidth}"`,
+          )
+        }
+        if (grid.fullHasAttr) {
+          throw new Error(
+            `${label} ${viewport.width}px: full row should not set data-min-stat-width`,
+          )
+        }
+        // `auto-fit` collapses empty trailing tracks to `0px`, so only positive tracks hold cards.
+        const occupiedTracks = grid.trackWidths.filter((width) => width > 0)
+        if (
+          grid.trackWidths.some((width) => !Number.isFinite(width) || width < 0) ||
+          occupiedTracks.length !== grid.row1Count ||
+          occupiedTracks.length < 1
+        ) {
+          throw new Error(
+            `${label} ${viewport.width}px: invalid gridTemplateColumns ${JSON.stringify(grid)}`,
+          )
+        }
+        if (Math.abs(grid.full.width - grid.gridWidth) > 1) {
+          throw new Error(
+            `${label} ${viewport.width}px: full widget width ${grid.full.width} !== grid width ${grid.gridWidth}`,
+          )
+        }
+        const effectiveMin = Math.min(grid.minPx, (grid.statRowWidth - grid.gapPx) / 2)
+        if (grid.stats.some((stat) => stat.width < effectiveMin - 1)) {
+          throw new Error(
+            `${label} ${viewport.width}px: stat card narrower than min ${effectiveMin}: ${
+              JSON.stringify(grid)
+            }`,
+          )
+        }
+        if (viewport.width === 390 && grid.row1Count !== 2) {
+          throw new Error(
+            `${label} 390px: expected 2 stat columns on row 1, got ${grid.row1Count}: ${
+              JSON.stringify(grid)
+            }`,
+          )
+        }
+      }
+
+      return await checkStrictCspParity(
+        page,
+        javaScriptEnabled,
+        "#demo-DashboardGrid",
+        operation,
+        async (demo) => {
+          const results = []
+          for (const viewport of viewports) {
+            operation(
+              `measuring #demo-DashboardGrid at ${viewport.width}px (scripts ${javaScriptEnabled})`,
+            )
+            await demo.setViewportSize(viewport)
+            const defaultGrid = await readGrid(demo, `[data-e2e="dashboard-grid-default"]`)
+            const customGrid = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+            assertGrid("default", viewport, "10rem", defaultGrid)
+            assertGrid("custom", viewport, "16rem", customGrid)
+            if (viewport.width === 1280 && !(defaultGrid.row1Count > customGrid.row1Count)) {
+              throw new Error(
+                `1280px: expected default 10rem (${defaultGrid.row1Count} cols) to fit more columns than 16rem (${customGrid.row1Count} cols): ${
+                  JSON.stringify({ defaultGrid, customGrid })
+                }`,
+              )
+            }
+            results.push({ width: viewport.width, defaultGrid, customGrid })
+          }
+          return results
+        },
+        async (demo) => {
+          const viewport = { width: 1280, height: 900 }
+          await demo.setViewportSize(viewport)
+          await settle(demo)
+          const card = demo.locator("#demo-DashboardGrid")
+          const customStatRow = card.locator(
+            `[data-e2e="dashboard-grid-custom"] [role="region"] > div`,
+          ).first()
+          const defaultGrid = await readGrid(demo, `[data-e2e="dashboard-grid-default"]`)
+          const initialCustom = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+          assertGrid("initial custom", viewport, "16rem", initialCustom)
+
+          await card.locator(`[data-e2e="dashboard-grid-min-10rem"]`).click()
+          await customStatRow.and(demo.locator(`[data-min-stat-width="10rem"]`)).waitFor()
+          await settle(demo)
+          const updated10 = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+          assertGrid("updated 10rem", viewport, "10rem", updated10)
+          if (
+            updated10.template !== defaultGrid.template ||
+            updated10.row1Count !== defaultGrid.row1Count ||
+            !(updated10.row1Count > initialCustom.row1Count)
+          ) {
+            throw new Error(
+              `after switching to 10rem: ${
+                JSON.stringify({ defaultGrid, initialCustom, updated10 })
+              }`,
+            )
+          }
+
+          await card.locator(`[data-e2e="dashboard-grid-min-14rem"]`).click()
+          await customStatRow.and(demo.locator(`[data-min-stat-width="14rem"]`)).waitFor()
+          await settle(demo)
+          const updated14 = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+          assertGrid("updated 14rem", viewport, "14rem", updated14)
+
+          await card.locator(`[data-e2e="dashboard-grid-min-16rem"]`).click()
+          await customStatRow.and(demo.locator(`[data-min-stat-width="16rem"]`)).waitFor()
+          await settle(demo)
+          const restored16 = await readGrid(demo, `[data-e2e="dashboard-grid-custom"]`)
+          assertGrid("restored 16rem", viewport, "16rem", restored16)
+          if (restored16.template !== initialCustom.template) {
+            throw new Error(
+              `after restoring 16rem: expected ${initialCustom.template}, got ${restored16.template}`,
+            )
+          }
+
+          await demo.setViewportSize({ width: 390, height: 844 })
+          await settle(demo)
+          const label = card.getByText("Minimum stat width", { exact: true })
+          if (!(await label.isVisible())) {
+            throw new Error("DashboardGrid width switcher label is not visible at 390px")
+          }
+          const group = card.getByRole("group", { name: "Minimum stat width", exact: true })
+          await group.waitFor()
+          for (const width of ["10rem", "14rem", "16rem"]) {
+            const button = group.locator(`[data-e2e="dashboard-grid-min-${width}"]`)
+            const box = await button.boundingBox()
+            if (box === null || box.height < 44) {
+              throw new Error(
+                `390px: DashboardGrid ${width} button height ${box?.height ?? null}, wanted >= 44`,
+              )
+            }
+          }
+          const overflow = await card.evaluate((el) => ({
+            page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            card: el.scrollWidth - el.clientWidth,
+          }))
+          if (overflow.page > 0 || overflow.card > 0) {
+            throw new Error(
+              `390px: DashboardGrid overflows horizontally: ${JSON.stringify(overflow)}`,
+            )
+          }
+        },
+      )
+    },
+  })),
   {
     name: "DateRangePicker: onChange reports the preset the person chose",
     pageId: "ui",

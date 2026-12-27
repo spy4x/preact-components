@@ -48,7 +48,10 @@ export function Breadcrumbs(
             {index > 0 && <IconChevronRight class="size-4" />}
             {item.href === undefined
               ? (
-                <span aria-current={index === last ? "page" : undefined} class="text-foreground">
+                <span
+                  aria-current={index === last ? "page" : undefined}
+                  class={index === last ? "text-foreground" : "text-muted"}
+                >
                   {item.label}
                 </span>
               )

@@ -143,12 +143,15 @@ const missingEdit = (notFoundLabel?: string) => (
 /** Five days ago, fixed once so that two renders of the same fixture match. */
 const FIVE_DAYS_AGO = new Date(Date.now() - 5 * 86_400_000)
 
+const active: Link = { id: 1, zoneId: 0, deletedAt: null }
+const removed: Link = { ...active, deletedAt: FIVE_DAYS_AGO }
+
 const activeLink = () => (
   <AssociationEditor
     mode="edit"
     editId={1}
-    store={linkStore([])}
-    blank={{ id: 1, zoneId: 0, deletedAt: null } as Link}
+    store={linkStore([active])}
+    blank={active}
     entity="Zuordnung"
     cancelHref="/back"
     conflictField="zoneId"
@@ -162,8 +165,8 @@ const removedLink = () => (
   <AssociationEditor
     mode="edit"
     editId={1}
-    store={linkStore([])}
-    blank={{ id: 1, zoneId: 0, deletedAt: FIVE_DAYS_AGO } as Link}
+    store={linkStore([removed])}
+    blank={removed}
     entity="Zuordnung"
     cancelHref="/back"
     conflictField="zoneId"
@@ -377,8 +380,8 @@ describe("the crud components under a translator", () => {
       <AssociationEditor
         mode="edit"
         editId={1}
-        store={linkStore([])}
-        blank={{ id: 1, zoneId: 0, deletedAt: null } as Link}
+        store={linkStore([active])}
+        blank={active}
         entity="Zuordnung"
         cancelHref="/back"
         conflictField="zoneId"
@@ -399,8 +402,8 @@ describe("the crud components under a translator", () => {
       <AssociationEditor
         mode="edit"
         editId={1}
-        store={linkStore([])}
-        blank={{ id: 1, zoneId: 0, deletedAt: FIVE_DAYS_AGO } as Link}
+        store={linkStore([removed])}
+        blank={removed}
         entity="Zuordnung"
         cancelHref="/back"
         conflictField="zoneId"

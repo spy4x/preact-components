@@ -23,7 +23,10 @@ import { isPlainClick } from "@spy4x/preact-ui/link"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 
-/** One entry of {@link SiteHeaderProps.links}. */
+/**
+ * One link in {@link SiteHeaderProps.links}: `label`, `href`, optional `Icon`, `external`,
+ * `externalHint`, and `data-*` attributes.
+ */
 export interface SiteHeaderLink {
   /** Any `data-*` attribute, such as an analytics event name, put on both copies of the link. */
   [dataAttribute: `data-${string}`]: string | undefined
@@ -44,7 +47,10 @@ export interface SiteHeaderLink {
   externalHint?: string
 }
 
-/** Every user-visible or accessible string this component prints that is not `links`/`brand`. */
+/**
+ * Optional `SiteHeader` copy overrides: mobile `menu` button label and `<nav>` accessible `nav`
+ * label.
+ */
 export interface SiteHeaderLabels {
   /**
    * The menu button's accessible name. Defaults to `"Menu"`.
@@ -85,7 +91,7 @@ export interface SiteHeaderProps {
 }
 
 /**
- * Whether `href` is the page `currentPath` names.
+ * Whether `href === currentPath` (exact match, no prefix matching).
  *
  * Exact string equality, on purpose: a prefix match would mark `/docs` current while `/docs/intro`
  * is on screen, which is right for some site structures and wrong for others, and this component has

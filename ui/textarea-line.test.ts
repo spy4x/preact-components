@@ -51,9 +51,21 @@ describe("selectTextareaLine", () => {
       },
       remove: () => removed = true,
     }
+    const sizing = { width: "300.25px", boxSizing: "border-box" }
     const doc = {
       defaultView: {
-        getComputedStyle: () => ({ width: "300px", fontSize: "16px", lineHeight: "20px" }),
+        getComputedStyle: () => ({
+          ...sizing,
+          borderLeftWidth: "2px",
+          borderRightWidth: "2px",
+          paddingLeft: "8px",
+          paddingRight: "12px",
+          fontSize: "16px",
+          lineHeight: "20px",
+          whiteSpace: "pre",
+          wordBreak: "break-all",
+          overflowWrap: "normal",
+        }),
       },
       createElement: () => copy,
       body: { append: () => appended.push(copy.textContent) },
@@ -61,6 +73,8 @@ describe("selectTextareaLine", () => {
     const textarea = {
       value: "one\ntwo\nthree",
       clientHeight: 40,
+      clientWidth: 280,
+      offsetWidth: 300,
       scrollTop: 0,
       ownerDocument: doc,
       focus: () => {},
@@ -70,7 +84,22 @@ describe("selectTextareaLine", () => {
     // The copy holds the text up to the line's start: three rows, 60 px, minus half of 40 px.
     expect(appended).toEqual(["one\ntwo\n​"])
     expect(textarea.scrollTop).toBe(40)
-    expect(copy.style).toMatchObject({ width: "300px", fontSize: "16px", visibility: "hidden" })
+    expect(copy.style).toMatchObject({
+      boxSizing: "content-box",
+      width: "260.25px",
+      fontSize: "16px",
+      visibility: "hidden",
+      whiteSpace: "pre",
+      wordBreak: "break-all",
+      overflowWrap: "normal",
+    })
     expect(removed).toBe(true)
+
+    // The same textarea's computed content width already excludes the scrollbar.
+    sizing.width = "260.25px"
+    sizing.boxSizing = "content-box"
+    copy.style = {}
+    selectTextareaLine(textarea as unknown as HTMLTextAreaElement, 3)
+    expect(copy.style.width).toBe("260.25px")
   })
 })

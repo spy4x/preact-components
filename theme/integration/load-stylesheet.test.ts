@@ -11,7 +11,7 @@ import {
 } from "./load-stylesheet.ts"
 
 /** Must stay in step with the `tailwindcss` pin in the repo root `deno.jsonc`. */
-const VERSION = "4.1.12"
+const VERSION = "4.1.18"
 
 const PRESET = fileURLToPath(new URL("../preset.css", import.meta.url))
 const TOKENS = fileURLToPath(new URL("../tokens.css", import.meta.url))

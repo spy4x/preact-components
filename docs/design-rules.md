@@ -60,6 +60,14 @@ Storefront, the Component patterns table, Taste.
 - Settings with sub-pages use `SettingsLayout`.
 - Daily controls on the page, rare ones in a menu; forms open when asked.
 
+## [Screen behaviour](./design-language.md#screen-behaviour)
+
+- The screen names its scope; the value that tells rows apart is prominent.
+- Questions waiting for an answer: newest first, answered in place.
+- Stepping through items one at a time wraps around; pagination stops at the ends.
+- A button's shortcut hint goes in its tooltip; menu and palette rows show keys.
+- A passing message is a toast; it moves nothing and leaves in 5 s, 10 s with an action.
+
 ## [App shell](./design-language.md#app-shell)
 
 - An app draws no chrome of its own.

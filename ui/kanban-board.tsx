@@ -10,17 +10,22 @@
  * `SortableList`. A mouse drag starts once the pointer moves; a finger rests on a card for a
  * moment first, so a finger that moves at once still scrolls the page and the board. The dragged
  * card follows the pointer, a line marks where it would land, and near the board's edges the board
- * scrolls. The keyboard path is a card that is picked up with Space or Enter, moved with the arrow
- * keys and dropped with Space or Enter again; Escape puts it back. A polite live region says what
- * happened at every step.
+ * scrolls. Every movable card also carries an always-visible Move menu for single-pointer moves
+ * up, down or to another column. The keyboard path is a card that is picked up with Space or Enter,
+ * moved with the arrow keys and dropped with Space or Enter again; Escape puts it back. A polite
+ * live region says what happened at every step.
  */
 
+import { useSignal } from "@preact/signals"
 import { cn } from "@spy4x/preact-cn"
+import { IconArrowDown, IconArrowUp, IconEllipsisVertical } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useId, useLayoutEffect, useRef, useState } from "preact/hooks"
-import { edgeScrollStep, scrollPageNearEdge, useKeptFocus, usePointerDrag } from "./pointer-drag.ts"
-import { useLabels } from "./i18n.tsx"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
+import { buttonClasses } from "./button.tsx"
 import { inlineStep, isRightToLeft } from "./direction.ts"
+import { Dropdown, DropdownItem } from "./dropdown.tsx"
+import { useLabels } from "./i18n.tsx"
+import { edgeScrollStep, scrollPageNearEdge, useKeptFocus, usePointerDrag } from "./pointer-drag.ts"
 
 /** One column of the board. */
 export interface KanbanColumn {
@@ -85,20 +90,32 @@ export interface KanbanBoardLabels {
   dropped: (place: KanbanPlace) => string
   /** Announced when Escape, or focus leaving the card, puts a picked-up card back. */
   cancelled: (place: KanbanPlace) => string
+  /** Accessible name of a card's Move menu trigger and panel. Defaults to `"Move <item>"`. */
+  moveMenu?: (item: string) => string
+  /** Move-menu item that moves a card one place up in its column. Defaults to `"Move up"`. */
+  moveUp?: string
+  /** Move-menu item that moves a card one place down in its column. Defaults to `"Move down"`. */
+  moveDown?: string
+  /** Move-menu item that moves a card to the top of another column. Defaults to `"Move to <column>"`. */
+  moveTo?: (column: string) => string
 }
 
 /** The English defaults of {@link KanbanBoardLabels}. */
-export const defaultKanbanLabels: KanbanBoardLabels = {
+export const defaultKanbanLabels: Required<KanbanBoardLabels> = {
   board: "Board",
   roleDescription: "movable card",
   instructions:
-    "Press Space or Enter to pick the card up. Use the arrow keys to move it, Space or Enter to drop it, and Escape to put it back.",
+    "Press Space or Enter to pick the card up, arrow keys to move it, Space or Enter to drop it, and Escape to put it back. You can also use its Move menu.",
   instructionsWithOpen:
-    "Press Enter to open the card, or Space to pick it up. Use the arrow keys to move it, Space to drop it, and Escape to put it back.",
+    "Press Enter or click to open the card, or Space to pick it up. Use the arrow keys to move it, Space to drop it, and Escape to put it back. You can also use its Move menu.",
   pickedUp: (at) => `Picked up ${at.item}. ${at.column}, position ${at.position} of ${at.total}.`,
   moved: (at) => `${at.item}: ${at.column}, position ${at.position} of ${at.total}.`,
   dropped: (at) => `Dropped ${at.item} in ${at.column}, position ${at.position} of ${at.total}.`,
   cancelled: (at) => `${at.item} is back in ${at.column}, position ${at.position} of ${at.total}.`,
+  moveMenu: (item) => `Move ${item}`,
+  moveUp: "Move up",
+  moveDown: "Move down",
+  moveTo: (column) => `Move to ${column}`,
 }
 
 export interface KanbanBoardProps<Item extends KanbanItem> {
@@ -120,8 +137,9 @@ export interface KanbanBoardProps<Item extends KanbanItem> {
   onMove: (move: KanbanMove) => void
   /**
    * Opens a card, for example in an editor. When given, a click that is not a drag opens the card,
-   * and Enter opens it while Space still picks it up. Left out, a card cannot be opened, and Enter
-   * picks it up like Space.
+   * and Enter opens it while Space still picks it up. Left out, a card cannot be opened: Enter
+   * picks it up like Space, and a synthetic click (`detail === 0`) picks it up or drops it while a
+   * plain mouse click does nothing.
    */
   onOpen?: (item: Item) => void
   /** Overrides for any of {@link defaultKanbanLabels}. */
@@ -251,8 +269,10 @@ const headingClass =
   "flex items-center justify-between gap-2 px-1 text-sm font-semibold text-foreground"
 const countClass = "text-xs font-normal text-muted"
 const listClass = "flex min-h-16 flex-col gap-2"
-const cardClass =
-  "cursor-grab select-none rounded-md border border-subtle bg-surface p-3 text-sm text-foreground shadow-raised transition-shadow focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+const cardSurfaceClass =
+  "flex items-start gap-0 rounded-md border border-subtle bg-surface shadow-raised transition-shadow"
+const cardHandleClass =
+  "cursor-grab select-none min-w-0 flex-1 break-words rounded-md text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 // An outline, not a ring: `shadow-popover` sets the whole box-shadow, which would drop a ring.
 const cardLiftedClass = "shadow-popover outline-2 outline-(--color-selected-text)"
 /** The card left in place while its copy is dragged: it marks where the card came from. */
@@ -261,15 +281,28 @@ const cardCopyClass = "pointer-events-none fixed z-50 cursor-grabbing"
 const indicatorClass = "h-0.5 shrink-0 rounded-full bg-(--color-selected-text)"
 
 /**
- * The items of each column, in the caller's order.
- *
- * @returns One array per column, in column order.
+ * The items of each column in the caller's order, and each item's slot, built in one O(C + N)
+ * pass. First occurrence wins if duplicate item ids appear.
  */
-function itemsByColumn<Item extends KanbanItem>(
+function indexKanbanItems<Item extends KanbanItem>(
   columns: readonly KanbanColumn[],
   items: readonly Item[],
-): Item[][] {
-  return columns.map((column) => items.filter((item) => item.column === column.id))
+): { lists: Item[][]; slotById: Map<string, KanbanSlot> } {
+  const lists: Item[][] = columns.map(() => [])
+  const colIndex = new Map<string, number>()
+  for (let i = 0; i < columns.length; i++) {
+    if (!colIndex.has(columns[i].id)) colIndex.set(columns[i].id, i)
+  }
+  const slotById = new Map<string, KanbanSlot>()
+  for (const item of items) {
+    const column = colIndex.get(item.column)
+    if (column === undefined) continue
+    const list = lists[column]
+    const index = list.length
+    list.push(item)
+    if (!slotById.has(item.id)) slotById.set(item.id, { column, index })
+  }
+  return { lists, slotById }
 }
 
 /**
@@ -279,15 +312,6 @@ function itemsByColumn<Item extends KanbanItem>(
  */
 function layoutOf(columns: readonly KanbanColumn[], items: readonly KanbanItem[]): string {
   return JSON.stringify([columns.map((column) => column.id), items.map((it) => [it.id, it.column])])
-}
-
-/** The slot an item holds in `lists`, or `undefined` when no column holds it. */
-function slotOf(lists: readonly KanbanItem[][], itemId: string): KanbanSlot | undefined {
-  for (let column = 0; column < lists.length; column++) {
-    const index = lists[column].findIndex((item) => item.id === itemId)
-    if (index !== -1) return { column, index }
-  }
-  return undefined
 }
 
 /**
@@ -313,31 +337,42 @@ export function KanbanBoard<Item extends KanbanItem>(
     class: className,
   }: KanbanBoardProps<Item>,
 ): JSX.Element {
-  const text: KanbanBoardLabels = useLabels("KanbanBoard", defaultKanbanLabels, labels, {
+  const text = useLabels<Required<KanbanBoardLabels>>("KanbanBoard", defaultKanbanLabels, labels, {
     pickedUp: "values",
     moved: "values",
     dropped: "values",
     cancelled: "values",
+    moveMenu: ["item"],
+    moveTo: ["column"],
   })
   const id = useId()
   const instructionsId = `kanban-${id}-instructions`
   const rootRef = useRef<HTMLDivElement>(null)
-  const [lifted, setLifted] = useState<Lifted | null>(null)
-  const [dragged, setDraggedState] = useState<Dragged | null>(null)
-  const [announcement, setAnnouncement] = useState("")
+  const lifted = useSignal<Lifted | null>(null)
+  const dragged = useSignal<Dragged | null>(null)
+  const announcement = useSignal("")
   /** The latest dragged card, for window listeners that outlive a render. */
   const draggedRef = useRef<Dragged | null>(null)
+  /** Which control of the kept card receives focus after a remount. */
+  const focusTargetRef = useRef<"handle" | "move">("handle")
+  /** Card whose Move button is waiting for a newly mounted Dropdown to upgrade. */
+  const pendingMoveFocusRef = useRef<string | null>(null)
+  const restoreObserverRef = useRef<MutationObserver | null>(null)
   const setDragged = (next: Dragged | null) => {
     draggedRef.current = next
-    setDraggedState(next)
+    dragged.value = next
   }
+  const currentLifted = lifted.value
+  const currentDragged = dragged.value
 
-  const lists = itemsByColumn(columns, items)
+  const { lists, slotById } = indexKanbanItems(columns, items)
   const layout = layoutOf(columns, items)
   const byId = new Map(items.map((item) => [item.id, item]))
   /** Column lengths with `itemId` taken out. */
-  const lengthsWithout = (itemId: string) =>
-    lists.map((list) => list.filter((item) => item.id !== itemId).length)
+  const lengthsWithout = (itemId: string) => {
+    const slot = slotById.get(itemId)
+    return lists.map((list, column) => list.length - (slot?.column === column ? 1 : 0))
+  }
 
   const placeOf = (itemId: string, slot: KanbanSlot): KanbanPlace => {
     const item = byId.get(itemId)
@@ -349,59 +384,172 @@ export function KanbanBoard<Item extends KanbanItem>(
     }
   }
 
-  /** Report a move when it changes anything, and announce the drop either way. */
-  const finish = (itemId: string, from: KanbanSlot, to: KanbanSlot) => {
+  /** Report a move when it changes anything, and return whether it changed. */
+  const reportMove = (itemId: string, from: KanbanSlot, to: KanbanSlot) => {
     const fromColumn = columns[from.column]?.id
     const toColumn = columns[to.column]?.id
     const moved = from.column !== to.column || from.index !== to.index
     if (moved && fromColumn !== undefined && toColumn !== undefined) {
       onMove({ itemId, fromColumn, fromIndex: from.index, toColumn, toIndex: to.index })
     }
-    setAnnouncement(text.dropped(placeOf(itemId, to)))
+  }
+
+  /** Report a move when it changes anything, and announce the drop either way. */
+  const finish = (itemId: string, from: KanbanSlot, to: KanbanSlot) => {
+    reportMove(itemId, from, to)
+    announcement.value = text.dropped(placeOf(itemId, to))
+  }
+
+  /** Move a card through its Move menu, keeping focus on that card's Move button. */
+  const moveByMenu = (itemId: string, to: KanbanSlot) => {
+    const from = slotById.get(itemId)
+    if (from === undefined) return
+    if (lifted.value !== null) lifted.value = null
+    focusTargetRef.current = "move"
+    pendingMoveFocusRef.current = itemId
+    focus.keep(itemId)
+    reportMove(itemId, from, to)
+    announcement.value = text.moved(placeOf(itemId, to))
   }
 
   /** The board's own scrolling list of columns. */
   const boardOf = () => (rootRef.current?.firstElementChild as HTMLElement | null) ?? null
-  /** A card's focusable control, wherever the board shows it. */
-  const cardOf = (itemId: string) =>
+  /** A card's outer `<li>` surface, for measuring the floating drag copy's exact box. */
+  const itemOf = (itemId: string) =>
+    rootRef.current?.querySelector<HTMLElement>(
+      `[data-kanban-item="${CSS.escape(itemId)}"]`,
+    ) ?? null
+  /** A card's movable handle element, wherever the board shows it. */
+  const handleOf = (itemId: string) =>
     rootRef.current?.querySelector<HTMLElement>(
       `[data-kanban-item="${CSS.escape(itemId)}"] [data-kanban-handle]`,
     ) ?? null
+  /** A card's focusable control (handle or Move button), wherever the board shows it. */
+  const cardOf = (itemId: string) =>
+    focusTargetRef.current === "move"
+      ? rootRef.current?.querySelector<HTMLElement>(
+        `[data-kanban-item="${
+          CSS.escape(itemId)
+        }"] [data-kanban-move] button[aria-haspopup="menu"]`,
+      ) ?? null
+      : handleOf(itemId)
 
   /**
-   * The card to keep focused while it is picked up and after a drop, until focus moves somewhere
-   * else. A card moved to another column is a new element there, so focus is put back on it.
+   * The card to keep focused while it is picked up and after a drop or Move-menu choice, until
+   * focus moves somewhere else. A card moved to another column is a new element there, so focus
+   * is put back on it.
    */
   const focus = useKeptFocus(cardOf)
-  useLayoutEffect(() => focus.restore())
+  useEffect(() => () => restoreObserverRef.current?.disconnect(), [])
+  useLayoutEffect(() => {
+    restoreObserverRef.current?.disconnect()
+    restoreObserverRef.current = null
+    focus.restore()
+    const pendingId = pendingMoveFocusRef.current
+    const root = rootRef.current
+    if (pendingId === null) return
+    if (
+      focusTargetRef.current !== "move" || !focus.isKept(pendingId) || !byId.has(pendingId) ||
+      root === null
+    ) {
+      pendingMoveFocusRef.current = null
+      return
+    }
+    if (cardOf(pendingId) !== null) {
+      pendingMoveFocusRef.current = null
+      return
+    }
+    // A card moved to another column mounts a fresh Dropdown whose first commit renders its
+    // <details> fallback; retry once Dropdown upgrades it to the trigger button.
+    const observer = new MutationObserver(() => {
+      if (focusTargetRef.current !== "move" || !focus.isKept(pendingId)) {
+        pendingMoveFocusRef.current = null
+        observer.disconnect()
+        restoreObserverRef.current = null
+        return
+      }
+      if (cardOf(pendingId) === null) return
+      focus.restore()
+      pendingMoveFocusRef.current = null
+      observer.disconnect()
+      restoreObserverRef.current = null
+    })
+    observer.observe(root, { childList: true, subtree: true })
+    restoreObserverRef.current = observer
+  })
 
   /** Put a picked-up card back where it came from. */
   const cancel = (from: Lifted) => {
-    setLifted(null)
-    setAnnouncement(text.cancelled(placeOf(from.itemId, from.from)))
+    lifted.value = null
+    announcement.value = text.cancelled(placeOf(from.itemId, from.from))
   }
 
   /** The latest render's picked-up card and `cancel`, for the blur handler's deferred read. */
-  const latest = useRef({ lifted, cancel })
-  latest.current = { lifted, cancel }
+  const latest = useRef({ lifted: currentLifted, cancel })
+  latest.current = { lifted: currentLifted, cancel }
 
   /**
-   * Focus leaving a card: a picked-up card is put back (Tab, or a click anywhere else), and a card
-   * waiting to be refocused after a drop is forgotten. `useKeptFocus` says why a task later.
+   * Focus leaving a card handle: a picked-up card is put back (Tab, or a click anywhere else), and
+   * a card waiting to be refocused after a drop is forgotten. `useKeptFocus` says why a task later.
    */
   const onCardBlur = (itemId: string) => {
-    const held = lifted !== null && lifted.itemId === itemId
-    if (!held && !focus.isKept(itemId)) return
+    const held = currentLifted !== null && currentLifted.itemId === itemId
+    if (!held && !(focusTargetRef.current === "handle" && focus.isKept(itemId))) return
     focus.blurred(itemId, () => {
       const { lifted: now, cancel: putBack } = latest.current
       if (now !== null && now.itemId === itemId) putBack(now)
     })
   }
 
+  /** Focus leaving a card's Move menu wrapper forgets the kept Move target. */
+  const onMoveFocusOut = (event: FocusEvent, itemId: string) => {
+    if (focusTargetRef.current !== "move" || !focus.isKept(itemId)) return
+    const current = event.currentTarget
+    const next = event.relatedTarget
+    if (current instanceof Node && next instanceof Node && current.contains(next)) return
+    focus.blurred(itemId, () => {})
+  }
+
+  /** Pick up a card by keyboard or synthetic click. */
+  const pickUp = (itemId: string) => {
+    const slot = slotById.get(itemId)
+    if (slot === undefined) return
+    focusTargetRef.current = "handle"
+    focus.keep(itemId)
+    lifted.value = { itemId, from: slot, at: slot, layout }
+    announcement.value = text.pickedUp(placeOf(itemId, slot))
+  }
+
+  /** Drop the currently picked-up card. */
+  const dropHeld = (held: Lifted) => {
+    focusTargetRef.current = "handle"
+    focus.keep(held.itemId)
+    lifted.value = null
+    finish(held.itemId, held.from, held.at)
+  }
+
+  const onCardClick = (event: MouseEvent, itemId: string) => {
+    if (draggedRef.current !== null) return
+    const held = lifted.value
+    if (onOpen !== undefined) {
+      if (held?.itemId === itemId) {
+        if (event.detail === 0) dropHeld(held)
+        return
+      }
+      const item = byId.get(itemId)
+      if (item !== undefined) onOpen(item)
+      return
+    }
+    if (event.detail !== 0) return
+    if (held === null) pickUp(itemId)
+    else if (held.itemId === itemId) dropHeld(held)
+  }
+
   const onCardKeyDown = (event: KeyboardEvent, itemId: string) => {
     if (draggedRef.current !== null) return
     const pick = event.key === " " || event.key === "Enter"
-    if (lifted === null || lifted.itemId !== itemId) {
+    const held = lifted.value
+    if (held === null || held.itemId !== itemId) {
       if (!pick || event.repeat) return
       const item = byId.get(itemId)
       if (event.key === "Enter" && onOpen !== undefined && item !== undefined) {
@@ -410,36 +558,31 @@ export function KanbanBoard<Item extends KanbanItem>(
         return
       }
       event.preventDefault()
-      const slot = slotOf(lists, itemId)
-      if (slot === undefined) return
-      focus.keep(itemId)
-      setLifted({ itemId, from: slot, at: slot, layout })
-      setAnnouncement(text.pickedUp(placeOf(itemId, slot)))
+      pickUp(itemId)
       return
     }
     if (pick) {
       event.preventDefault()
       if (event.repeat) return
-      focus.keep(itemId)
-      setLifted(null)
-      finish(itemId, lifted.from, lifted.at)
+      dropHeld(held)
       return
     }
     if (event.key === "Escape") {
       // Escape stays with the board, so a dialog around it does not close too.
       event.preventDefault()
       event.stopPropagation()
+      focusTargetRef.current = "handle"
       focus.keep(itemId)
-      cancel(lifted)
+      cancel(held)
       return
     }
     const rtl = isRightToLeft(event.currentTarget as Element)
-    const next = nextKanbanSlot(event.key, lifted.at, lengthsWithout(itemId), rtl)
+    const next = nextKanbanSlot(event.key, held.at, lengthsWithout(itemId), rtl)
     if (next === undefined) return
     event.preventDefault()
-    if (next.column === lifted.at.column && next.index === lifted.at.index) return
-    setLifted({ ...lifted, at: next })
-    setAnnouncement(text.moved(placeOf(itemId, next)))
+    if (next.column === held.at.column && next.index === held.at.index) return
+    lifted.value = { ...held, at: next }
+    announcement.value = text.moved(placeOf(itemId, next))
   }
 
   /**
@@ -481,7 +624,7 @@ export function KanbanBoard<Item extends KanbanItem>(
     const over = slotAt(x, y, now.itemId)
     const moved = over?.column !== now.over?.column || over?.index !== now.over?.index
     if (!moved && left === now.left && top === now.top) return
-    if (moved && over !== null) setAnnouncement(text.moved(placeOf(now.itemId, over)))
+    if (moved && over !== null) announcement.value = text.moved(placeOf(now.itemId, over))
     setDragged({ ...now, over, left, top })
   }
 
@@ -489,18 +632,23 @@ export function KanbanBoard<Item extends KanbanItem>(
   const release = (itemId: string, land: boolean) => {
     const now = draggedRef.current
     setDragged(null)
+    focusTargetRef.current = "handle"
     focus.keep(itemId)
     if (now === null) return
     if (land && now.over !== null) finish(itemId, now.from, now.over)
-    else setAnnouncement(text.cancelled(placeOf(itemId, now.from)))
+    else announcement.value = text.cancelled(placeOf(itemId, now.from))
   }
 
   const drag = usePointerDrag({
     start: (itemId, x, y) => {
-      const slot = slotOf(lists, itemId)
-      const card = cardOf(itemId)
-      if (slot === undefined || card === null || lifted !== null) return false
-      const box = card.getBoundingClientRect()
+      const slot = slotById.get(itemId)
+      const itemEl = itemOf(itemId)
+      const card = handleOf(itemId)
+      if (slot === undefined || itemEl === null || card === null || lifted.value !== null) {
+        return false
+      }
+      focusTargetRef.current = "handle"
+      const box = itemEl.getBoundingClientRect()
       focus.forget()
       // A touch never focuses the card it drags; the drop keeps focus on it.
       card.focus({ preventScroll: true })
@@ -515,7 +663,7 @@ export function KanbanBoard<Item extends KanbanItem>(
         grabX: x - box.left,
         grabY: y - box.top,
       })
-      setAnnouncement(text.pickedUp(placeOf(itemId, slot)))
+      announcement.value = text.pickedUp(placeOf(itemId, slot))
       return true
     },
     move: follow,
@@ -538,70 +686,88 @@ export function KanbanBoard<Item extends KanbanItem>(
   // does: its slots no longer mean anything, so the hold ends and the card shows where the new
   // data puts it. A layout effect, so it runs in the same commit, before any later key or pointer.
   useLayoutEffect(() => {
-    const held = draggedRef.current ?? lifted
+    const held = draggedRef.current ?? lifted.value
     if (held === null || held.layout === layout) return
     drag.end()
     setDragged(null)
-    setLifted(null)
-    const slot = slotOf(lists, held.itemId)
-    if (slot !== undefined) focus.keep(held.itemId)
-    setAnnouncement(slot === undefined ? "" : text.cancelled(placeOf(held.itemId, slot)))
+    lifted.value = null
+    const slot = slotById.get(held.itemId)
+    if (slot !== undefined) {
+      focusTargetRef.current = "handle"
+      focus.keep(held.itemId)
+    }
+    announcement.value = slot === undefined ? "" : text.cancelled(placeOf(held.itemId, slot))
   }, [layout])
 
   // What each column shows: the caller's order, with a keyboard-lifted card moved to where it is.
   // A lift from before the layout changed is ignored until the effect above ends it.
   const shown: Item[][] = lists.map((list) => [...list])
-  if (lifted !== null && lifted.layout === layout) {
-    const card = byId.get(lifted.itemId)
+  if (currentLifted !== null && currentLifted.layout === layout) {
+    const card = byId.get(currentLifted.itemId)
     if (card !== undefined) {
-      shown[lifted.from.column] = shown[lifted.from.column].filter((item) => item.id !== card.id)
-      shown[lifted.at.column].splice(lifted.at.index, 0, card)
+      shown[currentLifted.from.column] = shown[currentLifted.from.column].filter((item) =>
+        item.id !== card.id
+      )
+      shown[currentLifted.at.column].splice(currentLifted.at.index, 0, card)
     }
   }
 
   const Heading = `h${headingLevel}` as "h3"
-  const draggedItem = dragged === null ? undefined : byId.get(dragged.itemId)
+  const draggedItem = currentDragged === null ? undefined : byId.get(currentDragged.itemId)
+  const draggedHasMove = currentDragged !== null &&
+    (columns.length > 1 || (lists[currentDragged.from.column]?.length ?? 0) > 1)
 
   return (
-    <div ref={rootRef} class={cn(rootClass, dragged !== null && "select-none", className)}>
+    <div ref={rootRef} class={cn(rootClass, currentDragged !== null && "select-none", className)}>
       <ul aria-label={text.board} class={boardClass}>
         {columns.map((column, columnIndex) => {
           const titleId = `kanban-${id}-column-${columnIndex}`
           const cards = shown[columnIndex]
-          const indicatorAt = dragged?.over?.column === columnIndex ? dragged.over.index : -1
+          const indicatorAt = currentDragged?.over?.column === columnIndex
+            ? currentDragged.over.index
+            : -1
           let beforeIndicator = 0
           const rows: ComponentChildren[] = []
           for (const item of cards) {
-            if (item.id !== dragged?.itemId) {
+            if (item.id !== currentDragged?.itemId) {
               if (beforeIndicator === indicatorAt) {
                 rows.push(<Indicator key="indicator" />)
               }
               beforeIndicator++
             }
-            const isLifted = lifted?.itemId === item.id
-            const isDragged = dragged?.itemId === item.id
+            const isLifted = currentLifted?.itemId === item.id
+            const isDragged = currentDragged?.itemId === item.id
+            const restSlot = slotById.get(item.id)
+            const cardColumnIndex = restSlot?.column ?? columnIndex
+            const cardIndex = restSlot?.index ?? 0
+            const cardColumnLength = lists[cardColumnIndex]?.length ?? 0
+            const hasMove = columns.length > 1 || cardColumnLength > 1
+            const moveMenuLabel = text.moveMenu(itemLabel(item))
             rows.push(
-              <li key={item.id} data-kanban-item={item.id}>
+              <li
+                key={item.id}
+                data-kanban-item={item.id}
+                class={cn(
+                  cardSurfaceClass,
+                  isLifted && cardLiftedClass,
+                  isDragged && cardDraggedClass,
+                )}
+              >
                 <div
                   data-kanban-handle=""
                   role="button"
                   tabIndex={0}
+                  aria-pressed={isLifted || isDragged ? "true" : "false"}
                   aria-roledescription={text.roleDescription}
-                  aria-describedby={instructionsId}
-                  class={cn(
-                    cardClass,
-                    isLifted && cardLiftedClass,
-                    isDragged && cardDraggedClass,
-                  )}
-                  onKeyDown={(event) => onCardKeyDown(event, item.id)}
-                  onClick={() => {
-                    // A click on the card being held does not open it; a drag's own click is
-                    // swallowed by `usePointerDrag`.
-                    if (onOpen !== undefined && lifted?.itemId !== item.id) onOpen(item)
-                  }}
+                  aria-describedby={hasMove || onOpen !== undefined ? instructionsId : undefined}
+                  class={cn(cardHandleClass, hasMove ? "py-3 ps-3 pe-1" : "p-3")}
+                  onKeyDown={(event) =>
+                    onCardKeyDown(event, item.id)}
+                  onClick={(event) =>
+                    onCardClick(event, item.id)}
                   onBlur={() => onCardBlur(item.id)}
                   onPointerDown={(event) => {
-                    if (lifted === null) drag.onPointerDown(event, item.id)
+                    if (lifted.value === null) drag.onPointerDown(event, item.id)
                   }}
                   // A long press on a touch screen would otherwise open the browser's menu.
                   onContextMenu={(event) => {
@@ -610,6 +776,59 @@ export function KanbanBoard<Item extends KanbanItem>(
                 >
                   {renderItem(item)}
                 </div>
+                {hasMove && (
+                  <span
+                    data-kanban-move=""
+                    class="shrink-0 sm:p-1"
+                    onFocusOut={(event) => onMoveFocusOut(event, item.id)}
+                  >
+                    <Dropdown
+                      trigger={<IconEllipsisVertical class="size-5" aria-hidden="true" />}
+                      triggerClasses={buttonClasses("icon", "md")}
+                      triggerLabel={moveMenuLabel}
+                      menuLabel={moveMenuLabel}
+                      horizontal="end"
+                    >
+                      {cardColumnLength > 1 && (
+                        <>
+                          <DropdownItem
+                            disabled={cardIndex === 0}
+                            onClick={() =>
+                              moveByMenu(item.id, {
+                                column: cardColumnIndex,
+                                index: cardIndex - 1,
+                              })}
+                          >
+                            <IconArrowUp class="size-4 shrink-0" aria-hidden="true" />
+                            {text.moveUp}
+                          </DropdownItem>
+                          <DropdownItem
+                            disabled={cardIndex === cardColumnLength - 1}
+                            onClick={() =>
+                              moveByMenu(item.id, {
+                                column: cardColumnIndex,
+                                index: cardIndex + 1,
+                              })}
+                          >
+                            <IconArrowDown class="size-4 shrink-0" aria-hidden="true" />
+                            {text.moveDown}
+                          </DropdownItem>
+                          {columns.length > 1 && <hr class="my-1 border-t border-subtle" />}
+                        </>
+                      )}
+                      {columns.map((targetColumn, targetIndex) =>
+                        targetIndex === cardColumnIndex ? null : (
+                          <DropdownItem
+                            key={targetColumn.id}
+                            onClick={() => moveByMenu(item.id, { column: targetIndex, index: 0 })}
+                          >
+                            {text.moveTo(targetColumn.title)}
+                          </DropdownItem>
+                        )
+                      )}
+                    </Dropdown>
+                  </span>
+                )}
               </li>,
             )
           }
@@ -629,14 +848,26 @@ export function KanbanBoard<Item extends KanbanItem>(
           )
         })}
       </ul>
-      {draggedItem !== undefined && dragged !== null && (
+      {draggedItem !== undefined && currentDragged !== null && (
         <div
           aria-hidden="true"
           data-kanban-dragging=""
-          class={cn(cardClass, cardLiftedClass, cardCopyClass)}
-          style={{ left: dragged.left, top: dragged.top, width: dragged.width }}
+          class={cn(cardSurfaceClass, cardLiftedClass, cardCopyClass)}
+          style={{
+            left: currentDragged.left,
+            top: currentDragged.top,
+            width: currentDragged.width,
+          }}
         >
-          {renderItem(draggedItem)}
+          <div
+            class={cn(
+              "min-w-0 flex-1 break-words text-sm text-foreground",
+              draggedHasMove ? "py-3 ps-3 pe-1" : "p-3",
+            )}
+          >
+            {renderItem(draggedItem)}
+          </div>
+          {draggedHasMove && <span aria-hidden="true" class="w-11 shrink-0" />}
         </div>
       )}
       <span id={instructionsId} class="sr-only">
@@ -649,7 +880,7 @@ export function KanbanBoard<Item extends KanbanItem>(
         data-kanban-live=""
         class="sr-only"
       >
-        {announcement}
+        {announcement.value}
       </div>
     </div>
   )

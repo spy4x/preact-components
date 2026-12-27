@@ -360,6 +360,64 @@ function ControlledDemo() {
 }
 
 /**
+ * A form that passes `failed`, whose slot replaces the fields and unmounts them. So the caller
+ * keeps the note in its own signal and drives `status`: "Try again" sets it back to `"idle"`, and
+ * the field comes back holding what was typed, with focus on it. Every submit here fails.
+ */
+function RetryDemo() {
+  const status = useSignal<EnhancedFormStatus>("idle")
+  const note = useSignal("")
+  const retries = useSignal(0)
+  const retry = useFocusOnChange<HTMLButtonElement>(status.value)
+  const field = useFocusOnChange<HTMLInputElement>(retries.value)
+
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="retry-form">
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        status={status.value}
+        labels={{ failed: "Your note was not saved." }}
+        onSubmit={() => {
+          status.value = "sending"
+          setTimeout(() => status.value = "failed", 600)
+        }}
+        failed={
+          <Stack gap="md">
+            <p class="text-sm text-danger">Your note was not saved.</p>
+            <Cluster>
+              <Button
+                ref={retry}
+                onClick={() => {
+                  retries.value++
+                  status.value = "idle"
+                }}
+                data-e2e="retry-form-retry"
+              >
+                Try again
+              </Button>
+            </Cluster>
+          </Stack>
+        }
+      >
+        <Stack gap="md">
+          <Field id="guide-retry-form-note" label="A note">
+            <Input
+              ref={field}
+              name="note"
+              value={note.value}
+              onInput={(event) => note.value = event.currentTarget.value}
+            />
+          </Field>
+          <Cluster>
+            <Button type="submit">Save</Button>
+          </Cluster>
+        </Stack>
+      </EnhancedForm>
+    </Stack>
+  )
+}
+
+/**
  * A form whose caller sets every status by hand from a group outside it, so the form re-renders
  * many times after one submit without focus moving. `onSubmit` only sets `"sending"`.
  */
@@ -567,6 +625,14 @@ function EnhancedFormCard() {
       </Stack>
       <Stack gap="md">
         <DemoNote>
+          A failed slot replaces the fields and clears them, so keep their values in your own state
+          and set the status prop back to idle to retry. This submit always fails; "Try again"
+          brings the note back.
+        </DemoNote>
+        <RetryDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
           Pick a status to see what the form shows in each; the caller owns the status.
         </DemoNote>
         <StatusDemo />
@@ -710,6 +776,9 @@ function SubscribeFormDemo() {
 /** Cloudflare's public test site key: the check always passes, and the widget is visible. */
 const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA"
 
+/** Global callback name demonstrated by the server-rendered Turnstile field. */
+const TURNSTILE_FIELD_CALLBACK = "guideTurnstileFieldCallback"
+
 /**
  * Two widgets, light and dark, with no site key until the visitor asks for one: the guide page
  * makes no request to Cloudflare on load, so its own checks never depend on a third party. The
@@ -722,6 +791,15 @@ function TurnstileDemo() {
   const refused = useSignal(false)
   const spanish = useSignal(false)
   const fieldKey = useSignal("")
+  const fieldToken = useSignal(false)
+  useEffect(() => {
+    Reflect.set(globalThis, TURNSTILE_FIELD_CALLBACK, (token: string) => {
+      fieldToken.value = token.length > 0
+    })
+    return () => {
+      Reflect.deleteProperty(globalThis, TURNSTILE_FIELD_CALLBACK)
+    }
+  }, [])
   return (
     <Stack gap="md" class="max-w-md" data-e2e="turnstile-demo">
       <DemoNote>
@@ -789,7 +867,12 @@ function TurnstileDemo() {
       >
         Draw the server-rendered field
       </Button>
-      <div data-e2e="turnstile-field">{turnstileField(fieldKey.value)}</div>
+      <div data-e2e="turnstile-field">
+        {turnstileField(fieldKey.value, { callback: TURNSTILE_FIELD_CALLBACK })}
+      </div>
+      <Count e2e="turnstile-field-token">
+        field token: {fieldToken.value ? "received" : "none"}
+      </Count>
     </Stack>
   )
 }
@@ -807,7 +890,7 @@ const turnstileCard = {
       name: "onToken",
       type: "(token: string | null) => void",
       description:
-        "Gets the token on success, and `null` on expiry, error, reset or a failed load.",
+        "Gets the token on success, and `null` on expiry, error, reset or a failed load. `turnstileField` takes `callback`, the name of a global function Cloudflare calls with the token (`data-callback`).",
     },
     {
       name: "resetKey",
@@ -858,6 +941,7 @@ const turnstileCard = {
 // A server-rendered page: one per page. The message shows if the script is blocked.
 {turnstileField(siteKey, {
   action: "subscribe",
+  callback: "onTurnstileToken",
   label: t("Turnstile.label"),
   loadError: t("Turnstile.loadError"),
 })}`,
@@ -940,7 +1024,7 @@ export const enhancedFormDemos = {
         name: "done / failed / sending",
         type: "ComponentChildren",
         description:
-          "What shows in each state. `done` and `failed` replace the fields; `sending` hides them, so a failure brings back what was typed.",
+          "What shows in each state. `done` and `failed` replace the fields and unmount them; `sending` hides them, so without `failed` a failure brings back what was typed. With `failed`, drive `status` and keep the values in your own state to offer a retry.",
       },
       {
         name: "status",

@@ -10,7 +10,10 @@
 import type { RefObject } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 
-/** Options of {@link useRouteAnnouncer}. */
+/**
+ * Options for {@link useRouteAnnouncer}: current `path`, optional `title`, `main` container ref,
+ * and `keepPageFocus`.
+ */
 export interface RouteAnnouncerOptions {
   /**
    * The current route, from whatever router the app uses: wouter's `useLocation()[0]`, a hash

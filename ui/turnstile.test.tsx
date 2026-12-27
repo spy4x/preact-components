@@ -77,6 +77,28 @@ describe("turnstileField", () => {
     expect(field(TEST_SITE_KEY)).not.toContain("data-action")
   })
 
+  it("sets data-callback on the cf-turnstile box when given a callback name", () => {
+    expect(field(TEST_SITE_KEY, { callback: "onBotCheck" })).toMatch(
+      /class="peer cf-turnstile[^"]*"[^>]*data-callback="onBotCheck"/,
+    )
+  })
+
+  it("omits data-callback when callback is omitted or empty", () => {
+    expect(field(TEST_SITE_KEY)).not.toContain("data-callback")
+    expect(field(TEST_SITE_KEY, { callback: "" })).not.toContain("data-callback")
+  })
+
+  it("escapes a callback name into the attribute instead of breaking out of it", () => {
+    const html = field(TEST_SITE_KEY, { callback: `"><script>alert(1)</script>` })
+
+    expect(html.match(/<script/g)?.length).toBe(1)
+    expect(html).toContain(`data-callback="&quot;>&lt;script>alert(1)&lt;/script>"`)
+  })
+
+  it("returns null for an empty site key even when a callback is given", () => {
+    expect(turnstileField("", { callback: "onBotCheck" })).toBeNull()
+  })
+
   it("shows the page's error in the alert after the box, which stays empty without one", () => {
     const html = field(TEST_SITE_KEY, { error: "Confirm you are a person" })
 

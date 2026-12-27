@@ -293,8 +293,10 @@ function rightToLeftSpecs(): Spec[] {
         await page.setViewportSize({ width: 390, height: 844 })
         const card = page.locator(`#demo-PageHeader`)
         const texts = {
-          Latin: "Groceries for the long weekend at the lake house with everyone and the dogs",
-          Arabic: "مشتريات عطلة نهاية الأسبوع الطويلة في بيت البحيرة مع الجميع والأصدقاء والكلاب",
+          Latin: "Groceries for the long weekend at the lake house with everyone and the dogs, " +
+            "with the ice and the charcoal picked up on the way",
+          Arabic: "مشتريات عطلة نهاية الأسبوع الطويلة في بيت البحيرة مع الجميع والأصدقاء والكلاب " +
+            "مع الثلج والفحم من المتجر الأخير على الطريق قبل الوصول",
         }
         const seen: string[] = []
         for (const direction of ["ltr", "rtl"]) {

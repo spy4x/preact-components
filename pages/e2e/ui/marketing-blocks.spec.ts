@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -105,11 +104,7 @@ function marketingBlockSpecs(): Spec[] {
         // The guide's dotted stage is a gradient, over which axe leaves every text's contrast
         // unmeasured. Flat, it measures the blocks' own text against the surface under them.
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        const mark = await new AxeBuilder({ page }).include(`[data-e2e="brand-mark"]`)
-          .withRules(["color-contrast"]).analyze()
-        if (mark.passes.length === 0 && mark.violations.length === 0) {
-          throw new Error("axe did not measure the BrandMark's contrast")
-        }
+        await axeCleanIn(page, `[data-e2e="brand-mark"]`)
         return await axeCleanIn(page, cards)
       },
     })),

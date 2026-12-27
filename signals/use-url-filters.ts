@@ -78,7 +78,7 @@ export interface FilterField<T = string | number | null> {
   parser?: (value: string) => T
 }
 
-/** Result of {@link useUrlFilters}. */
+/** Return value of {@link useUrlFilters}: the bound `filters` signals, `isInitializing` flag, and `clearFilters` reset helper. */
 export interface UrlFilters<T extends Record<string, FilterField>> {
   /** The signals, keyed as they were passed in. */
   filters: { [K in keyof T]: T[K]["signal"] }
@@ -113,7 +113,8 @@ export function shouldPersistFilter<T>(field: FilterField<T>, value: T): boolean
 }
 
 /**
- * Bind filter signals to URL parameters.
+ * Two-way bind filter signals to router URL query parameters, preserving unrelated params and hash
+ * fragments.
  *
  * Call it with fields built from `useSignal`, so the signals outlive the component and a sibling
  * can read the active filters:

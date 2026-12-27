@@ -60,7 +60,7 @@ const REPO_ROOT = dirname(PAGES_DIRECTORY)
 /** What the artefact is built into. Gitignored, and excluded from the repo's own checks. */
 const DIST_DIRECTORY = join(PAGES_DIRECTORY, "dist")
 
-/** GitHub Pages serves a project site from `/<repo>/`; `PAGES_BASE` overrides it for a custom domain. */
+/** The live guide is served at the root `/`; `PAGES_BASE` overrides it for a subpath. */
 const BASE = normalizeBase(Deno.env.get("PAGES_BASE") ?? DEFAULT_BASE)
 /** Origin written into the canonical and Open Graph URLs. */
 const ORIGIN = Deno.env.get("PAGES_ORIGIN") ?? DEFAULT_ORIGIN

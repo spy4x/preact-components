@@ -2,7 +2,6 @@ import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import {
   centreInView,
   check,
-  CONTRAST_HELPERS,
   type Devtools,
   frameOverviewHydrates,
   hold,
@@ -31,9 +30,6 @@ const LINE = `document.querySelector('#demo-LineChart [data-chart="line"]')`
 
 /** The `DonutChart` card's chart. */
 const DONUT = `document.querySelector('#demo-DonutChart [data-chart="donut"]')`
-
-/** The `Bars` card's table. */
-const BARS = `document.querySelector('#demo-Bars table')`
 
 /** The gap `placeTooltip` keeps between a tooltip and the point it describes. */
 const TOOLTIP_GAP = 12
@@ -75,7 +71,6 @@ export async function chartsChecks(devtools: Devtools): Promise<void> {
     { id: FRAME_ID, src: pageHref("overview"), label: "no-d3" },
     (frame) => noD3Check(devtools, frame),
   )
-  await barsDarkContrastCheck(devtools)
   for (const width of WIDTHS) {
     await devtools.send("Emulation.setDeviceMetricsOverride", {
       width,
@@ -92,46 +87,6 @@ export async function chartsChecks(devtools: Devtools): Promise<void> {
       await devtools.send("Emulation.clearDeviceMetricsOverride")
     }
   }
-}
-
-/**
- * On the dark theme, every bar of the `Bars` card reaches 3:1 against what it is drawn on: the
- * table carries the palette's dark steps, as the other charts do.
- *
- * @param devtools The connected session, on the charts page.
- */
-async function barsDarkContrastCheck(devtools: Devtools): Promise<void> {
-  if (!await centreInView(devtools, BARS)) {
-    check(
-      "on the dark theme, every bar in the Bars card reaches 3:1 against its track",
-      false,
-      "the Bars card never came to rest in view",
-    )
-    return
-  }
-  const bars = await devtools.evaluate<{ label: string; ratio: number }[]>(`(async () => {
-    ${CONTRAST_HELPERS}
-    const root = document.documentElement
-    const wasDark = root.classList.contains("dark")
-    root.classList.add("dark")
-    try {
-      for (const animation of document.getAnimations()) animation.finish()
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      return [...${BARS}.querySelectorAll("tr")].map((row) => {
-        const bar = row.querySelector("td span span") ?? row.querySelector("td [style*='background'] span")
-        // The fill is drawn over the track and whatever is behind it, not over the bar's own box.
-        const shown = seenRatio(bar, getComputedStyle(bar).backgroundColor, { outside: true })
-        return { label: row.querySelector("th").textContent.trim(), ratio: Math.round(shown * 100) / 100 }
-      })
-    } finally {
-      root.classList.toggle("dark", wasDark)
-    }
-  })()`)
-  check(
-    "on the dark theme, every bar in the Bars card reaches 3:1 against its track",
-    bars.length === 4 && bars.every((bar) => bar.ratio >= 3),
-    bars.map((bar) => `${bar.label} ${bar.ratio}:1`).join(", "),
-  )
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   readPlaywrightPin,
   readSiblingImports,
   readVersions,
+  rewriteStaleVersions,
   siblingImports,
   siblingProblems,
   staleVersionProblems,
@@ -184,6 +185,38 @@ describe("versions in the docs", () => {
       expect(staleVersionProblems("doc.md", text, versions)).toHaveLength(problems)
     })
   }
+
+  it("rewrites an older major to the current version, keeping its range and older minors", () => {
+    const next = new Map([["theme", "19.2.0"], ["playwright", "19.2.0"]])
+    const text = [
+      `"plugins": ["jsr:@spy4x/preact-theme@^18.1.4/lint"]`,
+      `"npm:@jsr/spy4x__preact-playwright@18.1.4"`,
+      "jsr:@spy4x/preact-theme@^19.0.0 and npm:preact@^10.29.8",
+    ].join("\n")
+    const rewritten = rewriteStaleVersions(text, next)
+    expect(rewritten).toBe([
+      `"plugins": ["jsr:@spy4x/preact-theme@^19.2.0/lint"]`,
+      `"npm:@jsr/spy4x__preact-playwright@19.2.0"`,
+      "jsr:@spy4x/preact-theme@^19.0.0 and npm:preact@^10.29.8",
+    ].join("\n"))
+    expect(staleVersionProblems("doc.md", rewritten, next)).toEqual([])
+  })
+
+  it("replaces whole wildcard and prerelease versions, preserving paths and punctuation", () => {
+    const next = new Map([["theme", "19.2.0"]])
+    const text = "jsr:@spy4x/preact-theme@~18.x/lint, npm:@jsr/spy4x__preact-theme@18.0.0-rc.1."
+    expect(rewriteStaleVersions(text, next)).toBe(
+      "jsr:@spy4x/preact-theme@~19.2.0/lint, npm:@jsr/spy4x__preact-theme@19.2.0.",
+    )
+  })
+
+  it("leaves current and newer majors, unknown packages, prose and links alone", () => {
+    const text = [
+      "@spy4x/preact-theme@18.x and @spy4x/preact-theme@19.0.0-rc.1",
+      "@spy4x/preact-other@17.x, every later 17.x, https://example.org/v17.0.0-rc.1",
+    ].join("\n")
+    expect(rewriteStaleVersions(text, versions)).toBe(text)
+  })
 
   it("names no older major of a workspace package in any doc", async () => {
     const versions = await readVersions()

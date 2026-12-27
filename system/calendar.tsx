@@ -39,10 +39,15 @@ import { useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
-/** Why a day cannot be picked. */
+/**
+ * Reason a `Calendar` day is disabled: `"past"`, `"after"`, `"none-left"`, or `"unavailable"`.
+ */
 export type CalendarDayReason = "past" | "after" | "none-left" | "unavailable"
 
-/** One cell of the grid, resolved. Passed to `labels.day` and exported so callers can wrap it. */
+/**
+ * Resolved `Calendar` grid cell passed to `labels.day`: `date`, `label`, `inMonth`, `disabled`,
+ * `reason`, `availableCount`, `selected`, and `today`.
+ */
 export interface CalendarDay {
   /** `YYYY-MM-DD` of the cell, including the blank cells that lead and trail the month. */
   date: string
@@ -59,7 +64,10 @@ export interface CalendarDay {
   today: boolean
 }
 
-/** Copy the calendar renders. Override per key through the `labels` prop. */
+/**
+ * Copy overrides for `Calendar`: `previousMonth`, `nextMonth`, and the `day` accessible-description
+ * formatter.
+ */
 export interface CalendarLabels {
   previousMonth: string
   nextMonth: string
@@ -67,7 +75,10 @@ export interface CalendarLabels {
   day: (day: CalendarDay) => string
 }
 
-/** Default day description: the date as the locale writes it, then why it cannot be picked. */
+/**
+ * Default `Calendar` day description: formats `day.label` followed by its availability count or
+ * disabled reason.
+ */
 export function describeCalendarDay(day: CalendarDay): string {
   switch (day.reason) {
     case "past":
@@ -212,7 +223,7 @@ export interface CalendarProps {
 const cellBase =
   "relative flex size-full items-center justify-center rounded-lg text-sm tabular-nums transition-colors select-none"
 const focusRing =
-  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ring-offset-surface"
+  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ring-offset-surface forced-colors:focus-visible:-outline-offset-2"
 // Month arrows meet the touch target minimum of 44 px below `sm` and 36 px from `sm` up.
 const arrowBase =
   "inline-flex size-11 items-center justify-center rounded-lg sm:size-9 border border-subtle text-muted transition-colors"
@@ -419,8 +430,10 @@ export function Calendar(
 
 const disabledClass = "text-placeholder cursor-not-allowed"
 const noneLeftClass = "line-through decoration-control"
-const selectedClass = "bg-selected font-semibold text-selected-foreground hover:bg-selected-hover"
-const todayClass = "bg-selected-soft font-semibold text-selected hover:bg-selected-soft-hover"
+const selectedClass =
+  "bg-selected font-semibold text-selected-foreground hover:bg-selected-hover forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:hover:bg-[Highlight] forced-colors:focus-visible:outline-[HighlightText] forced-colors:focus-visible:-outline-offset-4 forced-colors:focus-visible:[box-shadow:none]"
+const todayClass =
+  "bg-selected-soft font-semibold text-selected hover:bg-selected-soft-hover forced-colors:border forced-colors:border-[CanvasText]"
 const selectableClass = "text-foreground hover:bg-hover"
 
 /**
@@ -559,7 +572,7 @@ function dayCell(day: CalendarDay, cell: DayCell): JSX.Element {
   const stateClass = day.selected ? selectedClass : day.today ? todayClass : selectableClass
   const attributes = {
     ...shared,
-    class: cn(cellBase, stateClass, focusRing),
+    class: cn(cellBase, focusRing, stateClass),
   }
   const content = (
     <>

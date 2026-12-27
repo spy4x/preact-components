@@ -61,9 +61,10 @@ interface FilterBarMenuBase {
   headerLabel?: string
   /**
    * Adds a search field at the top of the menu that narrows `options` by `label`, ignoring case
-   * and accents, for a long list such as sixty event kinds. `anyLabel` and `header` stay; the query
-   * empties when the menu closes, and a chosen option the query hides still shows in the trigger
-   * and its chip.
+   * and accents, for a long list such as sixty event kinds. `header` stays, while `anyLabel` hides
+   * when the field holds text (so Arrow Down reaches the first match) and returns when the query
+   * is empty; the query empties when the menu closes, and a chosen option the query hides still
+   * shows in the trigger and its chip.
    */
   searchable?: boolean
   /** The search field's name and placeholder. Defaults to `"Search"`. */
@@ -494,10 +495,11 @@ function FilterMenuButton(
       menu.onChange(toggleChipSelection(menu.options, menu.value, value))
     } else menu.onChange(value)
   }
+  const searching = menu.searchable === true && query.value.trim() !== ""
   const shown = menu.searchable
     ? menu.options.filter((option) => matchesQuery(option, query.value, optionLabel))
     : menu.options
-  const empty = shown.length === 0 && query.value.trim() !== ""
+  const empty = shown.length === 0 && searching
   return (
     <Dropdown
       triggerLabel={filterTriggerLabel(menu)}
@@ -544,7 +546,7 @@ function FilterMenuButton(
           </>
         )
         : null}
-      {!menu.multiple && menu.anyLabel !== undefined
+      {!menu.multiple && menu.anyLabel !== undefined && !searching
         ? (
           <DropdownItem
             checked={menu.value === null}
@@ -604,9 +606,9 @@ function FilterDateRange(
       formatRange={() => label}
       class="shrink-0"
       triggerClass={cn("min-w-0", triggerClasses(picker.range !== null))}
-      // `top-full`: the picker's panel has no top of its own, so in the picker's flex root it
-      // would sit over the trigger instead of under it.
-      panelClass={cn("top-full start-0", sheetPanel)}
+      // `DateRangePicker` uses static downward placement (`mt-2`) or `bottom-full mb-2` when
+      // flipped upward on desktop; `sheetPanel` pins the panel to the bottom on `< sm`.
+      panelClass={cn("start-0", sheetPanel)}
       scrimClass={sheetScrim}
       dataE2E={`filter-${id}`}
     />

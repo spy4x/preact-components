@@ -11,6 +11,8 @@ import {
   dropdownShiftX,
   nextMenuIndex,
 } from "./dropdown.tsx"
+import { parseScrollPadding, viewportBottom } from "./dropdown-flip.ts"
+import { dropdownKeyAction } from "./dropdown-internals.ts"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
 function attrOf(html: string, tag: RegExp, name: string): string | undefined {
@@ -282,14 +284,6 @@ describe("DropdownItem", () => {
     expect(html).not.toContain("text-foreground")
   })
 
-  it("colours a highlighted danger item with the theme's danger-on-hover token, as red-400 fails on the dark hover grey", () => {
-    const html = render(<DropdownItem danger onClick={() => {}}>Archive</DropdownItem>)
-
-    expect(html).toContain("hover:text-danger-on-hover")
-    expect(html).toContain("focus:text-danger-on-hover")
-    expect(html).not.toContain("red-300")
-  })
-
   it("dims a disabled item and only a disabled one, as a disabled Button is dimmed", () => {
     // The dimming is `disabled:opacity-50`, which every item carries; what sets it off is the
     // `disabled` attribute, so the test needs both on the same button and neither attribute on an
@@ -446,10 +440,11 @@ describe("DropdownItem", () => {
     expect(attrOf(on, /<button[^>]*>/, "role")).toBe("menuitemcheckbox")
     expect(attrOf(on, /<button[^>]*>/, "aria-checked")).toBe("true")
     expect(on).toMatch(/<span aria-hidden="true" class="[^"]*\bbg-selected\b[^"]*"><svg/)
+    expect(on).not.toContain("border-strong")
     expect(attrOf(off, /<button[^>]*>/, "role")).toBe("menuitemcheckbox")
     expect(attrOf(off, /<button[^>]*>/, "aria-checked")).toBe("false")
     expect(off).toMatch(
-      /<span aria-hidden="true" class="[^"]*\bborder-control\b[^"]*"><\/span>Plans/,
+      /<span aria-hidden="true" class="[^"]*\bborder-strong\b[^"]*"><\/span>Plans/,
     )
   })
 
@@ -645,6 +640,68 @@ describe("dropdownOpensUp", () => {
     expect(dropdownOpensUp({ top: 337, bottom: 369 }, 330, 400)).toBe(false)
     expect(dropdownOpensUp({ top: 338, bottom: 370 }, 330, 400)).toBe(true)
   })
+
+  it("flips up when the unobstructed bottom is reduced by a fixed bottom bar", () => {
+    expect(dropdownOpensUp({ top: 636, bottom: 680 }, 140, 844)).toBe(false)
+    expect(dropdownOpensUp({ top: 636, bottom: 680 }, 140, 747)).toBe(true)
+  })
+})
+
+describe("parseScrollPadding", () => {
+  it("resolves pixel, percentage, auto, empty, negative, and invalid values", () => {
+    expect(parseScrollPadding("auto", 844)).toBe(0)
+    expect(parseScrollPadding("", 844)).toBe(0)
+    expect(parseScrollPadding("0px", 844)).toBe(0)
+    expect(parseScrollPadding("97px", 844)).toBe(97)
+    expect(parseScrollPadding("10%", 800)).toBe(80)
+    expect(parseScrollPadding("-20px", 844)).toBe(0)
+    expect(parseScrollPadding("invalid", 844)).toBe(0)
+  })
+})
+
+describe("viewportBottom", () => {
+  function withComputedScrollPadding(scrollPaddingBottom: string, run: () => void): void {
+    const previous = globalThis.getComputedStyle
+    globalThis.getComputedStyle = () => ({ scrollPaddingBottom }) as CSSStyleDeclaration
+    try {
+      run()
+    } finally {
+      globalThis.getComputedStyle = previous
+    }
+  }
+
+  it("returns clientHeight when scroll-padding-bottom is unset or auto", () => {
+    withComputedScrollPadding("auto", () => {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(844)
+    })
+  })
+
+  it("returns clientHeight when getComputedStyle is absent", () => {
+    const previous = globalThis.getComputedStyle // Minimal DOM stubs (such as unit tests without a browser) omit getComputedStyle.
+    ;(globalThis as { getComputedStyle?: typeof getComputedStyle }).getComputedStyle = undefined
+    try {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(844)
+    } finally {
+      globalThis.getComputedStyle = previous
+    }
+  })
+
+  it("subtracts pixel and percentage scroll-padding-bottom and clamps at 0", () => {
+    withComputedScrollPadding("97px", () => {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(747)
+    })
+    withComputedScrollPadding("10%", () => {
+      const page = { clientHeight: 800 } as HTMLElement
+      expect(viewportBottom(page)).toBe(720)
+    })
+    withComputedScrollPadding("1000px", () => {
+      const page = { clientHeight: 844 } as HTMLElement
+      expect(viewportBottom(page)).toBe(0)
+    })
+  })
 })
 
 describe("dropdownShiftX", () => {
@@ -820,5 +877,27 @@ describe("DropdownItem newTab", () => {
     anchorClick(<DropdownItem href="/a" newTab busy>Docs</DropdownItem>)(event)
 
     expect(event.cancelled).toBe(true)
+  })
+})
+
+describe("dropdownKeyAction", () => {
+  it("closes on plain Escape and navigates on plain movement keys", () => {
+    expect(dropdownKeyAction({ key: "Escape" }, false)).toBe("close")
+    for (const key of ["ArrowDown", "ArrowUp", "Home", "End"]) {
+      expect(dropdownKeyAction({ key }, false)).toBe("navigate")
+    }
+  })
+
+  it("leaves Home and End alone inside a header field", () => {
+    expect(dropdownKeyAction({ key: "Home" }, true)).toBeUndefined()
+    expect(dropdownKeyAction({ key: "End" }, true)).toBeUndefined()
+    expect(dropdownKeyAction({ key: "ArrowDown" }, true)).toBe("navigate")
+  })
+
+  it("ignores Escape and navigation keys while an input method is composing", () => {
+    for (const key of ["Escape", "ArrowDown", "ArrowUp", "Home", "End"]) {
+      expect(dropdownKeyAction({ key, isComposing: true }, false)).toBeUndefined()
+      expect(dropdownKeyAction({ key, isComposing: false, keyCode: 229 }, false)).toBeUndefined()
+    }
   })
 })

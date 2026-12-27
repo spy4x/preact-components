@@ -107,14 +107,15 @@ const STEPS = [
  * swap is visible.
  *
  * @param hue The screen's hue, `0`-`360`.
- * @param phone Draw a tall phone screen instead of a wide browser one.
+ * @param phone A phone screen's `[width, height]`, instead of a wide browser one.
  */
-function tourScreen(hue: number, phone = false): string {
-  const [width, height] = phone ? [390, 844] : [1280, 800]
+function tourScreen(hue: number, phone?: [number, number]): string {
+  const [width, height] = phone ?? [1280, 800]
   const block = (x: number, y: number, w: number, h: number, light: number) =>
     `<rect x='${x}' y='${y}' width='${w}' height='${h}' rx='12' fill='hsl(${hue} 60% ${light}%)'/>`
   const body = phone
-    ? block(24, 120, 342, 220, 80) + block(24, 364, 342, 120, 88) + block(24, 508, 342, 120, 88)
+    ? block(24, 120, width - 48, 220, 80) + block(24, 364, width - 48, 120, 88) +
+      block(24, 508, width - 48, 120, 88)
     : block(32, 96, 240, 672, 88) + block(304, 96, 944, 360, 80) + block(304, 488, 456, 280, 88) +
       block(792, 488, 456, 280, 88)
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'>` +
@@ -159,24 +160,38 @@ const TOUR_PAGES: ScreenTourStep[] = [
   },
 ]
 
-/** The phone tour: three steps a person follows in order. */
+/**
+ * The phone tour: three steps a person follows in order, with a shot shorter than the phone's 9:19,
+ * a 9:19 one and a taller one, each of which shows whole. The tallest comes last, so the phone
+ * keeping its height from the start shows.
+ */
 const TOUR_STEPS: ScreenTourStep[] = [
   {
     id: "guide-tour-pick",
     label: "Pick a template",
-    image: { src: tourScreen(30, true), alt: "A list of templates", width: 390, height: 844 },
+    image: {
+      src: tourScreen(30, [390, 781]),
+      alt: "A list of templates",
+      width: 390,
+      height: 781,
+    },
   },
   {
     id: "guide-tour-record",
     label: "Record",
     text: "One scene at a time, with the script on screen.",
-    image: { src: tourScreen(190, true), alt: "The camera with a script", width: 390, height: 844 },
+    image: {
+      src: tourScreen(190, [360, 760]),
+      alt: "The camera with a script",
+      width: 360,
+      height: 760,
+    },
   },
   {
     id: "guide-tour-watch",
     label: "Watch",
     image: {
-      src: tourScreen(320, true),
+      src: tourScreen(320, [390, 844]),
       alt: "The finished clip playing",
       width: 390,
       height: 844,

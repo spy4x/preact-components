@@ -95,6 +95,28 @@ export function associationActions<M extends CrudRow>(
   }
 }
 
+/** Inputs for {@link shouldApplyAssociationOutcome}. */
+export interface AssociationOutcomeCheck {
+  /** The store's error, or `null` when the removal or restore succeeded. */
+  error: StoreErrorLike | null
+  /** Whether the footer that started the action is still mounted. */
+  mounted: boolean
+  /** The id currently held by the editor form signal. */
+  currentId: string | number
+  /** The id the removal or restore was sent for. */
+  requestedId: string | number
+}
+
+/**
+ * Whether a settled removal or restore may write its `deletedAt` back into the form.
+ *
+ * A late answer that arrives after the footer unmounted or after the form moved to another row
+ * must leave the form untouched.
+ */
+export function shouldApplyAssociationOutcome(check: AssociationOutcomeCheck): boolean {
+  return check.error === null && check.mounted && check.currentId === check.requestedId
+}
+
 /** Whether a conflicting row is one that was removed and can be restored. */
 export function isRestorable<M extends CrudRow>(conflicting: M | undefined): conflicting is M {
   return conflicting !== undefined && Boolean(conflicting.deletedAt)
@@ -178,13 +200,11 @@ export interface AssociationEditorBaseProps<M extends CrudRow> {
   /** Label of the restore button. Defaults to `"Restore"`. */
   restoreLabel?: string
   /**
-   * What a failed removal is introduced with, before the store's own message. Defaults to
-   * `"Couldn't delete"`.
+   * Shown when removal fails. A refusal adds the store's message. Defaults to `"Couldn't delete"`.
    */
   deleteErrorLabel?: string
   /**
-   * What a failed restore is introduced with, before the store's own message. Defaults to
-   * `"Couldn't restore"`.
+   * Shown when restore fails. A refusal adds the store's message. Defaults to `"Couldn't restore"`.
    */
   restoreErrorLabel?: string
   /**
@@ -210,8 +230,16 @@ export interface AssociationEditorBaseProps<M extends CrudRow> {
   /** Schema for the row's own rules, if it has any. Usually omitted. */
   schema?: Type
   title?: ComponentChildren
-  /** Called after a successful create, with the created row. Navigate from here. */
-  onCreated?: (row: NoInfer<M>) => void
+  /**
+   * Called after a successful create, with the created row and, when the form changed while the
+   * create was in flight, those merged values as `draft`. Navigate from here.
+   */
+  onCreated?: (row: NoInfer<M>, draft?: NoInfer<M>) => void
+  /**
+   * Called when a save fails after its row left the screen: `editId` or the mode changed, or the
+   * editor unmounted, before the store answered. Passed straight through to {@link CrudEditor}.
+   */
+  onSaveError?: CrudEditorBaseProps<NoInfer<M>>["onSaveError"]
   /** Whether the current user may change this association. Defaults to `true`. */
   canChange?: () => boolean
   children: (slot: CrudEditorSlot<NoInfer<M>>) => ComponentChildren
@@ -305,6 +333,7 @@ export function AssociationEditor<M extends CrudRow>(
     closeLabel: props.confirmCloseLabel,
   }
 
+  const rowKey = props.mode === "add" ? "add" : `edit:${typeof props.editId}:${props.editId}`
   const shared = {
     store,
     blank,
@@ -318,6 +347,7 @@ export function AssociationEditor<M extends CrudRow>(
     saveErrorLabel: props.saveErrorLabel,
     notFoundLabel: props.notFoundLabel,
     onCreated,
+    onSaveError: props.onSaveError,
     canChange,
     class: className,
     children,
@@ -331,6 +361,7 @@ export function AssociationEditor<M extends CrudRow>(
       }),
     notice: ({ vm }: CrudEditorSlot<M>) => (
       <RemovedConflict
+        key={rowKey}
         store={store}
         vm={vm}
         conflict={conflict}
@@ -342,6 +373,7 @@ export function AssociationEditor<M extends CrudRow>(
     footerSlot: ({ vm }: CrudEditorSlot<M>) =>
       props.mode === "add" ? null : (
         <AssociationFooter
+          key={rowKey}
           store={store}
           vm={vm}
           deleteWording={deleteWording}
@@ -366,7 +398,7 @@ interface ConfirmWording {
   message: string
   /** Label of the dialog's cancelling action; the dialog's own default when left out. */
   cancelLabel?: string
-  /** What a failure is introduced with, before the store's own message. */
+  /** Shown alone for exceptions and before the store's explanation for refusals. */
   errorLabel: string
   /** Name of the cross in the dialog's corner; the dialog's own default when left out. */
   closeLabel?: string
@@ -381,7 +413,7 @@ type ActionOutcome = { error: StoreErrorLike | null } | null | undefined
  *
  * The dialog stays open, busy, while `run` is in flight. When the store answers without an error it
  * closes, so focus goes back to a button that is enabled again. When the store refuses, or throws,
- * the dialog stays and shows why in an `ErrorState`, a `role="alert"` that takes focus, so the
+ * the dialog stays and reports failure in an `ErrorState`, a `role="alert"` that takes focus, so the
  * person is told and can try again or leave. A store that throws is logged as well, so the app's
  * error reporting still sees it.
  */
@@ -399,12 +431,21 @@ function ConfirmedAction(
   const confirming = useSignal(false)
   const running = useSignal(false)
   const failure = useSignal("")
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const close = () => {
+    if (!mounted.current) return
     running.value = false
     failure.value = ""
     confirming.value = false
   }
-  const fail = (message: string) => {
+  const fail = (message?: string) => {
+    if (!mounted.current) return
     running.value = false
     failure.value = message ? `${wording.errorLabel}: ${message}` : wording.errorLabel
   }
@@ -437,7 +478,7 @@ function ConfirmedAction(
               (outcome) => outcome?.error ? fail(outcome.error.message) : close(),
               (error) => {
                 console.error(`${wording.label} failed`, error)
-                fail(error instanceof Error ? error.message : String(error))
+                fail()
               },
             )
           }}
@@ -473,6 +514,13 @@ function RemovedConflict<M extends CrudRow>(
   },
 ) {
   const offer = useRef<HTMLDivElement>(null)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   // The form a restore is running in, kept until the offer has gone and focus can move.
   // A signal read with `peek`, so writing it never re-renders.
   const restoredIn = useSignal<HTMLFormElement | null>(null)
@@ -498,6 +546,7 @@ function RemovedConflict<M extends CrudRow>(
         {hint}
       </p>
       <ConfirmedAction
+        key={`${typeof id}:${id}`}
         wording={restoreWording}
         class="btn btn-primary-outline"
         inProgress={restoring}
@@ -508,10 +557,10 @@ function RemovedConflict<M extends CrudRow>(
           restoredIn.value = offer.current?.closest("form") ?? null
           try {
             const outcome = await actions.restore(id)
-            if (outcome.error !== null) restoredIn.value = null
+            if (outcome.error !== null && mounted.current) restoredIn.value = null
             return outcome
           } catch (error) {
-            restoredIn.value = null
+            if (mounted.current) restoredIn.value = null
             throw error
           }
         }}
@@ -537,6 +586,13 @@ function AssociationFooter<M extends CrudRow>(
   },
 ) {
   const translator = useT()
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const id = vm.value.id
   const removed = Boolean(vm.value.deletedAt)
   const inProgress = removed
@@ -554,7 +610,15 @@ function AssociationFooter<M extends CrudRow>(
         danger={!removed}
         run={async () => {
           const outcome = removed ? await actions.restore(id) : await actions.remove(id)
-          if (outcome.error === null) {
+          if (
+            outcome.error === null &&
+            shouldApplyAssociationOutcome({
+              error: outcome.error,
+              mounted: mounted.current,
+              currentId: vm.peek().id,
+              requestedId: id,
+            })
+          ) {
             setField(vm, "deletedAt", removed ? null : outcome.result.deletedAt ?? new Date())
           }
           return outcome

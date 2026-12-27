@@ -129,7 +129,14 @@ export const documentedClasses: Record<string, string[]> = {
   ],
   Forms: ["pc-input", "pc-select", "pc-textarea", "pc-label", "pc-checkbox", "pc-radio"],
   Surfaces: ["pc-card", "pc-card-header", "pc-card-body", "pc-card-footer", "pc-scrollbar"],
-  "Data display": ["pc-num", "pc-kpi", "pc-kpi-label", "pc-kpi-value", "pc-bar"],
+  "Data display": [
+    "pc-num",
+    "pc-kpi",
+    "pc-kpi-label",
+    "pc-kpi-value",
+    "pc-bar",
+    "pc-progress-indeterminate",
+  ],
   Map: ["map-marker", "status-on", "status-off", "status-unknown"],
   Spacing: ["pb-safe", "pb-safe-3", "pb-dock", "ps-safe"],
 }
@@ -286,10 +293,8 @@ export function CatalogInstructions() {
         <Stack gap="lg">
           <Stack gap="sm" class="max-w-prose">
             <p>
-              Every class below is a Tailwind 4 utility emitted by{" "}
-              <MarkdownText inline text="`preset.css`. Import `tokens.css`" />{" "}
-              before it to get the palette these utilities read; the presets fall back to the
-              library's own values if you skip it.
+              In your Tailwind 4 stylesheet, import{" "}
+              <MarkdownText inline text="`tokens.css` before `preset.css`" />.
             </p>
             <p>
               Put <ClassChip name="theme-base" /> on <MarkdownText inline text="`<body>`" />{" "}
@@ -309,9 +314,8 @@ export function CatalogInstructions() {
             </p>
             <p>
               The <MarkdownText inline text="`ui/`" />{" "}
-              primitives in this catalogue deliberately do not use these classes: they inline their
-              own utilities so they render without the token layer. Reach for a component first and
-              a class second.
+              components use the preset classes and their theme tokens. Reach for a component first
+              and a class second.
             </p>
           </Stack>
 

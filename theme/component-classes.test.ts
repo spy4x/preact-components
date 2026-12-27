@@ -34,7 +34,7 @@ const APP_ENTRY = `@import "tailwindcss";\n@import "./tokens.css";\n@import "./p
 async function build(css: string, candidates: string[]): Promise<string> {
   const compiler = await compile(css, {
     base: THEME_DIRECTORY,
-    loadStylesheet: stylesheetLoader("4.1.12"),
+    loadStylesheet: stylesheetLoader("4.1.18"),
   })
   return compiler.build(candidates)
 }
@@ -87,6 +87,10 @@ describe("COMPONENT_CLASSES", () => {
   it("is joined by a module that imports every package's list", async () => {
     const source = await Deno.readTextFile(new URL(GENERATED_FILE, import.meta.url))
     expect(source).toBe(renderModule([...(await currentLists()).keys()]))
+  })
+
+  it("excludes the guide-only scroll-pb-0 override (#2499)", () => {
+    expect(COMPONENT_CLASSES.split(" ")).not.toContain("max-md:[:root:has(&)]:scroll-pb-0!")
   })
 
   it("makes @source inline emit every listed class, as a scan of the same classes would", async () => {

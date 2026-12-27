@@ -18,7 +18,7 @@ import type { SettingsSignals } from "./settings.ts"
  * for it — and every outside world — storage, the OS media query, the document — arrives as a port.
  */
 
-/** What the user chose in the UI. */
+/** Theme preference enum chosen by the user: `"light"`, `"dark"`, or `"system"`. */
 export enum ThemeValue {
   LIGHT = "light",
   DARK = "dark",
@@ -31,14 +31,15 @@ export type Theme = ThemeValue.LIGHT | ThemeValue.DARK
 /** A stored preference: a resolved theme, or `"system"`. */
 export type ThemePreference = Theme | ThemeValue.SYSTEM
 
-/** Persistence port. `localStorage` satisfies it. */
+/** Theme persistence port exposing `getItem` and `setItem`, satisfied by `localStorage`. */
 export interface ThemeStorage {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
 }
 
 /**
- * Media-query port. `window.matchMedia` satisfies it.
+ * Media-query list port exposing `matches` and optional `change` listeners, satisfied by the result
+ * of `window.matchMedia(query)`.
  *
  * Both listeners are optional so a truncated test double needs nothing more than `matches`.
  */
@@ -48,10 +49,10 @@ export interface ThemeMediaQuery {
   removeEventListener?(type: "change", listener: (event: { matches: boolean }) => void): void
 }
 
-/** Media-query source port. `window.matchMedia` satisfies it. */
+/** Media-query factory port returning a {@link ThemeMediaQuery} for a CSS media query, satisfied by `window.matchMedia`. */
 export type ThemeMediaSource = (query: string) => ThemeMediaQuery
 
-/** Everything the store needs from the outside. All optional; defaults are the browser ones. */
+/** Optional storage (`localStorage`), `window.matchMedia`, key, query, default, and DOM-apply ports for {@link createThemeStore}. */
 export interface ThemePorts {
   /** Where the preference is kept. Defaults to `globalThis.localStorage` when it exists. */
   storage?: ThemeStorage | null
@@ -162,7 +163,8 @@ function defaultMedia(query: string): ThemeMediaQuery | null {
 }
 
 /**
- * Create a theme store. Reads nothing: the first read of the outside world is `attach()`.
+ * Create a reactive light/dark/system theme store backed by storage, `window.matchMedia`, and
+ * document root wiring. Reads nothing: the first read of the outside world is `attach()`.
  *
  * A module-level `createThemeStore()` is the normal way to hold one, and it runs on the server too.
  * Deno's `localStorage` is a real file shared by the whole process, so a preference read or written
@@ -395,7 +397,7 @@ export function syncThemeWithSettings<K extends string, T extends Record<K, `${T
   }
 }
 
-/** Options for {@link themeBootstrapScript}. Each default matches {@link createThemeStore}'s. */
+/** Options for {@link themeBootstrapScript}: `storageKey`, `systemQuery`, `defaultPreference`, and `followSystem`. Each default matches {@link createThemeStore}'s. */
 export interface ThemeBootstrapOptions {
   /** Storage key the preference is read from. Defaults to `"theme"`. */
   storageKey?: string

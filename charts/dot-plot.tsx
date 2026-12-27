@@ -83,19 +83,29 @@ export function dotPercent(value: number, domain: readonly [number, number]): nu
  * 3.67:1 in the dark one and 3.81:1 in the light one. 60% is the darker step. A dot is the text
  * colour with a 2 px ring of the surface, so it stays apart from a band it sits on.
  */
-const FOREGROUND = "var(--color-foreground, oklch(0.13 0.028 261.692))"
-const SURFACE = "var(--color-surface, oklch(1 0 0))"
-const bandColor = (strength: 1 | 2) =>
-  `color-mix(in oklab, ${FOREGROUND} ${strength === 2 ? 60 : 45}%, ${SURFACE})`
+const ROOT_VARS =
+  "[--fg:var(--color-foreground,oklch(0.13_0.028_261.692))] [--sf:var(--color-surface,oklch(1_0_0))]"
+const BAND_1 = "bg-[color-mix(in_oklab,var(--fg)_45%,var(--sf))]"
+const BAND_2 = "bg-[color-mix(in_oklab,var(--fg)_60%,var(--sf))]"
+const bandClass = (strength: 1 | 2) => strength === 2 ? BAND_2 : BAND_1
+const BAND_FILL_1 = "fill-[color-mix(in_oklab,var(--fg)_45%,var(--sf))]"
+const BAND_FILL_2 = "fill-[color-mix(in_oklab,var(--fg)_60%,var(--sf))]"
+const bandFillClass = (strength: 1 | 2) => strength === 2 ? BAND_FILL_2 : BAND_FILL_1
+const MUTED = "text-xs text-muted"
+
+/** The three columns every row shares: label, track, value. */
+const GRID =
+  "grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_minmax(3.5rem,auto)] gap-x-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(4rem,auto)]"
 
 /**
  * A server-rendered dot plot: one row per item, a dot on a shared scale, and shaded bands.
  *
- * HTML, not SVG: the rows are a list, the labels, details and values are real text, and only the
- * track with its dot and bands is hidden from assistive tech, so a screen reader reads the plot as
- * a list of labelled values. A `muted` row draws a hollow dot and prints its value muted, with its
- * `note`. A band's meaning is in the legend under the rows, beside its swatch. Rows keep one height
- * whatever their number, so four rows and ten look alike.
+ * The rows are an HTML list so labels, details and values are real text, and only each row's
+ * `aria-hidden` track is an SVG (no `viewBox`, so percentages scale horizontally while pixel radii
+ * and strokes keep their size). A screen reader reads the plot as a list of labelled values. A
+ * `muted` row draws a hollow dot and prints its value muted, with its `note`. A band's meaning is in
+ * the legend under the rows, beside its swatch. Rows keep one height whatever their number, so four
+ * rows and ten look alike.
  *
  * @param props The rows, the scale and the bands, see {@link DotPlotProps}.
  * @returns The list, the scale's ends and the legend.
@@ -117,24 +127,94 @@ export function DotPlot({
     missingLabel: missingLabelProp,
   })
   const zeroAt = zero && domain[0] < 0 && domain[1] > 0 ? dotPercent(0, domain) : null
-  const track = { domain, zeroAt, bands }
-  return (
-    <div class={join("flex min-w-0 flex-col gap-3 text-sm", className)}>
-      <ul role="list" aria-label={ariaLabel} class="flex flex-col">
-        {rows.map((row) => (
-          <DotPlotItem key={row.id} row={row} format={format} missing={missingLabel} {...track} />
-        ))}
-        {summary && (
-          <DotPlotItem
-            row={summary}
-            format={format}
-            missing={missingLabel}
-            summary
-            {...track}
+  const renderRow = (row: DotPlotRow, isSummary?: boolean) => {
+    const value = row.value
+    const cx = value === null ? null : `${dotPercent(value, domain)}%`
+    return (
+      <li
+        key={isSummary ? undefined : row.id}
+        class={`${GRID} items-center ${
+          isSummary ? "mt-1 border-t border-subtle pt-3 pb-2" : "py-2"
+        }`}
+        data-dot-row={isSummary ? "summary" : "row"}
+        data-muted={row.muted || undefined}
+      >
+        <span class="flex min-w-0 flex-col">
+          <span class={`${isSummary ? "font-semibold " : ""}text-foreground`}>
+            {row.label}
+          </span>
+          {row.detail && <span class={MUTED}>{row.detail}</span>}
+          {row.muted && row.note && <span class={`${MUTED} italic`}>{row.note}</span>}
+        </span>
+        <svg
+          aria-hidden="true"
+          class="block h-5 w-full overflow-visible [&:dir(rtl)]:-scale-x-100"
+        >
+          <rect
+            x="0"
+            y="9.5"
+            width="100%"
+            height="1"
+            class="fill-[var(--color-border-subtle,oklch(0.928_0.006_264.531))]"
           />
-        )}
+          {bands.map((band) => {
+            const from = dotPercent(Math.min(band.from, band.to), domain)
+            const to = dotPercent(Math.max(band.from, band.to), domain)
+            const bandWidth = Math.round((to - from) * 100) / 100
+            return (
+              <rect
+                key={`${band.from}-${band.to}`}
+                data-band
+                x={`${from}%`}
+                y="6"
+                width={`${bandWidth}%`}
+                height="8"
+                class={bandFillClass(band.strength)}
+              />
+            )
+          })}
+          {zeroAt !== null && (
+            <line
+              data-zero
+              x1={`${zeroAt}%`}
+              x2={`${zeroAt}%`}
+              y1="0"
+              y2="100%"
+              stroke-width="1"
+              class="stroke-[var(--color-border-strong,oklch(0.64_0.025_264.364))]"
+            />
+          )}
+          {cx && row.muted && (
+            <circle data-dot-halo cx={cx} cy="10" r={isSummary ? 10 : 8} class="fill-(--sf)" />
+          )}
+          {cx && (
+            <circle
+              data-dot
+              cx={cx}
+              cy="10"
+              r={isSummary ? 7 : 5}
+              stroke-width="2"
+              class={row.muted ? "fill-(--sf) stroke-(--fg)" : "fill-(--fg) stroke-(--sf)"}
+            />
+          )}
+        </svg>
+        <span
+          class={`text-end tabular-nums${isSummary ? " font-semibold" : ""} ${
+            value === null || row.muted ? "text-muted" : "text-foreground"
+          }`}
+        >
+          {value === null ? missingLabel : format(value)}
+        </span>
+      </li>
+    )
+  }
+  return (
+    <div class={join("flex min-w-0 flex-col gap-3 text-sm", ROOT_VARS, className)}>
+      <ul role="list" aria-label={ariaLabel} class="flex flex-col">
+        {rows.map((row) => renderRow(row))}
+        {summary && renderRow(summary, true)}
       </ul>
-      <div aria-hidden="true" class={`${GRID} text-xs text-muted`}>
+      <div aria-hidden="true" class={`${GRID} ${MUTED}`}>
         <span />
         <span class="flex justify-between gap-2 tabular-nums">
           <span>{format(domain[0])}</span>
@@ -143,13 +223,12 @@ export function DotPlot({
         <span />
       </div>
       {bands.length > 0 && (
-        <ul role="list" class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <ul role="list" class={`flex flex-wrap gap-x-4 gap-y-1 ${MUTED}`}>
           {bands.map((band) => (
             <li key={`${band.from}-${band.to}`} class="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                class="h-2 w-4 rounded-sm"
-                style={{ background: bandColor(band.strength) }}
+                class={`h-2 w-4 rounded-sm ${bandClass(band.strength)}`}
               />
               {band.label}
             </li>
@@ -157,89 +236,5 @@ export function DotPlot({
         </ul>
       )}
     </div>
-  )
-}
-
-/** The three columns every row shares: label, track, value. */
-const GRID =
-  "grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_minmax(3.5rem,auto)] gap-x-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(4rem,auto)]"
-
-interface DotPlotItemProps {
-  row: DotPlotRow
-  format: (value: number) => string
-  missing: string
-  summary?: boolean
-  domain: readonly [number, number]
-  zeroAt: number | null
-  bands: readonly DotPlotBand[]
-}
-
-/** One row: the label and its lines, the track with its dot, and the printed value. */
-function DotPlotItem(
-  { row, format, missing, summary, domain, zeroAt, bands }: DotPlotItemProps,
-): JSX.Element {
-  const position = row.value === null ? null : dotPercent(row.value, domain)
-  return (
-    <li
-      class={join(GRID, "items-center", summary ? "mt-1 border-t border-subtle pt-3 pb-2" : "py-2")}
-      data-dot-row={summary ? "summary" : "row"}
-      data-muted={row.muted ? "true" : undefined}
-    >
-      <span class="flex min-w-0 flex-col">
-        <span class={summary ? "font-semibold text-foreground" : "text-foreground"}>
-          {row.label}
-        </span>
-        {row.detail && <span class="text-xs text-muted">{row.detail}</span>}
-        {row.muted && row.note && <span class="text-xs text-muted italic">{row.note}</span>}
-      </span>
-      <span aria-hidden="true" class="relative h-5">
-        <span class="absolute inset-x-0 top-1/2 h-px bg-[var(--color-border-subtle,oklch(0.928_0.006_264.531))]" />
-        {bands.map((band) => {
-          const from = dotPercent(Math.min(band.from, band.to), domain)
-          const to = dotPercent(Math.max(band.from, band.to), domain)
-          return (
-            <span
-              key={`${band.from}-${band.to}`}
-              class="absolute top-1/2 h-2 -translate-y-1/2"
-              style={{
-                insetInlineStart: `${from}%`,
-                width: `${to - from}%`,
-                background: bandColor(band.strength),
-              }}
-            />
-          )
-        })}
-        {zeroAt !== null && (
-          <span
-            class="absolute inset-y-0 w-px bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]"
-            style={{ insetInlineStart: `${zeroAt}%` }}
-          />
-        )}
-        {position !== null && (
-          <span
-            data-dot
-            class={join(
-              "absolute top-1/2 -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 -translate-y-1/2 rounded-full border-2",
-              summary ? "size-4" : "size-3",
-            )}
-            style={{
-              insetInlineStart: `${position}%`,
-              background: row.muted ? SURFACE : FOREGROUND,
-              borderColor: row.muted ? FOREGROUND : SURFACE,
-              boxShadow: row.muted ? `0 0 0 2px ${SURFACE}` : undefined,
-            }}
-          />
-        )}
-      </span>
-      <span
-        class={[
-          "text-end tabular-nums",
-          summary && "font-semibold",
-          row.value === null || row.muted ? "text-muted" : "text-foreground",
-        ].filter(Boolean).join(" ")}
-      >
-        {row.value === null ? missing : format(row.value)}
-      </span>
-    </li>
   )
 }

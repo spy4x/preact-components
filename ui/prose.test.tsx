@@ -106,7 +106,9 @@ describe("Prose", () => {
       />,
     )
     const br = '<wbr class="sm:hidden">'
-    expect(html).toContain(`<code title="a > b" dir="ltr">jobs/${br}run.${br}test.${br}ts</code>`)
+    expect(html).toContain(
+      `<code title="a &gt; b" dir="ltr">jobs/${br}run.${br}test.${br}ts</code>`,
+    )
     expect(html).toContain(`<code dir="auto">JOB_${br}KEEP_${br}DAYS</code>`)
   })
 
@@ -315,6 +317,79 @@ describe("Prose", () => {
         'aria-label="Limits 3"',
       ])
       expect(names(`${table}${table}`)).toEqual(['aria-label="Table"', 'aria-label="Table 2"'])
+    })
+  })
+
+  describe("tag attributes", () => {
+    it("escapes a table inside a double-quoted attribute instead of wrapping it", () => {
+      const html = render(<Prose html='<p title="<table><tr><td>x</td></tr></table>">ok</p>' />)
+      expect(html).toContain(
+        '<p title="&lt;table&gt;&lt;tr&gt;&lt;td&gt;x&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">ok</p>',
+      )
+      expect(html).not.toContain("data-prose-table")
+    })
+
+    it("escapes inline code and code blocks inside a single-quoted attribute", () => {
+      const html = render(
+        <Prose
+          copyCode
+          html="<p title='<code>a_b</code> <pre><code>x</code></pre>'>ok</p>"
+        />,
+      )
+      expect(html).toContain(
+        "<p title='&lt;code&gt;a_b&lt;/code&gt; &lt;pre&gt;&lt;code&gt;x&lt;/code&gt;&lt;/pre&gt;'>ok</p>",
+      )
+      expect(html).not.toContain('dir="ltr"')
+      expect(html).not.toContain("<wbr")
+      expect(html).not.toContain('tabindex="0"')
+      expect(html).not.toContain("data-prose-copy")
+    })
+
+    it("escapes heading and details markup inside a quoted attribute before a real table", () => {
+      const html = render(
+        <Prose
+          anchors
+          html={`<p title='<h2 id="fake">Fake</h2><details><summary>Fake</summary>'></p><table><tr><td>A</td></tr></table>`}
+        />,
+      )
+      expect(html).toContain(
+        `title='&lt;h2 id="fake"&gt;Fake&lt;/h2&gt;&lt;details&gt;&lt;summary&gt;Fake&lt;/summary&gt;'`,
+      )
+      expect(html).not.toContain("data-prose-anchor")
+      expect(html).toContain('role="region" tabindex="0" aria-label="Table"><table>')
+    })
+
+    it("leaves the opposite quote untouched while escaping brackets in a quoted attribute", () => {
+      const html = render(<Prose html={`<p title="it's <code>x</code>">ok</p>`} />)
+      expect(html).toContain(`<p title="it's &lt;code&gt;x&lt;/code&gt;">ok</p>`)
+      expect(html).not.toContain('dir="ltr"')
+    })
+
+    it("still enhances inline code, code blocks, and tables after quotes in text and unquoted values", () => {
+      const html = render(
+        <Prose
+          copyCode
+          html={`<p>1 < 2 and He said "<code>a_b</code>" and '<table><tr><td>1</td></tr></table>' ` +
+            `<a href=https://example.com?a="1">ok</a></p><pre><code>x</code></pre>`}
+        />,
+      )
+      expect(html).toContain('<code dir="ltr">a_<wbr class="sm:hidden">b</code>')
+      expect(html).toContain("data-prose-table")
+      expect(html).toContain('dir="ltr" tabindex="0"')
+      expect(html).toContain("data-prose-copy")
+      expect(html).toContain("1 < 2")
+    })
+
+    it("skips HTML comments containing quotes and tags before enhancing real code", () => {
+      const html = render(<Prose html='<!-- <a title="x"> <b c=" --><code>a_b</code>' />)
+      expect(html).toContain('<code dir="ltr">a_<wbr class="sm:hidden">b</code>')
+    })
+
+    it("handles long unclosed start tags and unclosed quotes cleanly", () => {
+      const unclosedTag = "<a".repeat(20_000)
+      const unclosedQuote = '<a "'.repeat(20_000)
+      expect(render(<Prose html={unclosedTag} />)).toContain(unclosedTag)
+      expect(render(<Prose html={unclosedQuote} />)).toContain(unclosedQuote)
     })
   })
 })

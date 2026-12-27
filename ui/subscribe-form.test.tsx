@@ -109,13 +109,27 @@ describe("SubscribeForm", () => {
     expect(markup).not.toContain(SUBSCRIBE_FORM_LABELS.sentTitle)
   })
 
-  it("keeps the address and shows the failure under the form when it failed", () => {
-    const markup = html({ status: "failed", email: "ana@example.com" })
-    expect(inputTag(markup)).toContain('value="ana@example.com"')
-    expect(markup).not.toMatch(/<fieldset[^>]*disabled/)
-    expect(markup.indexOf(SUBSCRIBE_FORM_LABELS.failed)).toBeGreaterThan(
-      markup.indexOf(SUBSCRIBE_FORM_LABELS.consent),
-    )
+  it("keeps the address and shows a server-rendered failure above the form, focused", () => {
+    for (const props of [{}, { onSubmit: () => Promise.resolve({ status: "sent" as const }) }]) {
+      const markup = html({ status: "failed", email: "ana@example.com", ...props })
+      expect(inputTag(markup)).toContain('value="ana@example.com"')
+      expect(inputTag(markup)).not.toContain("autofocus")
+      expect(markup).not.toMatch(/<fieldset[^>]*disabled/)
+      expect(markup.split(SUBSCRIBE_FORM_LABELS.failed).length).toBe(2)
+      expect(markup.indexOf(SUBSCRIBE_FORM_LABELS.failed)).toBeLessThan(markup.indexOf("<input"))
+      expect(markup).toMatch(
+        new RegExp(`<p [^>]*tabindex="-1"[^>]*autofocus[^>]*>${SUBSCRIBE_FORM_LABELS.failed}</p>`),
+      )
+      expect(markup).toMatch(/<[^>]*role="status"[^>]*><\/[a-z]+>/)
+    }
+  })
+
+  it("shows no failure message above the form for invalid and idle", () => {
+    for (const status of ["invalid", "idle"] as const) {
+      const markup = html({ status })
+      expect(markup).not.toContain(SUBSCRIBE_FORM_LABELS.failed)
+      expect(markup).not.toMatch(/<p [^>]*autofocus/)
+    }
   })
 
   it("links the privacy policy only when given one, and lets consent replace the line", () => {

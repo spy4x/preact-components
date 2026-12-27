@@ -15,7 +15,7 @@
 import { cn } from "@spy4x/preact-cn"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Avatar } from "@spy4x/preact-ui/avatar"
-import { Dropdown, DropdownItem } from "@spy4x/preact-ui/dropdown"
+import { Dropdown, type DropdownAlign, DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { LanguageDialog, type LanguageDialogProps } from "@spy4x/preact-ui/language-picker"
 import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
@@ -25,7 +25,7 @@ import { translate } from "./i18n.ts"
 
 export { AccountTag }
 
-/** The signed-in person {@link AccountMenu} names and draws. */
+/** Signed-in person displayed by {@link AccountMenu}: `name`, optional `email`, and `avatarUrl`. */
 export interface AccountMenuUser {
   /** Visible on the wide trigger, and the avatar trigger's accessible name, via `Avatar`. */
   name: string
@@ -87,7 +87,10 @@ export interface AccountMenuItem {
  */
 export type AccountMenuLanguage = Omit<LanguageDialogProps, "open" | "onClose">
 
-/** The theme preferences {@link AccountMenu} offers; `"system"` follows the device. */
+/**
+ * Theme preference offered by {@link AccountMenu}: `"system"` (follows the device), `"light"`, or
+ * `"dark"`.
+ */
 export type AccountMenuTheme = "system" | "light" | "dark"
 
 /** Every string {@link AccountMenu} prints that is not data the caller supplied. */
@@ -137,8 +140,13 @@ export interface AccountMenuProps {
   display?: "full" | "avatar"
   /** Which way the menu opens. Defaults to `"up"`, for a trigger at the bottom of a sidebar. */
   vertical?: "auto" | "up" | "down"
-  /** Which edge of the trigger the menu lines up with. Defaults to `"left"`. */
-  horizontal?: "left" | "right"
+  /**
+   * Which edge of the trigger the menu lines up with: `"start"`, the default, or `"end"`, the ends
+   * of a line in the page's reading direction, so the menu mirrors in a right-to-left page.
+   * `"left"` and `"right"` are deprecated aliases of `"start"` and `"end"`, kept through this
+   * major, and mirror the same way.
+   */
+  horizontal?: DropdownAlign
   /**
    * Port to the app's client router. Given, a plain left click on a link item (one with an
    * {@link AccountMenuItem.href} and no {@link AccountMenuItem.action}) calls it with the item's
@@ -223,7 +231,7 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
     signOut,
     display = "full",
     vertical = "up",
-    horizontal = "left",
+    horizontal = "start",
     navigate,
     dataE2E = "account-menu-button",
     tag,

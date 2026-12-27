@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { skipTransientCatalogue } from "./shared.ts"
 import { CHECKLIST_DEMO_KEY, CLEARED_MESSAGE, UNDO_MS } from "../../src/checklist-demo.tsx"
 
 /** `enhanceChecklist` on the demo checklist: saved ticks, a second tab, Clear and Undo. */
@@ -11,11 +12,6 @@ export const specs: readonly Spec[] = [
       "ticks, and Undo goes away after its timeout",
     pageId: "ui",
     run: async (page) => {
-      // A clean start on a retry, and a clock the check can move past Undo's timeout.
-      await page.clock.install()
-      await page.evaluate((key) => localStorage.removeItem(key), CHECKLIST_DEMO_KEY)
-      await page.reload()
-      await page.locator(`html[data-hydrated="true"]`).waitFor()
       /** The demo checklist's parts on one tab. */
       const parts = (tab: Page) => {
         const card = tab.locator(`[data-e2e="checklist"]`)
@@ -36,7 +32,7 @@ export const specs: readonly Spec[] = [
       // this tab through the `storage` event, without a reload.
       const tab = await page.context().newPage()
       try {
-        await tab.goto(page.url())
+        await skipTransientCatalogue(tab, () => tab.goto(page.url()))
         await tab.locator(`html[data-hydrated="true"]`).waitFor()
         const second = parts(tab)
         await second.card.scrollIntoViewIfNeeded()
@@ -49,7 +45,7 @@ export const specs: readonly Spec[] = [
       await first.box("Terms published", true).waitFor()
       await first.count("2 of 4 checked").waitFor()
 
-      await page.reload()
+      await skipTransientCatalogue(page, () => page.reload())
       await page.locator(`html[data-hydrated="true"]`).waitFor()
       await first.card.scrollIntoViewIfNeeded()
       await first.box("Backups restore", true).waitFor()
@@ -75,6 +71,7 @@ export const specs: readonly Spec[] = [
       await axeCleanIn(page, `[data-e2e="checklist"]`)
 
       // Clear again and let Undo time out: it goes, and focus stays in the list.
+      await page.clock.install()
       await first.card.getByRole("button", { name: "Clear ticks" }).press("Enter")
       await undo.and(page.locator(":focus")).waitFor()
       await page.clock.runFor(UNDO_MS + 500)

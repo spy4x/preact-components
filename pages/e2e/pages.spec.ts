@@ -45,9 +45,15 @@ export const specs: readonly Spec[] = [
       const llms = await read(page, "llms.txt")
       const found = plainText("llms.txt", llms)
       if (
-        !llms.text.startsWith("# preact-components: the exports of the @spy4x/preact-* packages")
+        !/^# preact-components \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?: the exports of the @spy4x\/preact-\* packages/
+          .test(llms.text)
       ) {
         throw new Error(`llms.txt starts with "${llms.text.slice(0, 80)}"`)
+      }
+      if (
+        !llms.text.includes("NO_COLOR=1 deno doc --minimum-dependency-age=0 --filter <Name>")
+      ) {
+        throw new Error("llms.txt has no deno doc Signature line")
       }
       if (!llms.text.includes("\nBadge\tcomponent\t@spy4x/preact-ui\t")) {
         throw new Error(`llms.txt has no line "Badge<tab>component<tab>@spy4x/preact-ui<tab>"`)

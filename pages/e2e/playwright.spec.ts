@@ -4,13 +4,14 @@
  */
 import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import type { Locator, Page } from "playwright-core"
+import { FAVICON } from "../src/site.ts"
 import type { Spec } from "./runner.ts"
 
 const PREFIX = "preact-playwright:"
 
 /** Reset every browser default that would shift a fixture by a few pixels. */
-const RESET =
-  `<!doctype html><style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}</style>`
+const RESET = `<!doctype html><link rel="icon" href="${FAVICON}">
+<style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}</style>`
 
 /**
  * Run a check that must fail, and return its message.

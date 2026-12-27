@@ -1,5 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
+import { FieldError } from "./field-error.tsx"
 import { type ToggleChangeProps, ToggleSwitch } from "./toggle-switch.tsx"
 
 /**
@@ -62,6 +63,8 @@ interface ToggleFieldBaseProps {
   required?: boolean
   /** Dims the label and disables the switch itself. */
   disabled?: boolean
+  /** Form field name, handed to the switch: the row posts `name=on` while on and enabled. */
+  name?: string
   /** Extra utilities on the wrapper, typically the grid span of the row. */
   class?: string
 }
@@ -73,9 +76,8 @@ interface ToggleFieldBaseProps {
 export type ToggleFieldProps = ToggleFieldBaseProps & ToggleChangeProps
 
 const labelText = "pc-label items-center gap-3"
-// The message classes are `Field`'s, character for character: a description on a switch row must not
+// The hint class is `Field`'s, character for character: a description on a switch row must not
 // look different from a hint on an input row.
-const errorText = "mt-2 text-sm text-danger"
 const hintText = "mt-2 text-sm text-muted"
 
 /**
@@ -95,6 +97,7 @@ export function ToggleField({
   error,
   required,
   disabled,
+  name,
   class: className,
 }: ToggleFieldProps): JSX.Element {
   const message = typeof error === "string" && error.length > 0 ? error : undefined
@@ -142,12 +145,14 @@ export function ToggleField({
           value={value}
           onChange={report}
           disabled={disabled}
+          name={name}
           id={id}
           aria-labelledby={labelId}
           aria-describedby={describedBy}
+          aria-invalid={message !== undefined ? true : undefined}
         />
       </div>
-      {message !== undefined && <p id={errorId} class={errorText} aria-live="polite">{message}</p>}
+      <FieldError id={errorId} message={message} />
       {hintId !== undefined && (
         <p id={hintId} class={hintText}>{description as ComponentChildren}</p>
       )}

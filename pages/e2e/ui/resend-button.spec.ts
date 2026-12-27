@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 export const specs: readonly Spec[] = [
@@ -14,11 +14,7 @@ export const specs: readonly Spec[] = [
       await send.scrollIntoViewIfNeeded()
       const box = await send.boundingBox()
       if (box === null || box.height < 44) throw new Error(`the button is ${box?.height} px tall`)
-      const { violations } = await new AxeBuilder({ page })
-        .include(`[data-e2e="resend-button-demo"]`).analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
-      }
+      await axeCleanIn(page, `[data-e2e="resend-button-demo"]`)
 
       await send.focus()
       await page.keyboard.press("Enter")

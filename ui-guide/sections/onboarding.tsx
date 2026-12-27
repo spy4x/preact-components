@@ -296,11 +296,18 @@ function TourDemo() {
 }
 
 /** The sides the `Coachmark` demo offers, in the order of its `Select`. */
-const COACHMARK_SIDES: readonly CoachmarkPlacement[] = ["right", "bottom", "left", "top"]
+const COACHMARK_SIDES: readonly CoachmarkPlacement[] = [
+  "end",
+  "start",
+  "right",
+  "bottom",
+  "left",
+  "top",
+]
 
 function CoachmarkDemo() {
   const open = useSignal(false)
-  const placement = useSignal<CoachmarkPlacement>("right")
+  const placement = useSignal<CoachmarkPlacement>("end")
   const closed = useSignal("nothing yet")
   const target = useRef<HTMLDivElement>(null)
 
@@ -506,10 +513,10 @@ const index = useSignal(0)
       },
       {
         name: "placement",
-        type: `"top" | "right" | "bottom" | "left"`,
+        type: `"top" | "right" | "bottom" | "left" | "start" | "end"`,
         default: `"bottom"`,
         description:
-          "The side of the target; it flips when there is no room and stays inside the window.",
+          "Start and end follow the target’s text direction. The hint flips when there is no room and stays inside the window.",
       },
       {
         name: "onClose",
@@ -539,7 +546,7 @@ const index = useSignal(0)
   open={showHint.value}
   target={exportButton}
   title="New: export to CSV"
-  placement="right"
+  placement="end"
   onClose={() => showHint.value = false}
 >
   Download every row as a spreadsheet.

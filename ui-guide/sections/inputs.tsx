@@ -56,6 +56,7 @@ import {
   IconGlobe,
   IconTrashBin,
   IconUser,
+  IconWallet,
 } from "@spy4x/preact-icons"
 import type { DemoFragment } from "../registry.ts"
 import {
@@ -201,6 +202,7 @@ function ToggleSwitchDemo() {
           value={archived.value}
           onChange={(next) => archived.value = next}
           ariaLabel="Show archived"
+          name="archived"
         />
         <span class="text-sm text-muted">
           archived: {archived.value ? "on" : "off"}
@@ -349,13 +351,31 @@ function DropdownRow(
 /**
  * Every shape of `DropdownItem` in one standing menu. The routed link's `navigate` port only
  * records where it was asked to go, so a plain click shows the count below instead of loading the
- * page. The link to another site has the same port, which never sees its clicks. `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
+ * page. The link to another site has the same port, which never sees its clicks.
+ * `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
  */
 function DropdownItemDemo() {
   const navigated = useSignal(0)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // DropdownItem sets tabindex="-1" for <Dropdown>'s roving focus, and this standing menu has no
+  // <Dropdown> wrapper, so restore Tab stops on enabled items after mount.
+  useEffect(() => {
+    const menu = menuRef.current
+    if (!menu) return
+    for (const item of menu.querySelectorAll<HTMLElement>(`[role="menuitem"]`)) {
+      if (item.hasAttribute("disabled") || item.getAttribute("aria-disabled") === "true") continue
+      item.tabIndex = 0
+    }
+  }, [])
   return (
     <Stack gap="sm">
-      <div class="w-56" role="menu" aria-orientation="vertical" aria-label="Item shapes">
+      <div
+        ref={menuRef}
+        class="w-56"
+        role="menu"
+        aria-orientation="vertical"
+        aria-label="Item shapes"
+      >
         <DropdownItem href="#inputs">A link, because it has an href</DropdownItem>
         <DropdownItem
           href="#/system"
@@ -535,15 +555,17 @@ function DropdownItemCheckedDemo() {
         triggerDataE2E="dropdown-checked-trigger"
         menuLabel="Switch group"
       >
-        {GROUPS.map((group) => (
-          <DropdownItem
-            key={group}
-            checked={group === current.value}
-            onClick={() => current.value = group}
-          >
-            {group}
-          </DropdownItem>
-        ))}
+        <div role="group" aria-label="Switch group">
+          {GROUPS.map((group) => (
+            <DropdownItem
+              key={group}
+              checked={group === current.value}
+              onClick={() => current.value = group}
+            >
+              {group}
+            </DropdownItem>
+          ))}
+        </div>
       </Dropdown>
     </DropdownRow>
   )
@@ -859,7 +881,8 @@ function presetNote(preset: DateRangePreset): string {
  * diacritics, so `"sao"` finds `"São Paulo"`; that rule is unit-tested in `ui/combobox.test.tsx`,
  * and this card drives it with a real list.
  */
-function CoinCombobox() {
+function CoinCombobox({ lockable = false }: { lockable?: boolean }) {
+  const disabled = useSignal(lockable)
   const coin = useSignal<string | null>("BTC")
   const query = useSignal("")
 
@@ -870,11 +893,24 @@ function CoinCombobox() {
         value={coin.value}
         onChange={(next) => coin.value = next}
         onQueryChange={(next) => query.value = next}
-        id="guide-combobox-coin"
-        ariaLabel="Coin"
+        disabled={disabled.value}
+        start={<IconWallet class="size-4" />}
+        id={lockable ? "guide-combobox-disabled" : "guide-combobox-coin"}
+        ariaLabel={lockable ? "Settlement coin" : "Coin"}
         placeholder="Select a coin…"
         emptyMessage={(text) => `No coin matches “${text}”`}
       />
+      {lockable && (
+        <Checkbox
+          checked={disabled.value}
+          onChange={(event) => {
+            disabled.value = event.currentTarget.checked
+            if (disabled.value) query.value = ""
+          }}
+        >
+          Disable the field
+        </Checkbox>
+      )}
       <Note e2e="controlled-value">{comboboxStatusLabel(coin.value, query.value)}</Note>
     </Stack>
   )
@@ -1162,6 +1198,7 @@ const CREATE_MS = 800
  * new category takes {@link CREATE_MS} to "save"; ticking the box makes the next save fail.
  */
 function CategoryCombobox() {
+  const disabled = useSignal(false)
   const items = useSignal<readonly DemoCategory[]>(demoCategories)
   const category = useSignal<DemoCategory | null>(demoCategories[5])
   const failNext = useSignal(false)
@@ -1191,6 +1228,7 @@ function CategoryCombobox() {
         <Combobox
           items={items.value}
           value={category.value}
+          disabled={disabled.value}
           onChange={(next) => category.value = next}
           getLabel={(item) => item.name}
           aliasesOf={(item) => item.aliases ?? []}
@@ -1205,6 +1243,12 @@ function CategoryCombobox() {
         onChange={(event) => failNext.value = event.currentTarget.checked}
       >
         Make the next create fail
+      </Checkbox>
+      <Checkbox
+        checked={disabled.value}
+        onChange={(event) => disabled.value = event.currentTarget.checked}
+      >
+        Disable category
       </Checkbox>
       <Note e2e="controlled-value">
         category: {category.value?.name ?? "(none)"}
@@ -1227,10 +1271,13 @@ function ComboboxDemo() {
       <Variant title="Strings">
         <CoinCombobox />
       </Variant>
+      <Variant title="Disabled field">
+        <CoinCombobox lockable />
+      </Variant>
       <Variant title="Groups, aliases and Create">
         <CategoryCombobox />
       </Variant>
-      <Variant title="Objects, one disabled">
+      <Variant title="Objects, one disabled option">
         <CityCombobox />
       </Variant>
       <Variant title="Your own search">
@@ -1380,6 +1427,8 @@ function FileInputDemo() {
   const singleRefused = useSignal<string[]>([])
   const buttonChosen = useSignal<string[]>([])
   const buttonRefused = useSignal<string[]>([])
+  const formCalls = useSignal(0)
+  const formFiles = useSignal<string[]>([])
 
   return (
     <Stack gap="lg">
@@ -1478,8 +1527,20 @@ function FileInputDemo() {
         <form action="form-demo/" method="post" encType="multipart/form-data">
           <Stack gap="sm">
             <Field id="guide-file-input-form" label="Attachment">
-              <FileInput id="guide-file-input-form" name="attachment" />
+              <FileInput
+                id="guide-file-input-form"
+                name="attachment"
+                accept="image/png,application/pdf"
+                onFiles={(files) => {
+                  formCalls.value = formCalls.peek() + 1
+                  formFiles.value = files.map((f) => f.name)
+                }}
+              />
             </Field>
+            <Note e2e="file-input-form-onfiles">
+              calls: {formCalls.value}, files:{" "}
+              {formFiles.value.length === 0 ? "none" : formFiles.value.join(", ")}
+            </Note>
             <Cluster>
               <Button type="submit" variant="outline">Send</Button>
             </Cluster>
@@ -1905,6 +1966,12 @@ export const inputDemos = {
         type: "boolean",
         description: "Marks the switch invalid; `Field` sets it while it carries an error.",
       },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name: posts `on` while the switch is on and enabled, " +
+          "nothing otherwise, like a checkbox.",
+      },
     ],
     snippet: `<ToggleSwitch
   value={archived.value}
@@ -2207,6 +2274,11 @@ export const inputDemos = {
       },
       { name: "description", type: "ComponentChildren", description: "A hint under the row." },
       { name: "error", type: "string | null", description: "An error under the row, announced." },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name, handed to the switch: the row posts `on` while on.",
+      },
     ],
     snippet: `<ToggleField
   id="show-archived"
@@ -2242,6 +2314,12 @@ export const inputDemos = {
         default: `"auto" / "end"`,
         description:
           "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names. A menu that would run off a side of the screen moves back onto it.",
+      },
+      {
+        name: "containerClasses",
+        type: "string",
+        description:
+          "Classes for the root container; defaults to `relative inline-flex text-start`.",
       },
       {
         name: "scrimClasses",
@@ -2366,11 +2444,13 @@ export const inputDemos = {
   <DropdownItem type="submit">Sign out</DropdownItem>
 </form>
 <DropdownItem busy={signingOut.value} keepOpen onClick={signOut}>Sign out</DropdownItem>
-{groups.map((group) => (
-  <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
-    {group.name}
-  </DropdownItem>
-))}
+<div role="group" aria-label="Switch group">
+  {groups.map((group) => (
+    <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
+      {group.name}
+    </DropdownItem>
+  ))}
+</div>
 <DropdownItem href="/de/" hreflang="de" lang="de" checked={false}>Deutsch</DropdownItem>`,
     render: () => <DropdownItemDemo />,
   },
@@ -2434,6 +2514,17 @@ export const inputDemos = {
         type: "string / (query: string) => void",
         description:
           "Hands the typed text to the caller, as a server-side search needs. Closing the list leaves a controlled query alone.",
+      },
+      {
+        name: "disabled",
+        type: "boolean",
+        default: "false",
+        description: "Locks the whole field. Use isItemDisabled to disable individual options.",
+      },
+      {
+        name: "start",
+        type: "ComponentChildren",
+        description: "A decorative icon beside the selection, hidden while searching or empty.",
       },
       {
         name: "showClearButton",

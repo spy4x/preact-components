@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
 
@@ -95,6 +96,114 @@ const noGrowthSpecs: Spec[] = [
 
 export const specs: readonly Spec[] = [
   ...noGrowthSpecs,
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `Prose picture links, ${colorScheme}: Tab rings the image, hover dims it, text stays inline`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      const article = page.locator("#demo-Prose .pc-prose").first()
+      await article.evaluate(async (node) => {
+        const src = "data:image/svg+xml," +
+          encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600">' +
+              '<rect width="100%" height="100%" fill="teal"/></svg>',
+          )
+        node.innerHTML = `<p><a href="#text">Text</a>
+          <a href="#icon">More <svg aria-hidden="true" width="16" height="16"></svg></a>
+          <a href="#inline"><img class="inline" src="${src}" width="16" alt="">Read</a>
+          <a href="#badge"><img class="inline-block" src="${src}" width="16" alt="">Badge</a>
+          <a href="#mixed"><img src="${src}" width="16" alt=""><span>Details</span></a></p>
+          <p><a href="#small"><img src="${src}" width="160" alt="Preview"></a></p>
+          <p><a href="#wide"><img src="${src}" alt="Full view"></a></p>`
+        await Promise.all(Array.from(node.querySelectorAll("img"), (image) => image.decode()))
+      })
+      const text = article.locator("p:first-child a")
+      if (
+        await text.evaluateAll((links) =>
+          links.length !== 5 || links.some((a) => getComputedStyle(a).display !== "inline")
+        )
+      ) {
+        throw new Error("a link with text left the line")
+      }
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        await text.last().focus()
+        for (const size of ["small", "wide"]) {
+          await page.keyboard.press("Tab")
+          const link = article.locator(`a[href="#${size}"]:focus-visible`)
+          await link.evaluate((a, size) => {
+            const image = a.querySelector("img")!
+            const box = a.getBoundingClientRect()
+            const picture = image.getBoundingClientRect()
+            const style = getComputedStyle(a)
+            const expected = size === "small" ? 160 : a.parentElement!.getBoundingClientRect().width
+            if (
+              a.getClientRects().length !== 1 || box.x !== picture.x || box.y !== picture.y ||
+              box.height !== picture.height || box.width !== expected ||
+              box.width !== picture.width ||
+              style.borderRadius !== getComputedStyle(image).borderRadius ||
+              !style.boxShadow.includes("0px 0px 0px 4px")
+            ) {
+              throw new Error(
+                `focus ring ${box.width}×${box.height} around ${picture.width}×${picture.height}: ${style.boxShadow}`,
+              )
+            }
+          }, size)
+          await link.hover()
+          if (await link.locator("img").evaluate((img) => getComputedStyle(img).opacity === "1")) {
+            throw new Error("hovering the picture link gives no cue")
+          }
+        }
+      }
+      await axeCleanIn(page, "#demo-Prose .pc-prose p")
+    },
+  })),
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `Prose tables at 390 px, ${colorScheme}: only edges hiding columns are shaded in LTR and RTL`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const regions = page.locator("#demo-Prose [data-prose-table]")
+      const wide = regions.and(page.getByRole("region", { name: "Limits", exact: true }))
+      const fit = regions.and(page.getByRole("region", { name: "Files", exact: true }))
+      await wide.getByText("https://hooks.example.com/jobs/failed").waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      // Keep the real widths, but remove text, rules and chips from the pixel samples.
+      await regions.locator("tr").evaluateAll((rows) => {
+        for (const row of rows) row.style.visibility = "hidden"
+      })
+      for (const dir of ["ltr", "rtl"]) {
+        const rtl = dir === "rtl"
+        const end = await wide.evaluate((box, dir) => {
+          box.setAttribute("dir", dir)
+          box.scrollLeft = 0
+          return (box.scrollWidth - box.clientWidth) * (dir === "rtl" ? -1 : 1)
+        }, dir)
+        if (Math.abs(end) < 64) throw new Error(`only ${end}px to scroll in ${dir}`)
+        await checkEdges(wide, rtl, !rtl)
+        await wide.evaluate((box, end) => box.scrollLeft = end / 2, end)
+        await checkEdges(wide, true, true)
+        await fit.evaluate((box, dir) => box.setAttribute("dir", dir), dir)
+        if (await fit.evaluate((box) => box.scrollWidth > box.clientWidth)) {
+          throw new Error(`the Files table does not fit in ${dir}`)
+        }
+        await checkEdges(fit, false, false)
+        await wide.evaluate((box, end) => box.scrollLeft = end, end)
+        await checkEdges(wide, !rtl, rtl)
+      }
+      await wide.evaluate((box) => {
+        box.style.minHeight = "32px"
+        box.replaceChildren()
+      })
+      for (const dir of ["ltr", "rtl"]) {
+        await wide.evaluate((box, dir) => box.setAttribute("dir", dir), dir)
+        await checkEdges(wide, false, false)
+      }
+    },
+  })),
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose on a phone, ${palette}: inline code wraps at underscores without changing the ` +
       "selection or pushing a heading link off screen",

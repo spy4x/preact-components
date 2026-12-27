@@ -1,5 +1,5 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** One guide demo that shows a key the app binds elsewhere. */
@@ -130,14 +130,7 @@ function axeSpecs(): Spec[] {
     colorScheme,
     run: async (page: Page) => {
       for (const { e2e } of SHOWN_KEYS) await page.locator(`[data-e2e="${e2e}"]`).waitFor()
-      const axe = new AxeBuilder({ page })
-      for (const { e2e } of SHOWN_KEYS) axe.include(`[data-e2e="${e2e}"]`)
-      const { violations, passes } = await axe.analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`).join("; "))
-      }
-      if (passes.length === 0) throw new Error("axe checked nothing")
-      return `${passes.length} rules passed`
+      return await axeCleanIn(page, SHOWN_KEYS.map(({ e2e }) => `[data-e2e="${e2e}"]`))
     },
   }))
 }

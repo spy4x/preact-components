@@ -29,7 +29,7 @@ files at a pinned commit; they never record their own.
 A caption or music change needs no new take: edit `captions.vtt` (or replace `music.opus` and
 `MUSIC.md`), then run `deno task demo-video --encode-only`, which encodes the last take again.
 `--url <guide>` records another copy of the guide instead of a local build, such as the live one at
-`https://spy4x.github.io/preact-components/`.
+`https://ui.antonshubin.com/`.
 
 ## The files
 

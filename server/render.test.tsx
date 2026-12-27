@@ -321,3 +321,199 @@ describe("islands", () => {
     )
   })
 })
+
+describe("shared JSX", () => {
+  it("renders the same constant identically across requests and clears active state for other URLs", async () => {
+    setAssets({ ...DEV, script: "/assets/client.js" })
+    const shared = (
+      <>
+        <Head>
+          <title>Pricing</title>
+        </Head>
+        <a href="/pricing">Pricing</a>
+        <Counter start={2} />
+      </>
+    )
+    const first = await (await render(shared, "/pricing")).text()
+    const second = await (await render(shared, "/pricing")).text()
+    const other = await (await render(shared, "/about")).text()
+    for (const html of [first, second]) {
+      expect(html).toContain(`<head><title>Pricing</title>`)
+      expect(html).toContain(`aria-current="page"`)
+      expect(html).toContain(`<!--island:0--><button type="button">2</button><!--/island:0-->`)
+      expect(html).toContain(`id="__islands"`)
+      expect(html).toContain(`<script type="module" src="/assets/client.js"></script>`)
+    }
+    expect(second).toBe(first)
+    expect(other).not.toContain("aria-current")
+    expect(other).not.toContain("data-current")
+    expect(other).toContain(`<head><title>Pricing</title>`)
+    expect(other).toContain(`<!--island:0-->`)
+  })
+
+  it("re-hashes shared image and preload elements for each build id", async () => {
+    const media = (
+      <>
+        <Head>
+          <link rel="preload" as="image" href="/hero.webp" imageSrcSet="/hero-1x.webp 1x" />
+        </Head>
+        <img src="/hero.webp" alt="" />
+      </>
+    )
+    setAssets({ ...DEV, buildId: "b1" })
+    const first = await (await render(media)).text()
+    setAssets({ ...DEV, buildId: "b2" })
+    const second = await (await render(media)).text()
+    expect(first).toContain(`href="/hero.webp?__v=b1"`)
+    expect(first).toContain(`src="/hero.webp?__v=b1"`)
+    expect(second).toContain(`href="/hero.webp?__v=b2"`)
+    expect(second).toContain(`imageSrcSet="/hero-1x.webp?__v=b2 1x"`)
+    expect(second).toContain(`src="/hero.webp?__v=b2"`)
+    expect(second).not.toContain("__v=b1")
+  })
+
+  it("renders a shared document shell twice without duplicating stylesheets or scripts", async () => {
+    setAssets({ ...DEV, css: ["/assets/site.css"], script: "/assets/client.js" })
+    const sharedHead = (
+      <head>
+        <title>Site</title>
+      </head>
+    )
+    const sharedBody = (
+      <body>
+        <Counter start={1} />
+      </body>
+    )
+    const SharedShell: PageComponent<unknown> = () => (
+      <html>
+        {sharedHead}
+        {sharedBody}
+      </html>
+    )
+    const app = new App().appWrapper(SharedShell).route("*", { default: () => <p>ok</p> })
+    const handler = app.handler()
+    const first = await (await handler(new Request("https://example.test/"))).text()
+    const second = await (await handler(new Request("https://example.test/"))).text()
+    for (const html of [first, second]) {
+      expect(html.match(/rel="stylesheet"/g)?.length).toBe(1)
+      expect(html.match(/id="__islands"/g)?.length).toBe(1)
+      expect(html.match(/src="\/assets\/client\.js"/g)?.length).toBe(1)
+    }
+  })
+
+  it("renders the same vnode constant twice inside one page", async () => {
+    const island = <Counter start={7} />
+    const title = (
+      <Head>
+        <title>Twice</title>
+      </Head>
+    )
+    const link = <a href="/pricing">Pricing</a>
+    const html = await (await render(
+      <>
+        {title}
+        {title}
+        {link}
+        {link}
+        {island}
+        {island}
+      </>,
+      "/pricing",
+    )).text()
+    expect(html).toContain(`<head><title>Twice</title>`)
+    expect(html).toContain(`<!--island:0--><button type="button">7</button><!--/island:0-->`)
+    expect(html).toContain(`<!--island:1--><button type="button">7</button><!--/island:1-->`)
+    expect(html).not.toContain(`<!--island:2-->`)
+    const manifest = html.match(/id="__islands">([^<]+)<\/script>/)?.[1]
+    expect(JSON.parse(manifest ?? "[]")).toHaveLength(2)
+    expect(html.match(/aria-current="page"/g)?.length).toBe(2)
+  })
+
+  it("leaves shared JSX intact after a render throws", async () => {
+    const sharedLink = <a href="/pricing">Pricing</a>
+    const sharedIsland = <Counter start={4} />
+    const sharedHead = (
+      <Head>
+        <title>Recovered</title>
+      </Head>
+    )
+    await failure(
+      <>
+        {sharedHead}
+        {sharedLink}
+        {sharedIsland}
+        <Takes onPick={() => {}} />
+      </>,
+    )
+    const html = await (await render(
+      <>
+        {sharedHead}
+        {sharedLink}
+        {sharedIsland}
+      </>,
+      "/about",
+    )).text()
+    expect(html).toContain(`<head><title>Recovered</title>`)
+    expect(html).toContain(`<!--island:0--><button type="button">4</button><!--/island:0-->`)
+    expect(html).not.toContain("aria-current")
+  })
+
+  it("renders elements whose props objects are frozen", async () => {
+    setAssets({ ...DEV, buildId: "b1", css: ["/assets/site.css"] })
+    const link = <a href="/pricing">Pricing</a>
+    const img = <img src="/hero.webp" alt="" />
+    const preload = <link rel="preload" as="image" href="/hero.webp" />
+    const head = <head>{preload}</head>
+    const body = (
+      <body>
+        {link}
+        {img}
+      </body>
+    )
+    Object.freeze(link.props)
+    Object.freeze(img.props)
+    Object.freeze(preload.props)
+    Object.freeze(head.props)
+    Object.freeze(body.props)
+    const FrozenDoc: PageComponent<unknown> = () => (
+      <html>
+        {head}
+        {body}
+      </html>
+    )
+    const app = new App().appWrapper(FrozenDoc).route("*", { default: () => null })
+    const response = await app.handler()(new Request("https://example.test/pricing"))
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toContain(`aria-current="page"`)
+    expect(html).toContain(`src="/hero.webp?__v=b1"`)
+    expect(html).toContain(`href="/hero.webp?__v=b1"`)
+    expect(html).toContain(`rel="stylesheet"`)
+  })
+})
+
+describe("malformed links", () => {
+  it("answers 200 and leaves malformed or protocol-relative links unmarked", async () => {
+    for (
+      const href of [
+        "//[",
+        "//",
+        "/\\[bad",
+        "//other.example/pricing",
+        "/\\other.example/pricing",
+      ]
+    ) {
+      const response = await render(<a href={href}>bad</a>, "/pricing")
+      expect(response.status, href).toBe(200)
+      const html = await response.text()
+      expect(html, href).not.toContain("aria-current")
+      expect(html, href).not.toContain("data-current")
+      expect(html, href).not.toContain("data-ancestor")
+    }
+  })
+
+  it("leaves a malformed asset path unchanged instead of throwing", () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    expect(asset("/\\[bad")).toBe("/\\[bad")
+  })
+})

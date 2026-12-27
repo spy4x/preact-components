@@ -21,6 +21,7 @@ export default {
     "other": "{count} непрочитанного",
   },
   "AppShell.notifications": "Уведомления",
+  "AppShell.switcher": "Рабочее пространство",
   "AuthForm.busy": "Секунду…",
   "AuthForm.code": "Одноразовый код",
   "AuthForm.codeHint": "Введите код из нашего сообщения.",

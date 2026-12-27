@@ -1175,7 +1175,7 @@ const AUTH_REPAINTED = "rgb(0, 128, 0)"
 
 /**
  * `AuthForm`'s error message is drawn with `text-danger` (#526), the same proof
- * `fieldErrorContrastCheck` in `pages/checks/ui.ts` gives `ui/`'s field errors (#507): in the light,
+ * `pages/e2e/ui/field.spec.ts` gives `ui/`'s field errors (#507): in the light,
  * the dark and the ink palette the message paints `--color-danger` and reaches 4.5:1 against the
  * card behind it, the canvas and the surface (in ink also its rail and active-row surfaces), and an
  * app that repaints `--color-danger` gets its own colour, in both palettes. The card's "set form
@@ -1293,7 +1293,9 @@ async function authFormErrorContrastCheck(devtools: Devtools): Promise<void> {
 }
 
 /**
- * The one-time-code step moves the focus to its field, and no other transition does.
+ * Moving to the one-time-code step focuses its field, and returning to credentials focuses the
+ * login field (except when `busy` ends with an error in the same render, where the error hand-off
+ * wins).
  *
  * Read before and after, never asserted from the end state alone: "focus is on the code field" is
  * equally true of a page that loaded there already, so the check also confirms focus was

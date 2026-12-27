@@ -92,12 +92,12 @@ describe("ColorField", () => {
     const html = render(<ColorField value="#facc15" onChange={noop} />)
 
     expect(html).toMatch(
-      /background:\s*#facc15[^>]*><span class="inline-flex" style="color:\s*#000000/,
+      /data-bg="#facc15"[^>]*><span class="inline-flex \[color:#000000\]"/,
     )
 
     const blue = render(<ColorField value="#1d4ed8" onChange={noop} />)
     expect(blue).toMatch(
-      /background:\s*#1d4ed8[^>]*><span class="inline-flex" style="color:\s*#ffffff/,
+      /data-bg="#1d4ed8"[^>]*><span class="inline-flex \[color:#ffffff\]"/,
     )
   })
 
@@ -107,10 +107,44 @@ describe("ColorField", () => {
     const checked = checkedRadios(html)
     expect(checked.length).toBe(1)
     expect(checked[0]).toContain(`value="custom"`)
-    expect(html).toMatch(/background:\s*#59168b/)
+    expect(html).toContain(`[background-color:attr(data-bg_type(&lt;color>))]`)
+    expect(html).toContain(`data-bg="#59168b"`)
     expect(html).toContain(">Hex code</label>")
     expect(html).toMatch(/<input[^>]*value="#59168b"[^>]*placeholder="#rrggbb"/)
     expect(html).toMatch(/<input type="color"[^>]*aria-label="Colour picker"[^>]*value="#59168b"/)
+  })
+
+  it("renders swatches, checks and the custom wheel with no inline style blocked by strict CSP", () => {
+    const wheel =
+      "[background:conic-gradient(#ef4444,#eab308,#22c55e,#06b6d4,#3b82f6,#a855f7,#ef4444)]"
+    for (
+      const html of [
+        render(<ColorField value="#facc15" onChange={noop} />),
+        render(<ColorField value="#1d4ed8" onChange={noop} />),
+        render(<ColorField value={null} onChange={noop} allowNone />),
+        render(<ColorField value={null} onChange={noop} />),
+        render(<ColorField value="#59168b" onChange={noop} />),
+      ]
+    ) {
+      expect(html).not.toMatch(/\sstyle=/)
+    }
+
+    const none = render(<ColorField value={null} onChange={noop} allowNone />)
+    const noneLabel = none.match(/<label[^>]*><input[^>]*value="none"[^>]*>.*?<\/label>/)?.[0] ??
+      ""
+    expect(noneLabel).toContain("bg-surface text-muted")
+    expect(noneLabel).not.toContain("data-bg=")
+
+    const unchosenCustom = none.match(/<label[^>]*><input[^>]*value="custom"[^>]*>.*?<\/label>/)
+      ?.[0] ?? ""
+    expect(unchosenCustom).toContain(wheel)
+    expect(unchosenCustom).not.toContain("data-bg=")
+
+    const chosenCustom = render(<ColorField value="#59168b" onChange={noop} />)
+    const customLabel =
+      chosenCustom.match(/<label[^>]*><input[^>]*value="custom"[^>]*>.*?<\/label>/)?.[0] ?? ""
+    expect(customLabel).toContain(`data-bg="#59168b"`)
+    expect(customLabel).toContain(wheel)
   })
 
   it("makes the hex field required to a #rrggbb pattern, so a form cannot submit without a colour", () => {

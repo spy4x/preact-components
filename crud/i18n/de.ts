@@ -16,10 +16,17 @@ export default {
   "CrudEditor.addTitle": "{entity} hinzufügen",
   "CrudEditor.archiveLabel": "Archiviert",
   "CrudEditor.cancelLabel": "Abbrechen",
+  "CrudEditor.changedElsewhereLabel":
+    "Dieser Eintrag wurde an anderer Stelle geändert. Deine Änderungen bleiben erhalten.",
   "CrudEditor.editTitle": "{entity} bearbeiten",
+  "CrudEditor.loadErrorLabel": "Dieser Eintrag ließ sich nicht laden.",
   "CrudEditor.notFoundLabel": "{entity} nicht gefunden",
+  "CrudEditor.retryLabel": "Erneut versuchen",
   "CrudEditor.saveErrorLabel": "Speichern fehlgeschlagen",
   "CrudEditor.saveLabel": "Speichern",
+  "CrudEditor.saveRetryLabel": "Versuche es noch einmal.",
+  "CrudEditor.unavailableLabel":
+    "Dieser Eintrag ist nicht verfügbar. Kopiere deine Änderungen, bevor du den Editor verlässt.",
   "CrudList.actionsLabel": "Aktionen",
   "CrudList.addLabel": "Neu anlegen",
   "CrudList.emptyTitle": "Hier ist noch nichts",

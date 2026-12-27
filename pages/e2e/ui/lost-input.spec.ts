@@ -18,13 +18,21 @@ async function dragToBackdrop(page: Page, dialog: Locator, field: Locator) {
   if (box.x < 8) throw new Error(`the panel starts at x=${box.x}, leaving no backdrop`)
   const outside = { x: box.x / 2, y: box.y + box.height / 2 }
   await page.mouse.move(start.x + 8, start.y + start.height / 2)
+  const press = await field.evaluateHandle((input) => {
+    const result = { error: "no pointerdown reached the document" }
+    document.addEventListener("pointerdown", (event) => {
+      result.error = event.target === input ? "" : "the press missed the field"
+    }, { capture: true, once: true })
+    return result
+  })
   await page.mouse.down()
   await page.mouse.move(outside.x, outside.y, { steps: 5 })
   await page.mouse.up()
-  const open = await dialog.evaluate((element) => element.matches(":modal"), undefined, {
-    timeout: 1_000,
-  }).catch(() => false)
-  if (!open) {
+  const { error } = await press.jsonValue()
+  if (error) throw new Error(error)
+  const states = await dialog.evaluateAll((dialogs) => dialogs.map((el) => el.matches(":modal")))
+  if (states.length > 1) throw new Error(`the locator matched ${states.length} dialogs`)
+  if (!states[0]) {
     throw new Error("a press that began in the field and ended on the backdrop closed the dialog")
   }
   return outside

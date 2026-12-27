@@ -3,8 +3,8 @@ import { render as renderToString } from "preact-render-to-string"
 import type { Page } from "playwright-core"
 import { ScreenTour } from "@spy4x/preact-ui/screen-tour"
 import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
 
 /** The guide's browser `ScreenTour`, its tab named `name`, and the panel that tab controls. */
 function screenTourStep(page: Page, name: string) {
@@ -272,6 +272,96 @@ function screenTourSpecs(): Spec[] {
         }
       },
     })),
+    // 420 px draws the phone at its full 320 px, whatever the scrollbar takes; at 390 px a classic
+    // scrollbar can make it a little narrower, and at 1440 px its column is narrower.
+    ...([390, 420, 1440] as const).map((width): Spec => ({
+      name:
+        `ScreenTour in the phone frame at ${width} px: a shot shorter than 9:19, a 9:19 one and ` +
+        "a taller one each show whole in their own shape, and the phone keeps its height from " +
+        "the first step",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 900 })
+        const tour = page.locator("#demo-ScreenTour").getByRole("tablist", {
+          name: "Steps to a clip",
+        }).locator("xpath=..")
+        await tour.scrollIntoViewIfNeeded()
+        const steps = [
+          ["Pick a template", "guide-tour-pick"],
+          ["Record", "guide-tour-record"],
+          ["Watch", "guide-tour-watch"],
+        ]
+        const said: string[] = []
+        let firstPhone: number | undefined
+        for (const [name, id] of steps) {
+          await tour.getByRole("tab", { name, exact: true }).click()
+          const shown = await tour.locator(`img[data-screen-tour-image="${id}"]`).evaluate(
+            async (img: HTMLImageElement) => {
+              await img.decode()
+              const box = img.getBoundingClientRect()
+              const screen = img.closest(`[class*="overflow-hidden"]`)!
+              const style = getComputedStyle(img)
+              // The drawn picture, which `object-fit` scales past the element's box, placed by
+              // `object-position`; under `fill` it is the box itself.
+              const fit = style.objectFit
+              const scale = (fit === "cover" ? Math.max : Math.min)(
+                box.width / img.naturalWidth,
+                box.height / img.naturalHeight,
+              )
+              const drawn = fit === "cover" || fit === "contain"
+                ? { width: img.naturalWidth * scale, height: img.naturalHeight * scale }
+                : { width: box.width, height: box.height }
+              const [x, y] = style.objectPosition.split(" ").map((part) => parseFloat(part) / 100)
+              const left = box.left + (box.width - drawn.width) * x
+              const top = box.top + (box.height - drawn.height) * y
+              return {
+                drawn: { left, top, right: left + drawn.width, bottom: top + drawn.height },
+                screen: screen.getBoundingClientRect().toJSON() as DOMRect,
+                phone: screen.parentElement!.getBoundingClientRect().toJSON() as DOMRect,
+                ratio: drawn.width / drawn.height,
+                natural: img.naturalWidth / img.naturalHeight,
+              }
+            },
+          )
+          const { drawn, screen } = shown
+          const where = `${name}: drawn ${JSON.stringify(drawn)}, screen ${JSON.stringify(screen)}`
+          if (
+            drawn.top < screen.top - 0.5 || drawn.bottom > screen.bottom + 0.5 ||
+            drawn.left < screen.left - 0.5 || drawn.right > screen.right + 0.5
+          ) throw new Error(`the shot runs past the screen, ${where}`)
+          if (Math.abs(shown.ratio / shown.natural - 1) > 0.01) {
+            throw new Error(`the shot is drawn at ${shown.ratio}, not its own ${shown.natural}`)
+          }
+          if (width === 420 && Math.abs(shown.phone.width - 320) > 0.5) {
+            throw new Error(`the phone is ${shown.phone.width}px wide, not its full 320px`)
+          }
+          firstPhone ??= shown.phone.height
+          if (Math.abs(shown.phone.height - firstPhone) > 0.5) {
+            throw new Error(
+              `the phone went from ${firstPhone}px to ${shown.phone.height}px high on ${name}`,
+            )
+          }
+          said.push(`${name} ${Math.round(drawn.bottom - drawn.top)}px high`)
+        }
+        return `${said.join(", ")}, phone ${firstPhone}px`
+      },
+    })),
+    ...([390, 1440] as const).map((width): Spec => ({
+      name: `WindowFrame's phone around text keeps its 9:19 shape at ${width} px`,
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 900 })
+        const phone = page.locator("#demo-WindowFrame figure").filter({ hasText: "A phone" })
+          .locator(":scope > div")
+        await phone.scrollIntoViewIfNeeded()
+        const box = (await phone.boundingBox())!
+        // The screen inside the bezel is the 9:19 box, which leaves the body 0.9 px taller.
+        if (Math.abs(box.height - box.width * 19 / 9) > 1) {
+          throw new Error(`the phone is ${box.width}×${box.height}, not 9:19`)
+        }
+        return `${box.width}×${box.height}`
+      },
+    })),
     {
       name: "ScreenTour in the phone frame: nothing of the notch covers the screenshot's top 40 px",
       pageId: "ui",
@@ -297,6 +387,29 @@ function screenTourSpecs(): Spec[] {
         if (covered.length > 0) throw new Error(`covered: ${covered.join("; ")}`)
       },
     },
+    ...(["ltr", "rtl"] as const).map((dir): Spec => ({
+      name: `ScreenTour in the phone frame at 1440 px (${dir.toUpperCase()}): ` +
+        "the tab column and phone sit gap-6 apart",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await page.evaluate((value) => document.documentElement.setAttribute("dir", value), dir)
+        const tour = page.locator("#demo-ScreenTour").getByRole("tablist", {
+          name: "Steps to a clip",
+        }).locator("xpath=..")
+        await tour.scrollIntoViewIfNeeded()
+        const gap = await tour.evaluate((root, value) => {
+          const list = root.querySelector(`[role="tablist"]`)!.getBoundingClientRect()
+          const phone = root.querySelector(`img[data-screen-tour-image]`)!
+            .closest(`[class*="max-w-xs"]`)!.getBoundingClientRect()
+          return value === "rtl" ? list.left - phone.right : phone.left - list.right
+        }, dir)
+        if (Math.abs(gap - 24) > 4) {
+          throw new Error(`gap between tab column and phone is ${gap}px in ${dir}, expected ~24px`)
+        }
+        return `${dir} gap ${gap.toFixed(1)}px`
+      },
+    })),
     {
       name: "ScreenTour in the phone frame at 1440 px: the caption and View full size start at " +
         "the phone's left edge",
@@ -309,7 +422,7 @@ function screenTourSpecs(): Spec[] {
         const image = tour.locator("img[data-screen-tour-image]").first()
         await image.scrollIntoViewIfNeeded()
         const edges = await image.evaluate((element) => {
-          const phone = element.closest(`[class*="aspect-"]`)!.getBoundingClientRect()
+          const phone = element.closest(`[class*="max-w-xs"]`)!.getBoundingClientRect()
           const root = element.closest(`[class*="lg:grid-cols"]`)!
           const caption = root.querySelector(`[role="tabpanel"]:not([tabindex="-1"]) p`)!
           const button = root.querySelector("[data-screen-tour-full-size]")!
@@ -346,14 +459,59 @@ function screenTourSpecs(): Spec[] {
         if (overflow.page > 0) throw new Error(`the page scrolls ${overflow.page}px sideways`)
         if (overflow.scrolled <= 0) throw new Error("the tab row does not scroll inside itself")
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        const narrow = await axePasses(page, ["#demo-ScreenTour"])
+        // At 390 px each tab row scrolls sideways so its last tab sits past the edge, where axe
+        // cannot decide contrast. Scan the panels, readout and visible tabs with each row at its
+        // start, then scroll each row to its end and scan its last tab.
+        const panels = await axeCleanIn(page, [
+          `#demo-ScreenTour [role="tabpanel"]`,
+          `#demo-ScreenTour [data-e2e="screen-tour-picked"]`,
+          `#demo-ScreenTour [role="tablist"] [role="tab"]:not(:last-of-type)`,
+        ])
+        await page.locator(`#demo-ScreenTour [role="tablist"]`).evaluateAll((lists) => {
+          for (const list of lists) list.scrollLeft = list.scrollWidth
+        })
+        const lastTabs = await axeCleanIn(page, [
+          "#guide-tour-users-tab",
+          "#guide-tour-watch-tab",
+        ])
+        await page.locator(`#demo-ScreenTour [role="tablist"]`).evaluateAll((lists) => {
+          for (const list of lists) list.scrollLeft = 0
+        })
         // From 1024 px the tabs are a column with the group labels showing.
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.locator(`#demo-ScreenTour [role="tablist"] [role="none"]`).first()
           .waitFor({ state: "visible" })
-        return `390 px: ${narrow}; 1440 px: ${await axePasses(page, ["#demo-ScreenTour"])}`
+        return `390 px: ${panels}, ${lastTabs}; 1440 px: ${await axeCleanIn(page, [
+          "#demo-ScreenTour",
+        ])}`
       },
     })),
+    {
+      name: "ScreenTour: Alt, Ctrl and Meta arrow chords do not change the step (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        const dashboard = screenTourStep(page, "Dashboard")
+        await dashboard.tab.click()
+        await dashboard.isSelectedAndFocused()
+        const prevented = await dashboard.tab.evaluate((tab) => {
+          const send = (modifier: "altKey" | "ctrlKey" | "metaKey") =>
+            !tab.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "ArrowLeft",
+                bubbles: true,
+                cancelable: true,
+                [modifier]: true,
+              }),
+            )
+          return { alt: send("altKey"), ctrl: send("ctrlKey"), meta: send("metaKey") }
+        })
+        await hold(300)
+        if (prevented.alt || prevented.ctrl || prevented.meta) {
+          throw new Error(`modified arrow was prevented: ${JSON.stringify(prevented)}`)
+        }
+        await dashboard.isSelectedAndFocused()
+      },
+    },
   ]
 }
 

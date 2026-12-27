@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import { holdsFor } from "../../checks/ui/shared.ts"
-import type { Spec } from "../runner.ts"
+import { abortedResource, type Spec } from "../runner.ts"
 
 /** Every URL Cloudflare's script is loaded from; the specs answer it and never reach the network. */
 const SCRIPT = /^https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/
@@ -346,6 +346,7 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "Turnstile: a script that does not load shows the load error as an alert in each group",
+    expectedConsoleError: (message) => abortedResource(message, SCRIPT),
     pageId: "ui",
     run: async (page) => {
       await stubScript(page, true)
@@ -376,6 +377,7 @@ export const specs: readonly Spec[] = [
   {
     name: "turnstileField: a blocked script shows the load error over the empty box after the " +
       "delay, with no submit and no change in height, and axe passes",
+    expectedConsoleError: (message) => abortedResource(message, SCRIPT),
     pageId: "ui",
     run: async (page) => {
       await page.route(SCRIPT, (route) => route.abort())
@@ -424,6 +426,38 @@ export const specs: readonly Spec[] = [
       await loadError.waitFor({ timeout: FIELD_DELAY_MS * 3 })
       release()
       await loadError.waitFor({ state: "hidden" })
+    },
+  },
+  {
+    name: "turnstileField: sets data-callback on the box and receives the token when Cloudflare " +
+      "calls it",
+    pageId: "ui",
+    run: async (page) => {
+      await page.route(
+        SCRIPT,
+        (route) => route.fulfill({ contentType: "text/javascript", body: FILL }),
+      )
+      const token = card(page).locator(`[data-e2e="turnstile-field-token"]`)
+      await token.filter({ hasText: "field token: none" }).waitFor()
+      const { group } = await drawField(page)
+      await group.getByRole("checkbox").waitFor()
+      const callbackName = await page.evaluate(() => {
+        const box = document.querySelector<HTMLElement>(
+          `[data-e2e="turnstile-field"] .cf-turnstile`,
+        )
+        if (!box) throw new Error("missing .cf-turnstile box")
+        const name = box.dataset.callback
+        if (!name) throw new Error("missing data-callback on .cf-turnstile")
+        const fn = Reflect.get(globalThis, name)
+        if (typeof fn !== "function") throw new Error(`global ${name} is not a function`)
+        fn("field-token")
+        return name
+      })
+      if (callbackName !== "guideTurnstileFieldCallback") {
+        throw new Error(`data-callback was ${callbackName}`)
+      }
+      await token.filter({ hasText: "field token: received" }).waitFor()
+      await axeClean(page)
     },
   },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({

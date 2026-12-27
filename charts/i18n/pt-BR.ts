@@ -21,6 +21,7 @@ export default {
   "LineChart.keyboardHint": "Use as setas para passar de um ponto a outro.",
   "LineChart.loadingLabel": "Carregando…",
   "LineChart.missingValuesLabel": "As linhas cinza tracejadas marcam onde faltam dados.",
+  "LineChart.reference": "Referência",
   "LineChart.xLabel": "Ponto",
   "changeText.delta": "{change} em relação a {period}",
   "changeText.none": "Sem mudança em relação a {period}",

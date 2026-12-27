@@ -36,21 +36,6 @@ function numberStepperSpecs(): Spec[] {
   const disabled = (page: Page) => page.locator(":disabled")
   const focused = (page: Page) => page.locator(":focus")
 
-  const axeSpec = (colorScheme: "light" | "dark"): Spec => ({
-    name: `NumberStepper: axe finds no violation at 390 and 1440 px in the ${colorScheme} palette`,
-    pageId: "ui",
-    colorScheme,
-    run: async (page) => {
-      const said: string[] = []
-      for (const width of [1440, 390]) {
-        await page.setViewportSize({ width, height: 900 })
-        await page.locator("#demo-NumberStepper").scrollIntoViewIfNeeded()
-        said.push(`at ${width} px: ${await axeCleanIn(page, "#demo-NumberStepper")}`)
-      }
-      return said.join("; ")
-    },
-  })
-
   return [
     {
       name:
@@ -185,8 +170,18 @@ function numberStepperSpecs(): Spec[] {
         return "focused at opacity 1; ArrowUp, ArrowDown, End, Home and 7 → still 4, no change"
       },
     },
-    axeSpec("light"),
-    axeSpec("dark"),
+    ...(["light", "dark"] as const).flatMap((colorScheme) =>
+      [1440, 390].map((width): Spec => ({
+        name: `NumberStepper: axe finds no violation at ${width} px in the ${colorScheme} palette`,
+        pageId: "ui",
+        colorScheme,
+        run: async (page) => {
+          await page.setViewportSize({ width, height: 900 })
+          await page.locator("#demo-NumberStepper").scrollIntoViewIfNeeded()
+          return await axeCleanIn(page, "#demo-NumberStepper")
+        },
+      }))
+    ),
   ]
 }
 

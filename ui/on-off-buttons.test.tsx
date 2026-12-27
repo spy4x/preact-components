@@ -59,7 +59,9 @@ describe("OnOffButtons", () => {
   })
 
   it("leaves both halves unselected when value is undefined", () => {
-    expect(render(<OnOffButtons onChange={() => {}} />)).not.toContain("bg-selected")
+    // Only the outline's `aria-pressed:` tint may name a selected colour, and neither half is pressed.
+    const classes = render(<OnOffButtons onChange={() => {}} />).match(/class="[^"]*"/g)!.join(" ")
+    expect(classes.split(/[\s"]/).filter((name) => name.startsWith("bg-selected"))).toEqual([])
   })
 
   it("says which half is pressed with aria-pressed, not only with colour", () => {
