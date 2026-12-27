@@ -37,8 +37,10 @@ the axis and data helpers behind them.
   colours, static Tailwind classes and typed CSS `attr()` under `style-src 'self'`. Without
   JavaScript, use a literal CSS colour for `textColor` and a length or percentage for `labelWidth`
   and `minWidth`. For theme-aware text, set `--color-muted-foreground` on the chart. When scripts
-  are off, `Bars`' `reference` line position and `labelWidth`, and `KpiGrid`'s `minWidth` depend on
-  browser support for typed CSS `attr()`; browsers without it apply those values on hydration.
+  are off, `LineChart`'s height and the positions of its axis labels, gridlines, points and
+  reference line, `Bars`' `reference` line position and `labelWidth`, and `KpiGrid`'s `minWidth`
+  depend on browser support for typed CSS `attr()`; browsers without it apply those values on
+  hydration.
 - **KPI cards.** `Kpi` shares the `WidgetCard` radius and title style. Pass a sentence-case label.
   It keeps your casing and shows up to two lines.
 - **A series palette for both themes.** Pass `colors` to choose the palette, or override individual
