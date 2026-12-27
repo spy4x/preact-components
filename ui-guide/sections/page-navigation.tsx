@@ -45,7 +45,7 @@ export const pageNavigationDemos = {
   },
   OnThisPage: {
     summary:
-      "Place the list in a side column as tall as the article. It stays in view as you scroll and folds on narrow screens.",
+      "In a side column as tall as the article, the list stays in view as you scroll and folds on narrow screens.",
     wide: false,
     props: [
       {
