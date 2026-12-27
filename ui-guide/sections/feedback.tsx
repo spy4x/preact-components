@@ -2011,7 +2011,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   Modal: {
     summary:
-      "A native `<dialog>` that keeps focus inside, respects `autofocus` and moves focus from the close button to the first editable field on open (the selected radio button if a named group comes first).",
+      "A native `<dialog>` that keeps focus inside, respects `autofocus` and moves focus from the close button to the first editable field on open (the selected radio button if a named group comes first). If a nested dialog’s opener disappears and focus is lost on close, the first available control in the outer dialog takes focus.",
     wide: true,
     props: [
       {
