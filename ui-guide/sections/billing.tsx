@@ -90,7 +90,8 @@ const DEMO_PLANS: PricingPlan[] = [
  * `pending`, the way an app does while it opens checkout, until "Clear pending" stands in for that
  * work ending; the count shows a pending table refusing a second choice. Two more switches leave
  * `pending` alone, for a callback that returns at once, and make the callback throw, which shows
- * the `failed` label and hands the error to `reportError`.
+ * the `failed` label and hands the error to `reportError`. Hold a failure to switch billing periods
+ * before the promise rejects.
  */
 function PricingTableDemo() {
   const callbackOn = useSignal(true)
@@ -99,6 +100,8 @@ function PricingTableDemo() {
   const pending = useSignal(false)
   const marksPending = useSignal(true)
   const fails = useSignal(false)
+  const delay = useSignal(false)
+  const release = useSignal<(() => void) | undefined>()
 
   return (
     <Stack>
@@ -124,6 +127,16 @@ function PricingTableDemo() {
         >
           Make onChoose fail
         </Checkbox>
+        <Checkbox
+          checked={delay.value}
+          onChange={(event) => {
+            delay.value = event.currentTarget.checked
+            if (!delay.value) release.value?.()
+          }}
+          data-e2e="pricing-delay"
+        >
+          Hold the next failure until unchecked
+        </Checkbox>
       </Cluster>
       <PricingTable
         plans={DEMO_PLANS}
@@ -133,7 +146,16 @@ function PricingTableDemo() {
           ? (plan) => {
             chosen.value = plan.id
             calls.value += 1
-            if (fails.value) throw new Error("The demo's onChoose failed on purpose")
+            if (fails.value) {
+              const error = new Error("The demo's onChoose failed on purpose")
+              if (!delay.value || release.value) throw error
+              return new Promise<never>((_, reject) => {
+                release.value = () => {
+                  release.value = undefined
+                  reject(error)
+                }
+              })
+            }
             if (marksPending.value) pending.value = true
           }
           : undefined}
@@ -399,7 +421,7 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes the choice over from the form post once the script runs. That form refuses another submit until a returned promise settles; a throw or a rejection goes to `reportError` and shows the `failed` label.",
+          "Takes the choice over from the form post once the script runs. That form refuses another submit until a returned promise settles. A throw or rejection goes to `reportError`. If the billing switch hides the last choice, its failure appears below the switch with the plan and period.",
       },
       {
         name: "pending",

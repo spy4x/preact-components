@@ -131,6 +131,59 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "PricingTable: a delayed yearly failure stays visible after switching to monthly",
+    pageId: "ui",
+    expectedPageError: "The demo's onChoose failed on purpose",
+    run: async (page) => {
+      const demo = page.locator(DEMO)
+      const month = demo.locator("[data-pricing-interval=month]")
+      const year = demo.locator("[data-pricing-interval=year]")
+      const delay = demo.locator("[data-e2e=pricing-delay]")
+      const reject = async () => {
+        const reported = page.waitForEvent("pageerror")
+        // Complete the request without moving keyboard focus away from the switch.
+        await delay.evaluate((input: HTMLInputElement) => input.click())
+        await reported
+      }
+      let before = true
+      await beforeAndAfterHydration(page, async () => {
+        if (before) await month.press("ArrowRight")
+        if (!await year.isChecked()) {
+          throw new Error("Yearly should stay selected through hydration")
+        }
+        before = false
+      })
+      await delay.check()
+      await demo.locator("[data-e2e=pricing-fail-toggle]").check()
+      await demo.locator("[data-plan=pro-year] button").press("Enter")
+      if (await demo.locator("[data-e2e=pricing-chosen]").textContent() !== "pro-year") {
+        throw new Error("Expected the yearly Pro plan id")
+      }
+      await year.press("ArrowLeft")
+      await reject()
+      const failures = demo.locator('[role="status"]').filter({ hasText: FAILED })
+      if (await failures.count() !== 1 || !await failures.isVisible()) {
+        throw new Error("Expected one visible failure after switching to monthly")
+      }
+      if (
+        !await month.isChecked() || !await month.evaluate((input) => input.matches(":focus")) ||
+        await failures.textContent() !== `Pro (Yearly) — ${FAILED}`
+      ) throw new Error("Expected focus on Monthly and a failure naming Pro (Yearly)")
+      await axeCleanIn(page, `${SWITCH} + [role=status]`)
+      await choose(page, A, false)
+      if (await failures.count()) throw new Error("A successful retry should clear the failure")
+      await delay.check()
+      await choose(page, A, true)
+      await choose(page, "free", true)
+      await month.press("ArrowRight")
+      await reject()
+      if (await failures.count() !== 1 || !await failure(page, "free", true).isVisible()) {
+        throw new Error("A late rejection should leave only the newer Free failure inline")
+      }
+      return "One yearly Pro failure, focus on Monthly, cleared by a monthly retry"
+    },
+  },
+  {
     name: "PricingTable: both billing labels fit at 320 px and respond to taps at both edges",
     pageId: "ui",
     run: async (page) => {
