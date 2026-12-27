@@ -421,7 +421,7 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes the choice over from the form post once the script runs. That form refuses another submit until a returned promise settles. A throw or rejection goes to `reportError`. If the billing switch hides the last choice, its failure appears below the switch with the plan and period.",
+          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. The failure names the plan and period under Choose, or below the switch if the plan is hidden. A new choice clears it.",
       },
       {
         name: "pending",
