@@ -152,7 +152,8 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // page and menu keys (#2121).
   "island-button.tsx": 57_000,
   "island-field.tsx": 45_000,
-  // Using `useSignal` for local status brings in signals and raises the bundle to 54,002 bytes.
+  // `EnhancedForm` keeps its status in `useState`. `useSignal` would bring in signals and raise
+  // the bundle to 54,002 bytes.
   "island-enhanced-form.tsx": 55_000,
   // The standalone table with signals for the billing choice and form state measures 77.0 KB.
   "island-pricing-table.tsx": 78_000,
