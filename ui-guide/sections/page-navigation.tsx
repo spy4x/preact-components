@@ -45,7 +45,7 @@ export const pageNavigationDemos = {
   },
   OnThisPage: {
     summary:
-      "The sections of a long page: a sticky list in a side column on a wide screen, a disclosure on a narrow one.",
+      "In a side column as tall as the article, the list stays in view as you scroll and folds on narrow screens.",
     wide: false,
     props: [
       {
