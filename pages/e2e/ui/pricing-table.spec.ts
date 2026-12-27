@@ -41,35 +41,6 @@ async function expectFailures(page: Page, step: string, a: boolean, b: boolean):
 /** Specs for the billing switch and where a choice failure shows. */
 export const specs: readonly Spec[] = [
   {
-    name: "PricingTable: a yearly choice before hydration survives a parent render",
-    pageId: "ui",
-    run: async (page) => {
-      const demo = page.locator(DEMO)
-      let before = true
-      await beforeAndAfterHydration(page, async () => {
-        if (before) {
-          await demo.locator("label:has([data-pricing-interval=year])").click()
-        } else {
-          await demo.locator("[data-e2e=pricing-fail-toggle]").check()
-        }
-        if (
-          !await demo.locator("[data-pricing-interval=year]").isChecked() ||
-          !await demo.locator("[data-plan=pro-year]").isVisible() ||
-          await demo.locator("[data-plan=pro-month]").isVisible()
-        ) {
-          const step = before ? "Before hydration" : "After the parent render"
-          throw new Error(`${step}: expected Yearly checked and only the yearly Pro price visible`)
-        }
-        before = false
-      })
-      if (await demo.locator("[data-e2e=pricing-calls]").textContent() !== "0") {
-        throw new Error("Changing the billing period should not choose a plan")
-      }
-      await axeCleanIn(page, `${DEMO} ul`)
-      return "Yearly stays checked with the yearly Pro price and no plan chosen"
-    },
-  },
-  {
     name: "PricingTable: a failure shows only under the plan whose Choose was pressed last, " +
       "and the table passes axe",
     pageId: "ui",
@@ -128,6 +99,35 @@ export const specs: readonly Spec[] = [
       }
       await axeCleanIn(page, SWITCH)
       return evidence
+    },
+  },
+  {
+    name: "PricingTable: a yearly choice before hydration survives a parent render",
+    pageId: "ui",
+    run: async (page) => {
+      const demo = page.locator(DEMO)
+      let before = true
+      await beforeAndAfterHydration(page, async () => {
+        if (before) {
+          await demo.locator("label:has([data-pricing-interval=year])").click()
+        } else {
+          await demo.locator("[data-e2e=pricing-fail-toggle]").check()
+        }
+        if (
+          !await demo.locator("[data-pricing-interval=year]").isChecked() ||
+          !await demo.locator("[data-plan=pro-year]").isVisible() ||
+          await demo.locator("[data-plan=pro-month]").isVisible()
+        ) {
+          const step = before ? "Before hydration" : "After the parent render"
+          throw new Error(`${step}: expected Yearly checked and only the yearly Pro price visible`)
+        }
+        before = false
+      })
+      if (await demo.locator("[data-e2e=pricing-calls]").textContent() !== "0") {
+        throw new Error("Changing the billing period should not choose a plan")
+      }
+      await axeCleanIn(page, `${DEMO} ul`)
+      return "Yearly stays checked with the yearly Pro price and no plan chosen"
     },
   },
 ]
