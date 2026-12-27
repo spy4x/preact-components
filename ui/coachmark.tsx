@@ -27,6 +27,8 @@ export interface CoachmarkProps {
   open: boolean
   /** The element the coachmark points at. */
   target: CoachmarkTarget
+  /** A change focuses the heading even when the target and title stay the same. */
+  stepId?: string
   /** The heading. It names the coachmark for a screen reader too. */
   title: string
   /** The body. It describes the target, which points at it through `aria-describedby`. */
@@ -75,8 +77,7 @@ const TARGET_RING =
   "var(--color-focus-ring, var(--color-primary-muted, oklch(0.558 0.288 302.321)))"
 
 /** Whether an element can be pointed at: it has a box, and `visibility` does not hide it. */
-function isVisible(element: HTMLElement): boolean {
-  const box = element.getBoundingClientRect()
+function isVisible(element: HTMLElement, box = element.getBoundingClientRect()): boolean {
   return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden"
 }
 
@@ -137,13 +138,14 @@ const COACHMARK_LABELS: Required<Pick<CoachmarkProps, "closeLabel">> = {
  * scroll, a resize, a target that moves and a surface that grows; on a fast scroll it can trail the
  * target by a frame. Below 640 px wide, and when the target is missing, hidden or cannot be
  * scrolled into view, the coachmark is a sheet along the bottom edge instead. A selector that
- * matches several elements names the first visible one, found when the coachmark opens or its
- * target changes. The target gets an
+ * matches several elements names the first visible one, checked again if it disappears or
+ * becomes hidden. The target gets an
  * outline and `aria-describedby` while the coachmark is shown, and each goes back to what it was
  * afterwards.
  *
  * The coachmark is not modal: the page stays usable, and Tab is not trapped. Opening it remembers
- * the focused element and focuses the heading; a new target or title focuses the heading again.
+ * the focused element and focuses the heading; a new step id, target or title focuses it again.
+ * Go to is disabled while the target is disabled.
  * The last control, Go to, focuses the target and clicks it, so a link is followed and a button
  * opens what it opens, then asks to close with `"goto"`; that close leaves focus where the click
  * put it. Escape anywhere on the page asks to close, unless something already handled it, a modal
@@ -162,6 +164,7 @@ export function Coachmark(
   {
     open,
     target,
+    stepId,
     title,
     children,
     placement = "bottom",
@@ -192,7 +195,7 @@ export function Coachmark(
   const headingRef = useRef<HTMLHeadingElement>(null)
   /** The target found when the coachmark last opened or moved, or `null` when there is none. */
   const targetRef = useRef<HTMLElement | null>(null)
-  const savedRef = useRef<Saved | null>(null)
+  const disabled = useSignal(false)
   const mode = useSignal<CoachmarkMode>("sheet")
   const spot = useSignal({ top: 0, left: 0 })
   /** The shown target's name for Go to, or `null` when there is no target to go to. */
@@ -237,17 +240,19 @@ export function Coachmark(
     } catch {
       // No Popover API: the element is laid out in place, which is still readable.
     }
-    const element = resolveTarget(target)
-    targetRef.current = element
-    goToName.value = element === null ? null : nameOf(element)
-    if (element === null) {
-      console.warn(
-        `Coachmark: no visible target for ${
-          typeof target === "string" ? `"${target}"` : "the ref"
-        }; showing the step as a sheet.`,
-      )
-    } else {
-      savedRef.current = {
+    let saved: Saved | null = null
+    const mark = (element: HTMLElement | null) => {
+      const previous = targetRef.current
+      if (previous && saved) {
+        previous.style.outline = saved.outline
+        previous.style.outlineOffset = saved.outlineOffset
+        if (saved.describedBy === null) previous.removeAttribute("aria-describedby")
+        else previous.setAttribute("aria-describedby", saved.describedBy)
+      }
+      targetRef.current = element
+      goToName.value = element === null ? null : nameOf(element)
+      if (!element) return
+      saved = {
         outline: element.style.outline,
         outlineOffset: element.style.outlineOffset,
         describedBy: element.getAttribute("aria-describedby"),
@@ -255,12 +260,20 @@ export function Coachmark(
       element.style.outline = `2px solid ${TARGET_RING}`
       element.style.outlineOffset = "2px"
       if (hasBody) {
-        const before = savedRef.current.describedBy
+        const before = saved.describedBy
         element.setAttribute("aria-describedby", before ? `${before} ${bodyId}` : bodyId)
       }
-      if (!inViewport(element.getBoundingClientRect())) {
-        element.scrollIntoView({ block: "center", behavior: "instant" })
-      }
+    }
+    let element = resolveTarget(target)
+    mark(element)
+    if (element === null) {
+      console.warn(
+        `Coachmark: no visible target for ${
+          typeof target === "string" ? `"${target}"` : "the ref"
+        }; showing the step as a sheet.`,
+      )
+    } else if (!inViewport(element.getBoundingClientRect())) {
+      element.scrollIntoView({ block: "center", behavior: "instant" })
     }
 
     // Re-check once an already-running page glide stops, so a smooth scroll started before this
@@ -306,12 +319,20 @@ export function Coachmark(
     // that grows all change the place, and no single event or observer reports all four. It reads
     // two boxes and renders only when the place changed.
     let frame = 0
+    let width = innerWidth
     const layout = () => {
       frame = requestAnimationFrame(layout)
       if (armed && !sawScroll && idleFrames++ >= 4) disarm()
-      const current = targetRef.current
-      const at = current?.getBoundingClientRect()
-      if (!current || !at || innerWidth < SHEET_BELOW || !inViewport(at)) {
+      let at = element?.getBoundingClientRect()
+      // Retry an absent selector only on resize, never on every frame.
+      if (element ? !isVisible(element, at) : width !== innerWidth) {
+        element = resolveTarget(target)
+        mark(element)
+        at = element?.getBoundingClientRect()
+      }
+      width = innerWidth
+      disabled.value = element?.matches(":disabled") ?? false
+      if (!element || !at || innerWidth < SHEET_BELOW || !inViewport(at)) {
         mode.value = "sheet"
         return
       }
@@ -325,7 +346,7 @@ export function Coachmark(
         surface.offsetHeight,
         { width: document.documentElement.clientWidth, height: innerHeight },
         (placement === "start" || placement === "end") &&
-          getComputedStyle(current).direction === "rtl",
+          getComputedStyle(element).direction === "rtl",
       )
       mode.value = "measured"
       if (top !== spot.value.top || left !== spot.value.left) spot.value = { top, left }
@@ -335,16 +356,7 @@ export function Coachmark(
     return () => {
       cancelAnimationFrame(frame)
       disarm()
-      const saved = savedRef.current
-      if (element !== null && saved !== null) {
-        element.style.outline = saved.outline
-        element.style.outlineOffset = saved.outlineOffset
-        if (saved.describedBy === null) element.removeAttribute("aria-describedby")
-        else element.setAttribute("aria-describedby", saved.describedBy)
-      }
-      savedRef.current = null
-      targetRef.current = null
-      goToName.value = null
+      mark(null)
       if (!openRef.current) {
         try {
           surface.hidePopover()
@@ -353,12 +365,12 @@ export function Coachmark(
         }
       }
     }
-  }, [open, target, placement])
+  }, [open, target, placement, hasBody])
 
   // A new step: focus its heading. After the effect above, so the surface is already shown.
   useLayoutEffect(() => {
     if (open) headingRef.current?.focus({ preventScroll: true })
-  }, [open, target, title])
+  }, [open, target, title, stepId])
 
   // One listener for the component's life, reading `open` at press time (the shape `Tooltip` uses
   // for the race in #252), so an Escape in the same task as opening is not lost.
@@ -380,8 +392,8 @@ export function Coachmark(
   // the close does not hand it back. A target that cannot take focus gets a tabindex for as long as
   // it holds focus: taking it away on close would drop focus to the page.
   const goTo = ({ detail, clientX, clientY }: MouseEvent) => {
-    const element = targetRef.current
-    if (element === null) return
+    const element = resolveTarget(target)
+    if (!element || element.matches(":disabled")) return
     // The next press can land on a control the target just revealed. Keep focus on the
     // target and swallow repeat clicks at this spot even after the coachmark unmounts.
     if (detail > 0) {
@@ -451,7 +463,13 @@ export function Coachmark(
           <div class="flex flex-col gap-2">
             {footer && <div class="flex flex-wrap items-center gap-2">{footer}</div>}
             {goToName.value !== null && (
-              <Button variant="outline" size="sm" class="self-start" onClick={goTo}>
+              <Button
+                variant="outline"
+                size="sm"
+                class="self-start"
+                disabled={disabled.value}
+                onClick={goTo}
+              >
                 {goToLabel(goToName.value)}
               </Button>
             )}

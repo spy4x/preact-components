@@ -5,10 +5,11 @@
  * its target, and Go to are in `coachmark.spec.ts`.
  */
 import type { Locator, Page } from "playwright-core"
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import { CONTRAST_HELPERS, hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { startedTour } from "./shared.ts"
+import { showArabic, startedTour } from "./shared.ts"
 
 /** Waits until one element has focus. */
 function focused(target: Locator): Promise<void> {
@@ -84,6 +85,132 @@ async function tourUnderModal(page: Page) {
 }
 
 export const specs: Spec[] = [
+  {
+    name: "Tour: Search tips refocuses the same heading with new instructions on Next and Back",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Tour")
+      const start = card.getByRole("button", { name: "Search tips" })
+      const step = card.locator("[data-coachmark-mode]")
+      await start.press("Enter")
+      await onStep(step, "Search everything")
+      for (const [action, text] of [["Next", "Search looks"], ["Back", "Type a name"]]) {
+        await step.getByRole("button", { name: action, exact: true }).press("Enter")
+        await step.getByText(text).waitFor()
+        const state = await step.evaluate((el) => ({
+          focused: el.querySelector("h2") === document.activeElement,
+          description: el.getAttribute("aria-describedby")?.split(" ")
+            .map((id) => document.getElementById(id)?.textContent).join(" "),
+        }))
+        if (!state.focused || !state.description?.includes(text)) {
+          throw new Error(`${action} missed the step: ${JSON.stringify(state)}`)
+        }
+      }
+      await page.keyboard.press("Escape")
+      await twoFrames(page)
+      if (!await start.evaluate((el) => el === document.activeElement)) {
+        throw new Error("Search tips did not regain focus")
+      }
+      return "Both steps focused and described, opener restored"
+    },
+  },
+  {
+    name: "Tour: Go to waits for New project to be enabled and activates it once",
+    pageId: "ui",
+    run: async (page) => {
+      const { step, next, newProject } = await startedTour(page)
+      await next.press("Enter")
+      const go = step.getByRole("button", { name: "Go to New project" })
+      await go.evaluate((button) => {
+        const target = document.querySelector<HTMLButtonElement>('[data-e2e="tour-new"]')!
+        target.disabled = true
+        target.dataset.clicks = "0"
+        target.addEventListener(
+          "click",
+          () => target.dataset.clicks = String(Number(target.dataset.clicks) + 1),
+        )
+        if (!(button instanceof HTMLButtonElement)) throw new Error("Expected a Go to button")
+        button.click()
+      })
+      await twoFrames(page)
+      if (!await step.isVisible() || !await go.isDisabled()) {
+        throw new Error("Disabled New project must keep the step open with Go to disabled")
+      }
+      await newProject.evaluate((target) => {
+        const group = document.createElement("fieldset")
+        group.disabled = true
+        target.before(group)
+        group.append(target)
+        target.removeAttribute("disabled")
+      })
+      await twoFrames(page)
+      if (!await go.isDisabled()) throw new Error("Disabled fieldset enabled Go to")
+      await newProject.evaluate((target) => target.parentElement!.removeAttribute("disabled"))
+      await twoFrames(page)
+      if (!await go.isEnabled()) throw new Error("Go to stayed disabled")
+      await go.press("Enter")
+      await twoFrames(page)
+      if (await newProject.getAttribute("data-clicks") !== "1" || await step.isVisible()) {
+        throw new Error("Go to must activate New project once and close")
+      }
+      return "Only the enabled button was clicked"
+    },
+  },
+  {
+    name: "Tour: resizing transfers Help to the compact link without moving heading focus",
+    pageId: "ui",
+    run: async (page) => {
+      const url = page.url()
+      const card = page.locator("#demo-Tour")
+      const step = card.locator("[data-coachmark-mode]")
+      const help = card.locator('[data-e2e="tour-help"]')
+      const helpCompact = card.locator('[data-e2e="tour-help-compact"]')
+      const go = step.getByRole("button", { name: /Help/ })
+      await page.setViewportSize({ width: 390, height: 800 })
+      await expectFitsInLanguages(page, {
+        languages: ["ar", "en"],
+        target: () => go,
+        open: async (language) => {
+          await page.setViewportSize({ width: 1280, height: 800 })
+          if (language === "ar") await showArabic(page, "#demo-Tour")
+          else {
+            await page.goto(url)
+            await page.locator("html[data-hydrated=true]").waitFor()
+          }
+          await card.locator('[data-e2e="tour-start"]').press("Enter")
+          const next = step.getByRole("button", { name: language === "ar" ? "التالي" : "Next" })
+          for (let i = 0; i < 3; i++) await next.press("Enter")
+          await onStep(step, "Ask for help")
+          const body = await help.getAttribute("aria-describedby")
+          await page.setViewportSize({ width: 390, height: 800 })
+          await twoFrames(page)
+          if (
+            !body || await help.getAttribute("aria-describedby") ||
+            await help.evaluate((el) => el.style.outline) ||
+            await helpCompact.getAttribute("aria-describedby") !== body ||
+            !await helpCompact.evaluate((el) => el.style.outline) ||
+            !await step.evaluate((el) => el.querySelector("h2") === document.activeElement)
+          ) {
+            throw new Error(
+              "Help did not transfer its outline and description while keeping heading focus",
+            )
+          }
+          await expectNotCovered(go)
+        },
+      })
+      await go.press("Enter")
+      await twoFrames(page)
+      if (
+        !await helpCompact.evaluate((el) =>
+          el === document.activeElement && !el.style.outline && !el.hasAttribute("aria-describedby")
+        ) ||
+        new URL(page.url()).hash !== "#tour-demo-help"
+      ) {
+        throw new Error("Go to did not focus, follow and restore compact Help")
+      }
+      return "Help moved to the compact link"
+    },
+  },
   {
     name: "Tour: a screen reader hears the step's text and count, Tab leaves the open step, and " +
       "Next moves focus to the next heading beside its target, handing the first target back",

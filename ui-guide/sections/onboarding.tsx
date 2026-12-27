@@ -209,7 +209,13 @@ const TOUR_STEPS: readonly TourStep[] = [
   },
 ]
 
+const SEARCH_STEPS: readonly TourStep[] = [
+  TOUR_STEPS[0],
+  { ...TOUR_STEPS[0], id: "scope", body: "Search looks through every project." },
+]
+
 function TourDemo() {
+  const steps = useSignal(TOUR_STEPS)
   const open = useSignal(false)
   const index = useSignal(0)
   const closed = useSignal("nothing yet")
@@ -221,11 +227,22 @@ function TourDemo() {
         <Button
           data-e2e="tour-start"
           onClick={() => {
+            steps.value = TOUR_STEPS
             index.value = 0
             open.value = true
           }}
         >
           Start the tour
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            steps.value = SEARCH_STEPS
+            index.value = 0
+            open.value = true
+          }}
+        >
+          Search tips
         </Button>
       </Cluster>
       <Cluster>
@@ -267,7 +284,7 @@ function TourDemo() {
       </DemoNote>
       <DemoNote e2e="tour-closed">onClose last said: {closed.value}.</DemoNote>
       <Tour
-        steps={TOUR_STEPS}
+        steps={steps.value}
         open={open.value}
         index={index.value}
         onIndexChange={(next) => index.value = next}
@@ -433,7 +450,7 @@ export const onboardingDemos = {
         type: "{ id, target, title, body?, placement? }[]",
         description:
           "The stops in order; `target` is a ref, or a CSS selector, which names its first " +
-          "visible match.",
+          "visible match. Each distinct id focuses the heading, as in Search tips.",
       },
       { name: "open", type: "boolean", description: "Whether the tour is shown. The app owns it." },
       {
@@ -503,7 +520,12 @@ const index = useSignal(0)
         name: "target",
         type: "string | RefObject<HTMLElement>",
         description:
-          "The control it points at: a ref, or a CSS selector, which names its first visible match.",
+          "A ref or selector. If the target disappears, the first visible match takes its place. Go to waits for disabled controls.",
+      },
+      {
+        name: "stepId",
+        type: "string",
+        description: "Change it to focus the heading again, as in the Tour demo’s Search tips.",
       },
       { name: "title", type: "string", description: "The heading, which also names it." },
       {
