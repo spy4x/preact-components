@@ -350,9 +350,9 @@ no profile argument; they exit on their own shortly after the browser.
 
 ## Writing a browser check
 
-Every test `deno task test` runs renders a component to an HTML string, so none of them executes an
-effect, a ref, a key press, a focus change or a timer. Behaviour behind one of those is proven only
-by a check here, and is unproven until one covers it.
+Unit tests that render to a string check HTML without running effects. Tests that mount a component
+can run effects, as in the [draft lifetime tests](../crud/crud-editor.test.tsx). Behaviour still
+needs a browser check, including keyboard input, focus changes, refs and timers.
 
 **A new check, and an existing check you edit, is a Playwright spec under `e2e/`; accessibility is
 checked with axe-core** (owner decision, 2026-10-10, #667). The checks under `checks/` run on a
