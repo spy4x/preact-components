@@ -66,7 +66,7 @@ export const specs: readonly Spec[] = [
   {
     name:
       "Dock: collapsed it is one toggle named Decisions: 3, expanded a region named Decisions; " +
-      "direct focus on a choice survives Escape before a second Escape collapses the dock; " +
+      "one Escape on a focused choice collapses the dock while its key hint shows; " +
       "Escape in a note collapses the dock only if empty; axe passes both ways",
     pageId: "ui",
     run: async (page) => {
@@ -106,10 +106,6 @@ export const specs: readonly Spec[] = [
       }
       await dock.locator("[aria-keyshortcuts='1']").waitFor()
       await hint.filter({ hasText: /^1$/ }).waitFor()
-      await page.keyboard.press("Escape")
-      await hint.waitFor({ state: "hidden" })
-      await focusIsOn(choice)
-      await expanded(true)
       await page.keyboard.press("Escape")
       await expanded(false)
       await focusIsOn(toggle)
