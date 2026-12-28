@@ -103,6 +103,9 @@ function printed(value: number | null | undefined, format: (value: number) => st
 const rowControl =
   "cursor-pointer text-start outline-hidden after:absolute after:inset-0 after:z-10 after:rounded-sm hover:underline focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
 
+/** A link name is underlined at rest, in `pc-link`'s colours, so a touch screen shows it opens. */
+const rowLink = `${rowControl} underline decoration-control`
+
 /** A number cell: right-aligned in tabular figures, level with the label's first line. */
 const numberCell = "py-2 ps-3 text-end align-top tabular-nums whitespace-nowrap"
 
@@ -217,7 +220,7 @@ export function RankedBars({
                       <span class="line-clamp-2 wrap-anywhere">
                         {href !== undefined
                           ? (
-                            <Link href={href} navigate={navigate} class={rowControl}>
+                            <Link href={href} navigate={navigate} class={rowLink}>
                               {row.label}
                             </Link>
                           )
