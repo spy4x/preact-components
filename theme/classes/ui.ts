@@ -28,6 +28,7 @@ export const CLASSES: readonly string[] = [
   "-translate-y-1/2",
   "-translate-y-full",
   "@container",
+  "@max-lg:col-span-2",
   "@md:col-span-2",
   "@md:col-start-2",
   "@md:grid-cols-3",
