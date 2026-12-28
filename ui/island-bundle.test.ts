@@ -83,7 +83,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // 69.1 KB (#2422).
   // Scroll-lock quirks-mode clamping and `body.scrollTo` (#2549) plus `Translator.has` in i18n
   // (#2551) bring the bundle from 69,843 B to 70,047 B (#2554).
-  "island-command-palette.tsx": 71_000,
+  // `TooltipCore`, which the icon trigger uses, now also places `Button`'s key hint: 70,778 B on
+  // main to 71,496 B with this merged (#2704).
+  "island-command-palette.tsx": 72_000,
   // `Button`'s hotkey hint moved into `TooltipCore`, which brings signals and the hint bubble:
   // 29.6 KB to 40.3 KB (#2704).
   "island-copy-button.tsx": 42_000,
