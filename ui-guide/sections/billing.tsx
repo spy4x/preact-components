@@ -408,7 +408,7 @@ function PlanOfferPair() {
 export const billingDemos = {
   PricingTable: {
     summary:
-      "Compare plans and switch between monthly and yearly billing without JavaScript using labels at least 44 px tall on phones and 36 px tall from sm up.",
+      "Switch between monthly and yearly billing without JavaScript using labels that wrap and stay at least 44 px tall on phones and 36 px tall from sm up.",
     wide: true,
     props: [
       {

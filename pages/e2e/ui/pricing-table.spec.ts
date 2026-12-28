@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { beforeAndAfterHydration } from "./shared.ts"
@@ -226,39 +227,98 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "PricingTable: both billing labels fit at 320 px and respond to taps at both edges",
+    name: "PricingTable: both billing labels fit at 320 px and switch plans by tap and keyboard",
     pageId: "ui",
     run: async (page) => {
       const session = await page.context().newCDPSession(page)
       await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
       await page.setViewportSize({ width: 320, height: 812 })
       const fieldset = page.locator(SWITCH)
-      for (const edge of ["top", "bottom"]) {
-        for (const period of ["year", "month"]) {
-          await fieldset.scrollIntoViewIfNeeded()
-          const frame = await fieldset.locator(":scope > div").boundingBox()
-          if (!frame || frame.x < 0 || frame.x + frame.width > 320) {
-            throw new Error(`Billing switch must fit at 320 px before tapping ${period}`)
+      const frame = fieldset.locator(":scope > div")
+
+      await expectFitsInLanguages(page, {
+        width: 320,
+        languages: ["en", "de", "nl"],
+        target: () => frame,
+        open: async (language) => {
+          await fieldset.evaluate((group, language) => {
+            const options = Array.from(group.querySelectorAll("label"))
+            if (language !== "en") {
+              const words = language === "de"
+                ? ["Monatliche Abrechnung", "Jährliche Abrechnung"]
+                : ["Maandabonnement", "Jaarabonnement"]
+              options.forEach((node, i) => {
+                node.style.fontSize = "28px"
+                const text = node.lastChild
+                if (!(text instanceof Text)) throw new Error("Missing period text")
+                text.data = words[i]
+              })
+            }
+            const [first, second] = options.map((node) => node.getBoundingClientRect())
+            const bounds = group.getBoundingClientRect()
+            if (document.documentElement.scrollWidth > 320) throw new Error("Page scrolls sideways")
+            if (language === "en") {
+              const left = first.left - bounds.left
+              const right = bounds.right - second.right
+              if (first.top !== second.top || left <= 5 || Math.abs(left - right) > 1) {
+                throw new Error("Short labels should share a compact centered row")
+              }
+            } else if (second.top < first.bottom || first.width !== second.width) {
+              throw new Error("Long labels should wrap onto equal rows")
+            }
+          }, language)
+          for (const action of ["top", "bottom", "keyboard"]) {
+            for (const period of ["year", "month"]) {
+              const label = fieldset.locator(`label:has([data-pricing-interval=${period}])`)
+              const radio = label.locator("input")
+              if (await radio.isChecked()) throw new Error(`${period} was already selected`)
+              await expectNotCovered(label)
+              const box = await label.boundingBox()
+              if (!box || box.height < 44 || box.width < 44) {
+                throw new Error(`${period} needs a 44 px target`)
+              }
+              if (action === "keyboard") {
+                await fieldset.locator(":checked").press(
+                  period === "year" ? "ArrowRight" : "ArrowLeft",
+                )
+              } else {
+                const x = box.x + box.width / 2
+                const y = box.y + (action === "top" ? 1 : box.height - 1)
+                await session.send("Input.dispatchTouchEvent", {
+                  type: "touchStart",
+                  touchPoints: [{ x, y }],
+                })
+                await session.send("Input.dispatchTouchEvent", {
+                  type: "touchEnd",
+                  touchPoints: [],
+                })
+              }
+              const other = period === "year" ? "month" : "year"
+              if (
+                !await radio.isChecked() ||
+                !await page.locator(`${DEMO} [data-plan=pro-${period}]`).isVisible() ||
+                await page.locator(`${DEMO} [data-plan=pro-${other}]`).isVisible()
+              ) {
+                throw new Error(`${action} should select only the ${period} Pro price`)
+              }
+              if (action === "keyboard") {
+                const focused = await label.boundingBox()
+                const bounds = await frame.boundingBox()
+                if (
+                  !focused || !bounds || focused.x - 4 < bounds.x ||
+                  focused.x + focused.width + 4 > bounds.x + bounds.width ||
+                  !await radio.evaluate((node) => node.matches(":focus-visible")) ||
+                  (await label.locator("svg").boundingBox())?.width !== 16
+                ) {
+                  throw new Error(`${period} needs room for its focus ring and checkmark`)
+                }
+              }
+            }
           }
-          const label = fieldset.locator(`label:has([data-pricing-interval=${period}])`)
-          const box = await label.boundingBox()
-          if (!box || box.height < 44) {
-            throw new Error(`${period} label is ${box?.height} px tall, expected at least 44 px`)
-          }
-          const radio = label.locator("input")
-          if (await radio.isChecked()) throw new Error(`${period} was already selected`)
-          const x = box.x + box.width / 2
-          const y = box.y + (edge === "top" ? 1 : box.height - 1)
-          await session.send("Input.dispatchTouchEvent", {
-            type: "touchStart",
-            touchPoints: [{ x, y }],
-          })
-          await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-          if (!await radio.isChecked()) throw new Error(`${edge} tap did not select ${period}`)
-        }
-      }
+        },
+      })
       await axeCleanIn(page, SWITCH)
-      return "Each billing label is at least 44 px tall and accepts top and bottom taps"
+      return "Short and enlarged translated labels fit and switch plans by taps and arrows"
     },
   },
 ]
