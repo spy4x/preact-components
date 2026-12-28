@@ -216,7 +216,10 @@ function makeAssociationStore() {
       return Promise.resolve({ error: null, result: created })
     },
     update: (id, data) => {
-      const updated: Team = { ...blankTeam(), ...data, id }
+      const current = rows.value.find((row) => row.id === id)
+      if (!current) return Promise.resolve({ error: { message: `no row ${id}` }, result: null })
+      // A held rename may predate a Delete or Restore.
+      const updated: Team = { ...current, ...data, id, deletedAt: current.deletedAt }
       rows.value = rows.value.map((row) => (row.id === id ? updated : row))
       return Promise.resolve({ error: null, result: updated })
     },
@@ -925,7 +928,7 @@ function AssociationEditorDemo() {
   const refusingSaves = useSignal(false)
   const holdingSaves = useSignal(false)
   const heldSaves = useSignal<{ id: string | number; release: () => void }[]>([])
-  const lateSaveError = useSignal("nothing yet")
+  const lateSaveErrors = useSignal(new Map<Team["id"], { name: string; message: string }>())
   const setHoldingSaves = (next: boolean) => {
     holdingSaves.value = next
     if (next) return
@@ -945,10 +948,18 @@ function AssociationEditorDemo() {
         ),
     },
     update: (id, data) => {
-      const answer = () =>
-        refusingSaves.value
-          ? Promise.resolve({ error: { message: "the server refused the change" }, result: null })
-          : store.update(id, data)
+      const answer = async () => {
+        if (refusingSaves.value) {
+          return { error: { message: "the server refused the change" }, result: null }
+        }
+        const saved = await store.update(id, data)
+        if (!saved.error && lateSaveErrors.value.has(id)) {
+          const remaining = new Map(lateSaveErrors.value)
+          remaining.delete(id)
+          lateSaveErrors.value = remaining
+        }
+        return saved
+      }
       if (!holdingSaves.value) return answer()
       return new Promise((resolve) => {
         heldSaves.value = [...heldSaves.value, { id, release: () => resolve(answer()) }]
@@ -971,7 +982,12 @@ function AssociationEditorDemo() {
       editId: string | number | undefined
       values: Team
       error: { message: string }
-    }) => lateSaveError.value = `#${editId ?? "add"} "${values.name}" — ${error.message}`,
+    }) => {
+      lateSaveErrors.value = new Map(lateSaveErrors.value).set(editId ?? "add", {
+        name: values.name,
+        message: error.message,
+      })
+    },
     children: ({ vm, vl }: { vm: Signal<Team>; vl: ReadonlySignal<ValidationModel<Team>> }) => (
       <TextField vm={vm} vl={vl} name="name" label="Supplier name" />
     ),
@@ -1086,7 +1102,13 @@ function AssociationEditorDemo() {
         {calls.value.undelete} times.
       </Caption>
       <Caption e2e="association-save-error">
-        onSaveError received: {lateSaveError.value}
+        onSaveError received: {lateSaveErrors.value.size === 0
+          ? "nothing yet"
+          : [...lateSaveErrors.value].map(([id, error]) => (
+            <span key={id} class="block pt-1 wrap-anywhere">
+              <strong>#{id}</strong> "<bdi>{error.name}</bdi>" — {error.message}
+            </span>
+          ))}
       </Caption>
     </Stack>
   )
