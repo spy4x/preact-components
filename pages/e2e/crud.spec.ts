@@ -1381,7 +1381,11 @@ export const specs: readonly Spec[] = [
       const save = demo.getByRole("button", { name: "Save the team" })
       const hold = demo.locator('[data-e2e="hold-list"]')
       await waitForValue(page, name, "Design")
+      await demo.locator('[data-e2e="missing-row"]').click()
+      await demo.getByText("That team is no longer here").waitFor()
       await demo.locator('[data-e2e="fail-load"]').click()
+      const stored = demo.locator('[data-e2e="stored"]')
+      await stored.filter({ hasText: 'team #2 in the store: "Support"' }).waitFor()
       await demo.locator("form").waitFor({ state: "detached" })
       if (!(await demo.innerText()).includes("Couldn't load this record.")) {
         throw new Error("failed load did not explain that the record could not load")
@@ -1406,6 +1410,8 @@ export const specs: readonly Spec[] = [
       await axeCleanIn(page, selector + " section")
       await retry.press("Enter")
       await waitForValue(page, name, "Support")
+      if (!await name.isEditable()) throw new Error("Support is still read-only after retry")
+      await axeCleanIn(page, selector + " form")
       await name.fill("Support draft")
       await hold.click()
       await demo.getByText(/Copy your changes/).waitFor()
@@ -1414,7 +1420,6 @@ export const specs: readonly Spec[] = [
       }
       await name.press("Enter")
       await demo.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit())
-      const stored = demo.locator('[data-e2e="stored"]')
       if (!(await stored.innerText()).includes("nothing yet")) throw new Error("saved absent row")
       await hold.click()
       await waitForValue(page, name, "Support draft")
@@ -1429,6 +1434,9 @@ export const specs: readonly Spec[] = [
       await fail.click()
       await save.click()
       await stored.filter({ hasText: 'team #2 in the store: "Support draft"' }).waitFor()
+      await stored.getByText('the update port logged: update #2 ("Support" → "Support draft")', {
+        exact: true,
+      }).waitFor()
     },
   },
   {

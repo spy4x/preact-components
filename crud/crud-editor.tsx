@@ -781,13 +781,12 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
   // row's values into this one. A layout effect, so the previous row is never painted under the new
   // id.
   const rowKey = props.mode === "add" ? "add" : `edit:${typeof props.editId}:${props.editId}`
-  const loadedKey = useRef(rowKey)
+  const loadedKey = useSignal(rowKey)
   // Incremented on every row/mode switch so a save from an earlier load of the same row (leave
   // row 1, come back to row 1 before the save answers) is not mistaken for the current load.
   const loadGeneration = useRef(0)
   useLayoutEffect(() => {
-    if (loadedKey.current === rowKey) return
-    loadedKey.current = rowKey
+    if (loadedKey.peek() === rowKey) return
     loadGeneration.current += 1
     if (pendingDraft.current?.key !== rowKey) pendingDraft.current = null
     vm.value = structuredClone(blank)
@@ -797,6 +796,7 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     changedElsewhere.value = false
     savingInFlight.current = false
     initialized.value = false
+    loadedKey.value = rowKey
   }, [rowKey])
 
   // Whether the editor is still on the page, so a save that answers after it left reaches
@@ -829,6 +829,8 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
   // this effect; `reconcileWith` peeks `vm` so typing never triggers it. Read `one.byId` before
   // checking `savingInFlight` so an echo arriving mid-save never drops the subscription.
   useSignalEffect(() => {
+    // Switching between two unloaded rows leaves initialized false. Track the key too.
+    if (loadedKey.value !== rowKey) return
     if (!initialized.value) {
       loadFromStore()
       return
@@ -978,7 +980,7 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     saveError.value = ""
     // The row and load this save belongs to. The editor may switch away (or away and back) before
     // the store answers.
-    const savedKey = loadedKey.current
+    const savedKey = loadedKey.peek()
     const savedGeneration = loadGeneration.current
     // Read now, not after the await: by then the props may name another row.
     const savedId = props.mode === "edit" ? props.editId : undefined
@@ -1013,7 +1015,7 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
     const sameLoad = savedGeneration === loadGeneration.current
     const action = routeSaveOutcome({
       savedKey,
-      currentKey: loadedKey.current,
+      currentKey: loadedKey.peek(),
       savedId,
       sent,
       current: vm.peek(),
@@ -1035,7 +1037,7 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
       saveError.value = action.error.message ? `${label}: ${action.error.message}` : label
     }
     if (action.kind === "report-error") onSaveError?.(action.failure)
-    if (savedId !== undefined && savedKey === loadedKey.current && mounted.current) {
+    if (savedId !== undefined && savedKey === loadedKey.peek() && mounted.current) {
       if (sameLoad && action.kind === "reload") {
         loadFromStore()
       } else if (sameLoad && outcome.error === null && outcome.updated) {

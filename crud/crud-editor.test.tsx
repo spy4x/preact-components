@@ -1046,6 +1046,30 @@ describe("CrudEditor draft lifetime", () => {
     expect(vm.value).toEqual(region())
   })
 
+  it("loads the second missing row and saves its draft when the first arrives late", async () => {
+    const first = signal<Region | undefined>(undefined)
+    const second = signal<Region | undefined>(undefined)
+    fake.store.one.byId = (id) => id === 1 ? first : second
+    open(1)
+    open(2)
+    const support = region({ id: 2, name: "Support" })
+    act(() => {
+      second.value = support
+    })
+    expect(vm.value).toEqual(support)
+
+    const draft = { ...support, name: "Support draft" }
+    act(() => {
+      vm.value = draft
+      first.value = region({ id: 1 })
+    })
+    expect(vm.value).toEqual(draft)
+    await act(async () => {
+      await save()
+    })
+    expect(fake.updated).toEqual([[2, draft]])
+  })
+
   it("blocks a vanished row before render and keeps its draft until the row returns", async () => {
     open(3)
     await act(async () => {

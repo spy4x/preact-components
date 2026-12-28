@@ -704,7 +704,8 @@ async function billingFailureCheck(
   how: "Enter" | "click",
   clearAfter: boolean,
 ): Promise<void> {
-  const failedWords = "Something went wrong. Try again."
+  const prefix = demo === PRICING_DEMO ? "\u2068Business\u2069 (Monthly) — " : ""
+  const failedWords = `${prefix}Something went wrong. Try again.`
   await devtools.evaluate(`(() => {
     globalThis.__billingErrors = []
     globalThis.__billingErrorListener = (event) => {
