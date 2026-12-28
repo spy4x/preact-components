@@ -1371,6 +1371,42 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "CrudEditor: retry stays focused after another failure and respects Tab while waiting",
+    pageId: "crud",
+    colorScheme: "dark",
+    run: async (page) => {
+      const selector = '#demo-CrudEditor [data-e2e="archive-demo"]'
+      const demo = page.locator(selector)
+      const fail = demo.locator('[data-e2e="fail-load"]')
+      const hold = demo.locator('[data-e2e="hold-list"]')
+      const retry = demo.getByRole("button", { name: "Try loading the team again" })
+      const name = demo.getByLabel("Name", { exact: true })
+      await waitForValue(page, name, "Design")
+      await fail.click()
+      await hold.click()
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await retry.isEnabled() || !await retry.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Another failure left Retry without visible focus or disabled")
+      }
+      await page.keyboard.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      const cancel = demo.getByRole("link", { name: "Cancel" })
+      if (!await cancel.evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Tab from pending Retry did not reach Cancel")
+      }
+      await hold.dispatchEvent("click")
+      await waitForValue(page, name, "Support")
+      if (!await cancel.evaluate((n) => n.matches(":focus"))) {
+        throw new Error("The delayed retry took focus from Cancel")
+      }
+      await axeCleanIn(page, selector + " form")
+    },
+  },
+  {
     name:
       "CrudEditor: retry a failed load, keep an unavailable draft and recover from a save exception",
     pageId: "crud",
@@ -1411,6 +1447,13 @@ export const specs: readonly Spec[] = [
       await retry.press("Enter")
       await waitForValue(page, name, "Support")
       if (!await name.isEditable()) throw new Error("Support is still read-only after retry")
+      if (!await name.evaluate((node) => node.matches(":focus-visible"))) {
+        throw new Error("Name lost visible focus after keyboard retry")
+      }
+      await page.keyboard.press("Tab")
+      if (!await demo.getByLabel("Members", { exact: true }).evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Tab from Name did not reach Members")
+      }
       await axeCleanIn(page, selector + " form")
       await name.fill("Support draft")
       await hold.click()

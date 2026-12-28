@@ -793,11 +793,11 @@ function CrudEditorArchiveDemo() {
           data-e2e="fail-load"
           onClick={() => {
             missing.value = false
-            other.value = !other.value
+            if (!loading.value) other.value = !other.value
             failedLoad.value = true
           }}
         >
-          Fail to load the other team
+          {loading.value ? "Fail this load" : "Fail to load the other team"}
         </Button>
         <Button
           variant="outline"
@@ -884,7 +884,6 @@ function CrudEditorArchiveDemo() {
         saveLabel="Save the team"
         onRetryLoad={() => {
           failedLoad.value = false
-          loading.value = false
         }}
         labels={{ retryLabel: "Try loading the team again" }}
         notFoundLabel={missing.value ? "That team is no longer here" : undefined}
@@ -1517,7 +1516,7 @@ export const crudDemos = {
         name: "onRetryLoad",
         type: "() => void | Promise<void>",
         description:
-          "Show a retry button after a failed load and call this to reload the list. If you switch rows before the first one loads, retry opens the selected row.",
+          "Retry reloads the selected row. If focus stays on Retry, it moves to the first editable field when that row loads.",
       },
       {
         name: "labels",
