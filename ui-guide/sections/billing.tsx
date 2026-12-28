@@ -309,8 +309,39 @@ function PlanOfferDemo() {
     <Stack>
       <PlanOfferPair />
       <PlanOfferTwoWays />
+      <PlanOfferCompare />
       <PlanOfferTrio />
     </Stack>
+  )
+}
+
+/** A launch offer: each current amount with the later, standard one struck out after it. */
+function PlanOfferCompare() {
+  const note = "Launch offer. The standard price applies once it ends."
+  return (
+    <Grid data-e2e="plan-card-compare">
+      <PlanCard
+        planName="Lifetime"
+        description="Pay once"
+        price="$99"
+        compare={{ price: "$149", label: "standard price", note }}
+        features={["One payment, no renewal"]}
+        action={{ href: "#plan-card-offer", children: "Buy Lifetime" }}
+        subgrid
+        headingLevel={4}
+      />
+      <PlanCard
+        planName="Subscription"
+        description="Pay as you go"
+        price="$3 a month"
+        priceNote="or $30 a year"
+        compare={{ price: "$4", priceNote: "$40", label: "standard price", note }}
+        features={["Cancel at any time"]}
+        action={{ href: "#plan-card-offer", children: "Subscribe" }}
+        subgrid
+        headingLevel={4}
+      />
+    </Grid>
   )
 }
 
@@ -518,6 +549,12 @@ export const billingDemos = {
           "A second way to pay for the same plan, such as once: beside the price on a wide card, below it on a narrow one.",
       },
       {
+        name: "compare",
+        type: "PlanComparison",
+        description:
+          "Amounts struck out after `price` and `priceNote` for a real offer, with the words spoken before each (`label`) and a visible line saying what they are (`note`).",
+      },
+      {
         name: "features",
         type: "string[]",
         description: "What the plan includes, a list with a check mark per line.",
@@ -623,6 +660,18 @@ export const billingDemos = {
   price="$6 a month"
   secondPrice={{ price: "or $150 once", notes: ["One payment, no renewal"] }}
   action={{ href: "/signup", children: "Create an account" }}
+/>
+
+<PlanCard
+  planName="Subscription"
+  price="$3 a month"
+  priceNote="or $30 a year"
+  compare={{
+    price: "$4",
+    priceNote: "$40",
+    label: "standard price",
+    note: "Launch offer. The standard price applies once it ends.",
+  }}
 />`,
     render: () => <PlanCardDemo />,
   },

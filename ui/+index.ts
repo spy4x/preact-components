@@ -51,6 +51,7 @@ export {
   PlanCard,
   type PlanCardLabels,
   type PlanCardProps,
+  type PlanComparison,
   type PlanPrice,
   type PricingPlan,
   PricingTable,
