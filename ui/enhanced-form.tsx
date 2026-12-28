@@ -337,7 +337,8 @@ export function EnhancedForm(
     // A frozen request may never settle. Retire only that request, keeping any result on screen.
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted || !busyRef.current) return
-      if (!slotRef.current?.contains(globalThis.document.activeElement)) {
+      const active = globalThis.document.activeElement
+      if (active !== regionRef.current && !slotRef.current?.contains(active)) {
         submitterRef.current = null
       }
       submitIdRef.current++
@@ -349,12 +350,15 @@ export function EnhancedForm(
   }, [])
 
   // Only a cache restore returns an uncontrolled submit directly to idle. The fieldset must
-  // already be visible and enabled, and removing the sending slot must have dropped focus.
+  // already be visible and enabled. The sending slot disappears, but the empty region keeps focus.
   useLayoutEffect(() => {
     if (status === "sending") return
     const submitter = submitterRef.current
     submitterRef.current = null
-    if (status === "idle" && globalThis.document.activeElement === globalThis.document.body) {
+    const active = globalThis.document.activeElement
+    if (
+      status === "idle" && (active === globalThis.document.body || active === regionRef.current)
+    ) {
       submitter?.focus()
     }
   }, [status])

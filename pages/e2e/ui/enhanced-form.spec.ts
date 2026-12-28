@@ -277,6 +277,31 @@ const restoreSpecs: Spec[] = ["confirmation", "error and retry"].map((result) =>
 export const specs: Spec[] = [
   ...focusSpecs,
   ...restoreSpecs,
+  {
+    name: "EnhancedForm: page restore returns focus from the status line for an Enter retry",
+    pageId: "ui",
+    run: async (page) => {
+      const { form, submit, region } = formParts(page, "contact-form")
+      await page.locator('[data-e2e="contact-form-hang-toggle"]').check()
+      await form.locator("#guide-contact-name").fill("Ada")
+      await form.locator("#guide-contact-email").fill("ada@example.com")
+      const message = form.locator("#guide-contact-message")
+      const draft = "Please call me tomorrow."
+      await message.fill(draft)
+      await submit.focus()
+      await page.keyboard.press("Enter")
+      await region.and(page.locator(":focus")).waitFor()
+      await pageShow(page, true)
+      if (!await submit.and(page.locator(":focus")).isVisible()) {
+        throw new Error("restore lost focus on Submit after the status line cleared")
+      }
+      if (await message.inputValue() !== draft) throw new Error("restore lost the contact draft")
+      await page.keyboard.press("Enter")
+      const leads = await page.locator('[data-e2e="contact-form-leads"]').textContent()
+      if (leads?.trim() !== "leads: 2") throw new Error(`Enter retry left the count at "${leads}"`)
+      await axeCleanIn(page, '#demo-EnhancedForm [data-e2e="contact-form"]')
+    },
+  },
   ...["outside", "body"].map((target): Spec => ({
     name: `EnhancedForm: page restore leaves focus on ${target} after leaving the sending slot`,
     pageId: "ui",
