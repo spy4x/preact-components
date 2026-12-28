@@ -2705,7 +2705,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "windowing",
         type: "{ rowHeight, focusKey? }",
         description:
-          "Estimate row height in pixels to render only nearby rows. Change focusKey to focus a row by its key.",
+          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab skip rows without controls even after you scroll away. Change focusKey to focus a row by its key.",
       },
       {
         name: "captionHidden",
