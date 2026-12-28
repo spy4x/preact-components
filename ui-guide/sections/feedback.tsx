@@ -432,7 +432,7 @@ function ToastrDemo() {
         }}
         dataE2E="guide-toastr"
         {...(placement.value === "card"
-          ? { class: "static! max-w-sm!" }
+          ? { class: "static! max-h-none! max-w-sm!" }
           : placement.value === "custom"
           ? { class: "start-4! end-auto!" }
           : placement.value === "default"
@@ -2338,7 +2338,7 @@ export const leaveGuard = createLeaveGuard()
     ),
   },
   Toastr: {
-    summary: "Short notifications stacked in a corner that go away on their own or when dismissed.",
+    summary: "Scroll through stacked notifications or press Alt+T to focus the newest one.",
     wide: true,
     props: [
       {
