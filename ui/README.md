@@ -3336,8 +3336,10 @@ so a control the page draws twice, in a rail on a wide screen and a tab bar on a
 found where it shows; an element with no box or under `visibility: hidden` is not visible. While a
 step is shown its target has an outline and `aria-describedby` pointing at the step's text; each
 goes back to what it was afterwards. If the target disappears or becomes hidden, the outline and
-description move to the next visible match, even if it appears later. Go to follows the highlighted
-control while it remains a visible match and stays disabled while that control is disabled.
+description move to the next visible match, even if it appears later. If another element covers
+the target or a container clips it completely, the step prefers an exposed match. Go to checks
+again before activating the control and stays disabled while that control is disabled. If Go to
+disappears while focused, focus moves to the heading. A returning target leaves focus in place.
 
 It is not modal: Tab is not trapped and the page stays usable. Opening focuses the heading, and so
 does every new step. `Tour` passes the step's unique id as `stepId` so two steps can share the same
