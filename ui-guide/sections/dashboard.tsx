@@ -44,7 +44,10 @@ const minStatWidths = ["10rem", "14rem", "16rem"] as const
 
 const statuses: readonly WidgetStatus[] = ["ready", "loading", "error", "empty"]
 
-/** Two dashboard grids: the default minimum stat width and a switchable one. */
+/**
+ * Three dashboard grids: the default minimum stat width with four stats and with three, and a
+ * switchable width.
+ */
 function DashboardGridDemo() {
   const minStatWidth = useSignal<string>("16rem")
   const items = () =>
@@ -61,6 +64,12 @@ function DashboardGridDemo() {
     <Stack gap="lg">
       <div data-e2e="dashboard-grid-default">
         <DashboardGrid label="Default demo widgets" items={items()} />
+      </div>
+      <div data-e2e="dashboard-grid-odd">
+        <DashboardGrid
+          label="Odd count demo widgets"
+          items={items().filter((each) => each.id !== "archived")}
+        />
       </div>
       <Stack gap="sm">
         <Cluster gap="sm" align="center">

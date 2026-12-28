@@ -180,6 +180,32 @@ describe("dashboardRows", () => {
     ])
   })
 
+  /** The ids of the stats marked wide, in a grid of `count` stats. */
+  const wideStats = (count: number, minStatWidth?: string) =>
+    [
+      ...render(
+        <DashboardGrid
+          label="Widgets"
+          minStatWidth={minStatWidth}
+          items={Array.from({ length: count }, (_, i) => item(`s${i + 1}`, "stat"))}
+        />,
+      ).matchAll(/data-wide="true"[^>]*>(s\d)</g),
+    ].map((match) => match[1])
+
+  it("marks the first stat wide only in a row with an odd count of three or more", () => {
+    expect([1, 2, 3, 4, 5].map((count) => wideStats(count))).toEqual([
+      [],
+      [],
+      ["s1"],
+      [],
+      ["s1"],
+    ])
+  })
+
+  it("marks no stat wide with a custom minStatWidth", () => {
+    expect(wideStats(3, "16rem")).toEqual([])
+  })
+
   it("draws a labelled region with a grid row for the stats and no inline styles", () => {
     const html = render(
       <DashboardGrid label="Widgets" items={[item("a", "stat"), item("b", "stat")]} />,

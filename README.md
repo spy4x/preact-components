@@ -8,7 +8,8 @@
 [![JSR](https://jsr.io/badges/@spy4x/preact-ui)](https://jsr.io/@spy4x/preact-ui)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Status: beta,** published at 18.x; every breaking change bumps the major version. No screen
+**Status: beta.** See the [latest version on JSR](https://jsr.io/@spy4x/preact-ui).
+Every breaking change bumps the major version. No screen
 reader has been run against the components yet ([#210](https://github.com/spy4x/preact-components/issues/210)).
 
 ```bash

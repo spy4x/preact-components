@@ -17,9 +17,15 @@ export const specs: readonly Spec[] = [
       await half("OFF", false).waitFor()
       await half("OFF", false).press("Enter")
       await half("OFF", true).waitFor()
+      if (!await half("OFF", true).evaluate((button) => button === document.activeElement)) {
+        throw new Error("OFF lost focus after Enter")
+      }
       await half("ON", false).waitFor()
       await half("ON", false).press("Space")
       await half("ON", true).waitFor()
+      if (!await half("ON", true).evaluate((button) => button === document.activeElement)) {
+        throw new Error("ON lost focus after Space")
+      }
       await half("OFF", false).waitFor()
       // The second pair shows the same value under the caller's own group name and labels.
       const named = card.getByRole("group", { name: "Rows to show", exact: true })
@@ -52,7 +58,9 @@ export const specs: readonly Spec[] = [
         }
       })
       const read = (locator: ReturnType<typeof card.getByRole>) =>
-        locator.evaluate((element) => {
+        locator.evaluate(async (element) => {
+          // Tab can leave the outline colour mid-transition.
+          await Promise.allSettled(element.getAnimations().map((animation) => animation.finished))
           const style = getComputedStyle(element)
           return {
             bg: style.backgroundColor,
@@ -114,6 +122,22 @@ export const specs: readonly Spec[] = [
       const idleRest = await read(archived)
       expectDistinct(chosenRest, idleRest, "unfocused")
 
+      // A clipped outline still has the right computed style. Compare the strip above the label.
+      const expectPainted = async (button: typeof active, half: string) => {
+        const box = await button.boundingBox()
+        if (!box) throw new Error(`${half} half has no box`)
+        const strip = (style?: string) =>
+          page.screenshot({
+            animations: "disabled",
+            clip: { x: box.x + box.width / 2 - 4, y: box.y - 6, width: 8, height: 6 },
+            style,
+          })
+        const visible = await strip()
+        if (visible.equals(await strip(":focus { outline: none !important }"))) {
+          throw new Error(`${half} half has no painted focus outline`)
+        }
+      }
+
       // Tab from the first pair's OFF button onto the chosen half of the second pair.
       await offButton.focus()
       await page.keyboard.press("Tab")
@@ -131,6 +155,7 @@ export const specs: readonly Spec[] = [
           `chosen focused outline is ${chosenFocused.outlineStyle} ${chosenFocused.outlineWidth} ${chosenFocused.outlineColor} (expected ${colors.canvasText})`,
         )
       }
+      await expectPainted(active, "chosen")
 
       await page.keyboard.press("Tab")
       await archived.and(page.locator(":focus")).waitFor()
@@ -146,6 +171,7 @@ export const specs: readonly Spec[] = [
           `unchosen focused outline is ${idleFocused.outlineStyle} ${idleFocused.outlineWidth} ${idleFocused.outlineColor}`,
         )
       }
+      await expectPainted(archived, "unchosen")
       return `chosen ${chosenRest.bg}/${chosenRest.fg}, idle ${idleRest.bg}/${idleRest.fg}, focus ${chosenFocused.outlineWidth} ${chosenFocused.outlineStyle} ${chosenFocused.outlineColor}`
     },
   },

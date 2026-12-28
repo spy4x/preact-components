@@ -925,6 +925,8 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
   const retry = useRef<HTMLButtonElement>(null)
   const fields = useRef<HTMLDivElement>(null)
   const retrying = retryRow.value === rowKey
+  // Preact detaches the form link before mounting the failed load's Cancel link.
+  const focusedCancelRow = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (retrying && rowless && (!unavailable || failed)) return
     retryRow.value = null
@@ -1106,7 +1108,18 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
         </Button>
       )}
       {unavailable
-        ? <a href={cancelHref} class="btn btn-link self-start">{words.cancelLabel}</a>
+        ? (
+          <a
+            href={cancelHref}
+            class="btn btn-link self-start"
+            ref={(link) => {
+              if (link && failed && retrying && focusedCancelRow.current === rowKey) link.focus()
+              focusedCancelRow.current = null
+            }}
+          >
+            {words.cancelLabel}
+          </a>
+        )
         : (
           <form
             class="pc-card"
@@ -1196,6 +1209,16 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
 
                 <a
                   href={cancelHref}
+                  ref={(link) => {
+                    if (!link) return
+                    // The returning fields can push the still-focused link below the viewport.
+                    if (retrying && !rowless && document.activeElement === link) {
+                      link.scrollIntoView({ block: "nearest", behavior: "instant" })
+                    }
+                    return () => {
+                      focusedCancelRow.current = document.activeElement === link ? rowKey : null
+                    }
+                  }}
                   class={cn("btn btn-link ms-auto", editable && "w-full sm:w-auto")}
                 >
                   {words.cancelLabel}

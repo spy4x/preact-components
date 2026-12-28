@@ -432,7 +432,7 @@ function ToastrDemo() {
         }}
         dataE2E="guide-toastr"
         {...(placement.value === "card"
-          ? { class: "static! max-w-sm!" }
+          ? { class: "static! max-h-none! max-w-sm!" }
           : placement.value === "custom"
           ? { class: "start-4! end-auto!" }
           : placement.value === "default"
@@ -2068,7 +2068,8 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       {
         name: "onClose",
         type: "() => boolean | void",
-        description: "Called on every close; return `false` to keep it open.",
+        description:
+          "Called on every close attempt. Return `false` to keep it open. If a nested dialog’s opener disappears and focus is lost when the dialog closes, the first available control in the outer dialog takes focus.",
       },
       { name: "title", type: "ComponentChildren", description: "The heading, and its name." },
       {
@@ -2338,7 +2339,7 @@ export const leaveGuard = createLeaveGuard()
     ),
   },
   Toastr: {
-    summary: "Short notifications stacked in a corner that go away on their own or when dismissed.",
+    summary: "Scroll through stacked notifications or press Alt+T to focus the newest one.",
     wide: true,
     props: [
       {

@@ -2,7 +2,7 @@ import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX, Ref } from "preact"
 import { useSignal } from "@preact/signals"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
 import { listenToKeydown } from "./keydown.ts"
@@ -351,6 +351,28 @@ export function Toastr(
   // it back instead of dropping it on the page body.
   const returnFocusTo = useRef<HTMLElement | null>(null)
   const shortcut = useRef<HTMLButtonElement>(null)
+  const stack = useRef<HTMLDivElement>(null)
+  const followNewest = useRef(true)
+
+  // Leave short stacks unclipped, including the entrance slide and shadows. Follow arrivals
+  // only while the reader is at the end and has not moved focus into an older notification.
+  useLayoutEffect(() => {
+    const node = stack.current!
+    const fit = () => {
+      const overflowing = node.scrollHeight > node.clientHeight
+      node.style.overflow = overflowing ? "hidden auto" : ""
+      if (!overflowing) followNewest.current = true
+      else if (followNewest.current && !node.contains(document.activeElement)) {
+        node.scrollTop = node.scrollHeight
+      }
+    }
+    fit()
+    if (empty) return
+    const observer = new ResizeObserver(fit)
+    observer.observe(node)
+    for (const toast of node.children) observer.observe(toast)
+    return () => observer.disconnect()
+  }, [toasts, empty])
 
   // Only the last toast owns the shortcut. Its message may have unrelated buttons.
   // Read `code`, not `key`: Option+T types "†" on a Mac.
@@ -374,9 +396,14 @@ export function Toastr(
 
   return (
     <div
+      ref={stack}
+      onScroll={({ currentTarget: node }) => {
+        followNewest.current = node.scrollHeight - node.clientHeight - node.scrollTop <= 1
+      }}
       data-e2e={dataE2E}
       class={join(
         "fixed z-50 space-y-4",
+        "max-h-[calc(100dvh-2*var(--toastr-gap)-var(--pc-tab-bar-room,0px)-var(--pc-dock-height,0px))] overscroll-contain scroll-py-2",
         stackSizing,
         // Keep the stack content-sized if a caller sets a top offset on a phone.
         corner === undefined

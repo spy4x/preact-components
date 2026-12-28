@@ -336,8 +336,10 @@ export interface DashboardGridProps {
 
 /**
  * Lays widgets out in their order: consecutive stats share one row that fills the width (two
- * columns on a phone, as many as fit wider), and a full widget takes a row of its own. Reordering
- * the stats inside a row keeps the row and its cards mounted.
+ * columns on a phone, as many as fit wider), and a full widget takes a row of its own. With the
+ * default `minStatWidth`, the first of an odd number of three or more stats takes both columns
+ * while the grid is two columns wide. Reordering the stats inside a row keeps the row and its
+ * cards mounted.
  *
  * Uses a typed CSS `attr()` grid template for server renders and CSSOM writes on hydration so
  * `minStatWidth` works under `style-src 'self'`.
@@ -351,7 +353,13 @@ export function DashboardGrid(
   // stats inside it keeps the row and its cards mounted. The prefixes keep the two kinds apart.
   let statRows = 0
   return (
-    <div role="region" aria-label={label} class={cn("flex flex-col gap-4", className)}>
+    // A size container has no width of its own, so `w-full` keeps a shrink-to-fit parent from
+    // collapsing it.
+    <div
+      role="region"
+      aria-label={label}
+      class={cn("@container flex w-full flex-col gap-4", className)}
+    >
       {dashboardRows(items).map((row) =>
         row.size === "full"
           ? <div key={`full-${row.items[0].id}`} class="min-w-0">{row.items[0].content}</div>
@@ -368,7 +376,20 @@ export function DashboardGrid(
                 }
               }}
             >
-              {row.items.map((item) => <div key={item.id} class="min-w-0">{item.content}</div>)}
+              {row.items.map((item, index) => {
+                // 32rem, `@lg`, is exactly where a third 10rem column and its gaps fit.
+                const wide = index === 0 && row.items.length > 1 && row.items.length % 2 === 1 &&
+                  minStatWidth === "10rem"
+                return (
+                  <div
+                    key={item.id}
+                    class={cn("min-w-0", wide && "@max-lg:col-span-2")}
+                    data-wide={wide ? "true" : undefined}
+                  >
+                    {item.content}
+                  </div>
+                )
+              })}
             </div>
           )
       )}

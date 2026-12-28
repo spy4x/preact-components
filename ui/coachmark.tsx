@@ -27,7 +27,7 @@ export interface CoachmarkProps {
   open: boolean
   /** The element the coachmark points at. */
   target: CoachmarkTarget
-  /** A change focuses the heading even when the target and title stay the same. */
+  /** Change to reveal the same target and refocus the same heading. */
   stepId?: string
   /** The heading. It names the coachmark for a screen reader too. */
   title: string
@@ -180,8 +180,9 @@ const COACHMARK_LABELS: Required<Pick<CoachmarkProps, "closeLabel">> = {
  * element is gone, but only when focus was in the coachmark, on its target or nowhere: a user who
  * has moved on keeps their place.
  *
- * The dialog is named by its heading and described by its body and `describedBy`. An off-screen
- * target is scrolled into view at once. If the page is still running a smooth scroll when the
+ * The dialog is named by its heading and described by its body and `describedBy`. Each step
+ * scrolls an off-screen target into view and makes room above the sheet when possible.
+ * If the page is still running a smooth scroll when the
  * coachmark opens, it re-checks when that glide ends and scrolls the target into view if it is
  * still off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do four
  * idle frames, so scrolling away afterwards still works.
@@ -315,12 +316,22 @@ export function Coachmark(
     const onScroll = (event: Event) => {
       if (mayScroll(event)) sawScroll = true
     }
+    // Measure after Go to and the step's buttons render. Leave subsequent scrolling to the reader.
+    const clearSheet = () => {
+      if (!element || innerWidth >= SHEET_BELOW) return
+      const box = element.getBoundingClientRect()
+      const room = surface.getBoundingClientRect().top
+      if (box.bottom > room && room >= box.height && exposed(element, box, surface)) {
+        scrollBy({ top: box.top - (room - box.height) / 2, behavior: "instant" })
+      }
+    }
     const onScrollEnd = (event: Event) => {
       if (!mayScroll(event)) return
       disarm()
       if (element !== null && element.isConnected && !inViewport(element.getBoundingClientRect())) {
         element.scrollIntoView({ block: "center", behavior: "instant" })
       }
+      clearSheet()
     }
     function disarm() {
       if (!armed) return
@@ -397,8 +408,12 @@ export function Coachmark(
       if (top !== spot.value.top || left !== spot.value.left) spot.value = { top, left }
     }
     layout()
+    const reveal = requestAnimationFrame(() => {
+      if (armed) clearSheet()
+    })
 
     return () => {
+      cancelAnimationFrame(reveal)
       cancelAnimationFrame(frame)
       observer.disconnect()
       disarm()
@@ -411,7 +426,7 @@ export function Coachmark(
         }
       }
     }
-  }, [open, target, placement, hasBody])
+  }, [open, target, stepId, placement, hasBody])
 
   // A new step: focus its heading. After the effect above, so the surface is already shown.
   useLayoutEffect(() => {

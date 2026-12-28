@@ -449,8 +449,8 @@ export const onboardingDemos = {
         name: "steps",
         type: "{ id, target, title, body?, placement? }[]",
         description:
-          "The stops in order. A selector prefers an exposed match. Each distinct id focuses " +
-          "the heading, as in Search tips.",
+          "The stops in order. A selector prefers an exposed match. Each new step brings its " +
+          "target into view and focuses the heading, even when both stay the same.",
       },
       { name: "open", type: "boolean", description: "Whether the tour is shown. The app owns it." },
       {
@@ -526,7 +526,7 @@ const index = useSignal(0)
       {
         name: "stepId",
         type: "string",
-        description: "Change it to focus the heading again, as in the Tour demo’s Search tips.",
+        description: "Change it to reveal the target and refocus the heading, as in Search tips.",
       },
       { name: "title", type: "string", description: "The heading, which also names it." },
       {

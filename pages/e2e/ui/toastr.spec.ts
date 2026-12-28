@@ -632,6 +632,64 @@ async function keyboardCard(page: Page) {
 function toastrKeyboardSpecs(): Spec[] {
   return [
     {
+      name: "Toastr: touch and focus reach older actions in an overflowing phone stack",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack, moveTo } = await toastrCard(page, 390)
+        await page.setViewportSize({ width: 390, height: 667 })
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        await moveTo("default")
+        const { undoLong, undoLongToast, expectFocus } = await keyboardCard(page)
+        await undoLong.focus()
+        await stack.evaluate((node) => {
+          node.style.setProperty("--pc-tab-bar-room", "48px")
+          node.style.setProperty("--pc-dock-height", "64px")
+        })
+        const actions = undoLongToast.getByRole("button", {
+          name: "Restore the twelve deleted tasks",
+        })
+        for (let i = 0; i < 10; i++) await undoLong.dispatchEvent("click")
+        await actions.nth(9).waitFor()
+        const box = await boxOf(stack, "overflowing stack")
+        if (box.y < 16 || Math.abs(box.y + box.height - 539) > 1) {
+          throw new Error(`stack crosses phone gutters or navigation: ${JSON.stringify(box)}`)
+        }
+        await expectNotCovered(actions.last())
+        const first = actions.first()
+        if ((await boxOf(first, "oldest action")).y >= 0) {
+          throw new Error("the oldest action was already on screen before scrolling")
+        }
+        const session = await page.context().newCDPSession(page)
+        for (let i = 0; i < 3; i++) {
+          await session.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ x: 190, y: 100 }],
+          })
+          for (const y of [200, 300, 400, 500]) {
+            await session.send("Input.dispatchTouchEvent", {
+              type: "touchMove",
+              touchPoints: [{ x: 190, y }],
+            })
+          }
+          await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+        }
+        await session.detach()
+        await expectNotCovered(first)
+        await undoLong.dispatchEvent("click")
+        await actions.nth(10).waitFor()
+        await expectNotCovered(first)
+        await page.keyboard.press("Alt+t")
+        await expectFocus(actions.last(), "newest action")
+        await expectNotCovered(actions.last())
+        await first.evaluate((button) => (button as HTMLElement).focus())
+        await expectFocus(first, "oldest action")
+        await expectNotCovered(first)
+        await page.keyboard.press("Escape")
+        await expectFocus(undoLong, "the button that pushed the notices")
+        await axeCleanIn(page, TOAST_STACK_SELECTOR)
+      },
+    },
+    {
       name: "Toastr: Alt+T skips Details, reaches Undo once, then Dismiss and the previous toast",
       pageId: "ui",
       run: async (page) => {
