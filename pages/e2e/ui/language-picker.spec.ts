@@ -289,7 +289,7 @@ function languagePickerSpecs(): Spec[] {
         await page.keyboard.press("ArrowDown")
         await page.keyboard.press("Enter")
         await card.getByRole("alert").filter({
-          hasText: "Couldn't load Deutsch. Check your connection and try again.",
+          hasText: "Couldn't load Deutsch. Check your connection, or reload the page.",
         }).waitFor()
         await option("English", true).waitFor()
         // The live region was cleared when Deutsch began to load, so "English" is not said again.
