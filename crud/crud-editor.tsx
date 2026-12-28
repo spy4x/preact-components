@@ -1211,6 +1211,10 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
                   href={cancelHref}
                   ref={(link) => {
                     if (!link) return
+                    // The returning fields can push the still-focused link below the viewport.
+                    if (retrying && !rowless && document.activeElement === link) {
+                      link.scrollIntoView({ block: "nearest", behavior: "instant" })
+                    }
                     return () => {
                       focusedCancelRow.current = document.activeElement === link ? rowKey : null
                     }
