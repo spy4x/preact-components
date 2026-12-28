@@ -4,7 +4,6 @@
 
 /** Every Tailwind class the `ui` package's published sources render, sorted. */
 export const CLASSES: readonly string[] = [
-  "!hidden",
   "*:px-6",
   "*:py-3",
   "*:py-4",

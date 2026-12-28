@@ -2445,9 +2445,10 @@ clicks and the other does nothing; a disabled button passes the key on, so the n
 key clicks. The button gets `aria-keyshortcuts` (a `Button` only while enabled and not busy), and a
 tooltip shows the key on hover and on keyboard focus where the main pointer is fine (a mouse or a
 trackpad). The key is never printed inside a `Button`, so a hotkey does not widen it; a tab and a
-menu item show theirs inside. The tooltip is passive: a click passes through it, Escape hides it and
-still reaches a dialog around the button, and any scroll hides it. A button with a shortcut sits in
-a `display: contents` wrapper, so a parent's direct-child styles (`space-y-*`, `divide-*`) do not
+menu item show theirs inside. The tooltip is passive: a click passes through it, and Escape hides it
+and still reaches a dialog around the button. It is hidden while the page or a box around the button
+scrolls, and back when the scroll ends if the button is in view. A button with a shortcut sits in a
+`display: contents` wrapper, so a parent's direct-child styles (`space-y-*`, `divide-*`) do not
 reach it; space such a row with `gap`.
 `hotkeyHint={false}` turns the tooltip off, an icon-only button has none unless `hotkeyHint` asks,
 and `kbdLabels` changes its words. A button you already wrap in a `Tooltip` needs
