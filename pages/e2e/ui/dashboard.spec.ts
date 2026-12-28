@@ -91,7 +91,7 @@ const dashboardSpecs: Spec[] = [
   },
   {
     name:
-      "WidgetStat: a long value fits a 10 rem card on one line, is text-3xl in a wide card, a short value is text-3xl, a value too long for every step wraps inside its card, and the card passes axe",
+      "WidgetStat: a long value fits a 10 rem card on one line, is text-3xl in a wide card, a short value is text-3xl, sizeBy keeps a worded value at its number's size, a value too long for every step wraps inside its card, and the card passes axe",
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-WidgetStat")
@@ -148,6 +148,21 @@ const dashboardSpecs: Spec[] = [
         "the same value in an 18 rem card draws at text-3xl on one line",
         wideLong.fontSize === wideLong.text3xl && wideLong.lines === 1 && wideLong.inside,
         wideLong,
+      )
+
+      const worded = card.locator(`[data-e2e="widget-stat-size-by"] p.tabular-nums`)
+      const about = await measure(worded)
+      const wordTops = await worded.evaluate((el: HTMLElement) => {
+        const text = el.firstChild as Text
+        const range = document.createRange()
+        range.setStart(text, text.data.indexOf("₫"))
+        range.setEnd(text, text.data.length)
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+      })
+      expectThat(
+        "with sizeBy a worded value keeps its number's size, and only the word takes another line",
+        about.fontSize === wideLong.fontSize && about.lines === 2 && wordTops === 1 && about.inside,
+        { ...about, numberLines: wordTops },
       )
 
       await axeCleanIn(page, "#demo-WidgetStat")
