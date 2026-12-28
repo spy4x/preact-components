@@ -145,6 +145,12 @@ describe("WidgetStat", () => {
     expect(valueClass("₫1,234,567,890")).toContain("text-base @min-[8.875rem]:text-lg")
   })
 
+  it("sizes a value by sizeBy, so a word before the number does not shrink it", () => {
+    const html = render(<WidgetStat value="about ₫27,000,000" sizeBy="₫27,000,000" />)
+    expect(html.match(/<p class="([^"]*)"/)?.[1]).toBe(valueClass("₫27,000,000"))
+    expect(html).toContain(">about ₫27,000,000</p>")
+  })
+
   it("draws a value too long for every step at text-base, free to wrap", () => {
     const value = valueClass("₫123,456,789,012,345")
     expect(value).toMatch(/(^| )text-base$/)
