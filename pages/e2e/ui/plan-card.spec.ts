@@ -65,7 +65,31 @@ async function struckAmounts(page: Parameters<Spec["run"]>[0], dir: "ltr" | "rtl
       element.clientWidth > 0 && element.scrollWidth > element.clientWidth
     ).length
     const html = document.documentElement
-    return { amounts, overflow: overflow + Number(html.scrollWidth > html.clientWidth) }
+    const note = root.querySelectorAll("s")[2]
+    const line = note.closest("p")!
+    const current = line.querySelector("bdi")!.getBoundingClientRect()
+    const old = note.getBoundingClientRect()
+    const gap = dir === "rtl" ? current.left - old.right : old.left - current.right
+    // Leave room for either amount alone, then try a sum wider than the whole line.
+    line.style.width = `${Math.ceil(current.width)}px`
+    const wrapped = note.getBoundingClientRect()
+    const start = dir === "rtl" ? "right" : "left"
+    const indent = wrapped[start] - line.getBoundingClientRect()[start]
+    const below = wrapped.top >= current.bottom && note.getClientRects().length === 1
+    const sum = note.querySelector("bdi")!
+    const original = sum.textContent
+    sum.textContent = "$123,456,789,012.00"
+    const excess = line.scrollWidth - line.clientWidth
+    sum.textContent = original
+    line.style.removeProperty("width")
+    return {
+      amounts,
+      gap,
+      indent,
+      below,
+      excess,
+      overflow: overflow + Number(html.scrollWidth > html.clientWidth),
+    }
   }, dir)
 }
 
@@ -82,6 +106,10 @@ const compareSpecs: readonly Spec[] = [1440, 390].flatMap((width) =>
       for (const dir of ["ltr", "rtl"] as const) {
         const measured = await struckAmounts(page, dir)
         const found = `${dir} ${JSON.stringify(measured)}`
+        if (Math.abs(measured.gap - 8) > 0.5) throw new Error(`expected an 8px gap: ${found}`)
+        if (!measured.below || Math.abs(measured.indent) > 0.5 || measured.excess > 0) {
+          throw new Error(`expected a whole, flush wrapped price and no overflow: ${found}`)
+        }
         if (
           measured.amounts.map(({ text }) => text).join() !== "$149,$4,$40" ||
           measured.amounts.some((amount) =>

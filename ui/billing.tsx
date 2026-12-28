@@ -835,9 +835,9 @@ export function PlanCard(
   const oldPriceNote = priceNote && compare?.priceNote
   /** A current price, kept in its own direction when a struck amount follows it. */
   const isolatedIf = (compared: unknown, text: string) => compared ? <bdi>{text}</bdi> : text
-  /** A struck amount, kept on one line with the words spoken before it. */
+  /** A struck amount moves to a fresh line before breaking inside a long sum. */
   const struck = (amount: string, size: string) => (
-    <span class={join("relative whitespace-nowrap font-normal text-muted", size)}>
+    <span class={join("relative font-normal wrap-anywhere text-muted", size)}>
       <span class="sr-only">{`, ${compare?.label} `}</span>
       <s>
         <bdi>{amount}</bdi>
@@ -862,15 +862,14 @@ export function PlanCard(
         </p>
       )}
       {priceNote && (
-        <p class={join("text-sm", oldPriceNote ? "text-foreground" : "text-muted")}>
-          {isolatedIf(oldPriceNote, priceNote)}
-          {/* The break lets a long line wrap before the struck amount. */}
-          {oldPriceNote && (
-            <>
-              <wbr />
-              {struck(oldPriceNote, "ms-2 text-sm")}
-            </>
+        <p
+          class={join(
+            "text-sm",
+            oldPriceNote ? "flex flex-wrap items-baseline gap-x-2 text-foreground" : "text-muted",
           )}
+        >
+          {isolatedIf(oldPriceNote, priceNote)}
+          {oldPriceNote && struck(oldPriceNote, "text-sm")}
         </p>
       )}
     </>

@@ -552,7 +552,7 @@ export const billingDemos = {
         name: "compare",
         type: "PlanComparison",
         description:
-          "Amounts struck out after `price` and `priceNote` for a real offer, with the words spoken before each (`label`) and a visible line saying what they are (`note`).",
+          "Amounts struck out after `price` and `priceNote` for a real offer, with the words spoken before each (`label`) and a visible line saying what they are (`note`). With `secondPrice`, name the payment option in the note because it sits under both options.",
       },
       {
         name: "features",
