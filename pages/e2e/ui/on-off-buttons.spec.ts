@@ -52,7 +52,9 @@ export const specs: readonly Spec[] = [
         }
       })
       const read = (locator: ReturnType<typeof card.getByRole>) =>
-        locator.evaluate((element) => {
+        locator.evaluate(async (element) => {
+          // Tab can leave the outline colour mid-transition.
+          await Promise.allSettled(element.getAnimations().map((animation) => animation.finished))
           const style = getComputedStyle(element)
           return {
             bg: style.backgroundColor,
