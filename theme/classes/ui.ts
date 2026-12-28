@@ -756,6 +756,7 @@ export const CLASSES: readonly string[] = [
   "motion-safe:transition-opacity",
   "motion-safe:transition-transform",
   "ms-1",
+  "ms-2",
   "ms-6",
   "ms-auto",
   "mt-1",
