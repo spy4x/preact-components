@@ -2,6 +2,7 @@ import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks"
 import type { DataTableCursor } from "./data-table.tsx"
+import { TABBABLE } from "./modal-internals.ts"
 import { useRowCursor } from "./row-cursor.ts"
 import { Table, type TableProps } from "./table.tsx"
 import { layoutList } from "./virtual-list-internals.ts"
@@ -49,6 +50,41 @@ export function WindowedTable<T>({
   const focused = useSignal<string>()
   const visible = layout.window(viewport.value.top, viewport.value.height, focused.value)
 
+  // A cell can render any component. Inspect the live controls, one window at a time, before
+  // the browser performs Tab's default action. Leave focus and both ends to the browser.
+  const search = useSignal<{ start: number; step: number }>()
+  const probe = search.value
+  if (probe) {
+    const mounted = new Set(visible)
+    for (let n = 0; n < mounted.size; n++) {
+      const i = probe.start + n * probe.step
+      if (i >= 0 && i < rows.length && !mounted.has(i)) visible.push(i)
+    }
+    visible.sort((a, b) => a - b)
+  }
+
+  /** Stop at the first control in this direction, including another in the focused row. */
+  function findGap(start: number, step: number, from?: HTMLElement) {
+    const direction = step > 0 ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING
+    for (let i = start; i >= 0 && i < rows.length; i += step) {
+      const row = body.current!.querySelector(`:scope > tr[aria-rowindex="${i + 2}"]`)
+      if (!row) {
+        search.value = { start: i, step }
+        return
+      }
+      for (const stop of row.querySelectorAll(TABBABLE)) {
+        if (from && !(from.compareDocumentPosition(stop) & direction)) continue
+        if (stop.checkVisibility({ visibilityProperty: true }) && !stop.closest("[inert]")) {
+          return
+        }
+      }
+    }
+    search.value = undefined
+  }
+  useLayoutEffect(() => {
+    if (probe) findGap(probe.start, probe.step)
+  }, [probe])
+
   // Include a requested destination in this commit even when it is far outside the viewport.
   const previous = useRef(-1)
   const request = focusKey !== undefined && focusKey !== previousFocus.current
@@ -76,8 +112,8 @@ export function WindowedTable<T>({
   useLayoutEffect(() => {
     previous.current = index
     // A sorted, filtered or appended list is not followed.
-    const same = committed.current.length === bodyKeys.length &&
-      committed.current.every((key, i) => key === bodyKeys[i])
+    const same = committed.current === bodyKeys || committed.current.length === bodyKeys.length &&
+        committed.current.every((key, i) => key === bodyKeys[i])
     committed.current = bodyKeys
     if (destination < 0) {
       if (!same || !held?.row.isConnected) return
@@ -165,7 +201,15 @@ export function WindowedTable<T>({
           "aria-rowindex": at + 2,
           "data-key": key,
           tabIndex: -1,
-          onFocusIn: () => focused.value = key,
+          onKeyDown: (event: KeyboardEvent) => {
+            if (event.key !== "Tab" || event.defaultPrevented) return
+            const step = event.shiftKey ? -1 : 1
+            findGap(at, step, event.target as HTMLElement)
+          },
+          onFocusIn: () => {
+            search.value = undefined
+            focused.value = key
+          },
           onFocusOut: (event: FocusEvent) => {
             // Keep the next Tab stop mounted until focusin takes over, and this row while the
             // window is in the background: the row is still the active element then.
@@ -174,6 +218,7 @@ export function WindowedTable<T>({
               !body.current?.contains(event.relatedTarget as Node | null)
             ) {
               focused.value = undefined
+              search.value = undefined
             }
           },
         }

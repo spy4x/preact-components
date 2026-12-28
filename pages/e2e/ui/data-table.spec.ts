@@ -651,8 +651,54 @@ export const specs: readonly Spec[] = [
       return "Only rows near the viewport stay"
     },
   },
+  ...(["Tab", "Shift+Tab"] as const).map((key): Spec => ({
+    name: `DataTable Tab order: ${key} skips text rows after a distant scroll`,
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      const forward = key === "Tab"
+      const link = (id: number) => panel.locator(`td[data-row-key="${id}"] a`)
+      await link(forward ? 1 : 3).focus()
+      await link(2).evaluate((node) => node.replaceWith(node.textContent!))
+      await scrollHistory(page, { top: 1e6 })
+      await panel.locator('td[data-row-key="1000"]').waitFor()
+      await page.keyboard.press(key)
+      const expected = forward ? 3 : 1
+      if (!await link(expected).and(page.locator(":focus")).count()) {
+        throw new Error(`${key} skipped invoice ${expected}`)
+      }
+      return `${key} reached invoice ${expected}`
+    },
+  })),
   {
-    name: "DataTable keeps Tab destinations mounted within and beyond an offscreen row",
+    name: "DataTable Tab order: a long gap keeps only two windows mounted",
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      await page.addStyleTag({
+        content: `${HISTORY} td:not([data-row-key="1"], [data-row-key="43"]) a { display: none }`,
+      })
+      await panel.locator('td[data-row-key="1"] a').focus()
+      const { mounted } = await scrollHistory(page, { top: 1e6 })
+      await panel.evaluate((node) => {
+        const button = document.createElement("button")
+        button.disabled = true
+        node.querySelector('td[data-row-key="2"]')!.append(button)
+        node.addEventListener("focusin", () => {
+          node.dataset.mounted = String(node.querySelectorAll("tr[aria-rowindex]").length)
+        }, { once: true, capture: true })
+      })
+      await page.keyboard.press("Tab")
+      if (!await panel.locator('td[data-row-key="43"] a:focus').count()) {
+        throw new Error("Tab skipped invoice 43")
+      }
+      const count = Number(await panel.getAttribute("data-mounted"))
+      if (!count || count > mounted * 2) throw new Error(`${count} rows mounted for Tab`)
+      return `Tab reached invoice 43 with ${count} rows mounted`
+    },
+  },
+  {
+    name: "DataTable Tab order: keeps Tab destinations mounted within and beyond an offscreen row",
     pageId: "ui",
     run: async (page) => {
       const demo = page.locator('[data-e2e="windowed-invoices"]')
@@ -669,11 +715,15 @@ export const specs: readonly Spec[] = [
       })
       await panel.locator('td[data-row-key="1000"]').waitFor()
       await page.keyboard.press("Tab")
-      await panel.locator('td[data-row-key="1"] button:focus').waitFor()
+      if (!await panel.locator('td[data-row-key="1"] button:focus').count()) {
+        throw new Error("Tab skipped Edit")
+      }
       await panel.evaluate((node) => node.scrollTop = node.scrollHeight)
       await panel.locator('td[data-row-key="1000"]').waitFor()
       await page.keyboard.press("Tab")
-      await panel.locator('td[data-row-key="2"] a:focus').waitFor()
+      if (!await panel.locator('td[data-row-key="2"] a:focus').count()) {
+        throw new Error("Tab skipped invoice 2")
+      }
       return "Tab stayed in the table"
     },
   },
