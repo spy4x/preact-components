@@ -3058,7 +3058,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     render: () => <PaginationDemo />,
   },
   Tooltip: {
-    summary: "A short hint that appears when its trigger is hovered or focused.",
+    summary: "Hover or Tab to see a hint. After a button click, move the pointer away to hide it.",
     wide: true,
     props: [
       { name: "content", type: "ComponentChildren", description: "The hint." },

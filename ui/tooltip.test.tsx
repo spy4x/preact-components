@@ -92,10 +92,10 @@ describe("Tooltip", () => {
     expect(html).toContain("Retries the last sync")
   })
 
-  it("reveals on keyboard focus, not only hover", () => {
+  it("keeps the trigger tabbable without revealing the hint for every focus", () => {
     const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
 
-    expect(html).toContain("group-focus-within/tooltip:opacity-100")
+    expect(html).not.toContain("group-focus-within/tooltip:")
     expect(html).toContain("group-hover/tooltip:opacity-100")
     // A `<button>` is a tab stop of its own, so the wrapper needs no `tabindex` to be reachable.
     expect(html).toContain('<button type="button"')

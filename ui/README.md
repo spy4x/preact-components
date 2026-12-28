@@ -636,8 +636,10 @@ end of the line, to the right in a left-to-right page and to the left in a right
 
 While a hint is on screen its box — the bridge to the trigger included — sits over whatever is behind
 it and takes the clicks that would have gone there. It is inert again the moment the hint is hidden.
-The reveal itself is Tailwind's `group-hover/tooltip` and `group-focus-within/tooltip`, a named
-group, so hovering a caller's own `.group` around the trigger reveals nothing. Tailwind compiles every
+The hint stays up for `:focus-visible`, including a text field clicked for editing. Clicking a
+button leaves only hover holding the hint. Moving away hides it, and Escape reaches the dialog
+even while the pointer is still there. Tailwind's named `group-hover/tooltip` means hovering a
+caller's own `.group` around the trigger reveals nothing. Tailwind compiles every
 hover style inside `@media (hover: hover)`: on a device that reports no hover-capable pointer the
 hint is reached by focus only, which is the right behaviour on a touch screen. The browser checks
 drive both paths: one moves a real pointer onto the trigger and asserts the hint appears and then

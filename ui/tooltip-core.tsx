@@ -7,7 +7,7 @@ import type { TooltipPlacement, TooltipProps } from "./tooltip.tsx"
 
 /**
  * The trigger wrapper. A named group, `group/tooltip`, which the surface's `group-hover/tooltip:`
- * and `group-focus-within/tooltip:` answer to: an unnamed `group-hover:` matches a hover on any
+ * answers to: an unnamed `group-hover:` matches a hover on any
  * ancestor `.group`, so a caller's hoverable card would show every hint inside it.
  */
 const triggerBase =
@@ -27,7 +27,7 @@ const triggerBase =
  * keeps the wrapper's `:hover` and the hint stays up long enough to be read.
  */
 const surfaceBase =
-  "invisible absolute z-50 w-max max-w-xs opacity-0 transition-opacity duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100 group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-100"
+  "absolute z-50 w-max max-w-xs transition-opacity duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100"
 
 /**
  * The visible bubble, inside the surface.
@@ -196,7 +196,12 @@ export function TooltipCore(
       id={tooltipId}
       role="tooltip"
       hidden={hidden}
-      class={merge(surfaceBase, placementClasses[placement], contentClass)}
+      class={merge(
+        surfaceBase,
+        focused.value ? "visible opacity-100" : "invisible opacity-0",
+        placementClasses[placement],
+        contentClass,
+      )}
     >
       <span class={bubbleBase}>{content}</span>
     </span>
@@ -206,11 +211,19 @@ export function TooltipCore(
     "aria-label": name,
     onPointerEnter: () => engage(hovered),
     onPointerLeave: () => hovered.value = false,
-    onFocusIn: () => engage(focused),
+    onFocusIn: (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.matches(":focus-visible")) engage(focused)
+    },
+    // A button reached by Tab can keep :focus-visible through a click without another focus event.
+    onPointerDownCapture: () => {
+      if (document.activeElement?.matches("button, a[href], summary, [role=button]")) {
+        focused.value = false
+      }
+    },
     onFocusOut: () => focused.value = false,
     // Bubble phase, so it runs before a `Modal` or `Drawer` around the trigger hears the press.
     onKeyDown: (event: KeyboardEvent) => {
-      if (!hidingPresses.delete(event)) return
+      if (!hidingPresses.delete(event) || !focused.value) return
       event.preventDefault()
       event.stopPropagation()
     },
