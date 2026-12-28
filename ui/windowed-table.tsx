@@ -34,12 +34,17 @@ export function WindowedTable<T>({
   const viewport = useSignal({ top: 0, height: 640 })
   const sizes = useSignal(new Map<string, number>())
   const measured = sizes.value
-  const layout = useMemo(() =>
-    layoutList(
-      bodyKeys.map((key) => ({ key: String(key), kind: "row" })),
-      { row: rowHeight, heading: 0 },
-      measured,
-    ), [bodyKeys, rowHeight, measured])
+  // Prefix every text key so it cannot match a number or Table's "end" and "gap:" keys.
+  const items = useMemo(() =>
+    bodyKeys.map((key) => ({
+      key: typeof key === "string" ? `s:${key}` : String(key),
+      kind: "row" as const,
+    })), [bodyKeys])
+  const layout = useMemo(() => layoutList(items, { row: rowHeight, heading: 0 }, measured), [
+    items,
+    rowHeight,
+    measured,
+  ])
 
   const { index, rowProps } = useRowCursor({
     count: rows.length,
@@ -154,12 +159,11 @@ export function WindowedTable<T>({
     <Table
       {...table}
       bodyWindow={bodyWindow}
-      // The prefix keeps a row key apart from the keys Table gives the gaps.
-      bodyKeys={visible.map((i) => `row:${bodyKeys[i]}`)}
+      bodyKeys={visible.map((i) => items[i].key)}
       bodySlots={visible.map(renderRow)}
       rowProps={(i) => {
         const at = visible[i]
-        const key = String(bodyKeys[at])
+        const key = items[at].key
         return {
           ...rowProps(at),
           "aria-rowindex": at + 2,

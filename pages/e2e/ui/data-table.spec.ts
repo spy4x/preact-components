@@ -562,6 +562,40 @@ export const specs: readonly Spec[] = [
   ...scrollFocusSpecs(),
   ...steadyScrollSpecs(),
   ...announcementSpecs(),
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `DataTable keeps numeric and text keys separate, ${colorScheme}`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: colorScheme === "light" ? 390 : 360, height: 800 })
+      if (colorScheme === "dark") await page.evaluate(() => document.documentElement.dir = "rtl")
+      const demo = page.locator('[data-e2e="windowed-invoices"]')
+      const panel = page.locator(HISTORY)
+      await demo.getByRole("button", { name: "Add 10", exact: true }).click()
+      await demo.getByRole("button", { name: "Add 10 and focus" }).click()
+      if (!await panel.locator('td[data-row-key="1"] a:focus').filter({ hasText: "#14" }).count()) {
+        throw new Error("The text key did not focus invoice 14")
+      }
+      await scrollHistory(page, { top: 0 })
+      const first = panel.getByRole("link", { name: "#1", exact: true })
+      await first.focus()
+      await first.evaluate((link) => link.setAttribute("data-test-focus", ""))
+      const { kept } = await scrollHistory(page, { top: 10000 })
+      if (!kept || !await first.and(panel.locator(":focus")).count()) {
+        throw new Error("Invoice 1 lost focus at the end of the list")
+      }
+      const sort = panel.getByRole("button", { name: /Invoice/ })
+      for (let i = 0; i < 2; i++) await sort.evaluate((button) => (button as HTMLElement).click())
+      await panel.locator('tr[aria-rowindex="24"]').getByText("#1", { exact: true }).waitFor()
+      if (!await panel.locator("[data-test-focus]:focus").count()) {
+        throw new Error("Invoice 1 lost focus when the order reversed")
+      }
+      await page.keyboard.press("Enter")
+      await demo.getByText(/Opened: 1$/).waitFor()
+      await page.addStyleTag({ content: '[data-card-part="demo"] { background-image: none; }' })
+      return await axeCleanIn(page, [HISTORY])
+    },
+  })),
   {
     name: "DataTable moves focus to a new focusKey while another row has focus",
     pageId: "ui",
@@ -712,7 +746,7 @@ export const specs: readonly Spec[] = [
           const mounted = body.querySelectorAll<HTMLElement>("tr[data-key]")
           left = Math.max(left, places.size - mounted.length)
           for (const row of mounted) {
-            const key = row.dataset.key!
+            const key = row.getAttribute("aria-rowindex")!
             const box = row.getBoundingClientRect()
             const place = box.top - body.getBoundingClientRect().top
             const first = places.get(key) ?? place

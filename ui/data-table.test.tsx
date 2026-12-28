@@ -90,7 +90,7 @@ Deno.test("windowing builds cells only for the initial ordered slice and preserv
   }
 })
 
-Deno.test("a windowed row's key never matches the key of a gap between rows", () => {
+Deno.test("windowed rows keep numeric, text and gap keys distinct", () => {
   const keys: unknown[] = []
   const previous = options.vnode
   options.vnode = (vnode) => {
@@ -102,7 +102,7 @@ Deno.test("a windowed row's key never matches the key of a gap between rows", ()
     render(
       <DataTable
         caption="Invoices"
-        rows={["end", "gap:end", ...Array.from({ length: 98 }, (_, i) => i)]}
+        rows={["end", "gap:end", "0", "1", "s:1", ...Array.from({ length: 95 }, (_, i) => i)]}
         columns={[{ id: "id", header: "Id", render: (row) => row }]}
         sort={[]}
         onSortChange={noop}
