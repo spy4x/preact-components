@@ -4,11 +4,7 @@ import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
 
-/**
- * How far, in px, the text of `card`'s code block stays from its copy button when the block is
- * scrolled all the way towards the button, with the block's wrapper set to `dir`. Negative means
- * the button covers the end of a line. The wrapper's `dir` is restored afterwards.
- */
+/** Minimum gap between visible text and the button at the start, middle and end of a scroll. */
 function clearance(card: Locator, dir: "ltr" | "rtl") {
   return card.evaluate((node, dir) => {
     const wrap = node.querySelector<HTMLElement>("[data-prose-code]")
@@ -19,16 +15,28 @@ function clearance(card: Locator, dir: "ltr" | "rtl") {
     wrap.dir = dir
     const button = control.getBoundingClientRect()
     const box = pre.getBoundingClientRect()
-    const onRight = button.left + button.width / 2 > box.left + box.width / 2
-    // Out-of-range values clamp, so this reaches the button's side whatever the block's direction.
-    pre.scrollTo({ left: onRight ? pre.scrollWidth : -pre.scrollWidth })
+    const end = pre.scrollWidth - pre.clientWidth
+    const style = getComputedStyle(pre)
+    if (end <= 0 || style.overflowX !== "auto" || style.direction !== "ltr" || !button.width) {
+      throw new Error("expected scrolling LTR code and a visible button")
+    }
+    // A line that just fit with 16 px of start padding and 48 px for Copy must still fit.
+    const available = pre.clientWidth - parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight)
+    if (available !== wrap.offsetWidth - 2 - 16 - 48) {
+      throw new Error(`${dir} code has ${available}px inside a ${wrap.offsetWidth}px block`)
+    }
     const text = document.createRange()
     text.selectNodeContents(pre)
-    const lines = [...text.getClientRects()].filter((line) => line.width > 0)
-    const gap = onRight
-      ? button.left - Math.max(...lines.map((line) => line.right))
-      : Math.min(...lines.map((line) => line.left)) - button.right
-    pre.scrollTo({ left: 0 })
+    const gap = Math.min(...[0, end / 2, end].map((left) => {
+      pre.scrollLeft = left
+      // A range extends beyond the scrollport. Only its visible part can meet the button.
+      const line = text.getBoundingClientRect()
+      return dir === "ltr"
+        ? button.left - Math.min(box.right, line.right)
+        : Math.max(box.left, line.left) - button.right
+    }))
+    pre.scrollLeft = 0
     if (before === null) wrap.removeAttribute("dir")
     else wrap.setAttribute("dir", before)
     return Math.round(gap)
@@ -43,7 +51,8 @@ function codeBlock(page: Page) {
       const button = wrap.querySelector("[data-prose-copy]")
       if (!pre || !button) throw new Error("the copy demo has no code block or no button")
       return {
-        height: Math.round(pre.getBoundingClientRect().height),
+        height: Math.round(wrap.getBoundingClientRect().height),
+        reserved: wrap.clientWidth - pre.offsetWidth,
         paddingTop: getComputedStyle(pre).paddingTop,
         padding: getComputedStyle(pre).padding,
         hidden: button.hasAttribute("hidden"),
@@ -66,6 +75,9 @@ const noGrowthSpecs: Spec[] = [
       await page.locator(`[data-e2e="prose-code-copy"] [data-prose-copy]:not([hidden])`).first()
         .waitFor()
       const after = await codeBlock(page)
+      if (before.reserved !== 48 || after.reserved !== before.reserved) {
+        throw new Error(`space for Copy before and after: ${before.reserved}, ${after.reserved}`)
+      }
       if (after.height !== before.height || after.padding !== before.padding) {
         throw new Error(
           `the block went from ${before.height} px (padding ${before.padding}) to ` +
@@ -159,6 +171,26 @@ export const specs: readonly Spec[] = [
       await axeCleanIn(page, "#demo-Prose .pc-prose p")
     },
   })),
+  {
+    name: "Prose at 390 px honors right and center column alignment in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const table = page.getByRole("region", { name: "Limits", exact: true }).locator("table")
+      for (const dir of ["ltr", "rtl"]) {
+        const rows = await table.evaluate((table, dir) => {
+          table.setAttribute("dir", dir)
+          return Array.from(
+            table.querySelectorAll("tr"),
+            (row) => Array.from(row.cells, (cell) => getComputedStyle(cell).textAlign).join(","),
+          )
+        }, dir)
+        if (rows.length < 2 || rows.some((row) => row !== "start,right,center,start")) {
+          throw new Error(`${dir} column alignment: ${rows.join(" / ")}`)
+        }
+      }
+    },
+  },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name:
       `Prose tables at 390 px, ${colorScheme}: only edges hiding columns are shaded in LTR and RTL`,
@@ -260,7 +292,7 @@ export const specs: readonly Spec[] = [
       const seen = await article.evaluate((node) => {
         const pre = node.querySelector("pre")
         const code = node.querySelector("p > code")
-        if (!pre || !code) return null
+        if (!pre?.parentElement || !code) return null
         const probe = document.createElement("span")
         probe.style.backgroundColor = "var(--color-canvas)"
         node.append(probe)
@@ -274,7 +306,7 @@ export const specs: readonly Spec[] = [
           whiteSpace: style.whiteSpace,
           scrolls: pre.scrollWidth > pre.clientWidth,
           lines: Math.round(content / parseFloat(style.lineHeight)),
-          block: style.backgroundColor,
+          block: getComputedStyle(pre.parentElement).backgroundColor,
           chip: getComputedStyle(code).backgroundColor,
           chipBorder: getComputedStyle(code).borderTopWidth,
         }
@@ -286,8 +318,8 @@ export const specs: readonly Spec[] = [
         )
       }
       if (!seen.scrolls) throw new Error("the long line does not scroll inside its block")
-      if (seen.block === seen.canvas) {
-        throw new Error(`the block is the canvas colour ${seen.canvas}`)
+      if (seen.block === seen.canvas || seen.block !== seen.chip) {
+        throw new Error(`block ${seen.block}, chip ${seen.chip}, canvas ${seen.canvas}`)
       }
       if (seen.chip === seen.canvas || seen.chipBorder === "0px") {
         throw new Error(
@@ -304,7 +336,7 @@ export const specs: readonly Spec[] = [
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose with copyCode, ${palette}: Tab goes from a code block to its named copy button, ` +
       "which shows a focus ring, copies the block's text without its final newline and " +
-      "announces it, and a long line scrolls inside the block and ends clear of the button",
+      "announces it, and a long line scrolls inside the block and stays clear of the button",
     pageId: "ui",
     colorScheme: palette,
     run: async (page) => {
@@ -345,13 +377,11 @@ export const specs: readonly Spec[] = [
       })
       if (!wide.scrolls) throw new Error("the long line does not scroll inside its block")
       if (wide.lines !== 2) throw new Error(`two commands take ${wide.lines} lines: one wrapped`)
-      // The button sits beside the first line. A long line may scroll under it, but scrolled all
-      // the way towards the button, its text ends clear of it, on a left-to-right page and on a
-      // right-to-left one, where the button moves to the left while the code still reads left
-      // to right.
+      await page.setViewportSize({ width: 390, height: 844 })
+      const article = page.locator("#demo-Prose .pc-prose").first()
       const gaps = {
-        "left-to-right": await clearance(card, "ltr"),
-        "right-to-left": await clearance(card, "rtl"),
+        "left-to-right": Math.min(await clearance(article, "ltr"), await clearance(card, "ltr")),
+        "right-to-left": Math.min(await clearance(article, "rtl"), await clearance(card, "rtl")),
       }
       for (const [dir, gap] of Object.entries(gaps)) {
         if (!(gap >= 0)) {

@@ -208,7 +208,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `VirtualList` (`virtual-list`): `items`, `estimates`, `renderItem`, `listRef?` — a page-scrolling list with variable row heights
 - `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render, so an app that renders on the server passes the same `now` to the server and the browser render, or the two can disagree by a minute), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
 - `WidgetCard` (`widget-card`): `title`, `status` (`loading`/`error`/`empty`/`ready`), `size?`, `loadingLabel`, `caption?`, `menu?`, `href?`, `errorMessage?`, `onRetry?`, `emptyLabel?`, `skeletonDelay?`
-- `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `lines?`
+- `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `sizeBy?`, `lines?`
 - `WindowFrame` (`window-frame`): `variant` (`"plain"`, `"browser"`, `"terminal"`, `"phone"`), `title?` (address or terminal title; names the terminal's output), `children`, `caption?` (a `<figcaption>`), `class?`
 - `YouTubeVideo` (`youtube-video`): `videoId`, `poster` (`{ src, srcset?, sizes?, width, height }`, the caller's own file), `title` (names the link "Play video: {title}" and the player), `playLabel?`, `eager?`, `class?`, any other attribute (`id`, `data-*`) on the play link — YouTube's player only after the press
 - `ZoomableImages` (`zoomable-images`): `containerSelector?`, `imageSelector?`, `fallbackAlt?`, `zoomLabel?`, `previousLabel?`, `nextLabel?`, `onOpen?`
@@ -3398,7 +3398,9 @@ opens the provider's portal, until `onSubmit` takes it over once a script runs. 
 `timeZone` says otherwise, so the server and the browser print the same day.
 
 For a real offer, `compare` strikes out the other amount after `price` and `priceNote`. Its `note`
-says whether that amount was charged before or applies once the offer ends.
+says whether that amount was charged before or applies once the offer ends. With `secondPrice`,
+the note sits under both options, so name the one it describes, such as "The monthly plan renews
+at $4 a month."
 
 Both forms are `EnhancedForm`s. While the app is still working on a submit (opening checkout or the
 portal), it passes `pending`: the form is disabled, its button shows a spinner, and a second submit

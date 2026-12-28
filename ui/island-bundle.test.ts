@@ -96,10 +96,12 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-prose-code-copy.tsx": 16_000,
   // Below the default: a server-rendered blog index's tiny island, Preact hooks alone.
   "island-link-chips-scroll.tsx": 16_000,
-  // Lightbox focus wrap and full-size controls bring signals to ImageGallery (37,375 bytes, #1138).
-  // ScreenTour already carries signals and reaches 40,035 bytes with the same controls (#1138).
-  "island-image-gallery.tsx": 38_000,
-  "island-screen-tour.tsx": 41_000,
+  // Lightbox reaches 32,731 bytes with full-size controls, icons and focus handling (#1674).
+  "island-lightbox.tsx": 33_500,
+  // ImageGallery includes the same Lightbox controls and reaches 39,497 bytes (#1674).
+  "island-image-gallery.tsx": 40_000,
+  // ScreenTour includes the same Lightbox controls and reaches 42,512 bytes (#1674).
+  "island-screen-tour.tsx": 43_000,
   // Chips, a listbox of suggestions and the combobox behaviour they share, after `join`: 36.1 KB.
   // `matchEntry` from `@spy4x/platform` 1.140 returning label runs and a corrected query: 37.6 KB
   // (#1970, #1237).

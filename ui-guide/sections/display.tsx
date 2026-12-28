@@ -1324,7 +1324,10 @@ interface InvoiceShortcuts {
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
-  const focusKey = useSignal<number>()
+  // In the short list, invoice 14 comes from another system with text keys, starting at "1".
+  // The 1,000 invoices all have number keys, so no two rows show the same `data-row-key`.
+  const invoiceKey = (id: number) => id === 14 && count.value !== 1000 ? "1" : id
+  const focusKey = useSignal<number | string>()
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
   const input = useRef<HTMLInputElement>(null)
@@ -1347,7 +1350,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         <Button variant="outline" onClick={() => count.value += 10}>Add 10</Button>
         <Button
           onClick={() => {
-            focusKey.value = count.value + 1
+            focusKey.value = invoiceKey(count.value + 1)
             count.value += 10
           }}
         >
@@ -1377,7 +1380,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
           caption="Invoice history"
           captionHidden
           rows={rows}
-          rowKey={(row) => row.id}
+          rowKey={(row) => invoiceKey(row.id)}
           columns={[
             {
               key: "id",

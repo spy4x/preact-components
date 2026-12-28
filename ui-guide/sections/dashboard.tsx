@@ -274,6 +274,17 @@ export const dashboardDemos = {
     props: [
       { name: "value", type: "string | number", description: "The number, already formatted." },
       {
+        name: "valueLabel",
+        type: "string",
+        description: "What a screen reader reads in place of a shortened value.",
+      },
+      {
+        name: "sizeBy",
+        type: "string",
+        description:
+          "The number alone, when the value adds a word to it, so the word does not make the number smaller.",
+      },
+      {
         name: "lines",
         type: "ComponentChildren[]",
         description: "What it counts, and its change against the period before.",
@@ -305,6 +316,19 @@ export const dashboardDemos = {
           dataE2E="widget-stat-long-wide"
         >
           <WidgetStat value="₫1,234,567,890" lines={["In an 18 rem card"]} />
+        </WidgetCard>
+        <WidgetCard
+          title="Balance"
+          status="ready"
+          loadingLabel="Loading the balance"
+          class="w-72"
+          dataE2E="widget-stat-size-by"
+        >
+          <WidgetStat
+            value="about ₫1,234,567,890"
+            sizeBy="₫1,234,567,890"
+            lines={["As large as the number alone"]}
+          />
         </WidgetCard>
       </div>
     ),
