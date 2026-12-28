@@ -250,6 +250,12 @@ export interface WidgetStatProps {
    * "1,234,567" for "1.2M". The printed value is then hidden from it.
    */
   valueLabel?: string
+  /**
+   * The text whose length picks the size, when `value` holds more than the number, such as
+   * "₫1,234,567,890" for "about ₫1,234,567,890". The value then draws as large as the number alone
+   * would, and its words take a line of their own where the card is too narrow for both.
+   */
+  sizeBy?: string
   /** Muted lines under the number: what it counts, and its change against the period before. */
   lines?: readonly ComponentChildren[]
 }
@@ -291,12 +297,14 @@ function valueSize(text: string): string {
  *
  * @param props See {@link WidgetStatProps}.
  */
-export function WidgetStat({ value, valueLabel, lines = [] }: WidgetStatProps): JSX.Element {
+export function WidgetStat(
+  { value, valueLabel, sizeBy, lines = [] }: WidgetStatProps,
+): JSX.Element {
   return (
     <div class="@container flex flex-col gap-1">
       <p
         class={`font-semibold tabular-nums text-foreground wrap-anywhere ${
-          valueSize(String(value))
+          valueSize(sizeBy ?? String(value))
         }`}
       >
         {/* ARIA does not name a paragraph, so the full value is text a screen reader reads. */}
