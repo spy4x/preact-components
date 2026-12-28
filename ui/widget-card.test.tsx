@@ -145,6 +145,12 @@ describe("WidgetStat", () => {
     expect(valueClass("₫1,234,567,890")).toContain("text-base @min-[8.875rem]:text-lg")
   })
 
+  it("does not count invisible direction marks", () => {
+    // Money formatters wrap an amount in isolates, which take no room on the screen.
+    expect(valueClass("\u2068₫1,234,567\u2069")).toBe(valueClass("₫1,234,567"))
+    expect(valueClass("\u200e1234\u200e")).toBe(valueClass("1234"))
+  })
+
   it("sizes a value by sizeBy, so a word before the number does not shrink it", () => {
     const html = render(<WidgetStat value="about ₫27,000,000" sizeBy="₫27,000,000" />)
     expect(html.match(/<p class="([^"]*)"/)?.[1]).toBe(valueClass("₫27,000,000"))
