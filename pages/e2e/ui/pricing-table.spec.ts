@@ -41,12 +41,46 @@ async function expectFailures(page: Page, step: string, a: boolean, b: boolean):
 /** Specs for the billing switch and where a choice failure shows. */
 export const specs: readonly Spec[] = [
   {
-    name: "PricingTable: a failure shows only under the plan whose Choose was pressed last, " +
+    name: "PricingTable: a failed billing callback clears on Business Monthly Enter retry, " +
+      "a failure shows only under the plan whose Choose was pressed last, " +
       "and the table passes axe",
     pageId: "ui",
     expectedPageError: "The demo's onChoose failed on purpose",
     run: async (page) => {
-      await page.locator(DEMO).scrollIntoViewIfNeeded()
+      const demo = page.locator(DEMO)
+      await demo.scrollIntoViewIfNeeded()
+      const toggle = demo.locator("[data-e2e=pricing-fail-toggle]")
+      const calls = demo.locator("[data-e2e=pricing-calls]")
+      const plan = `${DEMO} [data-plan="${B}"]`
+      const button = page.locator(`${plan} button[type=submit]`)
+      const region = page.locator(`${plan} form [role=status]`)
+      await toggle.check()
+      await button.press("Enter")
+      await region.waitFor()
+      const message = await region.textContent()
+      const box = await region.boundingBox()
+      if (
+        message !== `\u2068Business\u2069 (Monthly) — ${FAILED}` ||
+        !box || box.height <= 1
+      ) throw new Error(`Expected a visible Business (Monthly) failure, got "${message}"`)
+      if (!await button.isEnabled() || !await button.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Choose should stay enabled and focused after failure")
+      }
+      await axeCleanIn(page, plan)
+      const count = await calls.textContent()
+      const errors = await page.pageErrors()
+      if (count !== "1" || errors.length !== 1) {
+        throw new Error(`Expected one onChoose and one error, got ${count} and ${errors.length}`)
+      }
+      await toggle.uncheck()
+      const pending = demo.locator("[data-e2e=pricing-pending-toggle]")
+      await pending.uncheck()
+      await button.press("Enter")
+      if (
+        await calls.textContent() !== "2" || await region.textContent() !== "" ||
+        ((await region.boundingBox())?.height ?? 0) > 1
+      ) throw new Error("Enter should choose again and clear and hide the failure")
+      await pending.check()
       await choose(page, A, true)
       await expectFailures(page, "A rejected", true, false)
       await choose(page, B, false)
