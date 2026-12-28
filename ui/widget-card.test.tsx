@@ -26,7 +26,23 @@ describe("WidgetCard", () => {
       /<div role="group" tabindex="-1" aria-labelledby="(widget-[^"]+)"[^>]*><div[^>]*><div[^>]*><h2 id="\1"/,
     )
     expect(html).toContain(">31</p>")
-    expect(html).toContain('<p class="text-sm text-muted">Last 30 days</p>')
+    expect(html).toMatch(/<p class="text-sm text-muted[^"]*">Last 30 days<\/p>/)
+  })
+
+  it("wraps long titles with or without a link and leaves every line visible", () => {
+    for (const href of [undefined, "/notes"]) {
+      const html = card({ href, title: "W".repeat(30) })
+      expect(html).toMatch(/<h2[^>]*wrap-anywhere/)
+      expect(html).not.toContain("line-clamp")
+    }
+  })
+
+  it("wraps long captions and preserves explicit line breaks", () => {
+    const html = card({ caption: "1–30 Jun\nAs of 14:02" })
+    expect(html).toMatch(/<p[^>]*wrap-anywhere[^>]*>1–30 Jun\nAs of 14:02<\/p>/)
+    expect(html).toMatch(/<p[^>]*whitespace-pre-line[^>]*>1–30 Jun\nAs of 14:02<\/p>/)
+    expect(card({ caption: <em>Today</em> })).toContain("<em>Today</em></p>")
+    expect(card({ caption: "" })).toBe(card())
   })
 
   it("says it is loading to a screen reader and draws no skeleton before its delay", () => {

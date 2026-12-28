@@ -5,6 +5,40 @@ import { checkStrictCspParity, showArabic } from "./shared.ts"
 /** Specs of the dashboard cards: `WidgetCard`, `LayoutCustomiser`, and the picker's preset. */
 const dashboardSpecs: Spec[] = [
   {
+    name: "WidgetCard: caption lines stay separate and long words fit a half-width phone card",
+    pageId: "ui",
+    run: async (page) => {
+      const selector = '[data-e2e="widget-card-demo"]'
+      const widget = page.locator(selector)
+      const caption = widget.getByText("1–30 Jun As of 14:02", { exact: true })
+      await caption.evaluate((el) => {
+        const lines = el.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(el).lineHeight)
+        if (Math.round(lines) !== 2) throw new Error(`Expected two caption lines, got ${lines}`)
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await widget.evaluate((el) => el.style.width = "173px")
+      for (const field of [widget.getByRole("heading"), caption]) {
+        await field.evaluate((el) => {
+          el.textContent = "W".repeat(30)
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const text = range.getBoundingClientRect()
+          const box = el.getBoundingClientRect()
+          if (
+            range.getClientRects().length < 3 || text.left < box.left - 1 ||
+            text.right > box.right + 1 || text.bottom > box.bottom + 1
+          ) {
+            throw new Error(
+              `${el.tagName} text ${JSON.stringify(text)} exceeds ${JSON.stringify(box)}`,
+            )
+          }
+        })
+      }
+      await axeCleanIn(page, selector)
+    },
+  },
+  {
     name:
       "WidgetCard: a load shows its skeleton after the delay; Try again calls the retry and keeps focus on the card",
     pageId: "ui",
