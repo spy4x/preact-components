@@ -85,7 +85,7 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // (#2551) bring the bundle from 69,843 B to 70,047 B (#2554).
   "island-command-palette.tsx": 71_000,
   // `Button`'s hotkey hint moved into `TooltipCore`, which brings signals and the hint bubble:
-  // 29.6 KB to 40.3 KB.
+  // 29.6 KB to 40.3 KB (#2704).
   "island-copy-button.tsx": 42_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
@@ -153,17 +153,17 @@ const JOINED_BUTTON_ISLANDS = [
 const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // `Button`'s hotkey hint bundles `Kbd`'s key names: 55.9 KB, and 56.0 KB once `Kbd` named the
   // page and menu keys (#2121).
-  // The hint moved into `TooltipCore`, which brings signals and the hint bubble: 66.6 KB.
+  // The hint moved into `TooltipCore`, which brings signals and the hint bubble: 66.6 KB (#2704).
   "island-button.tsx": 68_000,
   "island-field.tsx": 45_000,
   // `EnhancedForm` now uses `useSignal` for its own status. With signals, the bundle is about 54 KB.
   "island-enhanced-form.tsx": 55_000,
   // The standalone table with signals for the billing choice and form state measures 77.0 KB.
-  // `Button`'s tooltip hint adds `TooltipCore` and the hint bubble: 79.9 KB.
+  // `Button`'s tooltip hint adds `TooltipCore` and the hint bubble: 79.9 KB (#2704).
   "island-pricing-table.tsx": 81_000,
   // 67.4 KB; 67.6 KB once `CopyButton` joined its classes (#1490). `CopyBlock` merges its own
   // classes through `cn`, so it carries `tailwind-merge` whatever `CopyButton` does.
-  // `Button`'s tooltip hint adds `TooltipCore` and the hint bubble: 70.2 KB.
+  // `Button`'s tooltip hint adds `TooltipCore` and the hint bubble: 70.2 KB (#2704).
   "island-copy-block.tsx": 72_000,
 }
 
