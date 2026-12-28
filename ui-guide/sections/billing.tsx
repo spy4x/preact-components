@@ -19,6 +19,7 @@ import {
   type PricingPlan,
   PricingTable,
   Stack,
+  StruckPrice,
   SubscriptionStatus,
   UpgradePrompt,
 } from "@spy4x/preact-ui"
@@ -311,6 +312,21 @@ function PlanOfferDemo() {
       <PlanOfferTwoWays />
       <PlanOfferCompare />
       <PlanOfferTrio />
+    </Stack>
+  )
+}
+
+/** A settings line whose current price is lower than the regular one. */
+function StruckPriceDemo() {
+  return (
+    <Stack gap="sm">
+      <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <bdi class="text-3xl font-semibold">$3 a month</bdi>
+        <StruckPrice amount="$4" label="regular price" class="text-xl" />
+      </p>
+      <p class="text-sm text-muted">
+        You keep $3 while you stay subscribed. The regular price is $4 a month.
+      </p>
     </Stack>
   )
 }
@@ -674,6 +690,37 @@ export const billingDemos = {
   }}
 />`,
     render: () => <PlanCardDemo />,
+  },
+  StruckPrice: {
+    summary:
+      "A regular amount struck out after a lower current one, next to a visible line that says what the struck amount is.",
+    props: [
+      {
+        name: "amount",
+        type: "string",
+        description: 'The amount to strike out, formatted by the caller, such as "$4".',
+      },
+      {
+        name: "label",
+        type: "string",
+        description:
+          'Spoken before the amount, such as "regular price", because a struck line is not spoken.',
+      },
+      {
+        name: "class",
+        type: "string",
+        description: "Extra classes, usually the text size.",
+      },
+    ],
+    snippet: `<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+  <bdi class="text-3xl font-semibold">$3 a month</bdi>
+  <StruckPrice amount="$4" label="regular price" class="text-xl" />
+</p>
+<p class="text-sm text-muted">
+  You keep $3 while you stay subscribed. The regular price is $4 a month.
+</p>`,
+    wide: false,
+    render: () => <StruckPriceDemo />,
   },
   UpgradePrompt: {
     summary:

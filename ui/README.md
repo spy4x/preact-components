@@ -23,8 +23,8 @@ Preact + Tailwind primitives extracted from earlier source applications.
   `DemoVideo`, `DialogActions`, `Explorable`, `FactList`, `ImageGallery`, `LanguagePicker`,
   `Lightbox`, `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `MarkdownText`, `Modal`, `OrderBar`,
   `PlanCard`, `PostList`, `PricingTable`, `Prose`, `RadioChips` (its `optionsClass`), `ScreenTour`,
-  `Slider`, `StoryTile`, `ThemePreview`, `ThemeToggle`, `TldrBox`, `Toastr`, `UpgradePrompt` and
-  `YouTubeVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
+  `Slider`, `StoryTile`, `StruckPrice`, `ThemePreview`, `ThemeToggle`, `TldrBox`, `Toastr`,
+  `UpgradePrompt` and `YouTubeVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
   `Modal`, `SiteSearch` hands its to `CommandPalette`, `ZoomableImages` hands its to `Lightbox`, `CurrencyField` hands its to `Combobox`, and
   `SwatchChips` passes `optionsClass` on to `RadioChips`. Their `class` is appended after their own
   classes, and replaces one of them only when it is marked important, `<Lightbox class="p-8!">`.
@@ -182,6 +182,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `StatusMark` (`status-mark`): `status` (a project's `ready`/`in-use`/`beta`/`wip`/`paused`/`archived`/`known-issue`/`outcome`/`live`/`offline`, or a job's `running`/`done`/`parked`/`blocked`/`waiting`/`failed`/`out-of-time`/`out-of-budget`/`out-of-turns`/`stopped`/`queued`/`claimed`; `running` pulses, and holds still under reduced motion), `label?` — a sibling of `Badge`, which has no shape
 - `Steps` (`steps`): `items` of `{ title, text? }`, `headingLevel?` (`3` or `4`, `3` default), `orientation?` (`"horizontal"` from `lg` up), `class?` — an `<ol>` numbered by a CSS counter
 - `StoryTile` (`story-tile`): `href`, `title`, `publishedAt`, `topic?`, `readMinutes?`, `cover?` (`{ variants, alt, sizes? }`), `lead?`, `priority?`, `viewTransitionName?`, `headingLevel?`, `navigate?`, `labels?` — a 3:4 cover (or the title on a panel) as the card, one link; dates in UTC; no JavaScript
+- `StruckPrice` (`billing`): `amount` (formatted by the caller), `label` (spoken before it), `class?` — a regular amount struck out after a lower one, as `PlanCard`'s `compare` draws it, for a price outside that card
 - `SubscribeForm` (`subscribe-form`): `id`, `action`, `onSubmit?` (resolves to `{ status, error? }`), `status?` (`idle`/`sending`/`sent`/`invalid`/`failed`/`already`), `email?`, `error?`, `layout?` (`"inline"` default, or `"stacked"`), `privacyHref?`, `consent?`, `labels?`, `class?` — an email sign-up that posts without JavaScript, with a honeypot
 - `SwatchChips` (`swatch-chips`): `legend`, `name`, `options` (`{ value, name, color, disabled?, id? }[]`), `defaultValue?` or `value?`, `onChange?` — `RadioChips` with a colour swatch before each name; works without JavaScript
 - `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s), `stacked?` (below `sm`, one card per row instead of a sideways scroll; label each value with `TableCellLabel`)
@@ -3394,7 +3395,8 @@ opens the provider's portal, until `onSubmit` takes it over once a script runs. 
 For a real offer, `compare` strikes out the other amount after `price` and `priceNote`. Its `note`
 says whether that amount was charged before or applies once the offer ends. With `secondPrice`,
 the note sits under both options, so name the one it describes, such as "The monthly plan renews
-at $4 a month."
+at $4 a month." A price outside the card, such as a line on a settings screen, strikes its regular
+amount with `StruckPrice` and says in a visible line of its own what that amount is.
 
 Both forms are `EnhancedForm`s. While the app is still working on a submit (opening checkout or the
 portal), it passes `pending`: the form is disabled, its button shows a spinner, and a second submit
