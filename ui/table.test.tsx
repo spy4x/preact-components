@@ -167,7 +167,7 @@ describe("Table", () => {
       bodyKeys: ["grace", 7],
     })
 
-    expect(keys).toEqual(["grace", 7])
+    expect(keys).toEqual(["s:grace", 7])
   })
 
   it("keys body rows by position when no bodyKeys are given, as it always did", () => {

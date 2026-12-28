@@ -1324,9 +1324,8 @@ interface InvoiceShortcuts {
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
-  // In the short list, invoice 14 comes from another system with text keys, starting at "1".
-  // The 1,000 invoices all have number keys, so no two rows show the same `data-row-key`.
-  const invoiceKey = (id: number) => id === 14 && count.value !== 1000 ? "1" : id
+  // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
+  const invoiceKey = (id: number) => id === 14 ? "01" : id
   const focusKey = useSignal<number | string>()
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
@@ -2599,7 +2598,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "bodyKeys",
         type: "(string | number)[]",
         description:
-          "Each row's own identity, in the same order, so a reordered row keeps its state. Left out, rows are keyed by position.",
+          "Each row's own identity, in the same order, so a reordered row keeps its state. Numbers and strings are distinct. Left out, rows are keyed by position.",
       },
       {
         name: "footerSlot",
@@ -2696,7 +2695,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "rowKey",
         type: "(row) => string | number",
         description:
-          "Each row's own identity, so its checkbox, focus or state moves with it when the rows sort or page.",
+          "Each row's identity, so its checkbox, focus or state moves with it when the rows sort or page. To find a row by `data-row-key`, use keys that differ as text.",
       },
       {
         name: "cursor",
