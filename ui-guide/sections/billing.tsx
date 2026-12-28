@@ -693,7 +693,7 @@ export const billingDemos = {
   },
   StruckPrice: {
     summary:
-      "A regular amount struck out after a lower current one, as a plan card's comparison draws it, for a price on any other screen. A visible line beside it says what the struck amount is.",
+      "A regular amount struck out after a lower current one, next to a visible line that says what the struck amount is.",
     props: [
       {
         name: "amount",
@@ -713,9 +713,13 @@ export const billingDemos = {
       },
     ],
     snippet: `<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-  <bdi class="text-3xl font-semibold">$3</bdi>
+  <bdi class="text-3xl font-semibold">$3 a month</bdi>
   <StruckPrice amount="$4" label="regular price" class="text-xl" />
+</p>
+<p class="text-sm text-muted">
+  You keep $3 while you stay subscribed. The regular price is $4 a month.
 </p>`,
+    wide: false,
     render: () => <StruckPriceDemo />,
   },
   UpgradePrompt: {

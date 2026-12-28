@@ -875,6 +875,12 @@ describe("StruckPrice", () => {
     expect(html).toContain("<s><bdi>$4</bdi></s>")
     expect(html.replace(/<[^>]*>/g, "")).toBe("$3 a month , regular price $4")
   })
+
+  it("takes the caller's text size", () => {
+    const html = render(<StruckPrice amount="$4" label="regular price" class="text-xl" />)
+
+    expect(html).toContain("text-xl")
+  })
 })
 
 describe("PlanCard with compare", () => {
