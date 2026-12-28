@@ -229,13 +229,18 @@ const restoreSpecs: Spec[] = ["confirmation", "error and retry"].map((result) =>
     const fail = page.locator('[data-e2e="enhanced-form-fail-toggle"]')
     const note = form.locator("#guide-enhanced-form-note")
     const draft = "Please call me tomorrow before you send the revised booking confirmation."
+    const failed = result === "error and retry"
+    await fail.setChecked(failed)
     await note.fill(draft)
     await pageShow(page, true)
     const release = await holdTimer(page, 200)
-    await submit.click()
-    await slot.waitFor()
+    await submit.focus()
+    await page.keyboard.press("Enter")
+    await slot.and(page.locator(":focus")).waitFor()
     await pageShow(page, false)
-    if (!await slot.isVisible()) throw new Error("ordinary pageshow interrupted the submit")
+    if (!await slot.and(page.locator(":focus")).isVisible()) {
+      throw new Error("ordinary pageshow interrupted the submit")
+    }
     await pageShow(page, true)
     if (
       !await submit.isEnabled() || !await submit.isVisible() || await note.inputValue() !== draft
@@ -243,9 +248,11 @@ const restoreSpecs: Spec[] = ["confirmation", "error and retry"].map((result) =>
       throw new Error("restore did not reopen the pending draft for retry")
     }
 
-    const failed = result === "error and retry"
-    await fail.setChecked(failed)
-    await submit.click()
+    if (!await submit.and(page.locator(":focus")).isVisible()) {
+      throw new Error("restore lost focus on Submit")
+    }
+    await page.keyboard.press("Enter")
+    await submitted(page.locator('[data-e2e="enhanced-form-submits"]'), 2)
     const outcome = failed
       ? region.filter({ hasText: en["EnhancedForm.failed"] })
       : slot.filter({ hasText: "Done." })
@@ -270,6 +277,28 @@ const restoreSpecs: Spec[] = ["confirmation", "error and retry"].map((result) =>
 export const specs: Spec[] = [
   ...focusSpecs,
   ...restoreSpecs,
+  ...["outside", "body"].map((target): Spec => ({
+    name: `EnhancedForm: page restore leaves focus on ${target} after leaving the sending slot`,
+    pageId: "ui",
+    run: async (page) => {
+      const { submit, slot } = formParts(page, "enhanced-form")
+      const outside = page.locator('[data-e2e="enhanced-form-fail-toggle"]')
+      const release = await holdTimer(page, 200)
+      await submit.click()
+      await slot.and(page.locator(":focus")).waitFor()
+      if (target === "outside") await outside.focus()
+      else await slot.blur()
+      await pageShow(page, true)
+      if (!await submit.isEnabled() || !await submit.isVisible()) {
+        throw new Error("restore left Submit unavailable")
+      }
+      const expected = target === "outside" ? outside : page.locator("body")
+      if (!await expected.evaluate((node) => node === document.activeElement)) {
+        throw new Error(`restore took focus from ${target}`)
+      }
+      await release()
+    },
+  })),
   ...["listener", "console"].flatMap((sink) =>
     ["throw-sync", "fail"].map((toggle): Spec => ({
       name:

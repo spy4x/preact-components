@@ -1024,7 +1024,7 @@ export const enhancedFormDemos = {
         name: "onSubmit",
         type: "(data: FormData) => Promise<void> | void",
         description:
-          "Sends the form once the script runs; a rejection shows `failed`. When the browser restores the page from cache, the form keeps the result or lets you retry an interrupted submission.",
+          "Sends the form once the script runs. A rejection shows `failed`. Back keeps the result or reopens an interrupted draft. If the sending message still had focus, it returns to the submit button so Enter retries.",
       },
       {
         name: "done / failed / sending",
