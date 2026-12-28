@@ -3392,7 +3392,9 @@ opens the provider's portal, until `onSubmit` takes it over once a script runs. 
 `timeZone` says otherwise, so the server and the browser print the same day.
 
 For a real offer, `compare` strikes out the other amount after `price` and `priceNote`. Its `note`
-says whether that amount was charged before or applies once the offer ends.
+says whether that amount was charged before or applies once the offer ends. With `secondPrice`,
+the note sits under both options, so name the one it describes, such as "The monthly plan renews
+at $4 a month."
 
 Both forms are `EnhancedForm`s. While the app is still working on a submit (opening checkout or the
 portal), it passes `pending`: the form is disabled, its button shows a spinner, and a second submit
