@@ -115,6 +115,7 @@ function WidgetCardDemo() {
       </Cluster>
       <WidgetCard
         title="Notes"
+        href="#demo-WidgetStat"
         caption={caption}
         status={status.value}
         loadingLabel="Loading the note count"
@@ -253,6 +254,7 @@ export const dashboardDemos = {
     ],
     snippet: `<WidgetCard
   title="Notes"
+  href="#demo-WidgetStat"
   caption={"1–30 Jun\\nAs of 14:02"}
   status={count.status}
   loadingLabel="Loading the note count"

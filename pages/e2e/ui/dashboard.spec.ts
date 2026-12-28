@@ -17,21 +17,30 @@ const dashboardSpecs: Spec[] = [
         if (Math.round(lines) !== 2) throw new Error(`Expected two caption lines, got ${lines}`)
       })
       await page.setViewportSize({ width: 390, height: 844 })
-      await widget.evaluate((el) => el.style.width = "173px")
-      for (const field of [widget.getByRole("heading"), caption]) {
+      const plain = page.locator('[data-e2e="dashboard-grid-default"] [data-widget-status]').first()
+      for (const card of [plain, widget]) {
+        await card.evaluate((el) => el.style.width = "173px")
+      }
+      const link = widget.getByRole("heading").getByRole("link")
+      for (const field of [plain.getByRole("heading"), link, caption]) {
         await field.evaluate((el) => {
+          const card = el.closest("[data-widget-status]")
+          if (!card || el.querySelector("a")) throw new Error("Expected a plain text field or link")
           el.textContent = "W".repeat(30)
           const range = document.createRange()
           range.selectNodeContents(el)
           const text = range.getBoundingClientRect()
-          const box = el.getBoundingClientRect()
-          if (
-            range.getClientRects().length < 3 || text.left < box.left - 1 ||
-            text.right > box.right + 1 || text.bottom > box.bottom + 1
-          ) {
-            throw new Error(
-              `${el.tagName} text ${JSON.stringify(text)} exceeds ${JSON.stringify(box)}`,
-            )
+          for (const container of [el.closest("h2") ?? el, card]) {
+            const box = container.getBoundingClientRect()
+            if (
+              range.getClientRects().length < 3 || text.left < box.left - 1 ||
+              text.right > box.right + 1 || text.bottom > box.bottom + 1 ||
+              text.top < box.top - 1
+            ) {
+              throw new Error(
+                `${el.tagName} text ${JSON.stringify(text)} exceeds ${JSON.stringify(box)}`,
+              )
+            }
           }
         })
       }
