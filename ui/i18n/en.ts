@@ -400,7 +400,7 @@ export default {
   "LanguageDialog.done": "Done",
   "LanguageDialog.title": "Language",
   "LanguagePicker.automatic": "Automatic: {language}, like this device",
-  "LanguagePicker.error": "Couldn't load {language}. Check your connection and try again.",
+  "LanguagePicker.error": "Couldn't load {language}. Check your connection, or reload the page.",
   "LanguagePicker.label": "Language",
   "LanguagePicker.loading": "Loading {language}…",
   "LanguagePicker.offline": "Needs a connection",

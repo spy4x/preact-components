@@ -405,7 +405,7 @@ export default {
   "LanguageDialog.title": "Sprache",
   "LanguagePicker.automatic": "Automatisch: {language}, wie auf diesem Gerät",
   "LanguagePicker.error":
-    "{language} konnte nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
+    "{language} konnte nicht geladen werden. Prüfe deine Verbindung oder lade die Seite neu.",
   "LanguagePicker.label": "Sprache",
   "LanguagePicker.loading": "{language} wird geladen …",
   "LanguagePicker.offline": "Nur mit Internetverbindung",

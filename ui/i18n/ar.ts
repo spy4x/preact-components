@@ -456,7 +456,7 @@ export default {
   "LanguageDialog.done": "تم",
   "LanguageDialog.title": "اللغة",
   "LanguagePicker.automatic": "تلقائي: {language}، حسب لغة هذا الجهاز",
-  "LanguagePicker.error": "تعذّر تحميل {language}. تحقّق من اتصالك وحاول مرة أخرى.",
+  "LanguagePicker.error": "تعذّر تحميل {language}. تحقّق من اتصالك أو أعد تحميل الصفحة.",
   "LanguagePicker.label": "اللغة",
   "LanguagePicker.loading": "جارٍ تحميل {language}…",
   "LanguagePicker.offline": "يلزم الاتصال بالإنترنت",

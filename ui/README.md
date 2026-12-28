@@ -152,7 +152,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `previousName?`, `nextName?` (the two buttons' accessible names, `"Previous page"` / `"Next page"`), `pageLabel`
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, named "Show password" or "Hide password" for what a press does, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?`, `align?` (`"start"` or `"end"`, the side it is aligned to) — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
-- `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `secondPrice?` (`{ price, notes? }`, a second way to pay for the same plan), `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
+- `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `secondPrice?` (`{ price, notes? }`, a second way to pay for the same plan), `compare?` (`PlanComparison`: `{ price?, priceNote?, label, note }`, amounts struck out after the two price lines), `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
 - `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text in a narrow list and 224 px wide beside it once the list itself is at least 576 px (36 rem) wide), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`, `chooseAttributes?` for that plan's "Choose" button's `data-*`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?`, `data-*?` (on the root) — one posting form per plan
@@ -3392,6 +3392,9 @@ beside a warning icon, so the state does not rest on colour. A paused plan shows
 pill and no warning. "Manage billing" is a form that posts to `manageAction`, the app's route that
 opens the provider's portal, until `onSubmit` takes it over once a script runs. The date is shown in UTC unless
 `timeZone` says otherwise, so the server and the browser print the same day.
+
+For a real offer, `compare` strikes out the other amount after `price` and `priceNote`. Its `note`
+says whether that amount was charged before or applies once the offer ends.
 
 Both forms are `EnhancedForm`s. While the app is still working on a submit (opening checkout or the
 portal), it passes `pending`: the form is disabled, its button shows a spinner, and a second submit

@@ -83,7 +83,7 @@ const DEFAULT_LABELS: LanguagePickerLabels = {
   label: "Language",
   automatic: (language) => `Automatic: ${language}, like this device`,
   loading: (language) => `Loading ${language}…`,
-  error: (language) => `Couldn't load ${language}. Check your connection and try again.`,
+  error: (language) => `Couldn't load ${language}. Check your connection, or reload the page.`,
   offline: "Needs a connection",
 }
 
