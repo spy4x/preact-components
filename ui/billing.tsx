@@ -5,6 +5,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { type ReadonlySignal, useSignal } from "@preact/signals"
+import { isolate } from "./bdi.tsx"
 import { Button, type ButtonLinkProps } from "./button.tsx"
 import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
@@ -121,8 +122,8 @@ export interface PricingTableLabels {
    */
   pending: string
   /**
-   * Shown and announced after `onChoose` throws or rejects, until the next choice. Appears under
-   * the button, or below the billing switch with the plan and period while that plan is hidden.
+   * Shown and announced with the plan and its period, if any, after `onChoose` throws or rejects.
+   * Appears under the button or, while that plan is hidden, below the billing switch until retry.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -409,7 +410,12 @@ export function PricingTable(
   const toggled = intervals.length > 1
   const period = chosen?.interval
   const hidden = toggled && period !== undefined && period !== interval.value
-  const hiddenFailure = hidden && !pending && choice.value?.failed.value
+  const visibleChoice = hidden ? undefined : chosen?.id
+  const periodLabel = period === undefined ? undefined : words.intervals[period]
+  const failure = chosen && !pending && choice.value?.failed.value && words.failed
+    ? `${isolate(chosen.name)}${periodLabel ? ` (${periodLabel})` : ""} — ${words.failed}`
+    : ""
+  const hiddenFailure = hidden && failure
   // Read a native choice made before hydration before another render restores the default.
   useLayoutEffect(() => {
     const checked = switchRef.current?.querySelector<HTMLInputElement>("input:checked")
@@ -454,11 +460,7 @@ export function PricingTable(
             ? "max-w-lg self-center text-center text-base text-pretty wrap-anywhere text-danger"
             : "sr-only"}
         >
-          {hiddenFailure && (
-            <>
-              <bdi>{chosen?.name}</bdi> ({words.intervals[period]}) — {words.failed}
-            </>
-          )}
+          {hiddenFailure}
         </p>
       )}
       <ul class={join("grid gap-4", GRID_COLUMNS_MD)}>
@@ -508,17 +510,17 @@ export function PricingTable(
                 </ul>
               )}
             </div>
-            <div class="pc-card-footer">
+            <div class="pc-card-footer wrap-anywhere">
               <BillingForm
                 action={action}
                 pending={pending}
-                current={chosen?.id === plan.id && !hidden}
+                current={visibleChoice === plan.id}
                 onStart={(failed) => choice.value = { plan, failed }}
                 onSubmit={onChoose
                   ? () => onChoose(plan)
                   : undefined}
                 pendingLabel={chosen?.id === plan.id ? words.pending : ""}
-                failedLabel={words.failed}
+                failedLabel={failure}
               >
                 <input type="hidden" name={fieldName} value={plan.id} />
                 <Button
@@ -527,6 +529,7 @@ export function PricingTable(
                   variant={plan.highlighted ? "primary" : "outline"}
                   class="w-full"
                   aria-label={chooseName(plan.name)}
+                  aria-description={visibleChoice === plan.id && failure || undefined}
                   busy={pending}
                 >
                   {words.choose}

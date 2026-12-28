@@ -60,6 +60,9 @@ export const specs: readonly Spec[] = [
       await expectFailures(page, "A rejected once more", true, false)
       await choose(page, A, false)
       await expectFailures(page, "A failed, then A resolved", false, false)
+      if (await page.locator(`${DEMO} button[aria-description]`).count()) {
+        throw new Error("A successful retry should clear the button description")
+      }
       return "A rejected, then B resolved, B rejected and A resolved each show the failure " +
         "under the last choice only"
     },
@@ -131,7 +134,7 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "PricingTable: a delayed yearly failure stays visible after switching to monthly",
+    name: "PricingTable: a delayed failure names the choice inline or after switching periods",
     pageId: "ui",
     expectedPageError: "The demo's onChoose failed on purpose",
     run: async (page) => {
@@ -159,15 +162,51 @@ export const specs: readonly Spec[] = [
       if (await demo.locator("[data-e2e=pricing-chosen]").textContent() !== "pro-year") {
         throw new Error("Expected the yearly Pro plan id")
       }
+      const failures = demo.locator('[role="status"]').filter({ hasText: FAILED })
+      const selector = `${DEMO} [data-plan=pro-year] button`
+      const button = page.locator(selector)
+      const message = `\u2068Pro\u2069 (Yearly) — ${FAILED}`
+      await year.focus()
+      await reject()
+      const inline = failure(page, "pro-year", true)
+      if (await failures.count() !== 1 || !await inline.isVisible()) {
+        throw new Error("Expected one visible failure under the yearly Pro button")
+      }
+      if (await inline.textContent() !== message) {
+        throw new Error("The inline failure should name Pro (Yearly)")
+      }
+      if (!await year.isChecked() || !await year.evaluate((input) => input.matches(":focus"))) {
+        throw new Error("Yearly should stay checked and focused after rejection")
+      }
+      const cdp = await page.context().newCDPSession(page)
+      try {
+        const { root } = await cdp.send("DOM.getDocument", { depth: 0 })
+        const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector })
+        const { nodes } = await cdp.send("Accessibility.getPartialAXTree", {
+          nodeId,
+          fetchRelatives: false,
+        })
+        if (
+          nodes[0]?.description?.value !== message ||
+          await demo.locator("button[aria-description]").count() !== 1
+        ) throw new Error("Only the yearly Pro button should describe the inline failure")
+      } finally {
+        await cdp.detach()
+      }
+      await axeCleanIn(page, `${DEMO} [data-plan=pro-year]`)
+      await delay.check()
+      await button.press("Enter")
+      if (await failures.count() || await button.getAttribute("aria-description")) {
+        throw new Error("Retry should clear the failure and button description before settlement")
+      }
       await year.press("ArrowLeft")
       await reject()
-      const failures = demo.locator('[role="status"]').filter({ hasText: FAILED })
       if (await failures.count() !== 1 || !await failures.isVisible()) {
         throw new Error("Expected one visible failure after switching to monthly")
       }
       if (
         !await month.isChecked() || !await month.evaluate((input) => input.matches(":focus")) ||
-        await failures.textContent() !== `Pro (Yearly) — ${FAILED}`
+        await failures.textContent() !== message
       ) throw new Error("Expected focus on Monthly and a failure naming Pro (Yearly)")
       await axeCleanIn(page, `${SWITCH} + [role=status]`)
       await choose(page, A, false)
@@ -177,7 +216,10 @@ export const specs: readonly Spec[] = [
       await choose(page, "free", true)
       await month.press("ArrowRight")
       await reject()
-      if (await failures.count() !== 1 || !await failure(page, "free", true).isVisible()) {
+      if (
+        await failures.count() !== 1 || !await failure(page, "free", true).isVisible() ||
+        await failures.textContent() !== `\u2068Free\u2069 — ${FAILED}`
+      ) {
         throw new Error("A late rejection should leave only the newer Free failure inline")
       }
       return "One yearly Pro failure, focus on Monthly, cleared by a monthly retry"
