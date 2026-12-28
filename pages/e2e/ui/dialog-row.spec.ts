@@ -91,6 +91,16 @@ function dialogRowSpecs(): Spec[] {
       },
     },
     {
+      name: "LayoutCustomiser footer at 390 px: Reset and Done are full width, Done below",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 900 })
+        await page.locator(`#demo-LayoutCustomiser [data-e2e="layout-open"]`).click()
+        const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+        return await dialogRowFits(dialog.locator("footer"), 390)
+      },
+    },
+    {
       name: "LayoutCustomiser footer at 1440 px: its own full-width wrapper keeps Reset at the " +
         "left edge and Done at the right",
       pageId: "ui",
