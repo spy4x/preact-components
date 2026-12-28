@@ -41,8 +41,8 @@ and the <code>enqueueJob</code> call.</p>
 <h3 id="guide-prose-alerts">Set <code>JOB_FAILURE_WEBHOOK_URL</code></h3>
 <p>Choose where to send an alert when a job runs out of retries.</p>
 <h4 id="guide-prose-limits">Limits</h4>
-<table><thead><tr><th>Setting</th><th>Default</th><th>Where it is set</th><th>What it changes</th></tr></thead>
-<tbody><tr><td>Attempts</td><td>20</td><td><code>JOB_ATTEMPTS</code></td><td>How often a failed run is tried again</td></tr><tr><td>Kept after it finished</td><td>7 days</td><td><code>JOB_KEEP_DAYS</code></td><td>When a finished run leaves the Jobs page</td></tr><tr><td>Alert sent to</td><td><code>https://hooks.example.com/jobs/failed</code></td><td><code>JOB_FAILURE_WEBHOOK_URL</code></td><td>Where a run that failed for good is reported</td></tr></tbody></table>
+<table><thead><tr><th>Setting</th><th align="right">Default</th><th align="center">Where it is set</th><th>What it changes</th></tr></thead>
+<tbody><tr><td>Attempts</td><td align="right">20</td><td align="center"><code>JOB_ATTEMPTS</code></td><td>How often a failed run is tried again</td></tr><tr><td>Kept after it finished</td><td align="right">7 days</td><td align="center"><code>JOB_KEEP_DAYS</code></td><td>When a finished run leaves the Jobs page</td></tr><tr><td>Alert sent to</td><td align="right"><code>https://hooks.example.com/jobs/failed</code></td><td align="center"><code>JOB_FAILURE_WEBHOOK_URL</code></td><td>Where a run that failed for good is reported</td></tr></tbody></table>
 <h4 id="guide-prose-files">Files</h4>
 <table><thead><tr><th>File</th><th>What it holds</th></tr></thead>
 <tbody><tr><td><code>apps/api/features/jobs/transports.test.ts</code></td><td>The tests of the HTTP and WebSocket routes that queue and rerun a job</td></tr><tr><td><code>apps/api/features/jobs/repository.ts</code></td><td>The queries that claim, finish and retry a run</td></tr></tbody></table>
