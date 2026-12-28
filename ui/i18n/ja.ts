@@ -389,7 +389,7 @@ export default {
   "LanguageDialog.title": "言語",
   "LanguagePicker.automatic": "自動：{language}（このデバイスと同じ）",
   "LanguagePicker.error":
-    "{language}を読み込めませんでした。接続を確認して、もう一度お試しください。",
+    "{language}を読み込めませんでした。接続を確認するか、ページを再読み込みしてください。",
   "LanguagePicker.label": "言語",
   "LanguagePicker.loading": "{language}を読み込み中…",
   "LanguagePicker.offline": "接続が必要です",

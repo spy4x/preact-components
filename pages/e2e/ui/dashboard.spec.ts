@@ -422,6 +422,62 @@ const dashboardSpecs: Spec[] = [
       }
     },
   },
+  {
+    name: "DashboardGrid: the first of three stats is wide only while the stats are two columns, " +
+      "and its menu opens beside its button",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const grid = page.locator(`#demo-DashboardGrid [data-e2e="dashboard-grid-odd"]`)
+      const said: string[] = []
+      for (const width of [358, 511, 512, 513]) {
+        const read = await grid.evaluate((wrapper: HTMLElement, width) => {
+          wrapper.style.width = `${width}px`
+          const row = wrapper.querySelector(`[role="region"] > div`)!
+          const boxes = [...row.children].map((child) => child.getBoundingClientRect())
+          const edges = row.getBoundingClientRect()
+          const rows = [...new Set(boxes.map((box) => Math.round(box.top)))].map((top) => {
+            const line = boxes.filter((box) => Math.round(box.top) === top)
+            return {
+              cards: line.length,
+              // What a row leaves empty at either side.
+              hole: Math.round(
+                Math.min(...line.map((box) => box.left)) - edges.left + edges.right -
+                  Math.max(...line.map((box) => box.right)),
+              ),
+            }
+          })
+          return { width: Math.round(edges.width), rows }
+        }, width)
+        const expected = width < 512 ? "1,2" : "3"
+        const cards = read.rows.map((row) => row.cards).join()
+        if (read.width !== width || cards !== expected || read.rows.some((row) => row.hole > 1)) {
+          throw new Error(`at ${width} px wanted rows ${expected}: ${JSON.stringify(read)}`)
+        }
+        said.push(`${width} px: ${cards}`)
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      const card = page.locator("#demo-LayoutCustomiser").getByRole("group", {
+        name: "Notes changed",
+      })
+      const button = card.getByRole("button").first()
+      await button.scrollIntoViewIfNeeded()
+      await button.click()
+      const menu = card.getByRole("menu")
+      await menu.waitFor()
+      const from = (await button.boundingBox())!
+      const to = (await menu.boundingBox())!
+      const gap = Math.min(
+        Math.abs(to.y - (from.y + from.height)),
+        Math.abs(from.y - (to.y + to.height)),
+      )
+      if (gap > 16 || to.x < 0 || to.x + to.width > 390) {
+        throw new Error(`the menu is away from its button: ${JSON.stringify({ from, to })}`)
+      }
+      return `${said.join("; ")}; menu ${gap} px from its button`
+    },
+  },
   ...([false, true] as const).map((javaScriptEnabled): Spec => ({
     name:
       `DashboardGrid: style-src 'self' keeps column widths and spans matching unrestricted rendering ${

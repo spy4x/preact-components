@@ -288,6 +288,7 @@ export const CLASSES: readonly string[] = [
   "max-h-48!",
   "max-h-72",
   "max-h-none",
+  "max-h-none!",
   "max-lg:hidden",
   "max-md:pc-scroll-pb-tab-bar",
   "max-sm:-ms-3",

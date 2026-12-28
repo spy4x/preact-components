@@ -183,6 +183,104 @@ export const specs: Spec[] = [
     },
   },
   {
+    name: "Tour: Help avoids a clipped link, follows coverage and checks again at activation",
+    pageId: "ui",
+    run: async (page) => {
+      const { step, next, help } = await startedTour(page)
+      await help.evaluate((link) => {
+        const clip = document.createElement("div")
+        clip.style.cssText = "position:fixed;top:150px;left:200px;width:0;overflow:hidden"
+        const other = document.createElement("a")
+        other.href = "#other"
+        other.dataset.tour = "help"
+        other.textContent = "Other"
+        clip.append(other)
+        link.before(clip)
+        link.style.cssText = "position:fixed;top:150px;left:400px;border-radius:0"
+      })
+      for (let i = 0; i < 3; i++) await next.press("Enter")
+      await onStep(step, "Ask for help")
+      const body = await help.getAttribute("aria-describedby")
+      if (!body) throw new Error("Help highlighted a clipped link")
+      await help.evaluate((link) => {
+        link.previousElementSibling!.setAttribute("style", "position:fixed;top:150px;left:200px")
+        const cover = document.createElement("div")
+        cover.id = "cover"
+        cover.style.cssText =
+          "position:fixed;top:140px;left:390px;width:150px;height:100px;z-index:100;background:white"
+        cover.style.width = `${10 + link.getBoundingClientRect().width * 0.75}px`
+        document.body.append(cover)
+      })
+      await twoFrames(page)
+      if (await help.getAttribute("aria-describedby") !== body) {
+        throw new Error("Partly covered Help lost its highlight")
+      }
+      await page.locator("#cover").evaluate((cover) => cover.style.width = "150px")
+      await twoFrames(page)
+      const other = page.locator('[href="#other"][data-tour="help"]')
+      if (
+        await other.getAttribute("aria-describedby") !== body ||
+        await help.getAttribute("aria-describedby") || await help.evaluate((el) => el.style.outline)
+      ) throw new Error("Help did not transfer its highlight away from the cover")
+      await step.getByRole("button", { name: "Go to Other" }).evaluate((button) => {
+        document.getElementById("cover")!.remove()
+        document.querySelector<HTMLElement>('[href="#other"][data-tour="help"]')!.style.clipPath =
+          "inset(100%)"
+        if (!(button instanceof HTMLButtonElement)) throw new Error("Expected a Go to button")
+        button.click()
+      })
+      await twoFrames(page)
+      if (new URL(page.url()).hash !== "#tour-demo-help") {
+        throw new Error("Go to activated a newly clipped link")
+      }
+      return "Help followed the exposed link"
+    },
+  },
+  ...[390, 360].map((width): Spec => ({
+    name: `Tour: at ${width}px losing focused Go to returns focus to the heading until Escape`,
+    pageId: "ui",
+    run: async (page) => {
+      if (width === 360) await showArabic(page, "#demo-Tour")
+      await page.setViewportSize({ width, height: 800 })
+      const card = page.locator("#demo-Tour")
+      const start = card.locator('[data-e2e="tour-start"]')
+      const search = card.locator('[data-e2e="tour-search"]')
+      const step = card.locator("[data-coachmark-mode]")
+      await start.press("Enter")
+      const go = step.getByRole("button", { name: /Search/ })
+      await go.focus()
+      await search.evaluate((el) => el.style.display = "none")
+      await twoFrames(page)
+      if (
+        await go.isVisible() ||
+        !await step.evaluate((el) => el.querySelector("h2") === document.activeElement)
+      ) {
+        throw new Error("Losing Go to did not focus the heading")
+      }
+      // As in coachmark.spec.ts, isolate the opaque sheet so axe can measure wrapped lines.
+      const isolation = await page.addStyleTag({
+        content: "body { visibility: hidden !important; } " +
+          "#demo-Tour [data-coachmark-mode] { visibility: visible !important; }",
+      })
+      let axe: string
+      try {
+        axe = await axeCleanIn(page, "#demo-Tour [data-coachmark-mode]")
+      } finally {
+        await isolation.evaluate((el) => el.parentNode?.removeChild(el))
+      }
+      const next = step.getByRole("button", { name: width === 360 ? "التالي" : "Next" })
+      await next.focus()
+      await search.evaluate((el) => el.style.display = "")
+      await go.waitFor()
+      if (!await next.evaluate((el) => el === document.activeElement)) {
+        throw new Error("Restoring Go to took focus from Next")
+      }
+      await page.keyboard.press("Escape")
+      await closedWith(step, "escape", start)
+      return axe
+    },
+  })),
+  {
     name: "Tour: at fixed width New project returns after a gap, even as a replacement",
     pageId: "ui",
     run: async (page) => {
@@ -191,11 +289,15 @@ export const specs: Spec[] = [
       const go = step.getByRole("button", { name: "Go to New project" })
       await go.waitFor()
       const body = await newProject.getAttribute("aria-describedby")
+      await next.focus()
       for (const replace of [false, true]) {
         await newProject.evaluate((el) => el.style.display = "none")
         await twoFrames(page)
         if (await go.isVisible() || await newProject.getAttribute("aria-describedby")) {
           throw new Error("Hidden New project kept Go to or its description")
+        }
+        if (!await next.evaluate((el) => el === document.activeElement)) {
+          throw new Error("Removing Go to took focus from Next")
         }
         await newProject.evaluate((el, replace) => {
           el.style.display = ""

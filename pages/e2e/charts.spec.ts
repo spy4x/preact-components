@@ -202,6 +202,23 @@ function statsPieceSpecs(): Spec[] {
     ringClearanceSpec("light"),
     ringClearanceSpec("dark"),
     {
+      name: "RankedBars: a row's link name is underlined at rest, a button's name is not",
+      pageId: "charts",
+      run: async (page) => {
+        const ranked = page.locator(`[data-e2e="bars-ranked"]`)
+        const underline = (role: "link" | "button", name: string) =>
+          ranked.getByRole(role, { name, exact: true }).evaluate((el) =>
+            getComputedStyle(el).textDecorationLine
+          )
+        await page.mouse.move(0, 0)
+        const link = await underline("link", "Linen shirt, sand")
+        const button = await underline("button", "Zalo group A")
+        if (link !== "underline" || button !== "none") {
+          throw new Error(`at rest: the link is "${link}", the button "${button}"`)
+        }
+      },
+    },
+    {
       name: "RankedBars: a row's button sets the filter by Enter and by a click anywhere " +
         "on its row, and its focus ring is drawn",
       pageId: "charts",

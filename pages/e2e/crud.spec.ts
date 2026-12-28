@@ -318,6 +318,86 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AssociationEditor: a held correction after refusal saves once and survives reopening",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      const save = form.getByRole("button", { name: "Save" })
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const refuse = card.locator('[data-e2e="refuse-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+
+      await card.locator('[data-e2e="edit-association"]').click()
+      await waitForValue(page, field, "Print supplier")
+      await refuse.click()
+      await field.fill("Print works")
+      await save.click()
+      await form.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      await refuse.click()
+      await hold.click()
+      await field.fill("Print and binding")
+      await save.focus()
+      await page.keyboard.press("Enter")
+      await page.keyboard.press("Enter")
+      if (await form.getAttribute("aria-busy") !== "true") {
+        throw new Error("The held correction left the supplier form idle")
+      }
+      if (!await save.and(page.locator(':focus[aria-busy="true"][aria-disabled="true"]')).count()) {
+        throw new Error("Save lost focus or did not announce the pending update")
+      }
+      const queued = await hold.getAttribute("data-pending")
+      if (queued !== "1") throw new Error(`Expected one held correction, got ${queued}`)
+      if (await form.getByRole("alert").count()) throw new Error("Retry kept the refusal visible")
+      await axeCleanIn(page, "#demo-AssociationEditor form")
+
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      await field.fill("Paper mill")
+      await save.click()
+      if (await hold.getAttribute("data-pending") !== "2") {
+        throw new Error("The second supplier's save was not held alongside the first")
+      }
+      await other.click()
+      await waitForValue(page, field, "Print supplier")
+      if (await form.getAttribute("aria-busy") !== "true") {
+        throw new Error("Holding another supplier's save cleared the first supplier's busy state")
+      }
+      await hold.click()
+      await form.and(page.locator(":not([aria-busy])")).waitFor()
+      await other.click()
+      await waitForValue(page, field, "Paper mill")
+      await other.click()
+      // The editor clears the previous draft before loading the selected row.
+      await page.waitForFunction(
+        (input) => input instanceof HTMLInputElement && input.value && input.value !== "Paper mill",
+        await field.elementHandle(),
+      )
+      const reopened = await field.inputValue()
+      if (reopened !== "Print and binding") throw new Error(`Reopened supplier: ${reopened}`)
+    },
+  },
+  {
+    name: "AssociationEditor: switching suppliers clears a visible save refusal",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      await card.locator('[data-e2e="edit-association"]').click()
+      await waitForValue(page, field, "Print supplier")
+      await card.locator('[data-e2e="refuse-association-saves"]').click()
+      await form.getByRole("button", { name: "Save" }).click()
+      await form.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      await card.locator('[data-e2e="other-association"]').click()
+      await waitForValue(page, field, "Paper supplier")
+      if (await form.getByRole("alert").count()) {
+        throw new Error("The second supplier shows the first supplier's refusal")
+      }
+    },
+  },
+  {
     name:
       "AssociationEditor: a save refused after switching rows reaches onSaveError, not the new row's form",
     pageId: "crud",

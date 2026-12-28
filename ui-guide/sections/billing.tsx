@@ -309,8 +309,39 @@ function PlanOfferDemo() {
     <Stack>
       <PlanOfferPair />
       <PlanOfferTwoWays />
+      <PlanOfferCompare />
       <PlanOfferTrio />
     </Stack>
+  )
+}
+
+/** A launch offer: each current amount with the later, standard one struck out after it. */
+function PlanOfferCompare() {
+  const note = "Launch offer. The standard price applies once it ends."
+  return (
+    <Grid data-e2e="plan-card-compare">
+      <PlanCard
+        planName="Lifetime"
+        description="Pay once"
+        price="$99"
+        compare={{ price: "$149", label: "standard price", note }}
+        features={["One payment, no renewal"]}
+        action={{ href: "#plan-card-offer", children: "Buy Lifetime" }}
+        subgrid
+        headingLevel={4}
+      />
+      <PlanCard
+        planName="Subscription"
+        description="Pay as you go"
+        price="$3 a month"
+        priceNote="or $30 a year"
+        compare={{ price: "$4", priceNote: "$40", label: "standard price", note }}
+        features={["Cancel at any time"]}
+        action={{ href: "#plan-card-offer", children: "Subscribe" }}
+        subgrid
+        headingLevel={4}
+      />
+    </Grid>
   )
 }
 
@@ -421,14 +452,14 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. The failure names the plan and period under Choose, or below the switch if the plan is hidden. A new choice clears it.",
+          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Each failure updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and period. A new choice clears it.",
       },
       {
         name: "pending",
         type: "boolean",
         default: "false",
         description:
-          "Disables every plan's form and shows a spinner on each Choose; a second choice is refused, with or without a script. Focus parked by the wait returns to Choose when it ends. Clear it on a back/forward-cache restore (`pageshow` with `persisted`).",
+          "Disables every plan's form and shows a spinner on each Choose. A second choice is refused, with or without a script. When the wait ends, focus returns to the last Choose button pressed unless you moved it elsewhere. Clear pending on a back/forward-cache restore (`pageshow` with `persisted`).",
       },
       {
         name: "action",
@@ -516,6 +547,12 @@ export const billingDemos = {
         type: "{ price: string; notes?: string[] }",
         description:
           "A second way to pay for the same plan, such as once: beside the price on a wide card, below it on a narrow one.",
+      },
+      {
+        name: "compare",
+        type: "PlanComparison",
+        description:
+          "Amounts struck out after `price` and `priceNote` for a real offer, with the words spoken before each (`label`) and a visible line saying what they are (`note`).",
       },
       {
         name: "features",
@@ -623,6 +660,18 @@ export const billingDemos = {
   price="$6 a month"
   secondPrice={{ price: "or $150 once", notes: ["One payment, no renewal"] }}
   action={{ href: "/signup", children: "Create an account" }}
+/>
+
+<PlanCard
+  planName="Subscription"
+  price="$3 a month"
+  priceNote="or $30 a year"
+  compare={{
+    price: "$4",
+    priceNote: "$40",
+    label: "standard price",
+    note: "Launch offer. The standard price applies once it ends.",
+  }}
 />`,
     render: () => <PlanCardDemo />,
   },

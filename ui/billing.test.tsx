@@ -862,3 +862,69 @@ describe("PlanCard under a translator", () => {
     expect(html).toContain("October 31, 2026")
   })
 })
+
+describe("PlanCard with compare", () => {
+  const compare = {
+    price: "$149",
+    priceNote: "$40",
+    label: "standard price",
+    note: "Launch offer. The standard price applies once it ends.",
+  }
+  const offer = { planName: "Lifetime", price: "$99", priceNote: "or $30 a year" }
+  /** The words as read in order, tags removed. */
+  const textOf = (html: string) => html.replace(/<[^>]*>/g, "")
+  const struck = (html: string) =>
+    [...html.matchAll(/<s><bdi>([^<]*)<\/bdi><\/s>/g)].map(([, amount]) => amount)
+
+  it("strikes each amount and reads it after its current one, with the caller's words", () => {
+    const html = render(<PlanCard {...offer} compare={compare} />)
+
+    expect(struck(html)).toEqual(["$149", "$40"])
+    expect(textOf(html)).toContain("$99, standard price $149")
+    expect(textOf(html)).toContain("or $30 a year, standard price $40")
+    expect(textOf(html)).toContain(compare.note)
+  })
+
+  it("puts the struck amount after the interval words of a PlanPrice", () => {
+    const price = { amount: 9900, currency: "EUR", interval: BillingInterval.Month }
+    const euros = { ...compare, price: "€149" }
+    const html = render(<PlanCard planName="Pro" price={price} compare={euros} locale="en" />)
+
+    expect(textOf(html)).toContain("€99per month, standard price €149")
+    expect(struck(html)).toEqual(["€149"])
+  })
+
+  it("draws no amount whose line is missing or that is empty, and then no note", () => {
+    const cases = [
+      [{ planName: "Free" }, compare],
+      [{ planName: "Free", price: "", priceNote: "" }, compare],
+      [offer, { ...compare, price: "", priceNote: "" }],
+      [offer, { label: compare.label, note: compare.note }],
+    ] as const
+
+    for (const [props, comparison] of cases) {
+      const html = render(<PlanCard {...props} compare={comparison} />)
+
+      expect(html).toBe(render(<PlanCard {...props} />))
+      expect(html).not.toMatch(/<s>|<bdi>/)
+    }
+  })
+
+  it("draws the note when only one of the two amounts has its line", () => {
+    for (const line of [{ price: "$99" }, { priceNote: "or $30 a year" }]) {
+      const html = render(<PlanCard planName="Lifetime" {...line} compare={compare} />)
+
+      expect(struck(html)).toEqual(["price" in line ? "$149" : "$40"])
+      expect(textOf(html)).toContain(compare.note)
+    }
+  })
+
+  it("puts the note under both price columns when there is a secondPrice", () => {
+    const html = render(
+      <PlanCard {...offer} secondPrice={{ price: "or $150 once" }} compare={compare} />,
+    )
+
+    // The three closing tags are the second column, the grid and its container.
+    expect(html).toMatch(/or \$150 once<\/p>(<\/div>){3}<p[^>]*>Launch offer\./)
+  })
+})

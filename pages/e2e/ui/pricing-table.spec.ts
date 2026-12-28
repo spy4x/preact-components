@@ -1,5 +1,6 @@
 import type { Page } from "playwright-core"
 import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
+import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { beforeAndAfterHydration } from "./shared.ts"
@@ -42,12 +43,46 @@ async function expectFailures(page: Page, step: string, a: boolean, b: boolean):
 /** Specs for the billing switch and where a choice failure shows. */
 export const specs: readonly Spec[] = [
   {
-    name: "PricingTable: a failure shows only under the plan whose Choose was pressed last, " +
+    name: "PricingTable: a failed billing callback clears on Business Monthly Enter retry, " +
+      "a failure shows only under the plan whose Choose was pressed last, " +
       "and the table passes axe",
     pageId: "ui",
     expectedPageError: "The demo's onChoose failed on purpose",
     run: async (page) => {
-      await page.locator(DEMO).scrollIntoViewIfNeeded()
+      const demo = page.locator(DEMO)
+      await demo.scrollIntoViewIfNeeded()
+      const toggle = demo.locator("[data-e2e=pricing-fail-toggle]")
+      const calls = demo.locator("[data-e2e=pricing-calls]")
+      const plan = `${DEMO} [data-plan="${B}"]`
+      const button = page.locator(`${plan} button[type=submit]`)
+      const region = page.locator(`${plan} form [role=status]`)
+      await toggle.check()
+      await button.press("Enter")
+      await region.waitFor()
+      const message = await region.textContent()
+      const box = await region.boundingBox()
+      if (
+        message !== `\u2068Business\u2069 (Monthly) — ${FAILED}` ||
+        !box || box.height <= 1
+      ) throw new Error(`Expected a visible Business (Monthly) failure, got "${message}"`)
+      if (!await button.isEnabled() || !await button.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Choose should stay enabled and focused after failure")
+      }
+      await axeCleanIn(page, plan)
+      const count = await calls.textContent()
+      const errors = await page.pageErrors()
+      if (count !== "1" || errors.length !== 1) {
+        throw new Error(`Expected one onChoose and one error, got ${count} and ${errors.length}`)
+      }
+      await toggle.uncheck()
+      const pending = demo.locator("[data-e2e=pricing-pending-toggle]")
+      await pending.uncheck()
+      await button.press("Enter")
+      if (
+        await calls.textContent() !== "2" || await region.textContent() !== "" ||
+        ((await region.boundingBox())?.height ?? 0) > 1
+      ) throw new Error("Enter should choose again and clear and hide the failure")
+      await pending.check()
       await choose(page, A, true)
       await expectFailures(page, "A rejected", true, false)
       await choose(page, B, false)
@@ -224,6 +259,68 @@ export const specs: readonly Spec[] = [
         throw new Error("A late rejection should leave only the newer Free failure inline")
       }
       return "One yearly Pro failure, focus on Monthly, cleared by a monthly retry"
+    },
+  },
+  {
+    name: "PricingTable: only the latest choice recovers dropped focus after a failed choice",
+    pageId: "ui",
+    expectedPageError: "The demo's onChoose failed on purpose",
+    run: async (page) => {
+      const demo = page.locator(DEMO)
+      const fail = demo.locator("[data-e2e=pricing-fail-toggle]")
+      await fail.check()
+      await demo.locator("[data-plan=free] button").press("Enter")
+      await failure(page, "free", true).waitFor()
+      await fail.uncheck()
+      await demo.locator("[data-pricing-interval=month]").press("ArrowRight")
+      const pro = demo.locator("[data-plan=pro-year] button")
+      const clear = demo.locator("[data-e2e=pricing-clear-pending]")
+      for (const moved of [false, true]) {
+        await pro.press("Enter")
+        await pro.and(page.locator(":disabled")).waitFor()
+        await page.waitForFunction(() => document.activeElement === document.body)
+        if (moved) await fail.focus()
+        // Settle without focusing the demo control, then allow the focus effect to run.
+        await clear.evaluate((button: HTMLButtonElement) => button.click())
+        await pro.and(page.locator(":enabled")).waitFor()
+        await hold(200)
+        if (!await (moved ? fail : pro).evaluate((el) => el.matches(":focus"))) {
+          throw new Error(moved ? "Focus left the checkbox" : "Focus did not return to yearly Pro")
+        }
+      }
+      await axeCleanIn(page, `${DEMO} [data-plan=pro-year]`)
+      return "Yearly Pro recovered dropped focus and left the focused checkbox alone"
+    },
+  },
+  {
+    name: "PricingTable: each immediate Free failure updates the same live region",
+    pageId: "ui",
+    expectedPageError: "The demo's onChoose failed on purpose",
+    run: async (page) => {
+      const demo = page.locator(DEMO)
+      await demo.locator("[data-e2e=pricing-fail-toggle]").check()
+      const free = demo.locator("[data-plan=free]")
+      const changes = await free.locator("[role=status]").evaluateHandle((region) => {
+        const messages: string[] = []
+        new MutationObserver(() => messages.push(region.textContent ?? "")).observe(region, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        })
+        return messages
+      })
+      for (const attempt of [1, 2]) {
+        const reported = page.waitForEvent("pageerror")
+        await free.locator("button").press("Enter")
+        await reported
+        await failure(page, "free", true).waitFor()
+        const messages = await changes.evaluate((list) => list.splice(0))
+        if (!messages.includes(`\u2068Free\u2069 — ${FAILED}`)) {
+          throw new Error(`Free failure ${attempt} did not update the live region`)
+        }
+      }
+      await axeCleanIn(page, `${DEMO} [data-plan=free]`)
+      return "Both attempts updated Free's live region"
     },
   },
   {

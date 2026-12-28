@@ -292,7 +292,8 @@ interface BillingFormProps {
  * While `pending`, the disabled fieldset drops focus to `<body>`: the live region is off screen
  * here, so `EnhancedForm` does not focus it, and the busy button's spinner is what a sighted
  * visitor sees. When `pending` ends, focus goes back to the submit button, provided it was inside
- * this form when the visitor submitted and is still on `<body>` or the region.
+ * this form when the visitor submitted, this is still the latest choice and focus is still on
+ * `<body>` or the region.
  *
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
@@ -311,7 +312,7 @@ function BillingForm(
     const active = globalThis.document?.activeElement
     const armed = inFormAtSubmitRef.current
     inFormAtSubmitRef.current = false
-    if (!box || !active || !armed) return
+    if (!box || !active || !armed || !current) return
     const dropped = active === globalThis.document?.body ||
       (active.getAttribute("role") === "status" && box.contains(active))
     if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
@@ -336,6 +337,8 @@ function BillingForm(
             try {
               await onSubmit()
             } catch (error) {
+              // Let the cleared live region render even when a retry throws synchronously.
+              await Promise.resolve()
               failed.value = true
               // Safari before 15.4 has no `reportError`.
               if (typeof globalThis.reportError === "function") globalThis.reportError(error)
@@ -615,6 +618,23 @@ function statusWords(translator: Translator<string>): PlanCardLabels["status"] {
   }
 }
 
+/**
+ * The amounts {@link PlanCard} strikes out beside its prices, for a real offer. `label` and `note`
+ * are required because only the caller knows whether a struck amount was charged before or applies
+ * once the offer ends. A later price: `note: "Launch offer. The standard price applies once it
+ * ends."`. An earlier one: `note: "Was $149 until 1 March."`.
+ */
+export interface PlanComparison {
+  /** A formatted amount struck out after `price`, such as `"$149"`. */
+  price?: string
+  /** A formatted amount struck out after `priceNote`, such as `"$40"`. */
+  priceNote?: string
+  /** Spoken before each struck amount, such as `"standard price"`. */
+  label: string
+  /** The visible line under the prices saying what the struck amounts are. */
+  note: string
+}
+
 export interface PlanCardProps {
   /** The plan's name, shown as the card's heading. */
   planName: string
@@ -641,6 +661,11 @@ export interface PlanCardProps {
    * block, 23.5rem). One `action` serves both.
    */
   secondPrice?: { price: string; notes?: string[] }
+  /**
+   * Amounts struck out after `price` and `priceNote`, with a line saying what they are. An amount
+   * is drawn only when its line is, and the `note` only when an amount is.
+   */
+  compare?: PlanComparison
   /** What the plan includes, one item per line, each after a check mark, as a list. */
   features?: string[]
   /**
@@ -765,6 +790,7 @@ export function PlanCard(
     price,
     priceNote,
     secondPrice,
+    compare,
     features,
     action,
     notes,
@@ -805,20 +831,48 @@ export function PlanCard(
     : status === SubscriptionStatus.Incomplete
     ? words.incomplete
     : null
+  const oldPrice = hasPrice && compare?.price
+  const oldPriceNote = priceNote && compare?.priceNote
+  /** A current price, kept in its own direction when a struck amount follows it. */
+  const isolatedIf = (compared: unknown, text: string) => compared ? <bdi>{text}</bdi> : text
+  /** A struck amount, kept on one line with the words spoken before it. */
+  const struck = (amount: string, size: string) => (
+    <span class={join("relative whitespace-nowrap font-normal text-muted", size)}>
+      <span class="sr-only">{`, ${compare?.label} `}</span>
+      <s>
+        <bdi>{amount}</bdi>
+      </s>
+    </span>
+  )
   const mainPrice = (
     <>
       {hasPrice && (
-        <p class="flex flex-wrap items-baseline gap-1">
+        <p class={join("flex flex-wrap items-baseline", oldPrice ? "gap-x-2 gap-y-1" : "gap-1")}>
           <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
-            {typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale)}
+            {isolatedIf(
+              oldPrice,
+              typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale),
+            )}
           </span>
           {typeof price !== "string" && price.interval !== undefined &&
             words.per[price.interval] && (
             <span class="text-sm text-muted">{words.per[price.interval]}</span>
           )}
+          {oldPrice && struck(oldPrice, status === undefined ? "text-xl" : "text-sm")}
         </p>
       )}
-      {priceNote && <p class="text-sm text-muted">{priceNote}</p>}
+      {priceNote && (
+        <p class={join("text-sm", oldPriceNote ? "text-foreground" : "text-muted")}>
+          {isolatedIf(oldPriceNote, priceNote)}
+          {/* The break lets a long line wrap before the struck amount. */}
+          {oldPriceNote && (
+            <>
+              <wbr />
+              {struck(oldPriceNote, "ms-2 text-sm")}
+            </>
+          )}
+        </p>
+      )}
     </>
   )
 
@@ -860,6 +914,7 @@ export function PlanCard(
             </div>
           )
           : mainPrice}
+        {(oldPrice || oldPriceNote) && <p class="text-sm text-muted">{compare?.note}</p>}
         {date && <p class="text-sm text-muted">{date}</p>}
         {warning && (
           <p

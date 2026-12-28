@@ -1324,7 +1324,9 @@ interface InvoiceShortcuts {
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
-  const focusKey = useSignal<number>()
+  // Invoice 14 comes from another system with text keys, starting at "1".
+  const invoiceKey = (id: number) => id === 14 ? "1" : id
+  const focusKey = useSignal<number | string>()
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
   const input = useRef<HTMLInputElement>(null)
@@ -1347,7 +1349,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         <Button variant="outline" onClick={() => count.value += 10}>Add 10</Button>
         <Button
           onClick={() => {
-            focusKey.value = count.value + 1
+            focusKey.value = invoiceKey(count.value + 1)
             count.value += 10
           }}
         >
@@ -1377,7 +1379,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
           caption="Invoice history"
           captionHidden
           rows={rows}
-          rowKey={(row) => row.id}
+          rowKey={(row) => invoiceKey(row.id)}
           columns={[
             {
               key: "id",
@@ -2705,7 +2707,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "windowing",
         type: "{ rowHeight, focusKey? }",
         description:
-          "Estimate row height in pixels to render only nearby rows. Change focusKey to focus a row by its key.",
+          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab skip rows without controls even after you scroll away. Change focusKey to focus a row by its key.",
       },
       {
         name: "captionHidden",
