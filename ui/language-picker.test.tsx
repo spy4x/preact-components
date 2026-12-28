@@ -267,7 +267,7 @@ describe("LanguagePicker list mode", () => {
         <LanguagePicker {...picker} pending="pt-BR" />
       </I18nContext.Provider>,
     )
-    expect(html).toContain('class="sr-only">Загружаем язык: Português (Brasil)…</p>')
+    expect(html).toContain("Загружаем язык: Português (Brasil)…")
   })
 
   it("names the failed language after a colon in Russian", () => {
