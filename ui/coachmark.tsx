@@ -17,8 +17,8 @@ export type { CoachmarkPlacement }
 export type CoachmarkCloseReason = "escape" | "close" | "goto"
 
 /**
- * The element a coachmark points at: a CSS selector, which names its first visible match, or a ref
- * the app holds.
+ * The element a coachmark points at: a CSS selector, which prefers an exposed match (one not covered
+ * or clipped out of sight) over one that is only visible, or a ref the app holds.
  */
 export type CoachmarkTarget = string | RefObject<HTMLElement>
 
