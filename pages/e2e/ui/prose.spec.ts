@@ -52,6 +52,7 @@ function codeBlock(page: Page) {
       if (!pre || !button) throw new Error("the copy demo has no code block or no button")
       return {
         height: Math.round(wrap.getBoundingClientRect().height),
+        reserved: wrap.clientWidth - pre.offsetWidth,
         paddingTop: getComputedStyle(pre).paddingTop,
         padding: getComputedStyle(pre).padding,
         hidden: button.hasAttribute("hidden"),
@@ -74,6 +75,9 @@ const noGrowthSpecs: Spec[] = [
       await page.locator(`[data-e2e="prose-code-copy"] [data-prose-copy]:not([hidden])`).first()
         .waitFor()
       const after = await codeBlock(page)
+      if (before.reserved !== 48 || after.reserved !== before.reserved) {
+        throw new Error(`space for Copy before and after: ${before.reserved}, ${after.reserved}`)
+      }
       if (after.height !== before.height || after.padding !== before.padding) {
         throw new Error(
           `the block went from ${before.height} px (padding ${before.padding}) to ` +
