@@ -2068,7 +2068,8 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       {
         name: "onClose",
         type: "() => boolean | void",
-        description: "Called on every close; return `false` to keep it open.",
+        description:
+          "Called on every close attempt. Return `false` to keep it open. If a nested dialog’s opener disappears and focus is lost when the dialog closes, the first available control in the outer dialog takes focus.",
       },
       { name: "title", type: "ComponentChildren", description: "The heading, and its name." },
       {
