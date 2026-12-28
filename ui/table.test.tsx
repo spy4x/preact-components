@@ -167,7 +167,14 @@ describe("Table", () => {
       bodyKeys: ["grace", 7],
     })
 
-    expect(keys).toEqual(["s:grace", 7])
+    const reordered = bodyRowKeys({
+      headerSlot: header,
+      bodySlots: cells("Ada", "Grace"),
+      bodyKeys: [7, "grace"],
+    })
+
+    expect(keys[0]).not.toEqual(keys[1])
+    expect(reordered).toEqual([keys[1], keys[0]])
   })
 
   it("keys body rows by position when no bodyKeys are given, as it always did", () => {
