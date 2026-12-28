@@ -157,7 +157,8 @@ function PageActionDemo() {
       </div>
       <DemoNote e2e="page-action-presses">
         Pressed {presses.value}{" "}
-        times; P presses New task. Export only shows E, a key the app binds itself.
+        times; P presses New task. Export only shows E, a key the app binds itself. Each key shows
+        on hover or focus.
       </DemoNote>
     </Stack>
   )

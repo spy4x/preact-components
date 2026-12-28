@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core"
+import type { Locator, Page } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
@@ -382,6 +382,129 @@ function shortcutSpecs(): Spec[] {
 }
 
 /**
+ * The queue's `Modal` from the DecisionCard demo, opened: its options are stacked hinted buttons,
+ * and its body scrolls on a short screen.
+ */
+async function hintedModal(page: Page, height = 844) {
+  await page.setViewportSize({ width: 390, height })
+  const card = page.locator("#demo-DecisionCard")
+  await card.locator('[data-e2e="decision-card-open"]').click()
+  const dialog = page.locator('[data-e2e="decision-card-dialog"]')
+  await dialog.locator("h2:focus").waitFor()
+  const option = (name: RegExp) => dialog.getByRole("button", { name })
+  const first = option(/^Release today/)
+  return {
+    dialog,
+    first,
+    second: option(/^Wait a week/),
+    last: card.locator('[data-e2e="decision-card-last"]'),
+    hintOf: (button: Locator) =>
+      button.locator("xpath=following-sibling::span[@role='tooltip']/span"),
+    tabToFirst: async () => {
+      await dialog.getByRole("button", { name: "More", exact: true }).focus()
+      await page.keyboard.press("Tab")
+      await first.and(page.locator(":focus")).waitFor()
+    },
+  }
+}
+
+/** Waits two frames, so a scroll event the last step caused has reached its listeners. */
+function twoFrames(page: Page): Promise<void> {
+  return page.evaluate(() =>
+    new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  )
+}
+
+/** A key hint never takes a key press, a click or attention from what the person is doing. */
+function passiveHintSpecs(): Spec[] {
+  const spec = (name: string, run: (page: Page) => Promise<void>): Spec => ({
+    name: `Button hint: ${name}`,
+    pageId: "ui",
+    run: async (page) => {
+      await run(page)
+      return name
+    },
+  })
+  return [
+    spec("a mouse click leaves no hint once the pointer moves away", async (page) => {
+      const button = page.locator('#demo-Button [data-e2e="shown-key-save"]')
+      const bubble = button.locator("xpath=following-sibling::span[@role='tooltip']")
+      await button.click()
+      await page.mouse.move(0, 0)
+      await button.and(page.locator(":focus")).waitFor()
+      await bubble.waitFor({ state: "hidden" })
+    }),
+    spec("after a click in a Modal, one Escape closes it", async (page) => {
+      const { dialog, hintOf } = await hintedModal(page)
+      const toggle = dialog.locator("button[aria-expanded][aria-keyshortcuts]")
+      // Opened and closed again, so the toggle keeps mouse focus; the pointer comes back to it.
+      await toggle.click()
+      await toggle.click()
+      await toggle.and(page.locator(":focus")).waitFor()
+      await page.mouse.move(0, 0)
+      await toggle.hover()
+      await hintOf(toggle).waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    }),
+    spec("Tab shows it, and one Escape closes the Modal", async (page) => {
+      const { dialog, first, hintOf, tabToFirst } = await hintedModal(page)
+      await tabToFirst()
+      await hintOf(first).waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    }),
+    spec("Tab to a button out of view scrolls to it and shows it", async (page) => {
+      const { second, hintOf, tabToFirst } = await hintedModal(page, 360)
+      await tabToFirst()
+      await page.keyboard.press("Tab")
+      await second.and(page.locator(":focus")).waitFor()
+      await twoFrames(page)
+      await hintOf(second).waitFor({ timeout: 2000 })
+    }),
+    spec("it never takes the click of the button stacked above", async (page) => {
+      const { first, second, last, hintOf } = await hintedModal(page)
+      await second.hover()
+      await hintOf(second).waitFor()
+      const above = (await first.boundingBox())!
+      const bubble = (await hintOf(second).boundingBox())!
+      const x = bubble.x + bubble.width / 2
+      const y = bubble.y + bubble.height / 2
+      if (y <= above.y || y >= above.y + above.height) {
+        throw new Error(`the hint at ${y} does not lie over the button above`)
+      }
+      await page.mouse.move(x, y)
+      await hintOf(second).waitFor({ state: "hidden", timeout: 2000 })
+      await page.mouse.down()
+      await page.mouse.up()
+      await last.filter({ hasNotText: "No answer yet." }).waitFor({ timeout: 2000 })
+    }),
+    spec("a scrolled container hides it", async (page) => {
+      const { first, hintOf, tabToFirst } = await hintedModal(page, 500)
+      await tabToFirst()
+      await hintOf(first).waitFor()
+      await twoFrames(page)
+      await first.evaluate((button) => {
+        let box = button.parentElement!
+        while (
+          box.scrollHeight <= box.clientHeight || getComputedStyle(box).overflowY === "visible"
+        ) box = box.parentElement!
+        box.scrollTop += box.scrollTop > 0 ? -20 : 20
+      })
+      await hintOf(first).waitFor({ state: "hidden", timeout: 2000 })
+    }),
+    spec("with a coarse pointer, one Escape closes the Modal", async (page) => {
+      const session = await page.context().newCDPSession(page)
+      await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
+      const { dialog, tabToFirst } = await hintedModal(page)
+      await tabToFirst()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    }),
+  ]
+}
+
+/**
  * Runs `enable` and waits until `document` has the `keydown` listener it turns on: the hook adds it
  * in an effect after the next paint, so on a loaded host a press sent at once is lost.
  */
@@ -572,6 +695,7 @@ function primaryHoverContrastSpecs(): Spec[] {
 export const specs: readonly Spec[] = [
   ...hotkeyLayoutSpecs(),
   ...shortcutSpecs(),
+  ...passiveHintSpecs(),
   ...unavailableSpecs(),
   ...edgeSpecs(),
   ...pressedSpecs(),

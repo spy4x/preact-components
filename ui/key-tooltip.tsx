@@ -15,11 +15,10 @@ import { TooltipCore } from "./tooltip-core.tsx"
  * `keys` left out draws no tooltip but keeps the wrapper, so the control is not remounted.
  */
 export function KeyTooltip(
-  { keys, apple, labels, dismissals, children }: {
+  { keys, apple, labels, children }: {
     keys: string | undefined
     apple: boolean
     labels?: Partial<KbdLabels>
-    dismissals?: WeakSet<KeyboardEvent>
     children: ComponentChildren
   },
 ): JSX.Element {
@@ -31,7 +30,6 @@ export function KeyTooltip(
     <TooltipCore
       anchored
       merge={join}
-      dismissals={dismissals}
       focusable={false}
       contentClass="hidden pointer-fine:block"
       content={text && <span dir="ltr" data-hotkey-hint="">{text}</span>}

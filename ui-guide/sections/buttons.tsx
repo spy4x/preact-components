@@ -344,8 +344,8 @@ function ShownKeyButtonDemo() {
       </Button>
       <DemoNote e2e="shown-key-count">
         Clicked {presses.value}{" "}
-        {presses.value === 1 ? "time" : "times"}. The app binds these keys, so pressing them here
-        does nothing.
+        {presses.value === 1 ? "time" : "times"}. Each key shows on hover or focus. The app binds
+        these keys, so pressing them here does nothing.
       </DemoNote>
     </Cluster>
   )
