@@ -253,7 +253,8 @@ export interface WidgetStatProps {
   /**
    * The text whose length picks the size, when `value` holds more than the number, such as
    * "₫1,234,567,890" for "about ₫1,234,567,890". The value then draws as large as the number alone
-   * would, and its words take a line of their own where the card is too narrow for both.
+   * would, and its words take a line of their own where the card is too narrow for both. Put an
+   * ordinary space between them: a no-break space would make the number itself break.
    */
   sizeBy?: string
   /** Muted lines under the number: what it counts, and its change against the period before. */
@@ -292,8 +293,8 @@ function valueSize(text: string): string {
  * never coloured as good or bad.
  *
  * The number never runs out of its card and is never cut or shortened: it steps down from
- * `text-3xl` to `text-base` by its length and its card's width (a container query), and a value
- * too long even for `text-base` wraps rather than overflowing.
+ * `text-3xl` to `text-base` by its length, or that of `sizeBy`, and its card's width (a container
+ * query), and a value too long even for `text-base` wraps rather than overflowing.
  *
  * @param props See {@link WidgetStatProps}.
  */

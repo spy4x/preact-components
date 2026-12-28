@@ -282,7 +282,7 @@ export const dashboardDemos = {
         name: "sizeBy",
         type: "string",
         description:
-          "The number alone, when the value adds a word to it, so the word does not shrink the number.",
+          "The number alone, when the value adds a word to it, so the word does not make the number smaller.",
       },
       {
         name: "lines",
