@@ -449,8 +449,8 @@ export const onboardingDemos = {
         name: "steps",
         type: "{ id, target, title, body?, placement? }[]",
         description:
-          "The stops in order; `target` is a ref, or a CSS selector, which names its first " +
-          "visible match. Each distinct id focuses the heading, as in Search tips.",
+          "The stops in order. A selector prefers an exposed match. Each distinct id focuses " +
+          "the heading, as in Search tips.",
       },
       { name: "open", type: "boolean", description: "Whether the tour is shown. The app owns it." },
       {
@@ -520,7 +520,8 @@ const index = useSignal(0)
         name: "target",
         type: "string | RefObject<HTMLElement>",
         description:
-          "A ref or selector. Go to follows the highlighted match until it disappears or becomes hidden, then waits for a visible match. It stays disabled for disabled controls.",
+          "A ref or selector. Go to follows the highlight to an exposed match and stays disabled " +
+          "for disabled controls. If Go to disappears while focused, the heading takes focus.",
       },
       {
         name: "stepId",

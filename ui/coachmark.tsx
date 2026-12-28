@@ -81,29 +81,49 @@ function isVisible(element: HTMLElement, box = element.getBoundingClientRect()):
   return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden"
 }
 
-/**
- * The visible element `target` names: for a selector, the first match that is visible, so a control
- * the page draws twice (a rail on a wide screen, a tab bar on a narrow one) is found where it shows.
- * `null` when nothing visible matches, or the selector is invalid.
- */
-function resolveTarget(target: CoachmarkTarget): HTMLElement | null {
+/** Sample the centre and corners inside the viewport, looking through our own surface. */
+function exposed(element: HTMLElement, box: DOMRect, surface: HTMLElement): boolean {
+  const left = Math.max(0, box.left)
+  const right = Math.min(innerWidth, box.right)
+  const top = Math.max(0, box.top)
+  const bottom = Math.min(innerHeight, box.bottom)
+  if (right <= left || bottom <= top) return false
+  const hit = (x: number, y: number) => {
+    const front = document.elementsFromPoint(x, y).find((node) => !surface.contains(node))
+    return front !== undefined && element.contains(front)
+  }
+  return hit((left + right) / 2, (top + bottom) / 2) ||
+    hit(left, top) || hit(right - 1, top) || hit(left, bottom - 1) || hit(right - 1, bottom - 1)
+}
+
+/** Keep a usable highlight. With no exposed match, retain a box for scrolling and sheet mode. */
+function resolveTarget(
+  target: CoachmarkTarget,
+  surface: HTMLElement,
+  current: HTMLElement | null = null,
+  box = current?.getBoundingClientRect(),
+): HTMLElement | null {
   if (typeof target !== "string") {
     return target.current !== null && isVisible(target.current) ? target.current : null
   }
   try {
-    for (const element of document.querySelectorAll<HTMLElement>(target)) {
-      if (isVisible(element)) return element
+    let fallback: HTMLElement | null = null
+    if (current && box && current.matches(target) && isVisible(current, box)) {
+      if (exposed(current, box, surface)) return current
+      fallback = current
     }
+    for (const element of document.querySelectorAll<HTMLElement>(target)) {
+      if (element === current) continue
+      const rect = element.getBoundingClientRect()
+      if (!isVisible(element, rect)) continue
+      if (exposed(element, rect, surface)) return element
+      fallback ??= element
+    }
+    return fallback
   } catch {
     // An invalid selector names nothing.
   }
   return null
-}
-
-/** Keep the highlighted match even when another match appears earlier on the page. */
-function stillTarget(target: CoachmarkTarget, element: HTMLElement, box?: DOMRect): boolean {
-  return (typeof target === "string" ? element.matches(target) : target.current === element) &&
-    isVisible(element, box)
 }
 
 /** Whether a box overlaps the viewport. */
@@ -144,8 +164,8 @@ const COACHMARK_LABELS: Required<Pick<CoachmarkProps, "closeLabel">> = {
  * scroll, a resize, a target that moves and a surface that grows; on a fast scroll it can trail the
  * target by a frame. Below 640 px wide, and when the target is missing, hidden or cannot be
  * scrolled into view, the coachmark is a sheet along the bottom edge instead. A selector that
- * matches several elements names the first visible one, checked again if it disappears or
- * becomes hidden. The target gets an
+ * matches several elements prefers an exposed match. If Go to disappears while focused,
+ * focus returns to the heading. The target gets an
  * outline and `aria-describedby` while the coachmark is shown, and each goes back to what it was
  * afterwards.
  *
@@ -199,6 +219,7 @@ export function Coachmark(
   const hasBody = children != null && children !== false
   const surfaceRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const goToRef = useRef<HTMLButtonElement>(null)
   /** The target found when the coachmark last opened or moved, or `null` when there is none. */
   const targetRef = useRef<HTMLElement | null>(null)
   const disabled = useSignal(false)
@@ -270,7 +291,7 @@ export function Coachmark(
         element.setAttribute("aria-describedby", before ? `${before} ${bodyId}` : bodyId)
       }
     }
-    let element = resolveTarget(target)
+    let element = resolveTarget(target, surface)
     mark(element)
     if (element === null) {
       console.warn(
@@ -322,8 +343,7 @@ export function Coachmark(
     }
 
     // Measured on every frame while shown: a scroll, a resize, a target that moves and a surface
-    // that grows all change the place, and no single event or observer reports all four. It reads
-    // two boxes and renders only when the place changed.
+    // that grows all change the place. A cover can move without changing either box.
     let frame = 0
     let width = innerWidth
     // Only watch for DOM changes while waiting for a match. Coalesce changes into the next layout.
@@ -342,15 +362,18 @@ export function Coachmark(
       frame = requestAnimationFrame(layout)
       if (armed && !sawScroll && idleFrames++ >= 4) disarm()
       let at = element?.getBoundingClientRect()
-      if (element ? !stillTarget(target, element, at) : changed || width !== innerWidth) {
+      if (element || changed || width !== innerWidth) {
         changed = false
-        element = resolveTarget(target)
+        element = resolveTarget(target, surface, element, at)
         if (element !== targetRef.current) {
+          if (!element && document.activeElement === goToRef.current) {
+            headingRef.current?.focus({ preventScroll: true })
+          }
           mark(element)
           if (element) observer.disconnect()
           else watch()
+          at = element?.getBoundingClientRect()
         }
-        at = element?.getBoundingClientRect()
       }
       width = innerWidth
       disabled.value = element?.matches(":disabled") ?? false
@@ -415,10 +438,7 @@ export function Coachmark(
   // the close does not hand it back. A target that cannot take focus gets a tabindex for as long as
   // it holds focus: taking it away on close would drop focus to the page.
   const goTo = ({ detail, clientX, clientY }: MouseEvent) => {
-    const highlighted = targetRef.current
-    const element = highlighted && stillTarget(target, highlighted)
-      ? highlighted
-      : resolveTarget(target)
+    const element = resolveTarget(target, surfaceRef.current!, targetRef.current)
     if (!element || element.matches(":disabled")) return
     // The next press can land on a control the target just revealed. Keep focus on the
     // target and swallow repeat clicks at this spot even after the coachmark unmounts.
@@ -490,6 +510,7 @@ export function Coachmark(
             {footer && <div class="flex flex-wrap items-center gap-2">{footer}</div>}
             {goToName.value !== null && (
               <Button
+                ref={goToRef}
                 variant="outline"
                 size="sm"
                 class="self-start"

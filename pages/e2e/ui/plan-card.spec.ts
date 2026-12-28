@@ -31,8 +31,39 @@ async function twoPrices(page: Parameters<Spec["run"]>[0], width: number) {
   })
 }
 
-/** Specs for `PlanCard`: a `subgrid` row lines its titles up, and two prices share a card. */
+/** Specs for the Manage billing form, title alignment and two prices on one card. */
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `PlanCard: a failed billing callback keeps focus on Manage billing (${colorScheme})`,
+    pageId: "ui",
+    colorScheme,
+    expectedPageError: "The demo's onSubmit failed on purpose",
+    run: async (page) => {
+      const demo = page.locator("#demo-PlanCard")
+      const form = "#demo-PlanCard [data-status='2']:first-child form"
+      const button = page.locator(form).getByRole("button", { name: "Manage billing" })
+      await demo.locator("[data-e2e=plan-fail-toggle]").check()
+      await button.click()
+      const status = `${form} [role=status]`
+      const region = page.locator(status)
+      await region.waitFor()
+      const message = await region.textContent()
+      const box = await region.boundingBox()
+      if (message !== "Something went wrong. Try again." || !box || box.height <= 1) {
+        throw new Error(`Expected a visible generic billing failure, got "${message}"`)
+      }
+      if (!await button.isEnabled() || !await button.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Manage billing should stay enabled and focused after failure")
+      }
+      await axeCleanIn(page, status)
+      const calls = await demo.locator("[data-e2e=plan-calls]").textContent()
+      const errors = await page.pageErrors()
+      if (calls !== "1" || errors.length !== 1) {
+        throw new Error(`Expected one onSubmit and one error, got ${calls} and ${errors.length}`)
+      }
+      return message
+    },
+  })),
   {
     name: "PlanCard with subgrid: at 1440 px the three titles of a row start at the same height, " +
       "though one wraps, and the row passes axe",
