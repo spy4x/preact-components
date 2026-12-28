@@ -103,7 +103,7 @@ function DashboardGridDemo() {
 
 /** A widget card whose status the reader switches, and whose retry is counted. */
 function WidgetCardDemo() {
-  const caption = "1–30 Jun\nAs of 14:02"
+  const caption = "1–30 Jun\nAt 14:02"
   const status = useSignal<WidgetStatus>("ready")
   const retries = useSignal(0)
   return (
@@ -264,7 +264,7 @@ export const dashboardDemos = {
     snippet: `<WidgetCard
   title="Notes"
   href="#demo-WidgetStat"
-  caption={"1–30 Jun\\nAs of 14:02"}
+  caption={"1–30 Jun\\nAt 14:02"}
   status={count.status}
   loadingLabel="Loading the note count"
   errorMessage="We could not load the note count."

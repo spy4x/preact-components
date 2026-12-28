@@ -10,7 +10,7 @@ const dashboardSpecs: Spec[] = [
     run: async (page) => {
       const selector = '[data-e2e="widget-card-demo"]'
       const widget = page.locator(selector)
-      const caption = widget.getByText("1–30 Jun As of 14:02", { exact: true })
+      const caption = widget.getByText("1–30 Jun At 14:02", { exact: true })
       await caption.evaluate((el) => {
         const lines = el.getBoundingClientRect().height /
           parseFloat(getComputedStyle(el).lineHeight)
