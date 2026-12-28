@@ -384,7 +384,7 @@ export default {
   "LanguageDialog.done": "完成",
   "LanguageDialog.title": "语言",
   "LanguagePicker.automatic": "自动：{language}，与此设备一致",
-  "LanguagePicker.error": "无法加载{language}。请检查网络连接后重试。",
+  "LanguagePicker.error": "无法加载{language}。请检查网络连接，或重新加载页面。",
   "LanguagePicker.label": "语言",
   "LanguagePicker.loading": "正在加载{language}…",
   "LanguagePicker.offline": "需要联网",

@@ -420,7 +420,7 @@ export default {
   "LanguageDialog.title": "Langue",
   "LanguagePicker.automatic": "Automatique : {language}, comme cet appareil",
   "LanguagePicker.error":
-    "Impossible de charger {language}. Vérifiez votre connexion et réessayez.",
+    "Impossible de charger {language}. Vérifiez votre connexion ou rechargez la page.",
   "LanguagePicker.label": "Langue",
   "LanguagePicker.loading": "Chargement de {language}…",
   "LanguagePicker.offline": "Connexion requise",

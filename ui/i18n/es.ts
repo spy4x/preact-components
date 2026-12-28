@@ -419,7 +419,7 @@ export default {
   "LanguageDialog.done": "Listo",
   "LanguageDialog.title": "Idioma",
   "LanguagePicker.automatic": "Automático: {language}, como en este dispositivo",
-  "LanguagePicker.error": "No se pudo cargar {language}. Revisa tu conexión e inténtalo de nuevo.",
+  "LanguagePicker.error": "No se pudo cargar {language}. Revisa tu conexión o recarga la página.",
   "LanguagePicker.label": "Idioma",
   "LanguagePicker.loading": "Cargando {language}…",
   "LanguagePicker.offline": "Necesita conexión",
