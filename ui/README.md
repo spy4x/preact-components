@@ -319,7 +319,8 @@ has already shown.
 
 Alt+T, pressed anywhere on the page while the stack holds a toast, moves focus to the action
 button of the last toast in `toasts` (the newest in `createToastStore`'s order), or to its dismiss
-control when it has no action, so a keyboard or screen-reader user reaches an Undo before it times out; focus inside the stack holds every timer.
+control when the action is absent or has already run. The shortcut skips buttons in the message.
+After use, the action stays disabled until the toast leaves. Focus inside the stack holds every timer.
 The region announces the shortcut in `aria-keyshortcuts="Alt+T"`. The physical key is read
 (`event.code`), so Option+T works on a Mac, and a press with Ctrl, Command or Shift held, one a
 page handler already cancelled, or one typed while an input method composes is left alone. Escape
