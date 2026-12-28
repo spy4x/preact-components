@@ -59,7 +59,7 @@ table because the content has no columns to be one.
 
 Each line: the component, its subpath, then its ports and key props.
 
-- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
+- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, link?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
 - `Avatar` (`avatar`): `name`, `src`, `alt`, `size`
 - `AvatarGroup` (`avatar`): `items`, `max`, `label`, `size` (a `role="group"`, not a list)
 - `Badge` (`badge`): `text` or `children`, `tone?` (deprecated `color`), `variant?` (deprecated `type`), `href?` (the whole pill becomes a link), `navigate?`, `data-*?` (on the `span` or the `<a>`)
@@ -2322,13 +2322,17 @@ from `onReject`.
 The files attached to a record, one row each: a 40 px thumbnail (`thumbnailSrc`) or an icon tile,
 the name (two lines at most, broken anywhere), and a line that says where the file stands.
 
-| `status`      | The row shows                                                | Its action                     |
-| ------------- | ------------------------------------------------------------ | ------------------------------ |
-| `"uploading"` | a `Progress` bar and "Uploading, 45%" (`progress`, 0 to 100) | cancel (`onCancel`)            |
-| `"waiting"`   | "Waiting to upload"                                          | remove (`onRemove`)            |
-| `"checking"`  | an indeterminate bar and "Checking…"                         | none                           |
-| `"failed"`    | "Upload failed." in the danger tone, or the item's `error`   | Retry (`onRetry`) and remove   |
-| `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu`: Download, Remove |
+| `status`      | The row shows                                                | Its action                   |
+| ------------- | ------------------------------------------------------------ | ---------------------------- |
+| `"uploading"` | a `Progress` bar and "Uploading, 45%" (`progress`, 0 to 100) | cancel (`onCancel`)          |
+| `"waiting"`   | "Waiting to upload"                                          | remove (`onRemove`)          |
+| `"checking"`  | an indeterminate bar and "Checking…"                         | none                         |
+| `"failed"`    | "Upload failed." in the danger tone, or the item's `error`   | Retry (`onRetry`) and remove |
+| `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu` when needed     |
+
+Set a file's `link` to `{ label, href, navigate? }` to put a related page between Download and
+Remove, or show it alone. As with `DropdownItem`, plain clicks use `navigate` when supplied.
+Without any actions the row has no menu.
 
 A ready image with a `src` opens in `Lightbox`, which pages through every ready image of the list in
 order (`attachmentImages`). A change to `items` while it is open keeps it on the same image; when

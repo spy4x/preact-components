@@ -405,6 +405,23 @@ function fileSpecs(): Spec[] {
       },
     },
     {
+      name: "AttachmentList: Escape returns focus and Enter follows the file link",
+      pageId: "ui",
+      run: async (page) => {
+        const menu = list(page).getByRole("button", { name: "Actions for tickets.png" })
+        for (const key of ["Escape", "Enter"]) {
+          await menu.press("Enter")
+          await focused(page, page.getByRole("menuitem", { name: "Download" }))
+          await page.keyboard.press("ArrowDown")
+          const label = await page.locator(":focus").textContent()
+          if (label !== "View Lightbox example") throw new Error(`ArrowDown reached ${label}`)
+          await page.keyboard.press(key)
+          if (key === "Escape") await focused(page, menu)
+        }
+        await page.locator("#demo-Lightbox[data-deep-link]").waitFor()
+      },
+    },
+    {
       name: "AttachmentList: Download in a ready row's menu calls onDownload with that file",
       pageId: "ui",
       run: async (page) => {
