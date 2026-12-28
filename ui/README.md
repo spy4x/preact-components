@@ -72,7 +72,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CardHeader` (`card`): `title`, `action` and `headingLevel?` (`2`–`6`: the title becomes that heading; plain text without it), or `children`; `class`
 - `ChangeList` (`change-list`): `months` (`{ id, title, added, fixed, note? }[]`, newest first; entries `{ text, number?, href? }`), `headingLevel?` (`2` default), `labels?` — new things open, fixes in a counted `<details>`, an anchor on every heading; no JavaScript
 - `Checkbox` (`checkbox`): `children` (the label), `labelClass`, `shape?` (`"square"` or `"round"`), native checkbox attrs; forwards `ref`
-- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
+- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `stepId?`, `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
 - `Cluster` (`layout`): `gap?` (default `sm`), `align?`, `justify?`, `as?`, `class?` — a wrapping row
 - `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `name?` (posts the chosen hex, empty for none), `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
 - `Combobox` (`combobox`): `items`, `value`, `onChange`, `getLabel?`, `aliasesOf?`, `filter?` (default: `searchEntries` over label and aliases), `groupOf?`, `isGroupLead?`, `onCreate?` (may return a promise), `loading?`, `loadingMessage?`, `ariaLabel?`, `aria-labelledby?`, `id?`, `required?`, `requiredMessage?`, `autoFocus?`
@@ -319,7 +319,8 @@ has already shown.
 
 Alt+T, pressed anywhere on the page while the stack holds a toast, moves focus to the action
 button of the last toast in `toasts` (the newest in `createToastStore`'s order), or to its dismiss
-control when it has no action, so a keyboard or screen-reader user reaches an Undo before it times out; focus inside the stack holds every timer.
+control when the action is absent or has already run. The shortcut skips buttons in the message.
+After use, the action stays disabled until the toast leaves. Focus inside the stack holds every timer.
 The region announces the shortcut in `aria-keyshortcuts="Alt+T"`. The physical key is read
 (`event.code`), so Option+T works on a Mac, and a press with Ctrl, Command or Shift held, one a
 page handler already cancelled, or one typed while an input method composes is left alone. Escape
@@ -3335,10 +3336,13 @@ missing target logs a warning. A selector that matches several elements names th
 so a control the page draws twice, in a rail on a wide screen and a tab bar on a narrow one, is
 found where it shows; an element with no box or under `visibility: hidden` is not visible. While a
 step is shown its target has an outline and `aria-describedby` pointing at the step's text; each
-goes back to what it was afterwards.
+goes back to what it was afterwards. If the target disappears or becomes hidden, the outline and
+description move to the next visible match, even if it appears later. Go to follows the highlighted
+control while it remains a visible match and stays disabled while that control is disabled.
 
 It is not modal: Tab is not trapped and the page stays usable. Opening focuses the heading, and so
-does every new step. The last control, Go to, focuses the target and clicks it, so a link is
+does every new step. `Tour` passes the step's unique id as `stepId` so two steps can share the same
+heading and target. The last control, Go to, focuses the target and clicks it, so a link is
 followed and a button opens what it opens, then asks to close with `"goto"`. Escape asks to close,
 unless a modal dialog is open or the key came from inside a dialog, so Escape in a `Modal` the step
 opened closes only that dialog. On close, focus returns to where it was when the tour opened,
@@ -3397,9 +3401,9 @@ parked on the form goes back to its button.
 A callback that throws or rejects is not swallowed: the error goes to the global `reportError`, so
 it reaches the console and the app's `error` listener, and the form shows and announces the `failed`
 label ("Something went wrong. Try again.") under its button until the next submit. In
-`PricingTable`, only the latest choice can show a failure. While the billing switch hides that
-plan, the message appears below the switch with the plan name and billing period. Choosing any
-plan clears it.
+`PricingTable`, only the latest choice can show a failure. It names the plan and billing period,
+if any, and describes that plan's Choose button. While the billing switch hides the plan, the
+message appears below the switch instead. Choosing any plan clears it.
 
 The app owns `pending`, so the app clears it when the browser restores the page from its
 back/forward cache. Otherwise a visitor who comes Back from checkout finds every "Choose" still

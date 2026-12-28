@@ -105,6 +105,7 @@ export function Tour(
     <Coachmark
       open={open && step !== undefined}
       target={step?.target ?? ""}
+      stepId={step?.id}
       title={step?.title ?? ""}
       placement={step?.placement}
       closeLabel={closeLabel}
