@@ -1530,7 +1530,7 @@ export const crudDemos = {
         name: "onRetryLoad",
         type: "() => void | Promise<void>",
         description:
-          "Retry reloads the selected row. If focus stays on Retry, it moves to the first editable field when that row loads.",
+          "If focus stays on Retry, it moves to the first editable field when the row loads. If you tab to Cancel, focus stays there even if the retry fails. When the fields return, the editor keeps the focused link in view.",
       },
       {
         name: "labels",

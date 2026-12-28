@@ -1,5 +1,6 @@
 /** Playwright specs for `crud/` components, on the guide's CRUD page. */
 import type { Locator, Page } from "playwright-core"
+import { settledScroll } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { beforeAndAfterHydration, contrast, paintedRgb, showArabic } from "./ui/shared.ts"
@@ -1453,7 +1454,7 @@ export const specs: readonly Spec[] = [
   {
     name: "CrudEditor: retry stays focused after another failure and respects Tab while waiting",
     pageId: "crud",
-    colorScheme: "dark",
+    colorScheme: "light",
     run: async (page) => {
       const selector = '#demo-CrudEditor [data-e2e="archive-demo"]'
       const demo = page.locator(selector)
@@ -1461,6 +1462,8 @@ export const specs: readonly Spec[] = [
       const hold = demo.locator('[data-e2e="hold-list"]')
       const retry = demo.getByRole("button", { name: "Try loading the team again" })
       const name = demo.getByLabel("Name", { exact: true })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await demo.evaluate((root) => root.setAttribute("dir", "rtl"))
       await waitForValue(page, name, "Design")
       await fail.click()
       await hold.click()
@@ -1475,15 +1478,60 @@ export const specs: readonly Spec[] = [
       await demo.locator('form[aria-busy="true"]').waitFor()
       await page.keyboard.press("Tab")
       const cancel = demo.getByRole("link", { name: "Cancel" })
-      if (!await cancel.evaluate((n) => n.matches(":focus"))) {
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
         throw new Error("Tab from pending Retry did not reach Cancel")
       }
-      await hold.dispatchEvent("click")
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Another failure lost visible focus on Cancel")
+      }
+      await page.keyboard.press("Shift+Tab")
+      if (!await retry.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Shift+Tab from Cancel did not return to Retry")
+      }
+      await page.keyboard.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      await hold.focus()
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await hold.evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Another failure took focus from outside the editor")
+      }
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      // Release the load with Cancel at the bottom before the delayed skeleton moves it.
+      await demo.evaluate((root) => {
+        const link = root.querySelector("a:focus-visible")
+        if (!link) throw new Error("Cancel lost focus before the retry succeeded")
+        link.scrollIntoView({ block: "end", behavior: "instant" })
+        const rect = link.getBoundingClientRect()
+        if (rect.top < 0 || rect.bottom > innerHeight) throw new Error("Cancel is out of view")
+        root.querySelector<HTMLButtonElement>('[data-e2e="hold-list"]')!.click()
+      })
       await waitForValue(page, name, "Support")
-      if (!await cancel.evaluate((n) => n.matches(":focus"))) {
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
         throw new Error("The delayed retry took focus from Cancel")
       }
+      if (!await settledScroll(page)) throw new Error("The retry scroll did not settle")
+      const box = await cancel.boundingBox()
+      if (!box || box.y < 0 || box.y + box.height > 844) {
+        throw new Error("The delayed retry pushed focused Cancel out of view")
+      }
       await axeCleanIn(page, selector + " form")
+      await fail.click()
+      await hold.click()
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      await demo.locator('[data-e2e="other-row"]').dispatchEvent("click")
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (await cancel.evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Cancel took focus for a different record")
+      }
     },
   },
   {
