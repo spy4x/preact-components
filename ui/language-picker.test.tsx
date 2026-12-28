@@ -6,6 +6,8 @@ import { App } from "@spy4x/preact-server"
 import type { VNode } from "preact"
 import en from "./i18n/en.ts"
 import de from "./i18n/de.ts"
+import ru from "./i18n/ru.ts"
+import zhCN from "./i18n/zh-CN.ts"
 import { I18nContext } from "./i18n.tsx"
 import { LanguageButton, languageName, languageNameIn, LanguagePicker } from "./language-picker.tsx"
 
@@ -253,6 +255,44 @@ describe("LanguagePicker list mode", () => {
     expect(described).toBeDefined()
     expect(html).toContain(
       `<p id="${described}" role="alert" class="text-sm text-danger">Couldn't load <bdi translate="no">Русский</bdi>. Check your connection, or reload the page.</p>`,
+    )
+  })
+
+  const russian = createTranslator({ language: "ru", catalogs: [{ source: en, translation: ru }] })
+  const picker = { languages: LANGUAGES, current: "en", onSelect: () => {} }
+
+  it("announces Russian loading without nesting the region in parentheses", () => {
+    const html = render(
+      <I18nContext.Provider value={russian}>
+        <LanguagePicker {...picker} pending="pt-BR" />
+      </I18nContext.Provider>,
+    )
+    expect(html).toContain('class="sr-only">Загружаем язык: Português (Brasil)…</p>')
+  })
+
+  it("names the failed language after a colon in Russian", () => {
+    const html = render(
+      <I18nContext.Provider value={russian}>
+        <LanguagePicker {...picker} failed="pt-BR" />
+      </I18nContext.Provider>,
+    )
+    expect(html).toContain(
+      'Не получилось загрузить язык: <bdi translate="no">Português (Brasil)</bdi>. Проверьте интернет или перезагрузите страницу.',
+    )
+  })
+
+  it("suggests refreshing the page in Simplified Chinese", () => {
+    const chinese = createTranslator({
+      language: "zh-CN",
+      catalogs: [{ source: en, translation: zhCN }],
+    })
+    const html = render(
+      <I18nContext.Provider value={chinese}>
+        <LanguagePicker {...picker} failed="pt-BR" />
+      </I18nContext.Provider>,
+    )
+    expect(html).toContain(
+      '无法加载<bdi translate="no">Português (Brasil)</bdi>。请检查网络连接，或刷新页面。',
     )
   })
 
