@@ -1,5 +1,6 @@
 /** Playwright specs for `crud/` components, on the guide's CRUD page. */
 import type { Locator, Page } from "playwright-core"
+import { settledScroll } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { beforeAndAfterHydration, contrast, paintedRgb, showArabic } from "./ui/shared.ts"
@@ -315,6 +316,154 @@ export const specs: readonly Spec[] = [
         new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
       )
       await restore.waitFor()
+    },
+  },
+  {
+    name: "AssociationEditor demo: held rename keeps a deleted supplier detached after reopening",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const field = card.getByLabel("Supplier name")
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+      await card.locator('[data-e2e="edit-association"]').click()
+      await hold.click()
+      await field.fill("Print workshop")
+      await card.getByRole("button", { name: "Save", exact: true }).click()
+      await card.getByRole("button", { name: "Delete", exact: true }).click()
+      await page.locator('[data-e2e="confirm-dialog-confirm"]').click()
+      await page.getByRole("alertdialog").waitFor({ state: "hidden" })
+      await hold.click()
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      await other.click()
+      await waitForValue(page, field, "Print workshop")
+      if (!await card.getByRole("button", { name: "Restore", exact: true }).isVisible()) {
+        throw new Error("Releasing the rename reattached the deleted supplier")
+      }
+      await axeCleanIn(page, "#demo-AssociationEditor form")
+    },
+  },
+  {
+    name: "AssociationEditor demo: held refusals stay visible until each supplier saves",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const field = card.getByLabel("Supplier name")
+      const save = card.getByRole("button", { name: "Save", exact: true })
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+      const refuse = card.locator('[data-e2e="refuse-association-saves"]')
+      const log = card.locator('[data-e2e="association-save-error"]')
+      await card.locator('[data-e2e="edit-association"]').click()
+      await hold.click()
+      await field.fill("Print workshop")
+      await save.click()
+      await other.click()
+      await field.fill("Paper workshop")
+      await save.click()
+      await other.click()
+      await refuse.click()
+      await hold.click()
+      await log.filter({ hasText: '#101 "Paper workshop"' }).waitFor()
+      if (!(await log.innerText()).includes('#102 "Print workshop"')) {
+        throw new Error("The second refusal erased the first supplier's name")
+      }
+      await axeCleanIn(page, '#demo-AssociationEditor [data-e2e="association-save-error"]')
+      await field.fill("Print workshop")
+      await save.click()
+      await card.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      if (!(await log.innerText()).includes("Print workshop")) {
+        throw new Error("A failed retry cleared the refused name")
+      }
+      await refuse.click()
+      await save.click()
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      const remaining = await log.innerText()
+      if (remaining.includes("Print workshop") || !remaining.includes('#101 "Paper workshop"')) {
+        throw new Error(`Expected only the paper supplier's refusal after retry, got ${remaining}`)
+      }
+    },
+  },
+  {
+    name: "AssociationEditor: a held correction after refusal saves once and survives reopening",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      const save = form.getByRole("button", { name: "Save" })
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const refuse = card.locator('[data-e2e="refuse-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+
+      await card.locator('[data-e2e="edit-association"]').click()
+      await waitForValue(page, field, "Print supplier")
+      await refuse.click()
+      await field.fill("Print works")
+      await save.click()
+      await form.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      await refuse.click()
+      await hold.click()
+      await field.fill("Print and binding")
+      await save.focus()
+      await page.keyboard.press("Enter")
+      await page.keyboard.press("Enter")
+      if (await form.getAttribute("aria-busy") !== "true") {
+        throw new Error("The held correction left the supplier form idle")
+      }
+      if (!await save.and(page.locator(':focus[aria-busy="true"][aria-disabled="true"]')).count()) {
+        throw new Error("Save lost focus or did not announce the pending update")
+      }
+      const queued = await hold.getAttribute("data-pending")
+      if (queued !== "1") throw new Error(`Expected one held correction, got ${queued}`)
+      if (await form.getByRole("alert").count()) throw new Error("Retry kept the refusal visible")
+      await axeCleanIn(page, "#demo-AssociationEditor form")
+
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      await field.fill("Paper mill")
+      await save.click()
+      if (await hold.getAttribute("data-pending") !== "2") {
+        throw new Error("The second supplier's save was not held alongside the first")
+      }
+      await other.click()
+      await waitForValue(page, field, "Print supplier")
+      if (await form.getAttribute("aria-busy") !== "true") {
+        throw new Error("Holding another supplier's save cleared the first supplier's busy state")
+      }
+      await hold.click()
+      await form.and(page.locator(":not([aria-busy])")).waitFor()
+      await other.click()
+      await waitForValue(page, field, "Paper mill")
+      await other.click()
+      // The editor clears the previous draft before loading the selected row.
+      await page.waitForFunction(
+        (input) => input instanceof HTMLInputElement && input.value && input.value !== "Paper mill",
+        await field.elementHandle(),
+      )
+      const reopened = await field.inputValue()
+      if (reopened !== "Print and binding") throw new Error(`Reopened supplier: ${reopened}`)
+    },
+  },
+  {
+    name: "AssociationEditor: switching suppliers clears a visible save refusal",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      await card.locator('[data-e2e="edit-association"]').click()
+      await waitForValue(page, field, "Print supplier")
+      await card.locator('[data-e2e="refuse-association-saves"]').click()
+      await form.getByRole("button", { name: "Save" }).click()
+      await form.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      await card.locator('[data-e2e="other-association"]').click()
+      await waitForValue(page, field, "Paper supplier")
+      if (await form.getByRole("alert").count()) {
+        throw new Error("The second supplier shows the first supplier's refusal")
+      }
     },
   },
   {
@@ -1371,6 +1520,89 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "CrudEditor: retry stays focused after another failure and respects Tab while waiting",
+    pageId: "crud",
+    colorScheme: "light",
+    run: async (page) => {
+      const selector = '#demo-CrudEditor [data-e2e="archive-demo"]'
+      const demo = page.locator(selector)
+      const fail = demo.locator('[data-e2e="fail-load"]')
+      const hold = demo.locator('[data-e2e="hold-list"]')
+      const retry = demo.getByRole("button", { name: "Try loading the team again" })
+      const name = demo.getByLabel("Name", { exact: true })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await demo.evaluate((root) => root.setAttribute("dir", "rtl"))
+      await waitForValue(page, name, "Design")
+      await fail.click()
+      await hold.click()
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await retry.isEnabled() || !await retry.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Another failure left Retry without visible focus or disabled")
+      }
+      await page.keyboard.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      const cancel = demo.getByRole("link", { name: "Cancel" })
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Tab from pending Retry did not reach Cancel")
+      }
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Another failure lost visible focus on Cancel")
+      }
+      await page.keyboard.press("Shift+Tab")
+      if (!await retry.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Shift+Tab from Cancel did not return to Retry")
+      }
+      await page.keyboard.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      await hold.focus()
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await hold.evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Another failure took focus from outside the editor")
+      }
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      // Release the load with Cancel at the bottom before the delayed skeleton moves it.
+      await demo.evaluate((root) => {
+        const link = root.querySelector("a:focus-visible")
+        if (!link) throw new Error("Cancel lost focus before the retry succeeded")
+        link.scrollIntoView({ block: "end", behavior: "instant" })
+        const rect = link.getBoundingClientRect()
+        if (rect.top < 0 || rect.bottom > innerHeight) throw new Error("Cancel is out of view")
+        root.querySelector<HTMLButtonElement>('[data-e2e="hold-list"]')!.click()
+      })
+      await waitForValue(page, name, "Support")
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("The delayed retry took focus from Cancel")
+      }
+      if (!await settledScroll(page)) throw new Error("The retry scroll did not settle")
+      const box = await cancel.boundingBox()
+      if (!box || box.y < 0 || box.y + box.height > 844) {
+        throw new Error("The delayed retry pushed focused Cancel out of view")
+      }
+      await axeCleanIn(page, selector + " form")
+      await fail.click()
+      await hold.click()
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      await demo.locator('[data-e2e="other-row"]').dispatchEvent("click")
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (await cancel.evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Cancel took focus for a different record")
+      }
+    },
+  },
+  {
     name:
       "CrudEditor: retry a failed load, keep an unavailable draft and recover from a save exception",
     pageId: "crud",
@@ -1411,6 +1643,13 @@ export const specs: readonly Spec[] = [
       await retry.press("Enter")
       await waitForValue(page, name, "Support")
       if (!await name.isEditable()) throw new Error("Support is still read-only after retry")
+      if (!await name.evaluate((node) => node.matches(":focus-visible"))) {
+        throw new Error("Name lost visible focus after keyboard retry")
+      }
+      await page.keyboard.press("Tab")
+      if (!await demo.getByLabel("Members", { exact: true }).evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Tab from Name did not reach Members")
+      }
       await axeCleanIn(page, selector + " form")
       await name.fill("Support draft")
       await hold.click()

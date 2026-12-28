@@ -418,7 +418,7 @@ export default {
   "LanguageDialog.title": "Idioma",
   "LanguagePicker.automatic": "Automático: {language}, igual a este dispositivo",
   "LanguagePicker.error":
-    "Não foi possível carregar {language}. Verifique sua conexão e tente de novo.",
+    "Não foi possível carregar {language}. Verifique sua conexão ou recarregue a página.",
   "LanguagePicker.label": "Idioma",
   "LanguagePicker.loading": "Carregando {language}…",
   "LanguagePicker.offline": "Precisa de conexão",

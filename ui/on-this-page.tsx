@@ -27,12 +27,12 @@ export interface OnThisPageProps {
 
 /** The fold and the open list, per breakpoint, written out so Tailwind finds every class. */
 const BREAKPOINTS = {
-  lg: { folded: "lg:hidden", open: "hidden lg:block", nav: "lg:sticky lg:top-24" },
-  xl: { folded: "xl:hidden", open: "hidden xl:block", nav: "xl:sticky xl:top-24" },
+  lg: { folded: "lg:hidden", open: "lg:flex", nav: "lg:sticky lg:top-24" },
+  xl: { folded: "xl:hidden", open: "xl:flex", nav: "xl:sticky xl:top-24" },
 } as const
 
 const LINK =
-  "rounded-sm text-muted max-sm:flex max-sm:min-h-11 max-sm:items-center underline-offset-4 hover:text-foreground hover:underline " +
+  "flex min-h-11 items-center sm:min-h-9 rounded-sm text-muted underline-offset-4 hover:text-foreground hover:underline " +
   "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
 
 /**
@@ -51,7 +51,7 @@ export function OnThisPage(
   if (links.length === 0) return null
   const breakpoint = BREAKPOINTS[openFrom]
   const list = (
-    <ul class="flex flex-col gap-0 text-sm sm:gap-2">
+    <ul class="overflow-y-auto scroll-p-1 p-1 text-sm">
       {links.map(({ label: name, href, ...rest }, index) => (
         <li key={index}>
           <a {...rest} href={href} class={LINK}>{name}</a>
@@ -65,8 +65,8 @@ export function OnThisPage(
         <summary class="cursor-pointer py-3 font-medium">{label}</summary>
         <div class="pb-3">{list}</div>
       </details>
-      <div class={breakpoint.open}>
-        <p class="mb-3 text-sm font-semibold">{label}</p>
+      <div class={`hidden max-h-[calc(100dvh-6rem)] flex-col ${breakpoint.open}`}>
+        <p class="mb-2 px-1 text-sm font-semibold">{label}</p>
         {list}
       </div>
     </nav>

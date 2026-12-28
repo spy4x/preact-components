@@ -184,7 +184,7 @@ const undoLabel = "Undo"
 
 /**
  * The `data-e2e` the card's Undo toast gives its action button through `action.dataE2E`. The other
- * two toasts with an action name none, so their buttons carry no hook.
+ * toasts with an action name none, so their buttons carry no hook.
  */
 const undoActionHook = "guide-toast-undo-action"
 
@@ -219,8 +219,8 @@ const toastPlacements: Record<ToastCorner | "card" | "default" | "custom", strin
  * `Toastr` is positioned for the page corner, so the demo pins it into the card with `static` until
  * a reader picks a corner, which then shows the stack in that corner of the window. And
  * the stack comes out of a real `createToastStore` — the wiring both READMEs show, so the browser
- * checks drive the documented path. `onDismiss` is `store.remove`, `duration: 0` keeps a toast until
- * somebody dismisses it, one button pushes a toast that dismisses itself, one pushes a toast with a
+ * checks drive the documented path. Only the deferred Undo skips removal. A duration of zero
+ * keeps a toast until dismissal. One button pushes a timed toast, one pushes a toast with a
  * delay far past the component's default, and one raises the duration of everything on screen by
  * pushing each entry back under its own id.
  *
@@ -235,6 +235,8 @@ function ToastrDemo() {
   const toasts = store.list.value
   const placement = useSignal<keyof typeof toastPlacements>("card")
   const undone = useSignal(0)
+  const deferDismiss = useRef(false)
+  const details = useSignal<string>()
   const renameField = useRef<HTMLInputElement>(null)
 
   const push = (type: ToastVariant, duration: number, body: string, dataE2E?: string) =>
@@ -331,6 +333,25 @@ function ToastrDemo() {
         </Button>
         <Button
           variant="outline"
+          data-e2e="toast-deferred"
+          onClick={() =>
+            store.info({
+              body: "Draft deleted",
+              duration: 0,
+              dataE2E: "guide-toast-deferred",
+              action: {
+                label: undoLabel,
+                onAction: () => {
+                  undone.value++
+                  deferDismiss.current = true
+                },
+              },
+            })}
+        >
+          keep open after Undo
+        </Button>
+        <Button
+          variant="outline"
           size="sm"
           data-e2e="toast-undo-long"
           data-label={undoLongLabel}
@@ -379,15 +400,39 @@ function ToastrDemo() {
         <code>data-e2e="{undoActionHook}"</code>, from its action's{" "}
         <code>dataE2E</code>. Each toast shows the title it was pushed with, or its kind's default.
         Rename puts focus in the name field, and it stays there once the toast closes. Hover the
-        stack to pause every timer.
+        stack to pause every timer. On a toast kept open after Undo, Alt+T skips Details and focuses
+        Undo first, then Dismiss once Undo has run.
       </DemoNote>
       {toasts.length === 0 ? <DemoNote>Nothing pushed yet.</DemoNote> : null}
       <Toastr
-        toasts={toasts}
-        onDismiss={store.remove}
+        toasts={toasts.map((toast) =>
+          toast.dataE2E === "guide-toast-deferred"
+            ? {
+              ...toast,
+              body: (
+                <>
+                  {toast.body}{" "}
+                  <Button
+                    variant="outline"
+                    aria-expanded={details.value === toast.id}
+                    onClick={() =>
+                      details.value = details.value === toast.id ? undefined : toast.id}
+                  >
+                    Details
+                  </Button>
+                  {details.value === toast.id && "Moved to trash"}
+                </>
+              ),
+            }
+            : toast
+        )}
+        onDismiss={(id) => {
+          if (deferDismiss.current) deferDismiss.current = false
+          else store.remove(id)
+        }}
         dataE2E="guide-toastr"
         {...(placement.value === "card"
-          ? { class: "static! max-w-sm!" }
+          ? { class: "static! max-h-none! max-w-sm!" }
           : placement.value === "custom"
           ? { class: "start-4! end-auto!" }
           : placement.value === "default"
@@ -2023,7 +2068,8 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       {
         name: "onClose",
         type: "() => boolean | void",
-        description: "Called on every close; return `false` to keep it open.",
+        description:
+          "Called on every close attempt. Return `false` to keep it open. If a nested dialog’s opener disappears and focus is lost when the dialog closes, the first available control in the outer dialog takes focus.",
       },
       { name: "title", type: "ComponentChildren", description: "The heading, and its name." },
       {
@@ -2293,7 +2339,7 @@ export const leaveGuard = createLeaveGuard()
     ),
   },
   Toastr: {
-    summary: "Short notifications stacked in a corner that go away on their own or when dismissed.",
+    summary: "Scroll through stacked notifications or press Alt+T to focus the newest one.",
     wide: true,
     props: [
       {

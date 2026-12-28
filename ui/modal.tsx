@@ -589,7 +589,14 @@ export function Modal(
       if (document.activeElement === element) return
       queueMicrotask(() => {
         const { activeElement, body } = document
-        if (shouldRetryFocusReturn(element.isConnected, activeElement, body)) element.focus()
+        if (shouldRetryFocusReturn(element.isConnected, activeElement, body)) {
+          element.focus()
+        } else if (!element.isConnected && (activeElement === null || activeElement === body)) {
+          const outer = openModals.at(-1)
+          if (outer) {
+            focusEdgeStop(modalTabStops(outer, null, false), "first", () => document.activeElement)
+          }
+        }
       })
     }
   }, [isOpen])

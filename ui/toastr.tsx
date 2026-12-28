@@ -1,8 +1,8 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
-import type { ComponentChildren, JSX } from "preact"
+import type { ComponentChildren, JSX, Ref } from "preact"
 import { useSignal } from "@preact/signals"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
 import { listenToKeydown } from "./keydown.ts"
@@ -307,7 +307,7 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
  * that focus is still inside, nor focus leaving one the pointer rests on. That alone leaves a
  * keyboard user racing the timer to Tab across the page, so the stack also answers Alt+T, announced
  * in `aria-keyshortcuts`, anywhere on the page: it moves focus to the action of the last toast in
- * `toasts`, the newest in `createToastStore`'s order, or to its dismiss control when it has none,
+ * `toasts`, the newest in `createToastStore`'s order, or to Dismiss if the action is absent or used,
  * which pauses every timer. Escape inside the stack then returns focus to where it came from and
  * dismisses nothing; the timers resume once focus has left and the pointer is off the stack. The
  * physical key is read, so Option+T works on a Mac too.
@@ -350,17 +350,39 @@ export function Toastr(
   // Where focus was before it entered the stack, so dismissing the toast that holds focus can hand
   // it back instead of dropping it on the page body.
   const returnFocusTo = useRef<HTMLElement | null>(null)
-  const region = useRef<HTMLDivElement>(null)
+  const shortcut = useRef<HTMLButtonElement>(null)
+  const stack = useRef<HTMLDivElement>(null)
+  const followNewest = useRef(true)
 
-  // Alt+T focuses the last toast's first button: its action, else its dismiss control. `code`,
-  // not `key`: Option+T types "†" on a Mac. Read from the DOM, so the listener outlives `toasts`.
+  // Leave short stacks unclipped, including the entrance slide and shadows. Follow arrivals
+  // only while the reader is at the end and has not moved focus into an older notification.
+  useLayoutEffect(() => {
+    const node = stack.current!
+    const fit = () => {
+      const overflowing = node.scrollHeight > node.clientHeight
+      node.style.overflow = overflowing ? "hidden auto" : ""
+      if (!overflowing) followNewest.current = true
+      else if (followNewest.current && !node.contains(document.activeElement)) {
+        node.scrollTop = node.scrollHeight
+      }
+    }
+    fit()
+    if (empty) return
+    const observer = new ResizeObserver(fit)
+    observer.observe(node)
+    for (const toast of node.children) observer.observe(toast)
+    return () => observer.disconnect()
+  }, [toasts, empty])
+
+  // Only the last toast owns the shortcut. Its message may have unrelated buttons.
+  // Read `code`, not `key`: Option+T types "†" on a Mac.
   useEffect(() =>
     listenToKeydown(document, (event) => {
       if (
         event.code !== "KeyT" || !event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || event.defaultPrevented || event.isComposing
       ) return
-      const control = region.current?.lastElementChild?.querySelector("button")
+      const control = shortcut.current
       if (!control) return
       event.preventDefault()
       control.focus()
@@ -374,9 +396,14 @@ export function Toastr(
 
   return (
     <div
+      ref={stack}
+      onScroll={({ currentTarget: node }) => {
+        followNewest.current = node.scrollHeight - node.clientHeight - node.scrollTop <= 1
+      }}
       data-e2e={dataE2E}
       class={join(
         "fixed z-50 space-y-4",
+        "max-h-[calc(100dvh-2*var(--toastr-gap)-var(--pc-tab-bar-room,0px)-var(--pc-dock-height,0px))] overscroll-contain scroll-py-2",
         stackSizing,
         // Keep the stack content-sized if a caller sets a top offset on a phone.
         corner === undefined
@@ -384,7 +411,6 @@ export function Toastr(
           : cornerClasses[corner],
         className,
       )}
-      ref={region}
       role="region"
       aria-label={label}
       aria-live="polite"
@@ -418,10 +444,11 @@ export function Toastr(
         focused.value = false
       }}
     >
-      {toasts.map((toast) => (
+      {toasts.map((toast, index) => (
         <Toast
           key={toast.id}
           toast={toast}
+          shortcut={index === toasts.length - 1 ? shortcut : null}
           paused={hovered.value || focused.value}
           onDismiss={onDismiss}
           returnFocus={returnFocus}
@@ -436,6 +463,7 @@ export function Toastr(
 /** What the stack hands one toast. */
 interface ToastProps {
   toast: ToastItem
+  shortcut: Ref<HTMLButtonElement> | null
   /** Whether the stack is being read right now: the pointer is over it, or focus is inside it. */
   paused: boolean
   onDismiss: (id: ToastId) => void
@@ -464,7 +492,7 @@ interface ToastProps {
  * this library ships — so its identity changes on every render of the host, and a dependency on it
  * would tear the timer down and build it again each time the page around the stack re-rendered.
  *
- * The action runs at most once. `acted` is a ref, not state, so a second click that lands before
+ * The action runs at most once. `acted` changes synchronously, so a second click that lands before
  * the dismissal has re-rendered the stack — a double click, or a caller whose `onDismiss` takes the
  * toast away later — finds it already set and does nothing.
  *
@@ -472,11 +500,13 @@ interface ToastProps {
  * was before it entered the stack. Focus is checked after the action has run, so an action that
  * moved focus on purpose, to a dialog say, keeps it there.
  */
-function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom }: ToastProps) {
+function Toast(
+  { toast, shortcut, paused, onDismiss, returnFocus, dismissLabel, enterFrom }: ToastProps,
+) {
   const duration = resolveDuration(toast)
   const remaining = useRef(duration)
   const dismiss = useRef(onDismiss)
-  const acted = useRef(false)
+  const acted = useSignal(false)
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -513,8 +543,8 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
   }
 
   function runAction(): void {
-    if (action === undefined || acted.current) return
-    acted.current = true
+    if (action === undefined || acted.value) return
+    acted.value = true
     try {
       action.onAction()
     } finally {
@@ -549,7 +579,9 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
               <button
                 type="button"
                 data-e2e={action.dataE2E}
-                class={`mt-1 rounded py-1 text-start font-semibold underline underline-offset-4 ${TOUCH_TARGET}`}
+                ref={acted.value ? null : shortcut}
+                disabled={acted.value}
+                class={`mt-1 rounded py-1 text-start font-semibold underline underline-offset-4 disabled:opacity-50 ${TOUCH_TARGET}`}
                 onClick={runAction}
               >
                 {action.label}
@@ -568,6 +600,7 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
           type="button"
           class={`-my-3 -me-3 inline-flex shrink-0 items-center self-start rounded sm:-my-2 sm:-me-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current ${TOUCH_TARGET}`}
           onClick={dismissHere}
+          ref={action === undefined || acted.value ? shortcut : null}
           aria-label={dismissLabel}
         >
           <IconXMark class="size-4" />

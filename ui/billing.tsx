@@ -5,6 +5,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { type ReadonlySignal, useSignal } from "@preact/signals"
+import { isolate } from "./bdi.tsx"
 import { Button, type ButtonLinkProps } from "./button.tsx"
 import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
@@ -121,8 +122,8 @@ export interface PricingTableLabels {
    */
   pending: string
   /**
-   * Shown and announced after `onChoose` throws or rejects, until the next choice. Appears under
-   * the button, or below the billing switch with the plan and period while that plan is hidden.
+   * Shown and announced with the plan and its period, if any, after `onChoose` throws or rejects.
+   * Appears under the button or, while that plan is hidden, below the billing switch until retry.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -291,7 +292,8 @@ interface BillingFormProps {
  * While `pending`, the disabled fieldset drops focus to `<body>`: the live region is off screen
  * here, so `EnhancedForm` does not focus it, and the busy button's spinner is what a sighted
  * visitor sees. When `pending` ends, focus goes back to the submit button, provided it was inside
- * this form when the visitor submitted and is still on `<body>` or the region.
+ * this form when the visitor submitted, this is still the latest choice and focus is still on
+ * `<body>` or the region.
  *
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
@@ -310,7 +312,7 @@ function BillingForm(
     const active = globalThis.document?.activeElement
     const armed = inFormAtSubmitRef.current
     inFormAtSubmitRef.current = false
-    if (!box || !active || !armed) return
+    if (!box || !active || !armed || !current) return
     const dropped = active === globalThis.document?.body ||
       (active.getAttribute("role") === "status" && box.contains(active))
     if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
@@ -335,6 +337,8 @@ function BillingForm(
             try {
               await onSubmit()
             } catch (error) {
+              // Let the cleared live region render even when a retry throws synchronously.
+              await Promise.resolve()
               failed.value = true
               // Safari before 15.4 has no `reportError`.
               if (typeof globalThis.reportError === "function") globalThis.reportError(error)
@@ -409,7 +413,12 @@ export function PricingTable(
   const toggled = intervals.length > 1
   const period = chosen?.interval
   const hidden = toggled && period !== undefined && period !== interval.value
-  const hiddenFailure = hidden && !pending && choice.value?.failed.value
+  const visibleChoice = hidden ? undefined : chosen?.id
+  const periodLabel = period === undefined ? undefined : words.intervals[period]
+  const failure = chosen && !pending && choice.value?.failed.value && words.failed
+    ? `${isolate(chosen.name)}${periodLabel ? ` (${periodLabel})` : ""} — ${words.failed}`
+    : ""
+  const hiddenFailure = hidden && failure
   // Read a native choice made before hydration before another render restores the default.
   useLayoutEffect(() => {
     const checked = switchRef.current?.querySelector<HTMLInputElement>("input:checked")
@@ -454,11 +463,7 @@ export function PricingTable(
             ? "max-w-lg self-center text-center text-base text-pretty wrap-anywhere text-danger"
             : "sr-only"}
         >
-          {hiddenFailure && (
-            <>
-              <bdi>{chosen?.name}</bdi> ({words.intervals[period]}) — {words.failed}
-            </>
-          )}
+          {hiddenFailure}
         </p>
       )}
       <ul class={join("grid gap-4", GRID_COLUMNS_MD)}>
@@ -508,17 +513,17 @@ export function PricingTable(
                 </ul>
               )}
             </div>
-            <div class="pc-card-footer">
+            <div class="pc-card-footer wrap-anywhere">
               <BillingForm
                 action={action}
                 pending={pending}
-                current={chosen?.id === plan.id && !hidden}
+                current={visibleChoice === plan.id}
                 onStart={(failed) => choice.value = { plan, failed }}
                 onSubmit={onChoose
                   ? () => onChoose(plan)
                   : undefined}
                 pendingLabel={chosen?.id === plan.id ? words.pending : ""}
-                failedLabel={words.failed}
+                failedLabel={failure}
               >
                 <input type="hidden" name={fieldName} value={plan.id} />
                 <Button
@@ -527,6 +532,7 @@ export function PricingTable(
                   variant={plan.highlighted ? "primary" : "outline"}
                   class="w-full"
                   aria-label={chooseName(plan.name)}
+                  aria-description={visibleChoice === plan.id && failure || undefined}
                   busy={pending}
                 >
                   {words.choose}
@@ -612,6 +618,23 @@ function statusWords(translator: Translator<string>): PlanCardLabels["status"] {
   }
 }
 
+/**
+ * The amounts {@link PlanCard} strikes out beside its prices, for a real offer. `label` and `note`
+ * are required because only the caller knows whether a struck amount was charged before or applies
+ * once the offer ends. A later price: `note: "Launch offer. The standard price applies once it
+ * ends."`. An earlier one: `note: "Was $149 until 1 March."`.
+ */
+export interface PlanComparison {
+  /** A formatted amount struck out after `price`, such as `"$149"`. */
+  price?: string
+  /** A formatted amount struck out after `priceNote`, such as `"$40"`. */
+  priceNote?: string
+  /** Spoken before each struck amount, such as `"standard price"`. */
+  label: string
+  /** The visible line under the prices saying what the struck amounts are. */
+  note: string
+}
+
 export interface PlanCardProps {
   /** The plan's name, shown as the card's heading. */
   planName: string
@@ -638,6 +661,11 @@ export interface PlanCardProps {
    * block, 23.5rem). One `action` serves both.
    */
   secondPrice?: { price: string; notes?: string[] }
+  /**
+   * Amounts struck out after `price` and `priceNote`, with a line saying what they are. An amount
+   * is drawn only when its line is, and the `note` only when an amount is.
+   */
+  compare?: PlanComparison
   /** What the plan includes, one item per line, each after a check mark, as a list. */
   features?: string[]
   /**
@@ -762,6 +790,7 @@ export function PlanCard(
     price,
     priceNote,
     secondPrice,
+    compare,
     features,
     action,
     notes,
@@ -802,20 +831,47 @@ export function PlanCard(
     : status === SubscriptionStatus.Incomplete
     ? words.incomplete
     : null
+  const oldPrice = hasPrice && compare?.price
+  const oldPriceNote = priceNote && compare?.priceNote
+  /** A current price, kept in its own direction when a struck amount follows it. */
+  const isolatedIf = (compared: unknown, text: string) => compared ? <bdi>{text}</bdi> : text
+  /** A struck amount moves to a fresh line before breaking inside a long sum. */
+  const struck = (amount: string, size: string) => (
+    <span class={join("relative font-normal wrap-anywhere text-muted", size)}>
+      <span class="sr-only">{`, ${compare?.label} `}</span>
+      <s>
+        <bdi>{amount}</bdi>
+      </s>
+    </span>
+  )
   const mainPrice = (
     <>
       {hasPrice && (
-        <p class="flex flex-wrap items-baseline gap-1">
+        <p class={join("flex flex-wrap items-baseline", oldPrice ? "gap-x-2 gap-y-1" : "gap-1")}>
           <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
-            {typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale)}
+            {isolatedIf(
+              oldPrice,
+              typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale),
+            )}
           </span>
           {typeof price !== "string" && price.interval !== undefined &&
             words.per[price.interval] && (
             <span class="text-sm text-muted">{words.per[price.interval]}</span>
           )}
+          {oldPrice && struck(oldPrice, status === undefined ? "text-xl" : "text-sm")}
         </p>
       )}
-      {priceNote && <p class="text-sm text-muted">{priceNote}</p>}
+      {priceNote && (
+        <p
+          class={join(
+            "text-sm",
+            oldPriceNote ? "flex flex-wrap items-baseline gap-x-2 text-foreground" : "text-muted",
+          )}
+        >
+          {isolatedIf(oldPriceNote, priceNote)}
+          {oldPriceNote && struck(oldPriceNote, "text-sm")}
+        </p>
+      )}
     </>
   )
 
@@ -857,6 +913,7 @@ export function PlanCard(
             </div>
           )
           : mainPrice}
+        {(oldPrice || oldPriceNote) && <p class="text-sm text-muted">{compare?.note}</p>}
         {date && <p class="text-sm text-muted">{date}</p>}
         {warning && (
           <p

@@ -818,6 +818,49 @@ const dismissals = [
 ]
 
 export const specs: readonly Spec[] = [
+  {
+    name: "Keyboard focus wraps in the outer Modal after the nested opener disappears",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const dialog = await openFormDialog(page)
+      await dialog.getByRole("combobox", { name: "City" }).and(page.locator(":focus")).waitFor()
+      // Keep a hover hint from covering City during the contrast scan.
+      await page.mouse.move(0, 0)
+      const trigger = dialog.getByRole("button", { name: "City help" })
+      await trigger.press("Enter")
+      const back = page.getByRole("button", { name: "Back to trip" })
+      await page.locator('dialog[data-e2e="guide-modal-city-help"]:focus-within').waitFor()
+      await trigger.evaluate((button) => button.remove())
+      await back.press("Enter")
+      await back.waitFor({ state: "hidden" })
+
+      const expectFocus = async (name: string, step: string) => {
+        const button = dialog.getByRole("button", { name, exact: true })
+        const visible = await button.and(page.locator(":enabled:focus-visible")).evaluateAll(
+          ([focused]) => {
+            if (!focused) return false
+            const rect = focused.getBoundingClientRect()
+            return rect.width > 0 && rect.height > 0 &&
+              rect.top >= 0 && rect.bottom <= innerHeight &&
+              rect.left >= 0 && rect.right <= innerWidth
+          },
+        )
+        if (!visible) throw new Error(`${step}: expected visible keyboard focus on ${name}`)
+      }
+      await expectFocus("Close", "Back to trip")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Save", "Shift+Tab")
+      await page.keyboard.press("Tab")
+      await expectFocus("Close", "Tab")
+      await axeCleanIn(page, 'dialog[data-e2e="guide-modal-form"]')
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      if (!await page.locator('#demo-Modal [data-e2e="modal-form-open"]:focus').count()) {
+        throw new Error("Escape: expected focus on the button that opened the form")
+      }
+    },
+  },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `Modal accepts immediate typing after a controlled nested Modal closes (${colorScheme})`,
     pageId: "ui",

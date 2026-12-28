@@ -3,6 +3,7 @@ import type { Spec } from "../runner.ts"
 
 const ROW = `[data-e2e="plan-card-row"]`
 const TWO_WAYS = `[data-e2e="plan-card-two-ways"]`
+const COMPARE = `[data-e2e="plan-card-compare"]`
 
 /** Where the two prices of the `secondPrice` demo card sit, at a viewport of `width`. */
 async function twoPrices(page: Parameters<Spec["run"]>[0], width: number) {
@@ -31,8 +32,134 @@ async function twoPrices(page: Parameters<Spec["run"]>[0], width: number) {
   })
 }
 
-/** Specs for `PlanCard`: a `subgrid` row lines its titles up, and two prices share a card. */
+/**
+ * Where each struck amount of the `compare` demo sits against its current one, in direction `dir`,
+ * and what overflows.
+ */
+async function struckAmounts(page: Parameters<Spec["run"]>[0], dir: "ltr" | "rtl") {
+  const cards = page.locator(COMPARE)
+  await cards.scrollIntoViewIfNeeded()
+  return await cards.evaluate((root, dir) => {
+    root.setAttribute("dir", dir)
+    const amounts = [...root.querySelectorAll("s")].map((struck) => {
+      const line = struck.closest("p")
+      const current = [...line?.querySelector("bdi")?.getClientRects() ?? []].at(-1)
+      const card = struck.closest(".pc-card")?.getBoundingClientRect()
+      if (!current || !card) throw new Error("a struck amount has no current one on its line")
+      const box = struck.getBoundingClientRect()
+      const sameLine = box.top < current.bottom && box.bottom > current.top
+      const after = dir === "rtl"
+        ? box.right <= current.left + 0.5
+        : box.left >= current.right - 0.5
+      return {
+        text: struck.textContent,
+        placed: sameLine ? after : box.top >= current.bottom - 1,
+        sameLine,
+        struckThrough: getComputedStyle(struck).textDecorationLine.includes("line-through") &&
+          box.width > 0 && box.height > 0,
+        inside: box.left >= card.left && box.right <= card.right,
+      }
+    })
+    // A screen-reader-only box is 1px wide by design, so its text always overflows it.
+    const overflow = [root, ...root.querySelectorAll("*:not(.sr-only)")].filter((element) =>
+      element.clientWidth > 0 && element.scrollWidth > element.clientWidth
+    ).length
+    const html = document.documentElement
+    const note = root.querySelectorAll("s")[2]
+    const line = note.closest("p")!
+    const current = line.querySelector("bdi")!.getBoundingClientRect()
+    const old = note.getBoundingClientRect()
+    const gap = dir === "rtl" ? current.left - old.right : old.left - current.right
+    // Leave room for either amount alone, then try a sum wider than the whole line.
+    line.style.width = `${Math.ceil(current.width)}px`
+    const wrapped = note.getBoundingClientRect()
+    const start = dir === "rtl" ? "right" : "left"
+    const indent = wrapped[start] - line.getBoundingClientRect()[start]
+    const below = wrapped.top >= current.bottom && note.getClientRects().length === 1
+    const sum = note.querySelector("bdi")!
+    const original = sum.textContent
+    sum.textContent = "$123,456,789,012.00"
+    const excess = line.scrollWidth - line.clientWidth
+    sum.textContent = original
+    line.style.removeProperty("width")
+    return {
+      amounts,
+      gap,
+      indent,
+      below,
+      excess,
+      overflow: overflow + Number(html.scrollWidth > html.clientWidth),
+    }
+  }, dir)
+}
+
+const compareSpecs: readonly Spec[] = [1440, 390].flatMap((width) =>
+  (["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `PlanCard with compare: at ${width} px in the ${colorScheme} palette, each struck ` +
+      "amount follows its current one on the line or wraps below it, left-to-right and " +
+      "right-to-left, nothing overflows and the cards pass axe",
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 900 })
+      const evidence: string[] = []
+      for (const dir of ["ltr", "rtl"] as const) {
+        const measured = await struckAmounts(page, dir)
+        const found = `${dir} ${JSON.stringify(measured)}`
+        if (Math.abs(measured.gap - 8) > 0.5) throw new Error(`expected an 8px gap: ${found}`)
+        if (!measured.below || Math.abs(measured.indent) > 0.5 || measured.excess > 0) {
+          throw new Error(`expected a whole, flush wrapped price and no overflow: ${found}`)
+        }
+        if (
+          measured.amounts.map(({ text }) => text).join() !== "$149,$4,$40" ||
+          measured.amounts.some((amount) =>
+            !amount.placed || !amount.struckThrough || !amount.inside
+          ) || measured.overflow > 0
+        ) {
+          throw new Error(`the struck amounts are not drawn as wanted: ${found}`)
+        }
+        await axeCleanIn(page, COMPARE)
+        evidence.push(found)
+      }
+      return evidence.join("; ")
+    },
+  }))
+)
+
+/** Specs for the Manage billing form, title alignment, two prices on one card and struck amounts. */
 export const specs: readonly Spec[] = [
+  ...compareSpecs,
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `PlanCard: a failed billing callback keeps focus on Manage billing (${colorScheme})`,
+    pageId: "ui",
+    colorScheme,
+    expectedPageError: "The demo's onSubmit failed on purpose",
+    run: async (page) => {
+      const demo = page.locator("#demo-PlanCard")
+      const form = "#demo-PlanCard [data-status='2']:first-child form"
+      const button = page.locator(form).getByRole("button", { name: "Manage billing" })
+      await demo.locator("[data-e2e=plan-fail-toggle]").check()
+      await button.click()
+      const status = `${form} [role=status]`
+      const region = page.locator(status)
+      await region.waitFor()
+      const message = await region.textContent()
+      const box = await region.boundingBox()
+      if (message !== "Something went wrong. Try again." || !box || box.height <= 1) {
+        throw new Error(`Expected a visible generic billing failure, got "${message}"`)
+      }
+      if (!await button.isEnabled() || !await button.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Manage billing should stay enabled and focused after failure")
+      }
+      await axeCleanIn(page, status)
+      const calls = await demo.locator("[data-e2e=plan-calls]").textContent()
+      const errors = await page.pageErrors()
+      if (calls !== "1" || errors.length !== 1) {
+        throw new Error(`Expected one onSubmit and one error, got ${calls} and ${errors.length}`)
+      }
+      return message
+    },
+  })),
   {
     name: "PlanCard with subgrid: at 1440 px the three titles of a row start at the same height, " +
       "though one wraps, and the row passes axe",

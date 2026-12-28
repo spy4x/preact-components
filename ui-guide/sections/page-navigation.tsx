@@ -45,7 +45,7 @@ export const pageNavigationDemos = {
   },
   OnThisPage: {
     summary:
-      "In a side column as tall as the article, the list stays in view as you scroll and folds on narrow screens.",
+      "In a side column as tall as the article, the list scrolls under a sticky heading when long and folds on narrow screens.",
     wide: false,
     props: [
       {

@@ -919,6 +919,30 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
   const failed = load !== undefined && load.error !== null
   const waiting = load !== undefined && !failed && !listSettled(load)
   const unavailable = rowless && absent && !waiting
+  // Keep the same button through loading and a second failure. Once the fields mount,
+  // hand off focus before removing it, but only if the person stayed on Retry.
+  const retryRow = useSignal<string | null>(null)
+  const retry = useRef<HTMLButtonElement>(null)
+  const fields = useRef<HTMLDivElement>(null)
+  const retrying = retryRow.value === rowKey
+  // Preact detaches the form link before mounting the failed load's Cancel link.
+  const focusedCancelRow = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (retrying && rowless && (!unavailable || failed)) return
+    retryRow.value = null
+    if (!retrying || !editable || !fields.current || document.activeElement !== retry.current) {
+      return
+    }
+    const controls = fields.current.querySelectorAll<HTMLElement>(
+      ":is(input, textarea, select):enabled:not([readonly], [type=button], [type=submit], " +
+        "[type=reset], [type=image])",
+    )
+    for (const control of controls) {
+      if (control.tabIndex < 0 || control.closest("[hidden], [inert], [aria-hidden=true]")) continue
+      control.focus()
+      if (document.activeElement === control) break
+    }
+  }, [retrying, rowless, unavailable, failed, editable])
   let message = ""
   if (failed) message = words.loadErrorLabel
   else if (unavailable) message = notFoundLabel ?? words.notFoundLabel(entity)
@@ -1066,10 +1090,13 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
         headingLevel={headingLevel}
       />
       <ErrorState message={message} class="mx-0 max-w-none wrap-anywhere text-start" />
-      {failed && props.onRetryLoad && (
+      {(failed || retrying) && props.onRetryLoad && (
         <Button
+          ref={retry}
+          busy={!failed}
           class="h-auto max-w-full self-start whitespace-normal wrap-anywhere"
           onClick={async () => {
+            retryRow.value = rowKey
             try {
               await props.onRetryLoad?.()
             } catch {
@@ -1081,7 +1108,18 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
         </Button>
       )}
       {unavailable
-        ? <a href={cancelHref} class="btn btn-link self-start">{words.cancelLabel}</a>
+        ? (
+          <a
+            href={cancelHref}
+            class="btn btn-link self-start"
+            ref={(link) => {
+              if (link && failed && retrying && focusedCancelRow.current === rowKey) link.focus()
+              focusedCancelRow.current = null
+            }}
+          >
+            {words.cancelLabel}
+          </a>
+        )
         : (
           <form
             class="pc-card"
@@ -1103,7 +1141,7 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
                   )
                   : (
                     <>
-                      <div class="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+                      <div ref={fields} class="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
                         {props.children({ vm, vl })}
                       </div>
                       {props.notice?.({ vm, vl })}
@@ -1171,6 +1209,16 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
 
                 <a
                   href={cancelHref}
+                  ref={(link) => {
+                    if (!link) return
+                    // The returning fields can push the still-focused link below the viewport.
+                    if (retrying && !rowless && document.activeElement === link) {
+                      link.scrollIntoView({ block: "nearest", behavior: "instant" })
+                    }
+                    return () => {
+                      focusedCancelRow.current = document.activeElement === link ? rowKey : null
+                    }
+                  }}
                   class={cn("btn btn-link ms-auto", editable && "w-full sm:w-auto")}
                 >
                   {words.cancelLabel}
