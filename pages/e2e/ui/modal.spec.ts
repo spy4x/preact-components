@@ -1163,6 +1163,46 @@ export const specs: readonly Spec[] = [
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
   {
+    name: "A tapped Tooltip button shows its hint until blur or Escape",
+    pageId: "ui",
+    run: async (page: Page) => {
+      const browser = page.context().browser()
+      if (!browser) throw new Error("the spec's page has no browser to open a context in")
+      const context = await browser.newContext({
+        hasTouch: true,
+        isMobile: true,
+        viewport: { width: 390, height: 844 },
+      })
+      try {
+        const touch = await context.newPage()
+        await touch.goto(page.url())
+        await touch.locator(`html[data-hydrated="true"]`).waitFor()
+        const dialog = await openFormDialog(touch)
+        const trigger = dialog.getByRole("button", { name: "About Escape" })
+        await trigger.tap()
+        await trigger.and(touch.locator(":focus")).waitFor()
+        if (!await hintSurface(trigger, true).isVisible()) {
+          throw new Error("the tapped button received focus without showing its hint")
+        }
+        await axeCleanIn(
+          touch,
+          'dialog[data-e2e="guide-modal-form"] button[aria-label="About Escape"]',
+        )
+        await dialog.getByRole("combobox", { name: "City" }).tap()
+        await hintSurface(trigger, true).waitFor({ state: "hidden" })
+        await trigger.tap()
+        await hintSurface(trigger, true).waitFor()
+        await touch.keyboard.press("Escape")
+        await expectStillOpen(dialog, "the Escape that hid the tapped hint")
+        await hintSurface(trigger, false).waitFor({ state: "attached" })
+        await touch.keyboard.press("Escape")
+        await dialog.waitFor({ state: "detached" })
+      } finally {
+        await context.close()
+      }
+    },
+  },
+  {
     name: "A clicked Tooltip button stays focused but loses its hint when the pointer leaves",
     pageId: "ui",
     run: async (page: Page) => {

@@ -215,10 +215,18 @@ export function TooltipCore(
       if (event.target instanceof Element && event.target.matches(":focus-visible")) engage(focused)
     },
     // A button reached by Tab can keep :focus-visible through a click without another focus event.
-    onPointerDownCapture: () => {
+    onPointerDownCapture: (event: PointerEvent) => {
+      if (event.pointerType === "touch") return
       if (document.activeElement?.matches("button, a[href], summary, [role=button]")) {
         focused.value = false
       }
+    },
+    // A tap can focus a button without :focus-visible. Check where focus landed after the tap.
+    onClickCapture: (event: MouseEvent) => {
+      if (
+        event instanceof PointerEvent && event.pointerType === "touch" &&
+        event.currentTarget instanceof Element && event.currentTarget.matches(":focus-within")
+      ) engage(focused)
     },
     onFocusOut: () => focused.value = false,
     // Bubble phase, so it runs before a `Modal` or `Drawer` around the trigger hears the press.
