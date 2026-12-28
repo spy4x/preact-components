@@ -3402,9 +3402,9 @@ parked on the form goes back to its button.
 A callback that throws or rejects is not swallowed: the error goes to the global `reportError`, so
 it reaches the console and the app's `error` listener, and the form shows and announces the `failed`
 label ("Something went wrong. Try again.") under its button until the next submit. In
-`PricingTable`, only the latest choice can show a failure. While the billing switch hides that
-plan, the message appears below the switch with the plan name and billing period. Choosing any
-plan clears it.
+`PricingTable`, only the latest choice can show a failure. It names the plan and billing period,
+if any, and describes that plan's Choose button. While the billing switch hides the plan, the
+message appears below the switch instead. Choosing any plan clears it.
 
 The app owns `pending`, so the app clears it when the browser restores the page from its
 back/forward cache. Otherwise a visitor who comes Back from checkout finds every "Choose" still
