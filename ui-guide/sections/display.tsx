@@ -1324,8 +1324,9 @@ interface InvoiceShortcuts {
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
-  // Invoice 14 comes from another system with text keys, starting at "1".
-  const invoiceKey = (id: number) => id === 14 ? "1" : id
+  // In the short list, invoice 14 comes from another system with text keys, starting at "1".
+  // The 1,000 invoices all have number keys, so no two rows show the same `data-row-key`.
+  const invoiceKey = (id: number) => id === 14 && count.value !== 1000 ? "1" : id
   const focusKey = useSignal<number | string>()
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
