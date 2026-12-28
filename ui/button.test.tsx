@@ -294,12 +294,18 @@ describe("Button busy", () => {
 })
 
 describe("Button hotkey", () => {
-  it("announces the key with aria-keyshortcuts and shows it in a hint hidden from screen readers", () => {
+  it("announces the key and shows it in a tooltip beside the button, never inside it", () => {
     const html = render(<Button hotkey="n">New note</Button>)
     expect(html).toContain('aria-keyshortcuts="N"')
-    expect(html).toMatch(
-      /New note<span aria-hidden="true" data-hotkey-hint[^>]*><kbd[^>]*>N<\/kbd><\/span><\/button>/,
-    )
+    expect(html).toContain("New note</button><span")
+    expect(html).toMatch(/role="tooltip"[^>]*><span[^>]*><span[^>]*data-hotkey-hint[^>]*>N</)
+    expect(html).not.toContain("<kbd")
+  })
+
+  it("adds no tab stop and no box around the button", () => {
+    const html = render(<Button hotkey="n">New note</Button>)
+    expect(html.match(/<button/g)?.length).toBe(1)
+    expect(html).toMatch(/^<span class="contents group\/tooltip"><button/)
   })
 
   it("writes mod as Control in the server render, before the platform is known", () => {
@@ -308,29 +314,29 @@ describe("Button hotkey", () => {
     )
   })
 
-  it("leaves the hint out when hotkeyHint is false, and keeps the announcement", () => {
+  it("leaves the tooltip out when hotkeyHint is false, and keeps the announcement", () => {
     const html = render(<Button hotkey="n" hotkeyHint={false}>New note</Button>)
     expect(html).toContain('aria-keyshortcuts="N"')
-    expect(html).not.toContain("<kbd")
+    expect(html).not.toContain('role="tooltip"')
   })
 
-  it("shows no hint on an icon button unless asked", () => {
+  it("shows no tooltip on an icon button unless asked", () => {
     const icon = render(<Button variant="icon" hotkey="n" aria-label="New note">+</Button>)
     expect(icon).toContain('aria-keyshortcuts="N"')
-    expect(icon).not.toContain("<kbd")
+    expect(icon).not.toContain('role="tooltip"')
     expect(render(<Button variant="icon" hotkey="n" hotkeyHint aria-label="New">+</Button>))
-      .toContain("<kbd")
+      .toContain('role="tooltip"')
   })
 
-  it("draws the hint's keys with the kbdLabels given", () => {
+  it("writes the tooltip's keys with the kbdLabels given", () => {
     expect(render(<Button hotkey="ctrl+n" kbdLabels={{ ctrl: "Strg" }}>Neu</Button>))
-      .toContain(">Strg</kbd>")
+      .toContain(">Strg+N<")
   })
 
-  it("gives a link the same announcement and hint", () => {
+  it("gives a link the same announcement and tooltip", () => {
     const html = render(<Button href="/new" hotkey="n">New</Button>)
     expect(html).toContain('aria-keyshortcuts="N"')
-    expect(html).toContain("<kbd")
+    expect(html).toMatch(/New<\/a><span[^>]*role="tooltip"/)
   })
 
   it("renders a button without a hotkey with no announcement, no hint and no hotkey attributes", () => {
@@ -347,13 +353,8 @@ describe("Button hotkey", () => {
 })
 
 describe("Button keyshortcuts", () => {
-  /** The text of the hint in `html`, with its tags removed. */
-  const hintOf = (html: string) =>
-    /data-hotkey-hint(?: class="[^"]*")?>(.*?)<\/span><\/(?:button|a)>/.exec(html)?.[1].replace(
-      /<[^>]+>/g,
-      "",
-    ) ??
-      "no hint"
+  /** The text of the key tooltip in `html`. */
+  const hintOf = (html: string) => /data-hotkey-hint[^>]*>([^<]*)</.exec(html)?.[1] ?? "no hint"
 
   it("announces every key and shows the first as the hint on a button", () => {
     const html = render(<Button keyshortcuts={["n", "mod+k"]}>New note</Button>)
@@ -384,13 +385,6 @@ describe("Button keyshortcuts", () => {
     expect(hintOf(alone)).toBe("G then P")
     expect(mixed).toContain('aria-keyshortcuts="N"')
     expect(hintOf(mixed)).toBe("G then P")
-  })
-
-  it("draws a sequence's then in the button's own text colour", () => {
-    const html = render(<Button keyshortcuts={["g p"]}>Projects</Button>)
-
-    expect(html).toContain('<kbd class="text-xs"><kbd')
-    expect(html).not.toContain("text-muted")
   })
 
   it("leaves the hint out when hotkeyHint is false, and keeps the announcement", () => {
@@ -497,12 +491,18 @@ describe("Button that cannot be pressed", () => {
     }
   })
 
-  it("keeps the hint, so the button does not change width", () => {
+  it("shows no tooltip, and keeps the wrapper so the element is not remounted", () => {
     for (const keys of keyProps) {
-      expect(render(<Button {...keys} disabled>New</Button>)).toContain("data-hotkey-hint")
-      expect(render(<Button {...keys} busy>New</Button>)).toContain("data-hotkey-hint")
-      expect(render(<Button {...keys} href="/new" disabled>New</Button>))
-        .toContain("data-hotkey-hint")
+      for (
+        const html of [
+          render(<Button {...keys} disabled>New</Button>),
+          render(<Button {...keys} busy>New</Button>),
+          render(<Button {...keys} href="/new" disabled>New</Button>),
+        ]
+      ) {
+        expect(html).not.toContain('role="tooltip"')
+        expect(html).toContain('<span class="contents group/tooltip">')
+      }
     }
   })
 

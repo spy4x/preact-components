@@ -96,7 +96,15 @@ export function TooltipCore(
     focusable = true,
     class: className,
     contentClass,
+    anchored = false,
   }: Omit<TooltipProps, "ariaLabel" | "label"> & {
+    /**
+     * A wrapper with no box, so the control is laid out as if it were not wrapped: for a
+     * `focusable={false}` hint. The surface is rendered hidden until first engaged, then placed over
+     * the control, or under it when there is no room above. `placement` and `class` are ignored, and
+     * no `content` means no surface.
+     */
+    anchored?: boolean
     /**
      * The wrapper's name; see `Tooltip`'s. Optional here, for a `focusable={false}` hint that only
      * repeats what its control already says: left out, the group has no name and the control no
@@ -117,7 +125,7 @@ export function TooltipCore(
   const dismissed = useSignal(false)
   const wrapperRef = useRef<HTMLElement>(null)
   const surfaceRef = useRef<HTMLSpanElement>(null)
-  const enabled = !dismissals || content !== undefined
+  const enabled = (!dismissals && !anchored) || !!content
   // Counts engagements from nothing; each one measures the bubble again, after the render that may
   // have just un-hidden a dismissed surface.
   const engagements = useSignal(0)
@@ -132,7 +140,9 @@ export function TooltipCore(
   // See `Tooltip`'s "Dismissible" bullet.
   useEffect(() => {
     const dismiss = (event: KeyboardEvent) => {
-      const visible = !!surfaceRef.current && (hovered.value || focused.value) && !dismissed.value
+      // An anchored surface is not displayed on a coarse pointer: it must not take that Escape.
+      const drawn = anchored ? !!surfaceRef.current?.getClientRects().length : !!surfaceRef.current
+      const visible = drawn && (hovered.value || focused.value) && !dismissed.value
       if (!hidesHint(event, visible)) return
       dismissed.value = true
       hidingPresses.add(event)
@@ -164,17 +174,28 @@ export function TooltipCore(
   // resize goes back to centre. A `transform` rather than `translate`: the anchor utilities already
   // set `translate`, and the two properties add up.
   const engagement = engagements.value
+  // An anchored surface does not follow its control by CSS, so a parent's new render places it again.
   useLayoutEffect(() => {
     const surface = surfaceRef.current
     const bubble = surface?.firstElementChild
     if (engagement === 0 || !surface || !bubble) return
     surface.style.transform = ""
     const box = bubble.getBoundingClientRect()
-    const shift = shiftIntoView(box.left, box.right, document.documentElement.clientWidth)
-    if (shift !== 0) surface.style.transform = `translateX(${shift}px)`
-  }, [engagement, enabled])
+    const width = document.documentElement.clientWidth
+    if (!anchored) {
+      const shift = shiftIntoView(box.left, box.right, width)
+      if (shift !== 0) surface.style.transform = `translateX(${shift}px)`
+      return
+    }
+    const control = wrapperRef.current!.firstElementChild!.getBoundingClientRect()
+    const own = surface.getBoundingClientRect()
+    const x = control.left + (control.width - own.width) / 2 - own.left
+    const shift = shiftIntoView(box.left + x, box.right + x, width)
+    const top = control.top < own.height ? control.bottom : control.top - own.height
+    surface.style.transform = `translate(${x + shift}px, ${top - own.top}px)`
+  }, [engagement, enabled, anchored && children])
 
-  const hidden = dismissed.value
+  const hidden = dismissed.value || (anchored && engagement === 0)
 
   // With `focusable={false}` the description goes on the caller's control, not on the group. It is
   // added to the ids the control already has and taken off again when the hint is dismissed.
@@ -196,13 +217,17 @@ export function TooltipCore(
       id={tooltipId}
       role="tooltip"
       hidden={hidden}
-      class={merge(surfaceBase, placementClasses[placement], contentClass)}
+      class={merge(
+        surfaceBase,
+        anchored ? "top-0 start-0 py-2" : placementClasses[placement],
+        contentClass,
+      )}
     >
       <span class={bubbleBase}>{content}</span>
     </span>
   )
   const wrapper = {
-    class: merge(triggerBase, className),
+    class: anchored ? "contents group/tooltip" : merge(triggerBase, className),
     "aria-label": name,
     onPointerEnter: () => engage(hovered),
     onPointerLeave: () => hovered.value = false,
@@ -218,7 +243,7 @@ export function TooltipCore(
 
   if (!focusable) {
     return (
-      <span ref={wrapperRef} role="group" {...wrapper}>
+      <span ref={wrapperRef} role={anchored ? undefined : "group"} {...wrapper}>
         {children}
         {surface}
       </span>

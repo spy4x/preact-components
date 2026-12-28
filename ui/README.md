@@ -2443,10 +2443,12 @@ open modal dialog. Holding a key down clicks once: its repeats are cancelled and
 two buttons share a key, the one whose listener was registered first (usually the one mounted first)
 clicks and the other does nothing; a disabled button passes the key on, so the next button with that
 key clicks. The button gets `aria-keyshortcuts` (a `Button` only while enabled and not busy), and a
-`Kbd` hint inside it shows the key where the main pointer is fine (a mouse or a trackpad). `Button` also
-hides the hint below `sm` without turning off the shortcut. The hint is hidden from screen readers,
-which read `aria-keyshortcuts` instead; `hotkeyHint={false}` turns it off, an icon-only button has
-none unless `hotkeyHint` asks, and `kbdLabels` changes its words.
+tooltip shows the key on hover and on keyboard focus where the main pointer is fine (a mouse or a
+trackpad). The key is never printed inside a `Button`, so a hotkey does not widen it; a tab and a
+menu item show theirs inside.
+`hotkeyHint={false}` turns the tooltip off, an icon-only button has none unless `hotkeyHint` asks,
+and `kbdLabels` changes its words. A button you already wrap in a `Tooltip` needs
+`hotkeyHint={false}`, or it shows two.
 
 A `DropdownItem`'s key works while its menu is closed too, because a menu that shows a key beside an
 item teaches the reader to press it without opening the menu. A closed menu's items are not
@@ -2507,8 +2509,8 @@ or nothing had focus, the palette tries the button, then gives up focus to the p
 button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
 which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
-while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first as a
-button's hotkey hint, from `sm` up and only where the main pointer is fine; `kbdLabels` changes its
+while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first inside
+it, or in the icon's tooltip, only where the main pointer is fine; `kbdLabels` changes its
 words. `hotkeys` names other keys, and `[]` turns them off. Inside a dialog they open the palette
 only when that dialog holds its trigger, and while a modal dialog is open they wait. Two palettes
 bound to the same keys on one page: the first mounted opens, so give the other `hotkeys={[]}`.

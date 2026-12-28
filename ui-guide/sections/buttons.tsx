@@ -254,7 +254,7 @@ function SucceededDemo() {
  * `hotkey`: N clicks "New note", which counts its presses, unless the checkbox has disabled it or
  * focus is in the text field, where N is typed instead. Control+Enter (Command+Enter on a Mac)
  * clicks "Send" even from inside the field, because a combination holding a modifier types no text.
- * Each button announces its key even when the hint is hidden, but not while it is disabled.
+ * Each button announces its key and shows it in a tooltip, but not while it is disabled.
  * `pages/checks/ui.ts` drives all of it with real key presses; `pages/e2e/ui/button.spec.ts` checks
  * the announcement.
  */
@@ -554,14 +554,14 @@ export const buttonDemos = {
         name: "keyshortcuts",
         type: "readonly string[]",
         description:
-          'Keys the app binds itself. Announced in `aria-keyshortcuts` while the button is enabled and not busy, the first shown as the hint, none bound by the button. `hotkey` comes first in both. A sequence such as `"g p"` is shown but not announced.',
+          'Keys the app binds itself. Announced in `aria-keyshortcuts` while the button is enabled and not busy, the first shown in the tooltip, none bound by the button. `hotkey` comes first in both. A sequence such as `"g p"` is shown but not announced.',
       },
       {
         name: "hotkeyHint",
         type: "boolean",
         default: "true, false on an icon button",
         description:
-          "Shows the key from `sm` up with a fine pointer (mouse or trackpad). The shortcut still works when hidden.",
+          "Shows the key in a tooltip, on hover and on keyboard focus, with a fine pointer (mouse or trackpad). The shortcut works either way.",
       },
       {
         name: "kbdLabels",
@@ -661,7 +661,7 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         name: "hotkey",
         type: "string",
         description:
-          "A key that copies, as `Button`'s does; with `text` it shows in a hint, the icon alone shows none.",
+          "A key that copies, as `Button`'s does; with `text` it shows in a tooltip, the icon alone shows none.",
       },
       {
         name: "data-*, id, …",
@@ -672,7 +672,7 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         name: "hotkeyHint",
         type: "boolean",
         description:
-          "Whether a `Kbd` hint shows the `hotkey`. Defaults to `true` with `text` and `false` on an icon-only button.",
+          "Whether a tooltip shows the `hotkey`. Defaults to `true` with `text` and `false` on an icon-only button.",
       },
       {
         name: "onClick",
@@ -752,8 +752,7 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         name: "hotkeyHint",
         type: "boolean",
         default: "false",
-        description:
-          "Shows a `Kbd` hint with the `hotkey`; the icon-only toggle has none unless asked.",
+        description: "Shows the `hotkey` in a tooltip; the icon-only toggle has none unless asked.",
       },
     ],
     snippet: `const theme = createThemeStore()

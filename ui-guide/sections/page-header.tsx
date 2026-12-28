@@ -294,7 +294,7 @@ export const pageHeaderDemos = {
         name: "hotkeyHint",
         type: "boolean",
         description:
-          "Whether a `Kbd` hint in the button shows the `hotkey`. Defaults to `true`, and to `false` on an icon-only button.",
+          "Whether a tooltip shows the `hotkey`. Defaults to `true`, and to `false` on an icon-only button.",
       },
     ],
     snippet: `<PageAction label="New task" Icon={IconPlus} onClick={addTask} hotkey="p" />

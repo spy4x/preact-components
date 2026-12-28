@@ -266,7 +266,42 @@ function primaryFillSpecs(): Spec[] {
   }))
 }
 
-/** The shortcut stays announced even when there is no room or no fine pointer for keycaps. */
+/** A hotkey's tooltip wrapper has no box, so its button sits where a button without one would. */
+function hotkeyLayoutSpecs(): Spec[] {
+  return [390, 1440].map<Spec>((width) => ({
+    name: `Button: a hotkey's tooltip changes no button's box, ${width}px`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.locator('#demo-Button [data-e2e="shown-key-save"]').waitFor()
+      const { count, moved } = await page.evaluate(() => {
+        const hinted = [...document.querySelectorAll("span.contents > button")].filter((button) =>
+          button.parentElement!.querySelector('[role="tooltip"] [data-hotkey-hint]') &&
+          button.getClientRects().length > 0
+        )
+        const box = (element: Element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return [x, y, width, height].map(Math.round).join()
+        }
+        const moved: string[] = []
+        for (const button of hinted) {
+          const wrapper = button.parentElement!
+          const drawn = box(button)
+          wrapper.replaceWith(button)
+          if (box(button) !== drawn) moved.push(`${button.textContent}: ${drawn} → ${box(button)}`)
+          button.replaceWith(wrapper)
+          wrapper.prepend(button)
+        }
+        return { count: hinted.length, moved }
+      })
+      if (count === 0) throw new Error("no button with a hotkey tooltip on the page")
+      if (moved.length > 0) throw new Error(`the tooltip wrapper moved ${moved.join("; ")}`)
+      return `${count} buttons keep their box without the wrapper`
+    },
+  }))
+}
+
+/** A button's shortcut shows in its tooltip, on hover and on focus, with a fine pointer only. */
 function shortcutSpecs(): Spec[] {
   return (["light", "dark"] as const).flatMap((colorScheme) =>
     ["fine", "coarse"].flatMap((pointer) =>
@@ -288,34 +323,58 @@ function shortcutSpecs(): Spec[] {
             throw new Error(`expected a ${pointer} pointer`)
           }
           await page.setViewportSize({ width, height: 900 })
-          const visible = pointer === "fine" && width >= 640
+          const fine = pointer === "fine"
           for (const selector of selectors) {
             const button = page.locator(`${selector}[aria-keyshortcuts="Control+S"]`)
+            const bubble = button.locator("xpath=following-sibling::span[@role='tooltip']")
+            const hint = bubble.locator("[data-hotkey-hint]")
             await button.scrollIntoViewIfNeeded()
-            const hint = button.locator('[data-hotkey-hint][aria-hidden="true"]')
             await hint.waitFor({ state: "attached" })
-            if (await hint.isVisible() !== visible) {
-              throw new Error(`${selector}, ${width}px, ${pointer}: expected visible=${visible}`)
+            if (await button.locator("kbd, [data-hotkey-hint]").count() !== 0) {
+              throw new Error(`${selector}: the key is printed inside the button`)
             }
-            if (!visible) continue
-            const keys = await hint.locator("kbd > span").evaluate((plus) => {
-              const group = plus.parentElement!
+            if (await bubble.isVisible()) throw new Error(`${selector}: shown before any hover`)
+            await button.hover()
+            if (!fine) {
+              if (await bubble.isVisible()) throw new Error(`${selector}: shown on a touch screen`)
+              continue
+            }
+            await hint.waitFor()
+            const drawn = await bubble.evaluate((surface) => {
+              const box = surface.firstElementChild!.getBoundingClientRect()
+              const control = surface.previousElementSibling!.getBoundingClientRect()
+              const text = surface.querySelector("[data-hotkey-hint]")!
               return {
-                text: group.textContent,
-                ordered: group.firstElementChild!.getBoundingClientRect().left <
-                  group.lastElementChild!.getBoundingClientRect().left,
-                color: getComputedStyle(plus).color,
-                label: getComputedStyle(plus.closest("button")!).color,
+                text: text.textContent,
+                direction: getComputedStyle(text).direction,
+                above: box.bottom <= control.top,
+                onScreen: box.left >= 0 && box.right <= document.documentElement.clientWidth,
               }
             })
-            if (keys.text !== "Ctrl+S" || !keys.ordered || keys.color !== keys.label) {
-              throw new Error(`${selector}: ${JSON.stringify(keys)}`)
-            }
+            if (
+              drawn.text !== "Ctrl+S" || drawn.direction !== "ltr" || !drawn.above ||
+              !drawn.onScreen
+            ) throw new Error(`${selector}: ${JSON.stringify(drawn)}`)
+            await axeCleanIn(page, selectors)
+            await page.mouse.move(0, 0)
+            await bubble.waitFor({ state: "hidden" })
+            // At the top edge there is no room above, so keyboard focus draws it below.
+            await button.evaluate((control) => scrollBy(0, control.getBoundingClientRect().top - 2))
+            await button.focus()
+            await hint.waitFor()
+            const below = await bubble.evaluate((surface) =>
+              surface.firstElementChild!.getBoundingClientRect().top >=
+                surface.previousElementSibling!.getBoundingClientRect().bottom
+            )
+            if (!below) throw new Error(`${selector}: not below a button at the top edge`)
+            await page.keyboard.press("Escape")
+            await bubble.waitFor({ state: "hidden" })
+            await button.blur()
           }
           await axeCleanIn(page, selectors)
-          return visible
-            ? "Ctrl + S matches the label and reads left to right"
-            : "Ctrl + S stays announced with hidden keycaps"
+          return fine
+            ? "Ctrl + S shows in a tooltip on hover and focus, left to right"
+            : "Ctrl + S stays announced with no tooltip"
         },
       }))
     )
@@ -511,6 +570,7 @@ function primaryHoverContrastSpecs(): Spec[] {
 }
 
 export const specs: readonly Spec[] = [
+  ...hotkeyLayoutSpecs(),
   ...shortcutSpecs(),
   ...unavailableSpecs(),
   ...edgeSpecs(),

@@ -15,8 +15,7 @@ import {
 } from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import { Textarea } from "./input.tsx"
-import { KBD_LABELS, keyFaces } from "./kbd-keys.tsx"
-import { TooltipCore } from "./tooltip-core.tsx"
+import { KeyTooltip } from "./key-tooltip.tsx"
 
 /** One answer a {@link DecisionCard} offers. */
 export interface DecisionCardOption {
@@ -155,21 +154,17 @@ function DecisionButton(
   },
 ): JSX.Element {
   const apple = useApplePlatform()
-  const labels = useLabels("Kbd", KBD_LABELS)
   const keys = hotkey ?? keyshortcuts?.[0]
   // Button remounts when its hotkey appears. Bind here so focus cannot cancel a pending click.
   const ref = useHotkeyClick<HTMLButtonElement>(hotkey, { enabled: props.disabled !== true })
-  const hint = keys && keyFaces(keys, apple, labels).map((face) => face.text).join(apple ? "" : "+")
   return (
-    <TooltipCore
-      merge={join}
+    <KeyTooltip
+      keys={props.disabled === true ? undefined : keys}
+      apple={apple}
       dismissals={dismissals}
-      focusable={false}
-      class={props.variant === "ghost" ? "self-start" : undefined}
-      content={hint}
     >
       <Button {...props} ref={ref} aria-keyshortcuts={keys && ariaKeyShortcuts(keys, apple)} />
-    </TooltipCore>
+    </KeyTooltip>
   )
 }
 
