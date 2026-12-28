@@ -48,10 +48,11 @@ when:
   - event: cron
     cron: nightly
 
-# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
-# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
-labels:
-  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+# One row, so the status keeps its name. Its values turn the last line of `labels` into a merge of
+# the event's `route_` anchor.
+matrix:
+  include:
+    - { SELECT: "<<", ROUTE: "*route_" }
 
 # The browser steps (`pages-build` and the ten `verify-*`) run on the nightly cron only. A pull
 # request runs them on GitHub Actions (`.github/workflows/browser.yml`), whose machines are free for
@@ -59,9 +60,26 @@ labels:
 # nightly run is a second opinion on `main`, on these machines, and catches a break that shows only
 # there within a day.
 variables:
+  # The agent lane of each event. A release tag and `now/<slug>` pull requests take the reserved
+  # `now/` lane, so a release never waits behind the queue of pull requests. On a push or a cron
+  # the source branch is empty, which leaves the run to the general agents. Each event needs an
+  # anchor, those `when` leaves out too.
+  - &route_push { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_metadata { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_closed { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_tag { lane: "now/" }
+  - &route_cron { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_release { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_deployment { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_manual { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   - &browser_when
     - event: cron
       cron: nightly
+
+# Below `variables`, which defines the anchors it names.
+labels:
+  ${SELECT}: ${ROUTE}${CI_PIPELINE_EVENT}
 
 steps:
   check:
