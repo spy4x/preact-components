@@ -319,6 +319,74 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AssociationEditor demo: held rename keeps a deleted supplier detached after reopening",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const field = card.getByLabel("Supplier name")
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+      await card.locator('[data-e2e="edit-association"]').click()
+      await hold.click()
+      await field.fill("Print workshop")
+      await card.getByRole("button", { name: "Save", exact: true }).click()
+      await card.getByRole("button", { name: "Delete", exact: true }).click()
+      await page.locator('[data-e2e="confirm-dialog-confirm"]').click()
+      await page.getByRole("alertdialog").waitFor({ state: "hidden" })
+      await hold.click()
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      await other.click()
+      await waitForValue(page, field, "Print workshop")
+      if (!await card.getByRole("button", { name: "Restore", exact: true }).isVisible()) {
+        throw new Error("Releasing the rename reattached the deleted supplier")
+      }
+      await axeCleanIn(page, "#demo-AssociationEditor form")
+    },
+  },
+  {
+    name: "AssociationEditor demo: held refusals stay visible until each supplier saves",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const field = card.getByLabel("Supplier name")
+      const save = card.getByRole("button", { name: "Save", exact: true })
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+      const refuse = card.locator('[data-e2e="refuse-association-saves"]')
+      const log = card.locator('[data-e2e="association-save-error"]')
+      await card.locator('[data-e2e="edit-association"]').click()
+      await hold.click()
+      await field.fill("Print workshop")
+      await save.click()
+      await other.click()
+      await field.fill("Paper workshop")
+      await save.click()
+      await other.click()
+      await refuse.click()
+      await hold.click()
+      await log.filter({ hasText: '#101 "Paper workshop"' }).waitFor()
+      if (!(await log.innerText()).includes('#102 "Print workshop"')) {
+        throw new Error("The second refusal erased the first supplier's name")
+      }
+      await axeCleanIn(page, '#demo-AssociationEditor [data-e2e="association-save-error"]')
+      await field.fill("Print workshop")
+      await save.click()
+      await card.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      if (!(await log.innerText()).includes("Print workshop")) {
+        throw new Error("A failed retry cleared the refused name")
+      }
+      await refuse.click()
+      await save.click()
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      const remaining = await log.innerText()
+      if (remaining.includes("Print workshop") || !remaining.includes('#101 "Paper workshop"')) {
+        throw new Error(`Expected only the paper supplier's refusal after retry, got ${remaining}`)
+      }
+    },
+  },
+  {
     name: "AssociationEditor: a held correction after refusal saves once and survives reopening",
     pageId: "crud",
     run: async (page) => {
