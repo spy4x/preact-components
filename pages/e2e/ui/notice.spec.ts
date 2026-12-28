@@ -117,6 +117,24 @@ async function noticeBoxes(page: Page, e2e: string, body: string) {
 /** The vertical middle of a box. */
 const middle = (box: { y: number; height: number }) => box.y + box.height / 2
 
+interface LateWatch {
+  el: HTMLElement
+  changes: number
+}
+
+type LateWatchWindow = Window & { __noticeLate?: LateWatch }
+
+/** Throws unless the locator's box fits inside 1×1 px, the size `sr-only` takes. */
+async function assertSrOnlyBox(locator: Locator, state: string) {
+  const found = await locator.boundingBox()
+  if (found === null) throw new Error(`notice-late (${state}) has no bounding box`)
+  if (found.width > 1 || found.height > 1) {
+    throw new Error(
+      `notice-late (${state}) is ${found.width}x${found.height} px, expected <= 1x1 px`,
+    )
+  }
+}
+
 export const specs: readonly Spec[] = [
   {
     name: "Notice at 1440 px: a one-line body is centred on its action within 2 px, and passes axe",
@@ -236,6 +254,98 @@ export const specs: readonly Spec[] = [
       if (Math.abs(root.right - 16 - action.right) > 1) {
         throw new Error(`the action ends at ${action.right}, the notice's content at ${root.right}`)
       }
+    },
+  },
+  {
+    name: "Notice with keepRegion: at 390 px the empty live region is attached before its text " +
+      "arrives, receives the text in the same element, passes axe without sideways scroll, and " +
+      "stays attached as sr-only when dismissed",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const notice = page.locator(`[data-e2e="notice-late"]`)
+      const show = page.locator(`[data-e2e="notice-late-show"]`)
+      await show.scrollIntoViewIfNeeded()
+
+      const initialCount = await notice.count()
+      if (initialCount !== 1) {
+        throw new Error(
+          `expected [data-e2e="notice-late"] to be attached while empty, found ${initialCount}`,
+        )
+      }
+      const initial = await notice.evaluate((el) => ({
+        empty: el.matches(":empty"),
+        role: el.getAttribute("role"),
+        live: el.getAttribute("aria-live"),
+        atomic: el.getAttribute("aria-atomic"),
+      }))
+      if (
+        !initial.empty || initial.role !== "status" || initial.live !== "polite" ||
+        initial.atomic !== "true"
+      ) {
+        throw new Error(`unexpected initial notice-late state: ${JSON.stringify(initial)}`)
+      }
+      await assertSrOnlyBox(notice, "initial")
+
+      await page.evaluate(() => {
+        const el = document.querySelector(`[data-e2e="notice-late"]`)
+        if (!(el instanceof HTMLElement)) throw new Error("notice-late missing before observer")
+        const state: LateWatch = { el, changes: 0 }
+        new MutationObserver((records) => {
+          state.changes += records.length
+        }).observe(el, { childList: true, characterData: true, subtree: true })
+        ;(window as LateWatchWindow).__noticeLate = state
+      })
+
+      await show.click()
+      await notice.filter({ hasText: "Changes saved to this device." }).waitFor()
+      const shown = await page.evaluate(() => {
+        const state = (window as LateWatchWindow).__noticeLate
+        const current = document.querySelector(`[data-e2e="notice-late"]`)
+        return { sameElement: state !== undefined && current === state.el, changes: state?.changes }
+      })
+      if (!shown.sameElement) throw new Error("notice-late was replaced when its text arrived")
+      if (!shown.changes || shown.changes < 1) {
+        throw new Error(`MutationObserver saw ${shown.changes ?? 0} changes when text arrived`)
+      }
+      const shownBox = await notice.boundingBox()
+      if (shownBox === null || shownBox.width < 100 || shownBox.height < 20) {
+        throw new Error(`shown notice-late box is ${JSON.stringify(shownBox)}`)
+      }
+      await axeCleanIn(page, `[data-e2e="notice-late"]`)
+      await noSidewaysScroll(page)
+
+      await notice.getByRole("button", { name: "Dismiss", exact: true }).click()
+      await notice.and(page.locator(":empty")).waitFor({ state: "attached" })
+      const dismissed = await page.evaluate(() => {
+        const state = (window as LateWatchWindow).__noticeLate
+        const current = document.querySelector(`[data-e2e="notice-late"]`)
+        const trigger = document.querySelector(`[data-e2e="notice-late-show"]`)
+        return {
+          sameElement: state !== undefined && current === state.el,
+          focusReturned: document.activeElement === trigger,
+          buttons: current?.querySelectorAll("button").length ?? -1,
+          svgs: current?.querySelectorAll("svg").length ?? -1,
+          role: current?.getAttribute("role"),
+          live: current?.getAttribute("aria-live"),
+          atomic: current?.getAttribute("aria-atomic"),
+        }
+      })
+      if (!dismissed.sameElement) throw new Error("notice-late was replaced when dismissed")
+      if (!dismissed.focusReturned) {
+        throw new Error("dismissing notice-late did not return focus to notice-late-show")
+      }
+      if (dismissed.buttons !== 0 || dismissed.svgs !== 0) {
+        throw new Error(
+          `dismissed notice-late kept ${dismissed.buttons} buttons and ${dismissed.svgs} svgs`,
+        )
+      }
+      if (
+        dismissed.role !== "status" || dismissed.live !== "polite" || dismissed.atomic !== "true"
+      ) {
+        throw new Error(`unexpected dismissed live attrs: ${JSON.stringify(dismissed)}`)
+      }
+      await assertSrOnlyBox(notice, "dismissed")
     },
   },
 ]

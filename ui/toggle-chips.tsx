@@ -4,7 +4,11 @@ import type { JSX } from "preact"
 import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color-core"
 import { badgeClasses, type BadgeColor, type BadgeTone } from "./badge.tsx"
 import { translate, useT } from "./i18n.tsx"
-import { CHIP as chip, CHIP_UNPRESSED as unpressed } from "./plain-classes.ts"
+import {
+  BADGE_BASE as badgeBase,
+  CHIP as chip,
+  CHIP_UNPRESSED as unpressed,
+} from "./plain-classes.ts"
 
 /**
  * A chip's box, the same pressed or not so pressing moves nothing: at least 44 px wide, its text
@@ -15,19 +19,20 @@ const layout = "relative justify-center min-w-11 px-2 sm:ps-3 sm:pe-4"
 
 /**
  * The pressed chip's check, laid over the chip's top end corner so it takes no width: above the
- * text on a 44 px phone chip, in the end padding from `sm`. `end` mirrors it in a right-to-left page.
+ * text on a 44 px phone chip, in the end padding from `sm`. `end` mirrors it in a right-to-left
+ * page.
  */
 const check = "absolute top-0.5 end-0.5 size-3 sm:size-2.5 stroke-3"
 
 /**
- * A pressed chip's fill in its own colour, in the text colour that reads on it. A light colour (black
- * text) is edged with the strong border so it shows on a light surface; a dark one is edged with
- * itself.
+ * A pressed chip's fill in its own colour, in the text colour that reads on it. A light colour
+ * (black text) is edged with the strong border so it shows on a light surface; a dark one is edged
+ * with itself.
  */
-function ownColourStyle(own: string): JSX.CSSProperties {
-  const text = readableTextColor(own)
-  const borderColor = text === "#000000" ? "var(--color-border-strong)" : own
-  return { backgroundColor: own, borderColor, color: text }
+function ownColourClasses(own: string): string {
+  return readableTextColor(own) === "#000000"
+    ? "[background-color:attr(data-bg_type(<color>))] [border-color:var(--color-border-strong)] [color:#000000]"
+    : "[background-color:attr(data-bg_type(<color>))] [border-color:attr(data-bg_type(<color>))] [color:#ffffff]"
 }
 
 /** One chip of a {@link ToggleChips} group. */
@@ -125,6 +130,9 @@ export function toggleChipSelection(
  * Controlled: the chips show `value` and report every press through `onChange`. `mode="single"`
  * holds at most one chip; the default, `"multiple"`, holds any number. A chip's text keeps the
  * caller's case, unlike `Badge`, because a tag's case is part of its name.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function ToggleChips(props: ToggleChipsProps): JSX.Element {
   const { options, ariaLabel, label, tone, color, class: className } = props
@@ -150,12 +158,26 @@ export function ToggleChips(props: ToggleChipsProps): JSX.Element {
             type="button"
             aria-pressed={pressed ? "true" : "false"}
             disabled={option.disabled}
-            class={badgeClasses(
-              pressed ? pressedTone : "neutral",
-              pressed ? "filled" : "outline",
-              cn(chip, layout, !pressed && unpressed),
-            )}
-            style={pressed && own ? ownColourStyle(own) : undefined}
+            class={pressed && own
+              ? cn(badgeBase, chip, layout, ownColourClasses(own))
+              : badgeClasses(
+                pressed ? pressedTone : "neutral",
+                pressed ? "filled" : "outline",
+                cn(chip, layout, !pressed && unpressed),
+              )}
+            data-bg={pressed && own ? own : undefined}
+            ref={(el) => {
+              if (!el) return
+              if (pressed && own) {
+                el.style.backgroundColor = own
+                el.style.borderColor = readableTextColor(own) === "#000000"
+                  ? "var(--color-border-strong)"
+                  : own
+              } else {
+                el.style.backgroundColor = ""
+                el.style.borderColor = ""
+              }
+            }}
             onClick={() => press(option.value)}
           >
             {own
@@ -164,9 +186,14 @@ export function ToggleChips(props: ToggleChipsProps): JSX.Element {
                   aria-hidden="true"
                   class={cn(
                     "size-2.5 shrink-0 rounded-full",
-                    pressed ? "bg-current" : "border border-strong",
+                    pressed
+                      ? "bg-current"
+                      : "border border-strong [background-color:attr(data-bg_type(<color>))]",
                   )}
-                  style={pressed ? undefined : { backgroundColor: own }}
+                  data-bg={pressed ? undefined : own}
+                  ref={(el) => {
+                    if (el) el.style.backgroundColor = pressed ? "" : own
+                  }}
                 />
               )
               : null}

@@ -100,9 +100,15 @@ describe("Kbd", () => {
   it("hides the ⌘ glyph from screen readers and says Command instead", () => {
     const html = render(<Kbd keys="mod+k" apple />)
     expect(html).toContain(
-      '<span aria-hidden="true">⌘</span><span class="sr-only">Command</span>',
+      '<span aria-hidden="true">⌘\uFE0E</span><span class="sr-only">Command</span>',
     )
     expect(html).not.toContain("<span>+</span>")
+  })
+
+  it("asks for the text form of every other named glyph, so axe can judge its contrast", () => {
+    const html = render(<Kbd keys="ctrl+alt+shift+left right up down" apple />)
+    const glyphs = [...html.matchAll(/<span aria-hidden="true">([^<]*)<\/span>/g)].map((m) => m[1])
+    expect(glyphs).toEqual(["⌃", "⌥", "⇧", "←", "→", "↑", "↓"].map((glyph) => glyph + "\uFE0E"))
   })
 
   it("draws Ctrl on the server when the platform is left to the browser, even on a Mac", () => {

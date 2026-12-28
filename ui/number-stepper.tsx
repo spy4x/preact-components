@@ -160,6 +160,9 @@ const side = "size-11 sm:size-9 shrink-0"
  *
  * Controlled: `onChange` fires on every change and the caller saves it; the stepper keeps no state.
  * Every decision about zero and the ends is made on the number, never on its formatted text.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function NumberStepper({
   value,

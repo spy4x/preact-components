@@ -55,6 +55,7 @@ describe("SortableList", () => {
     const instructions = html.match(/<span id="([^"]+)" class="sr-only">Press Space or Enter/)
 
     expect(instructions).not.toBeNull()
+    expect(html).toContain("You can also use its Move menu.")
     expect(handles.length).toBe(3)
     expect(handles[0]).toContain('aria-label="Reorder Buy milk"')
     expect(handles[2]).toContain('aria-label="Reorder Take the bins out"')
@@ -62,6 +63,80 @@ describe("SortableList", () => {
       expect(handle).toContain('type="button"')
       expect(handle).toContain(`aria-describedby="${instructions?.[1]}"`)
     }
+  })
+
+  it("renders a Move menu after the handle and body with boundary items disabled", () => {
+    const html = list()
+    const rows = [
+      ...html.matchAll(/<li data-sortable-item="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g),
+    ]
+    const buttonsOf = (markup: string) =>
+      [...markup.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, body]) => ({
+        disabled: /\sdisabled(?:\s|=|$)/.test(attrs),
+        label: body.replace(/<[^>]+>/g, ""),
+      }))
+
+    expect(rows.length).toBe(3)
+    for (const [, , inner] of rows) {
+      const handleClose = inner.indexOf("</button>")
+      const bodyStart = inner.indexOf('<div class="min-w-0 flex-1">', handleClose)
+      const moveStart = inner.indexOf("data-sortable-move")
+      expect(handleClose).toBeGreaterThan(-1)
+      expect(bodyStart).toBe(handleClose + "</button>".length)
+      expect(moveStart).toBeGreaterThan(bodyStart)
+      expect(inner.slice(moveStart)).not.toContain("touch-none")
+    }
+    const moveHtml = (id: string) => {
+      const inner = rows.find((row) => row[1] === id)?.[2] ?? ""
+      const moveStart = inner.indexOf("data-sortable-move")
+      return moveStart === -1 ? "" : inner.slice(moveStart)
+    }
+    const first = moveHtml("milk")
+    const middle = moveHtml("call")
+    const last = moveHtml("bins")
+    expect(first).toContain('aria-label="Move Buy milk"')
+    expect(buttonsOf(first)).toEqual([
+      { disabled: true, label: "Move up" },
+      { disabled: false, label: "Move down" },
+    ])
+    expect(buttonsOf(middle)).toEqual([
+      { disabled: false, label: "Move up" },
+      { disabled: false, label: "Move down" },
+    ])
+    expect(buttonsOf(last)).toEqual([
+      { disabled: false, label: "Move up" },
+      { disabled: true, label: "Move down" },
+    ])
+  })
+
+  it("omits the Move menu for 0 or 1 items and keeps end padding only without a menu", () => {
+    const empty = list({ items: [] })
+    expect(empty).not.toContain("data-sortable-move")
+    expect(empty).not.toContain("<li ")
+
+    const single = list({ items: [tasks[0]] })
+    const singleRow = single.match(/<li data-sortable-item="milk" class="([^"]*)"/)?.[1] ?? ""
+    expect(single).not.toContain("data-sortable-move")
+    expect(singleRow).toMatch(/\bpe-3\b/)
+    expect(single.match(/touch-none/g)?.length).toBe(1)
+
+    const many = list()
+    const manyRow = many.match(/<li data-sortable-item="milk" class="([^"]*)"/)?.[1] ?? ""
+    expect(manyRow).not.toMatch(/\bpe-3\b/)
+  })
+
+  it("takes the Move menu words from labels", () => {
+    const html = list({
+      labels: {
+        moveMenu: (item) => `Mover ${item}`,
+        moveUp: "Subir",
+        moveDown: "Bajar",
+      },
+    })
+
+    expect(html).toContain('aria-label="Mover Buy milk"')
+    expect(html).toContain(">Subir<")
+    expect(html).toContain(">Bajar<")
   })
 
   it("makes only the handle a 44px target that keeps touch for itself", () => {

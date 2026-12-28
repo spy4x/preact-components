@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { listboxOptionClass } from "./listbox-parts.tsx"
+import { listboxClass, listboxOptionClass, listboxPanelClass } from "./listbox-parts.tsx"
 
 /** The classes of one group in a row's class list, such as its fills or its text colours. */
 const group = (classes: string, pattern: RegExp) =>
@@ -30,6 +30,28 @@ describe("listboxOptionClass", () => {
           expect(group(classes, /^cursor-/), state).toHaveLength(1)
         }
       }
+    }
+  })
+})
+
+describe("listboxPanelClass and listboxClass", () => {
+  it("opens below the field by default and above it when opensUp is true", () => {
+    const down = listboxPanelClass()
+    const up = listboxPanelClass(true)
+    expect(down.split(" ")).toContain("mt-1")
+    expect(down.split(" ")).not.toContain("bottom-full")
+    expect(down.split(" ")).not.toContain("mb-1")
+    expect(up.split(" ")).toContain("bottom-full")
+    expect(up.split(" ")).toContain("mb-1")
+    expect(up.split(" ")).not.toContain("mt-1")
+  })
+
+  it("keeps scrolling classes on listboxClass in both directions", () => {
+    for (const opensUp of [false, true]) {
+      const classes = listboxClass(opensUp).split(" ")
+      expect(classes).toContain("overflow-y-auto")
+      expect(classes).toContain("max-h-60")
+      expect(classes).toContain(opensUp ? "bottom-full" : "mt-1")
     }
   })
 })

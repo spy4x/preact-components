@@ -4,10 +4,10 @@ import type { ComponentChildren, JSX } from "preact"
 import { useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { FieldError } from "./field-error.tsx"
-import { isImeKeyPress } from "./ime.ts"
+import { listFieldKeyAction } from "./list-field-internals.ts"
 import { Input, Textarea } from "./input.tsx"
 import { type FocusTarget, focusTarget, type PendingFocus } from "./list-field-focus.ts"
-import { TOUCH_TARGET } from "./touch-target.ts"
+import { TOUCH_HEIGHT, TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
 
 /** The words a {@link ListField} shows. */
@@ -174,11 +174,11 @@ export function ListField(
   (
     event: JSX.TargetedKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
-    if (isImeKeyPress(event)) return
-    if (event.key === "Enter") {
+    const action = listFieldKeyAction(event, index, event.currentTarget.value)
+    if (action === "insert") {
       event.preventDefault()
       insertAfter(index)
-    } else if (event.key === "Backspace" && index > 0 && event.currentTarget.value === "") {
+    } else if (action === "remove") {
       event.preventDefault()
       remove(index, "previous")
     }
@@ -249,7 +249,7 @@ export function ListField(
             type="button"
             variant="ghost"
             size="sm"
-            class="min-h-11 sm:min-h-9"
+            class={TOUCH_HEIGHT}
             onClick={() => change([...value, ""], { index: value.length, atEnd: false })}
           >
             <IconPlus class="size-4" aria-hidden="true" />

@@ -64,6 +64,7 @@ import {
   Tooltip,
   type TooltipPlacement,
   UsageMeter,
+  type UsageMeterProps,
   useFormat,
   useHotkeys,
   useRowCursor,
@@ -78,7 +79,7 @@ import uiEn from "@spy4x/preact-ui/i18n/en"
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
 import { createFormatters } from "@spy4x/time/format"
 import { serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
-import { useSignal } from "@preact/signals"
+import { type Signal, useSignal } from "@preact/signals"
 import { type ComponentChildren, Fragment } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import {
@@ -382,6 +383,27 @@ const belowLightboxImages: LightboxImage[] = [
 ]
 
 /**
+ * The images and clips {@link LightboxDemo}'s "video & header actions" button opens: the shared
+ * test clip, an image, and a missing video URL whose load failure shows the fallback link.
+ */
+const videoLightboxImages: LightboxImage[] = [
+  {
+    src: "video-demo/clip.mp4",
+    alt: "A four-second test clip",
+    kind: "video",
+    poster: "video-demo/poster.webp",
+    mimeType: "video/mp4",
+  },
+  { src: placeholder("2563eb"), alt: "A blue rectangle" },
+  {
+    src: "data:video/mp4,invalid",
+    alt: "An unplayable video clip",
+    kind: "video",
+    mimeType: "video/mp4",
+  },
+]
+
+/**
  * `Lightbox` on its own, outside `ImageGallery`. The first three buttons stand in for whatever
  * trigger a caller already has, each opening the dialog on a different position, so `index` and
  * `open` are visibly the caller's own state; the third opens the tall screenshot with a two-line
@@ -397,6 +419,8 @@ function LightboxDemo() {
   const emptyOpen = useSignal(false)
   const wideOpen = useSignal(false)
   const belowIndex = useSignal<number | null>(null)
+  const videoIndex = useSignal<number | null>(null)
+  const starred = useSignal(false)
   const preview = useSignal<"close" | "unmount" | null>(null)
   const previewTimer = useRef<ReturnType<typeof setTimeout>>()
   const closeRequests = useSignal(0)
@@ -447,6 +471,14 @@ function LightboxDemo() {
           onClick={() => belowIndex.value = 0}
         >
           Open with controls below
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="lightbox-video-open"
+          onClick={() => videoIndex.value = 0}
+        >
+          Open video & actions
         </Button>
         <Button
           variant="outline"
@@ -508,6 +540,29 @@ function LightboxDemo() {
           onClose={() => belowIndex.value = null}
           onIndexChange={(next) => belowIndex.value = next}
           controls="below"
+        />
+      </div>
+      <div data-e2e="lightbox-video">
+        <Lightbox
+          images={videoLightboxImages}
+          index={videoIndex.value ?? 0}
+          open={videoIndex.value !== null}
+          onClose={() => {
+            closeRequests.value++
+            videoIndex.value = null
+          }}
+          onIndexChange={(next) => videoIndex.value = next}
+          renderHeaderActions={(_item, idx) => (
+            <button
+              type="button"
+              data-e2e="lightbox-header-star"
+              aria-pressed={starred.value}
+              onClick={() => starred.value = !starred.value}
+              class="cursor-pointer rounded-full bg-scrim px-3 py-2 text-xs font-medium text-scrim-foreground ring-1 ring-(--color-scrim-foreground)/40 hover:ring-(--color-scrim-foreground) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground)"
+            >
+              {starred.value ? `Starred #${idx + 1}` : `Star #${idx + 1}`}
+            </button>
+          )}
         />
       </div>
       <div data-e2e="lightbox-preview">
@@ -621,18 +676,33 @@ function CardDemo() {
 }
 
 /**
- * `Progress` in every tone, then the two readings worth knowing: one past `max`, which fills the
- * track rather than overflowing it, and none at all, which draws a bare track. Last, a bar with no
- * caption, named by `ariaLabel`.
+ * `Progress` in every tone, then the readings worth knowing: one past `max`, which fills the track
+ * rather than overflowing it, zero, and none at all, which draws a diagonal-striped indeterminate
+ * fill. Last, a bar with no caption, named by `ariaLabel`.
  */
 function ProgressDemo() {
+  const reading = useSignal<number | null>(null)
   return (
     <Stack>
       {entries(progressTones).map(([tone, label]) => (
         <Progress key={tone} id={`guide-progress-${tone}`} label={label} value={68} tone={tone} />
       ))}
       <Progress id="guide-progress-clamped" label="Past the maximum (140 of 100)" value={140} />
-      <Progress id="guide-progress-indeterminate" label="No reading yet" value={null} />
+      <Progress id="guide-progress-zero" label="Nothing yet (0 of 100)" value={0} />
+      <Progress id="guide-progress-indeterminate" label="No reading yet" value={reading.value} />
+      <RadioChips
+        legend="Live reading"
+        name="progress-demo-reading"
+        value={reading.value === null ? "none" : String(reading.value)}
+        onChange={(next) => {
+          reading.value = next === "none" ? null : Number(next)
+        }}
+        options={[
+          { value: "none", label: "No reading" },
+          { value: "0", label: "0%" },
+          { value: "30", label: "30%" },
+        ]}
+      />
       <Progress ariaLabel="Uncaptioned upload" value={30} />
     </Stack>
   )
@@ -644,15 +714,30 @@ const euros = (cents: number) => formatMoney(cents, "EUR", "en-GB")
 /** Indonesian rupiah from sen, whose long numbers make a figure wider than a phone's row. */
 const rupiah = (sen: number) => formatMoney(sen, "IDR", "id-ID")
 
+/** A neutral meter of 100 whose marker says how much of the week has passed. */
+function weeklyQuota(label: string, used: number, week: number) {
+  return {
+    label,
+    used,
+    limit: 100,
+    format: String,
+    marker: { at: week, label: `${week}% of the week has passed` },
+    tone: "neutral" as const,
+  }
+}
+
 /**
  * One budget per state of `UsageMeter`, then a long label, then a limit of nothing, then a figure
- * too long for one line on a phone.
+ * too long for one line on a phone, then weekly quotas marked with how much of the week has passed:
+ * behind it, ahead of it, and a marker at each end.
  */
 const usageMeterBudgets: readonly {
   label: string
   used: number
   limit: number
   format?: (amount: number) => string
+  marker?: UsageMeterProps["marker"]
+  tone?: UsageMeterProps["tone"]
 }[] = [
   { label: "Groceries", used: 21_200, limit: 50_000 },
   { label: "Restaurants", used: 48_200, limit: 50_000 },
@@ -661,13 +746,18 @@ const usageMeterBudgets: readonly {
   { label: "Home improvement, garden supplies and workshop tools", used: 120_000, limit: 50_000 },
   { label: "Gifts, with no budget", used: 4_000, limit: 0 },
   { label: "New car", used: 123_456_789_000, limit: 150_000_000_000, format: rupiah },
+  weeklyQuota("Requests this week", 46, 57),
+  weeklyQuota("Builds this week", 92, 40),
+  weeklyQuota("Week just started", 4, 0),
+  weeklyQuota("Week ending", 88, 100),
 ]
 
 /**
  * `UsageMeter` well under its limit, close to it, at it and past it: the state line and the fill's
  * colour change at each step, and past the limit a tick marks where the limit falls. Then a label
  * too long for the row, a limit of 0, which has no percentage, and a figure too long for one line
- * on a phone, which wraps and stays inside the card.
+ * on a phone, which wraps and stays inside the card. Last, the neutral tone, which never turns to a
+ * warning colour, with a marker, a tick for a second point.
  */
 function UsageMeterDemo() {
   return (
@@ -680,6 +770,8 @@ function UsageMeterDemo() {
               used={budget.used}
               limit={budget.limit}
               format={budget.format ?? euros}
+              marker={budget.marker}
+              tone={budget.tone}
             />
           </CardBody>
         </Card>
@@ -898,6 +990,7 @@ function ElapsedDemo() {
   const jobs = [first, ...finishedJobs]
   const cursor = useRowCursor({
     count: jobs.length,
+    rowKeys: jobs.map((job) => job.id),
     onOpen: (index) => opened.value = jobs[index].name,
     enabled: keys.value,
   })
@@ -1210,6 +1303,7 @@ type DataTableSortKey = "date" | "merchant" | "amount"
  * each row by `rowKey`. `pages/checks/ui.ts` ticks one, sorts, and reads where the tick went.
  */
 function DataTableDemo() {
+  const shortcuts = useSignal<"plain" | "windowed">()
   const sort = useSignal<SortRule<DataTableSortKey>[]>([])
   const page = useSignal(1)
 
@@ -1249,8 +1343,112 @@ function DataTableDemo() {
         />
       </Stack>
       <DataTableServerDemo />
-      <DataTableCursorDemo />
+      <DataTableCursorDemo shortcuts={shortcuts} />
+      <WindowedInvoices shortcuts={shortcuts} />
       <DataTableEmptyDemo />
+    </Stack>
+  )
+}
+
+interface InvoiceShortcuts {
+  shortcuts: Signal<"plain" | "windowed" | undefined>
+}
+
+/** Compare appending in place with moving focus to the first new invoice. */
+function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
+  // Keep the same rows visible before and after the browser measures the panel.
+  const count = useSignal(3)
+  const focusKey = useSignal<number>()
+  const enabled = shortcuts.value === "windowed"
+  const filter = useSignal("")
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    filter.value = input.current!.value
+  }, [])
+  const rows = Array.from({ length: count.value }, (_, i) => ({ id: i + 1 }))
+    .filter((row) => String(row.id).includes(filter.value))
+  const opened = useSignal<number>()
+  const sort = useSignal<SortRule<"id">[]>([])
+  return (
+    <Stack gap="sm" data-e2e="windowed-invoices">
+      <Checkbox
+        checked={enabled}
+        onChange={(event) => shortcuts.value = event.currentTarget.checked ? "windowed" : undefined}
+      >
+        Use j, k and Enter for this table
+      </Checkbox>
+      <Cluster>
+        <Button variant="outline" onClick={() => count.value += 10}>Add 10</Button>
+        <Button
+          onClick={() => {
+            focusKey.value = count.value + 1
+            count.value += 10
+          }}
+        >
+          Add 10 and focus
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            focusKey.value = undefined
+            count.value = count.value === 3 ? 1000 : 3
+          }}
+        >
+          {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
+        </Button>
+      </Cluster>
+      <Input
+        ref={input}
+        aria-label="Filter by invoice number"
+        placeholder="Filter by invoice number"
+        onInput={(event) => filter.value = event.currentTarget.value}
+      />
+      <DemoNote e2e="invoice-count">
+        {rows.length} invoices · Opened: {opened.value ?? "none"}
+      </DemoNote>
+      <div class="h-72 overflow-y-auto" role="region" aria-label="Invoice history" tabIndex={0}>
+        <DataTable
+          caption="Invoice history"
+          captionHidden
+          rows={rows}
+          rowKey={(row) => row.id}
+          columns={[
+            {
+              key: "id",
+              header: "Invoice",
+              sortable: true,
+              render: (row) => (
+                <a
+                  class="underline"
+                  href="#demo-DataTable"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    opened.value = row.id
+                  }}
+                >
+                  #{row.id}
+                </a>
+              ),
+            },
+            {
+              id: "details",
+              header: "Details",
+              render: (row) =>
+                row.id % 2
+                  ? (
+                    <>
+                      Delivery<br />and setup
+                    </>
+                  )
+                  : "Delivery",
+            },
+          ]}
+          sort={sort.value}
+          onSortChange={(next) => sort.value = next}
+          cursor={{ enabled, onOpen: (row) => opened.value = row.id }}
+          windowing={{ rowHeight: 64, focusKey: focusKey.value }}
+        />
+      </div>
     </Stack>
   )
 }
@@ -1292,15 +1490,15 @@ function DataTableEmptyDemo() {
  * merchant to the readout. The keys start off, because the `Elapsed` card's job list listens to the
  * same keys. `pages/e2e/ui/row-cursor.spec.ts` drives it.
  */
-function DataTableCursorDemo() {
-  const keys = useSignal(false)
+function DataTableCursorDemo({ shortcuts }: InvoiceShortcuts) {
+  const enabled = shortcuts.value === "plain"
   const opened = useSignal("none")
   return (
     <Stack gap="sm" data-e2e="data-table-cursor">
       <Checkbox
         data-e2e="data-table-cursor-keys"
-        checked={keys.value}
-        onChange={(event) => keys.value = event.currentTarget.checked}
+        checked={enabled}
+        onChange={(event) => shortcuts.value = event.currentTarget.checked ? "plain" : undefined}
       >
         Keys j, k and Enter
       </Checkbox>
@@ -1320,7 +1518,7 @@ function DataTableCursorDemo() {
         rowKey={(row) => row.id}
         sort={[]}
         onSortChange={() => {}}
-        cursor={{ onOpen: (row) => opened.value = row.merchant, enabled: keys.value }}
+        cursor={{ onOpen: (row) => opened.value = row.merchant, enabled }}
       />
       <DemoNote e2e="data-table-opened">Opened: {opened.value}</DemoNote>
     </Stack>
@@ -1887,7 +2085,7 @@ function ZoomableImagesDemo() {
 }
 
 /** Combinations `Kbd` draws, each on both platforms; the last is a sequence of two presses. */
-const kbdCombos = ["mod+k", "mod+shift+p", "alt+up", "?", "esc", "g t"]
+const kbdCombos = ["mod+k", "mod+shift+p", "alt+up", "ctrl+left", "shift+right", "?", "esc", "g t"]
 
 /** One file name in an English sentence and in an Arabic one, right to left. */
 function IsolatedDemo() {
@@ -1910,13 +2108,13 @@ function IsolatedDemo() {
 function KbdDemo() {
   return (
     <Stack>
-      <div class="grid grid-cols-3 items-center gap-2 text-sm">
-        <span class={demoNote}>keys</span>
+      <div class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
+        <span class={`col-span-2 ${demoNote}`}>keys</span>
         <span class={demoNote}>{"apple={false}"}</span>
         <span class={demoNote}>apple</span>
         {kbdCombos.map((keys) => (
           <Fragment key={keys}>
-            <code class="text-xs">{keys}</code>
+            <code class="col-span-2 pt-2 text-xs">{keys}</code>
             <span>
               <Kbd keys={keys} apple={false} />
             </span>
@@ -2265,14 +2463,14 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   Progress: {
     summary:
-      "A progress bar with an optional caption, which draws a bare track while there is no reading.",
+      "A progress bar with an optional caption, which draws a diagonal-striped indeterminate fill while there is no reading.",
     wide: true,
     props: [
       {
         name: "value",
         type: "number | null",
         description:
-          "The reading, kept between 0 and `max`. A missing reading draws a bare track. Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
+          "The reading, kept between 0 and `max`. A missing or unmeasurable reading draws a diagonal-striped indeterminate fill (static under reduced motion). Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
       },
       { name: "max", type: "number", default: "100", description: "The value of a full bar." },
       {
@@ -2304,11 +2502,15 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   UsageMeter: {
     summary:
-      "How much of a limit is used, such as a budget's spending: the figures, a bar, and a line that says what is left or how far over it is.",
+      "How much of a limit is used, such as a budget's spending: the figures, a bar, a line that says what is left or how far over it is, and an optional tick for a second point, such as how much of the week has passed.",
     wide: true,
     props: [
       { name: "used", type: "number", description: "The amount used so far." },
-      { name: "limit", type: "number", description: "The amount allowed, in the same unit." },
+      {
+        name: "limit",
+        type: "number",
+        description: "The amount allowed, in the same unit. A negative limit is treated as 0.",
+      },
       {
         name: "format",
         type: "(amount: number) => string",
@@ -2331,12 +2533,32 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         description: "Locale of the percentage; defaults to the translator's language.",
       },
+      {
+        name: "marker",
+        type: "{ at: number; label: string }",
+        description:
+          "A second point on the same scale, drawn as a tick; its label ends what a screen reader hears.",
+      },
+      {
+        name: "tone",
+        type: '"status" | "neutral"',
+        default: '"status"',
+        description: "Neutral keeps the muted colours and shows no warning icon.",
+      },
     ],
     snippet: `<UsageMeter
   label="Groceries"
   used={41200}
   limit={50000}
   format={(cents) => formatMoney(cents, "EUR", locale)}
+/>
+<UsageMeter
+  label="Requests this week"
+  used={46}
+  limit={100}
+  format={String}
+  marker={{ at: 57, label: "57% of the week has passed" }}
+  tone="neutral"
 />`,
     render: () => <UsageMeterDemo />,
   },
@@ -2437,6 +2659,13 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "(index: number) => RowCursorRowProps",
         description: "Props for body row `index`, such as the `rowProps` of `useRowCursor`.",
       },
+      {
+        name: "bodyWindow",
+        type:
+          "{ count: number, body: (node: HTMLTableSectionElement | null) => void, gap: (index: number) => number }",
+        description:
+          "DataTable uses the row count, body ref and gaps in pixels to position visible rows. For long lists, set `windowing` on `DataTable`.",
+      },
     ],
     snippet: `<Table
   caption="February transactions"
@@ -2507,10 +2736,29 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
           "Turns on `j` and `k` to highlight the next and the previous row, and Enter to open the highlighted one.",
       },
       {
+        name: "windowing",
+        type: "{ rowHeight, focusKey? }",
+        description:
+          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab skip rows without controls even after you scroll away. Change focusKey to focus a row by its key.",
+      },
+      {
         name: "captionHidden",
         type: "boolean",
         default: "false",
         description: "Hides the caption from sight and keeps it for screen readers.",
+      },
+      {
+        name: "announce",
+        type: "boolean",
+        default: "true",
+        description:
+          "Announces row-count, empty-result and page changes in a hidden polite status region. Pass false when a wrapper already announces them.",
+      },
+      {
+        name: "labels",
+        type: "Partial<DataTableLabels>",
+        description:
+          "Overrides for the announced status messages (`noResults`, `rowCount`, `pageRowCount`).",
       },
     ],
     snippet: `<DataTable
@@ -2547,6 +2795,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
 
 // j and k highlight a row, Enter opens it.
 <DataTable caption="Invoices" columns={columns} rows={invoices} rowKey={(row) => row.id}
+  windowing={{ rowHeight: 64, focusKey: firstNewInvoiceId.value }}
   sort={sort.value} onSortChange={(next) => sort.value = next}
   cursor={{ onOpen: (row) => navigate(\`/invoices/\${row.id}\`) }} />`,
     render: () => <DataTableDemo />,
@@ -3038,6 +3287,27 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         description: "The image as WebP, offered first in a `<picture>` with `src` as fallback.",
       },
+      {
+        name: "images[].kind",
+        type: `"image" | "video"`,
+        default: `"image"`,
+        description: "Whether the item renders as an image or a `<video>`.",
+      },
+      {
+        name: "images[].poster",
+        type: "string",
+        description: "Poster image URL shown before a video item plays.",
+      },
+      {
+        name: "images[].mimeType",
+        type: "string",
+        description: "Optional MIME type for a video item, rendered through `<source>`.",
+      },
+      {
+        name: "renderHeaderActions",
+        type: "(item: LightboxImage, index: number) => ComponentChildren",
+        description: "Optional controls rendered in the top-start corner opposite Close.",
+      },
     ],
     snippet: `<Lightbox
   images={[{ src: "/shot.png", webpSrc: "/shot.webp", alt: "A hero shot" }]}
@@ -3233,6 +3503,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     ],
     snippet: `<Kbd keys="mod+k" />
 <Kbd keys="mod+shift+p" apple />
+<Kbd keys="alt+up" />
+<Kbd keys="ctrl+left" />
 <Kbd keys="g t" />
 <Kbd>Tab</Kbd>`,
     render: () => <KbdDemo />,
@@ -3298,7 +3570,7 @@ const rows = [
   },
   KanbanBoard: {
     summary:
-      "Columns of cards a reader moves by touch, mouse or keyboard; the board reports each move through `onMove` and never reorders the data itself.",
+      "Columns of cards a reader moves by Move menu, touch, mouse or keyboard; the board reports each move through `onMove` and never reorders the data itself.",
     wide: true,
     props: [
       {
@@ -3310,23 +3582,24 @@ const rows = [
         name: "onMove",
         type: "(move: KanbanMove) => void",
         description:
-          "Called with `itemId`, `toColumn` and `toIndex` once per drop; `moveKanbanItem` applies it.",
+          "Called with `itemId`, `toColumn` and `toIndex` once per drop or Move-menu choice; `moveKanbanItem` applies it.",
       },
       {
         name: "onOpen",
         type: "(item) => void",
         description:
-          "Optional. A click that is not a drag, or Enter, opens the card; Space picks it up.",
+          "Optional. A click that is not a drag, or Enter, opens the card; Space picks it up. Omitted, a synthetic click (`detail === 0`) picks up or drops the card while a plain mouse click does nothing.",
       },
       {
         name: "itemLabel",
         type: "(item) => string",
-        description: "A card's name in the announcements.",
+        description: "A card's name in its Move menu and announcements.",
       },
       {
         name: "labels",
         type: "Partial<KanbanBoardLabels>",
-        description: "Overrides for the board's name, the instructions and every announcement.",
+        description:
+          "Overrides for the board's name, Move menu items (`moveMenu`, `moveUp`, `moveDown`, `moveTo`), instructions and announcements.",
       },
       {
         name: "headingLevel",
@@ -3351,7 +3624,7 @@ const rows = [
   },
   SortableList: {
     summary:
-      "A list a reader reorders by dragging a handle, by touch or mouse, or from the keyboard; it reports each move through `onMove` and never reorders the data itself.",
+      "A list a reader reorders by dragging a handle, by touch or mouse, through each row's Move menu, or from the keyboard; it reports each move through `onMove` and never reorders the data itself.",
     wide: false,
     props: [
       {
@@ -3362,18 +3635,20 @@ const rows = [
       {
         name: "onMove",
         type: "(from: number, to: number) => void",
-        description: "Called once per drop that changes the order, with the old and new index.",
+        description:
+          "Called once per drop or menu move that changes the order, with the old and new index.",
       },
       {
         name: "itemLabel",
         type: "(item) => string",
         description:
-          "An item's name: its handle reads `Reorder <name>`, and so do the announcements.",
+          "An item's name: its handle reads `Reorder <name>`, its menu reads `Move <name>`, and so do the announcements.",
       },
       {
         name: "labels",
         type: "Partial<SortableListLabels>",
-        description: "Overrides for the handle name, the instructions and every announcement.",
+        description:
+          "Overrides for the handle name, the Move menu, the instructions and every announcement.",
       },
     ],
     snippet: `<SortableList
@@ -3462,14 +3737,14 @@ const rows = [
         name: "options.disabledReason",
         type: "string",
         description:
-          "Lists the row dimmed with this reason under its label; Enter or a click runs nothing and says the reason.",
+          "Dims the row and shows the reason under its label. When this row is highlighted, the footer shows only the move hint. Enter or a click says the reason without running the command. Tab does the same on a submenu or text prompt.",
       },
       {
         name: "trigger",
         type: `"button" | "field" | "icon" | ((api: CommandPaletteTrigger) => ComponentChildren)`,
         default: `"button"`,
         description:
-          "`field` draws the field-shaped trigger at every width, phones included, as wide as its container; a letter typed on it opens the palette with that letter. `icon` is the icon button at every width, with a tooltip of its placeholder and first hotkey. A function draws a trigger of its own from `{ open, ref, shortcuts, hotkey }`, or none with `null`: `open(query)` opens with that text typed, `ref` takes focus back on close when the element that had it is gone or hidden, or none had it. The hotkeys open the palette whatever trigger is drawn.",
+          "`field` draws the field-shaped trigger at every width, phones included, as wide as its container; a letter typed on it opens the palette with that letter. `icon` is the icon button at every width, with a tooltip of its placeholder and first hotkey. A function draws a trigger of its own from `{ open, ref, shortcuts, hotkey }`, or none with `null`: `open(query)` opens with that text typed, `ref` takes focus back on close when the opener cannot take focus or none had it. The hotkeys open the palette whatever trigger is drawn.",
       },
       {
         name: "triggerHref",
@@ -3529,14 +3804,14 @@ const rows = [
         name: "labels",
         type: "Partial<CommandPaletteLabels>",
         description:
-          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (shown and said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
+          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the optional `showingSome(shown, total)` line under a cut list, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (shown and said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
       },
       {
         name: "filter",
         type: "(options, query) => options",
         default: "matchOptions",
         description:
-          "With `options`, the ones a query shows, in order. The default forgives typos, word order and the other keyboard layout; `rankOptions` is a plain substring ranking.",
+          "With `options`, the ones a query shows, in order. The default forgives typos, word order and the other keyboard layout; `rankOptions` is a plain substring ranking. Given the default or either of these itself, the palette lists 50 and says under the list how many matched; another function, a wrapper included, lists what it returns.",
       },
     ],
     snippet: `const options = [
@@ -3619,6 +3894,7 @@ function KanbanBoardDemo() {
   const last = useSignal("none yet")
   const opened = useSignal("none yet")
   const refuse = useSignal(false)
+  const openOnClick = useSignal(true)
 
   // A browser spec changes the board's data while a card is held, as a live update would, without
   // moving focus: an event with `{ columns?: column ids, removeItem?: item id, moveItem?: { id,
@@ -3658,7 +3934,7 @@ function KanbanBoardDemo() {
           last.value = `${move.itemId} to ${move.toColumn} at ${move.toIndex}`
           if (!refuse.value) tasks.value = moveKanbanItem(tasks.value, move)
         }}
-        onOpen={(task) => opened.value = task.title}
+        onOpen={openOnClick.value ? (task) => opened.value = task.title : undefined}
       />
       <Cluster justify="between">
         <Stack gap="xs">
@@ -3666,6 +3942,13 @@ function KanbanBoardDemo() {
           <DemoNote e2e="kanban-opened">Last card opened through onOpen: {opened.value}</DemoNote>
         </Stack>
         <Cluster>
+          <Checkbox
+            data-e2e="kanban-open-toggle"
+            checked={openOnClick.value}
+            onChange={(event) => openOnClick.value = event.currentTarget.checked}
+          >
+            Open on click
+          </Checkbox>
           <Checkbox
             data-e2e="kanban-refuse"
             checked={refuse.value}
@@ -3682,6 +3965,7 @@ function KanbanBoardDemo() {
               last.value = "none yet"
               opened.value = "none yet"
               refuse.value = false
+              openOnClick.value = true
             }}
           >
             Reset
@@ -3744,6 +4028,16 @@ function SortableListDemo() {
     </Stack>
   )
 }
+
+/** The long-list `CommandPalette` demo's options: 120 invoices, the first with 60 lines. */
+const paletteInvoices: readonly CommandPaletteOption[] = Array.from({ length: 120 }, (_, at) => ({
+  id: `invoice-${1001 + at}`,
+  label: `Invoice ${1001 + at}`,
+  children: at > 0 ? undefined : Array.from({ length: 60 }, (_, line) => ({
+    id: `line-${line + 1}`,
+    label: `Line ${line + 1}`,
+  })),
+}))
 
 /** The local `CommandPalette` demo's options: two groups, and an accented name to fold. */
 const paletteOptions: readonly CommandPaletteOption[] = [
@@ -3858,6 +4152,18 @@ function paletteCommands(
           children: [
             { id: "password", label: "Password" },
             { id: "two-step", label: "Two-step sign-in" },
+            {
+              id: "devices",
+              label: "Devices",
+              disabledReason: "Needs a connection",
+              children: [{ id: "sessions", label: "Active sessions" }],
+            },
+            {
+              id: "recovery",
+              label: "Add recovery email",
+              disabledReason: "Verify your password first",
+              takesText: true,
+            },
           ],
         },
       ],
@@ -4028,6 +4334,8 @@ function CommandPaletteDemo() {
   const ran = useSignal("nothing yet")
   const log = useRef<HTMLSpanElement>(null)
   const commandsTrigger = useSignal(true)
+  const openLog = useSignal<boolean[]>([])
+  const reopenOnce = useSignal(false)
   const pickedEarly = useSignal("nothing yet")
   const answeredEarly = useSignal(0)
   const earlyCommands: CommandPaletteOption[] = ["New note", "Open settings", "Sign out"].map(
@@ -4046,6 +4354,17 @@ function CommandPaletteDemo() {
             hotkeys={["mod+p"]}
             dataE2E="palette-local"
             labels={{ placeholder: "Jump to…" }}
+            onOpenChange={(open) => {
+              openLog.value = [...openLog.value, open]
+              if (!open && reopenOnce.value) {
+                reopenOnce.value = false
+                // `dispatchEvent`, not `.click()`: the HTML click-in-progress flag ignores a
+                // re-entrant `.click()` from inside the trigger's own click handler.
+                document.querySelector<HTMLElement>(
+                  "#demo-CommandPalette [data-e2e='palette-local-open']",
+                )?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+              }
+            }}
             onSelect={(option) => picked.value = option.label}
           />
         </Labelled>
@@ -4080,11 +4399,26 @@ function CommandPaletteDemo() {
           {mango.value ? "Remove Mango in 1 s" : "Add Mango in 1 s"}
         </Button>
       </Cluster>
+      <ToggleField
+        id="palette-local-reopen"
+        label="Reopen once on close"
+        description="When on, onOpenChange(false) reopens the Own options palette once."
+        value={reopenOnce.value}
+        onChange={(value) => reopenOnce.value = value}
+      />
       {/* Centred on its own row, so the tooltip under the magnifier fits the column. */}
       <Cluster justify="center">
         <Labelled caption="Icon trigger">
           <CommandPalette
-            options={paletteOptions}
+            options={[
+              ...paletteOptions,
+              {
+                id: "billing-section",
+                label: "Jump to Billing",
+                group: "Pages",
+                run: () => location.assign("#billing"),
+              },
+            ]}
             trigger="icon"
             hotkeys={["mod+shift+k"]}
             dataE2E="palette-icon"
@@ -4150,6 +4484,15 @@ function CommandPaletteDemo() {
             onSelect={(option) => pickedEarly.value = option.label}
           />
         </Labelled>
+        <Labelled caption="Long list">
+          <CommandPalette
+            options={paletteInvoices}
+            hotkeys={[]}
+            dataE2E="palette-long"
+            labels={{ placeholder: "Find an invoice…" }}
+            onSelect={(option) => picked.value = option.label}
+          />
+        </Labelled>
         <Button
           variant="outline"
           size="sm"
@@ -4161,7 +4504,9 @@ function CommandPaletteDemo() {
         </Button>
       </Cluster>
       <DemoNote e2e="palette-picked">
-        Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; fruit{" "}
+        Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; open log{" "}
+        <span data-e2e="palette-local-open-log">{openLog.value.join(", ") || "none"}</span>; fruit
+        {" "}
         <span data-e2e="palette-remote-picked">{pickedRemote.value}</span>; searches started{" "}
         <span data-e2e="palette-remote-searches">{searches.value}</span>; answered{" "}
         <span data-e2e="palette-remote-answered">{answered.value}</span>; aborted{" "}
@@ -4176,7 +4521,9 @@ function CommandPaletteDemo() {
         commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
         lists only commands, Tab enters Account or Add a task, Backspace goes back, PageDown jumps a
         group, and Ctrl+Enter picks the alternative way. “dark” pins Theme as the best match. The
-        last palette remembers its picks across reloads and lists them on the empty query.
+        “Recent picks” palette remembers its picks across reloads and lists them on the empty query.
+        “Long list” holds 120 invoices, so a line under its list says how many it shows; Tab on
+        Invoice 1001 enters its 60 lines.
       </DemoNote>
       <DemoNote e2e="palette-early-picked">
         The notes palette picked <span data-e2e="palette-early-picked">{pickedEarly.value}</span>

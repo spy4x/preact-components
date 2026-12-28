@@ -1,5 +1,6 @@
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { checkStrictCspParity } from "./shared.ts"
 
 /**
  * `LookTile`, `StoryTile`, `LookGrid`, `SwatchChips` and `OrderBar`: the storefront patterns. The
@@ -108,6 +109,166 @@ function storefrontSpecs(): Spec[] {
         return seen.join("; ")
       },
     },
+    ...([false, true] as const).map((javaScriptEnabled): Spec => ({
+      name:
+        `LookTile: style-src 'self' keeps view transition names matching unrestricted rendering ${
+          javaScriptEnabled ? "after hydration" : "before hydration"
+        }`,
+      pageId: "ui",
+      run: async (page, operation) => {
+        const readLook = (demo: typeof page) =>
+          demo.locator(`#demo-LookTile [data-e2e="look-tile"] img`).evaluate((img) => ({
+            attr: img.getAttribute("data-view-transition-name"),
+            hasStyle: img.hasAttribute("style"),
+            viewTransitionName: getComputedStyle(img).viewTransitionName,
+          }))
+        return await checkStrictCspParity(
+          page,
+          javaScriptEnabled,
+          "#demo-LookTile",
+          operation,
+          async (demo) => {
+            const state = await readLook(demo)
+            if (
+              state.attr !== "guide-look-zip" ||
+              state.viewTransitionName !== "guide-look-zip" ||
+              (!javaScriptEnabled && state.hasStyle)
+            ) {
+              throw new Error(`unexpected initial LookTile state: ${JSON.stringify(state)}`)
+            }
+            return { attr: state.attr, viewTransitionName: state.viewTransitionName }
+          },
+          async (demo) => {
+            const card = demo.locator("#demo-LookTile")
+            const img = card.locator(`[data-e2e="look-tile"] img`)
+            await card.locator(`[data-e2e="look-tile-vt-guide-look-zip-alt"]`).click()
+            await img.and(demo.locator(`[data-view-transition-name="guide-look-zip-alt"]`))
+              .waitFor()
+            const alt = await readLook(demo)
+            if (alt.viewTransitionName !== "guide-look-zip-alt") {
+              throw new Error(`after switching to alt: ${JSON.stringify(alt)}`)
+            }
+
+            await card.locator(`[data-e2e="look-tile-vt-none"]`).click()
+            await img.and(demo.locator(`:not([data-view-transition-name])`)).waitFor()
+            const cleared = await readLook(demo)
+            if (cleared.attr !== null || cleared.viewTransitionName !== "none") {
+              throw new Error(`after clearing: ${JSON.stringify(cleared)}`)
+            }
+
+            await card.locator(`[data-e2e="look-tile-vt-guide-look-zip"]`).click()
+            await img.and(demo.locator(`[data-view-transition-name="guide-look-zip"]`)).waitFor()
+            const restored = await readLook(demo)
+            if (restored.viewTransitionName !== "guide-look-zip") {
+              throw new Error(`after restoring: ${JSON.stringify(restored)}`)
+            }
+          },
+        )
+      },
+    })),
+    ...([false, true] as const).map((javaScriptEnabled): Spec => ({
+      name:
+        `StoryTile: style-src 'self' keeps view transition names matching unrestricted rendering ${
+          javaScriptEnabled ? "after hydration" : "before hydration"
+        }`,
+      pageId: "ui",
+      run: async (page, operation) => {
+        const readStories = (demo: typeof page) =>
+          demo.locator(`#demo-StoryTile [data-e2e="story-tile"]`).evaluateAll((tiles) =>
+            tiles.map((tile) => {
+              const target = tile.querySelector("img") ?? tile.querySelector(`[aria-hidden="true"]`)
+              if (!(target instanceof Element)) {
+                throw new Error("missing cover element in StoryTile")
+              }
+              return {
+                tag: target.tagName,
+                attr: target.getAttribute("data-view-transition-name"),
+                hasStyle: target.hasAttribute("style"),
+                viewTransitionName: getComputedStyle(target).viewTransitionName,
+              }
+            })
+          )
+        const assertNames = (
+          label: string,
+          actual: Awaited<ReturnType<typeof readStories>>,
+          lead: string | null,
+          panel: string | null,
+        ) => {
+          const expected = [
+            { tag: "IMG", attr: lead, viewTransitionName: lead ?? "none" },
+            { tag: "IMG", attr: null, viewTransitionName: "none" },
+            { tag: "DIV", attr: panel, viewTransitionName: panel ?? "none" },
+            { tag: "IMG", attr: null, viewTransitionName: "none" },
+            { tag: "IMG", attr: null, viewTransitionName: "none" },
+          ]
+          const summary = actual.map(({ tag, attr, viewTransitionName }) => ({
+            tag,
+            attr,
+            viewTransitionName,
+          }))
+          if (JSON.stringify(summary) !== JSON.stringify(expected)) {
+            throw new Error(
+              `${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(summary)}`,
+            )
+          }
+        }
+        return await checkStrictCspParity(
+          page,
+          javaScriptEnabled,
+          "#demo-StoryTile",
+          operation,
+          async (demo) => {
+            const tiles = await readStories(demo)
+            assertNames("initial StoryTile", tiles, "guide-story-zip", "guide-story-fabrics")
+            if (!javaScriptEnabled && tiles.some((tile) => tile.hasStyle)) {
+              throw new Error(`SSR StoryTile emitted inline style: ${JSON.stringify(tiles)}`)
+            }
+            return tiles.map(({ tag, attr, viewTransitionName }) => ({
+              tag,
+              attr,
+              viewTransitionName,
+            }))
+          },
+          async (demo) => {
+            const card = demo.locator("#demo-StoryTile")
+            const leadCover = card.locator(`[data-e2e="story-tile"]`).nth(0).locator("img")
+            const panelCover = card.locator(`[data-e2e="story-tile"]`).nth(2).locator(
+              `[aria-hidden="true"]`,
+            )
+
+            await card.locator(`[data-e2e="story-tile-vt-alt"]`).click()
+            await leadCover.and(demo.locator(`[data-view-transition-name="guide-story-zip-alt"]`))
+              .waitFor()
+            await panelCover.and(
+              demo.locator(`[data-view-transition-name="guide-story-fabrics-alt"]`),
+            ).waitFor()
+            assertNames(
+              "alt StoryTile",
+              await readStories(demo),
+              "guide-story-zip-alt",
+              "guide-story-fabrics-alt",
+            )
+
+            await card.locator(`[data-e2e="story-tile-vt-none"]`).click()
+            await leadCover.and(demo.locator(`:not([data-view-transition-name])`)).waitFor()
+            await panelCover.and(demo.locator(`:not([data-view-transition-name])`)).waitFor()
+            assertNames("cleared StoryTile", await readStories(demo), null, null)
+
+            await card.locator(`[data-e2e="story-tile-vt-default"]`).click()
+            await leadCover.and(demo.locator(`[data-view-transition-name="guide-story-zip"]`))
+              .waitFor()
+            await panelCover.and(demo.locator(`[data-view-transition-name="guide-story-fabrics"]`))
+              .waitFor()
+            assertNames(
+              "restored StoryTile",
+              await readStories(demo),
+              "guide-story-zip",
+              "guide-story-fabrics",
+            )
+          },
+        )
+      },
+    })),
     {
       name:
         "LookGrid: one column at 390 px, two at 768 px and three at 1440 px, every look of the first row at the same height",
@@ -167,6 +328,54 @@ function storefrontSpecs(): Spec[] {
         if (!left) throw new Error("Tab stayed inside the group: more than one tab stop")
       },
     },
+    ...([false, true] as const).map((javaScriptEnabled): Spec => ({
+      name: `SwatchChips: style-src 'self' keeps swatch colours matching unrestricted rendering ${
+        javaScriptEnabled ? "after hydration" : "before hydration"
+      }`,
+      pageId: "ui",
+      run: async (page, operation) =>
+        await checkStrictCspParity(
+          page,
+          javaScriptEnabled,
+          "#demo-SwatchChips",
+          operation,
+          async (demo) => {
+            const swatches = await demo.locator("#demo-SwatchChips label").evaluateAll((labels) =>
+              labels.map((label) => {
+                const circle = label.querySelector("svg circle")
+                if (!(circle instanceof SVGElement)) {
+                  throw new Error(`missing swatch circle in "${label.textContent?.trim() ?? ""}"`)
+                }
+                return {
+                  name: label.textContent?.trim() ?? "",
+                  fill: getComputedStyle(circle).fill,
+                }
+              })
+            )
+            const expected = [
+              "Brown:rgb(122, 82, 48)",
+              "Grey:rgb(138, 141, 145)",
+              "Black:rgb(29, 29, 31)",
+              "White:rgb(255, 255, 255)",
+            ].join(",")
+            if (swatches.map((s) => `${s.name}:${s.fill}`).join(",") !== expected) {
+              throw new Error(`unexpected swatch colours: ${JSON.stringify(swatches)}`)
+            }
+            return swatches
+          },
+          async (demo) => {
+            const group = demo.locator("#demo-SwatchChips").getByRole("group", { name: "Colour" })
+            await group.locator("label").filter({ hasText: "Grey" }).click()
+            await group.getByRole("radio", { name: "Grey", exact: true, checked: true }).waitFor()
+            const greyFill = await group.locator("label").filter({ hasText: "Grey" }).locator(
+              "svg circle",
+            ).evaluate((el) => getComputedStyle(el).fill)
+            if (greyFill !== "rgb(138, 141, 145)") {
+              throw new Error(`after selecting Grey, swatch fill was ${greyFill}`)
+            }
+          },
+        ),
+    })),
     {
       name:
         "OrderBar: on a phone it sticks to the bottom of the screen and shows short words; from 1440 px the full words",
@@ -309,7 +518,11 @@ function storefrontSpecs(): Spec[] {
           await page.setViewportSize({ width, height: 900 })
           await page.locator(cards[0]).waitFor()
           await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-          return await axePasses(page, cards)
+          // OrderBar sticks to the bottom on a phone; scrolled into view, axe reads its surface
+          // cleanly instead of colliding with cards far above it.
+          const first = await axeCleanIn(page, cards.slice(0, -1))
+          await page.locator("#demo-OrderBar").scrollIntoViewIfNeeded()
+          return `${first}; ${await axeCleanIn(page, "#demo-OrderBar")}`
         },
       }))
     ),

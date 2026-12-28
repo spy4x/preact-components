@@ -3,7 +3,7 @@ import type { ComponentChildren, JSX } from "preact"
 import { useFormat } from "./format.tsx"
 import { useLabels } from "./i18n.tsx"
 import { Link } from "./link.tsx"
-import { type LookPhoto, LookPicture, TILE_LINK } from "./look-picture.tsx"
+import { type LookPhoto, LookPicture, TILE_LINK, VIEW_TRANSITION_CLASS } from "./look-picture.tsx"
 import { POST_LIST_LABELS, type PostListLabels } from "./post-list.tsx"
 
 /** Props of {@link StoryTile}. */
@@ -33,7 +33,9 @@ export interface StoryTileProps {
   priority?: boolean
   /**
    * A `view-transition-name` for the cover, unique on the page. Give the post's own cover the same
-   * name, and it grows from the tile into the post, as `LookTile`'s photo does.
+   * name, and it grows from the tile into the post, as `LookTile`'s photo does. Before hydration,
+   * or with scripts off, the name depends on browser support for typed CSS `attr()`; browsers
+   * without it apply the name on hydration.
    */
   viewTransitionName?: string
   /** Level of the title's heading, `<h2>` to `<h4>`. Defaults to `2`. */
@@ -101,8 +103,12 @@ export function StoryTile(
             class={join(
               "flex aspect-3/4 items-end overflow-hidden rounded-primary bg-surface p-6",
               aspect,
+              viewTransitionName && VIEW_TRANSITION_CLASS,
             )}
-            style={viewTransitionName ? { viewTransitionName } : undefined}
+            data-view-transition-name={viewTransitionName || undefined}
+            ref={(element) => {
+              if (element) element.style.viewTransitionName = viewTransitionName ?? ""
+            }}
           >
             <p
               class={join(

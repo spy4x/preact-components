@@ -21,13 +21,18 @@
 
 import { cn } from "@spy4x/preact-cn"
 import type { JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useRef } from "preact/hooks"
+import { useSignal } from "@preact/signals"
+import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { translate } from "./i18n.ts"
 import { swUpdaterWords } from "./sw-updater-internals.ts"
 
-/** The slice of `ServiceWorker` this package uses. */
+/**
+ * Minimal `ServiceWorker` port used by {@link watchForUpdate} and {@link skipWaiting}: `state`,
+ * `postMessage`, and listener methods.
+ */
 export interface WorkerLike {
   state: string
   postMessage(message: unknown): void
@@ -35,15 +40,23 @@ export interface WorkerLike {
   removeEventListener(type: string, listener: () => void): void
 }
 
-/** The slice of `ServiceWorkerRegistration` this package uses. */
+/**
+ * Minimal `ServiceWorkerRegistration` port for {@link SWUpdater}, {@link watchForUpdate},
+ * {@link startUpdates}, and {@link skipWaiting}: `installing`, `waiting`, listener methods, and
+ * optional `update()`.
+ */
 export interface RegistrationLike {
   installing: WorkerLike | null
   waiting: WorkerLike | null
+  update?: () => Promise<unknown>
   addEventListener(type: string, listener: () => void): void
   removeEventListener(type: string, listener: () => void): void
 }
 
-/** The slice of `ServiceWorkerContainer` this package uses. */
+/**
+ * Minimal `ServiceWorkerContainer` port for {@link SWUpdater}, {@link startUpdates}, and
+ * {@link reloadOnControllerChange}: `controller`, `register`, and listener methods.
+ */
 export interface ContainerLike {
   controller: unknown
   register(scriptUrl: string, options?: { scope?: string }): Promise<RegistrationLike>
@@ -51,7 +64,10 @@ export interface ContainerLike {
   removeEventListener(type: string, listener: () => void): void
 }
 
-/** Anything that may carry a service-worker container: `navigator`, a test double. */
+/**
+ * Host object read by {@link serviceWorkerContainer}: carries optional
+ * `serviceWorker?: ContainerLike` (e.g. `navigator` or a test double).
+ */
 export interface ServiceWorkerHost {
   serviceWorker?: ContainerLike
 }
@@ -72,7 +88,9 @@ export function serviceWorkerContainer(
   return host?.serviceWorker
 }
 
-/** Tuning for {@link watchForUpdate}. */
+/**
+ * Callbacks for {@link watchForUpdate}: `hasController()` (skips first installs) and `onUpdate()`.
+ */
 export interface UpdateWatcher {
   /**
    * Whether a worker already controls the page.
@@ -88,10 +106,13 @@ export interface UpdateWatcher {
 /**
  * Watch a registration for an update and report each waiting worker once.
  *
- * Covers both races: a worker already `waiting` at registration time (the tab was closed and
- * reopened after a deploy) and one that becomes `installed` while the page is open. The returned
- * function detaches every listener it added, including the per-worker `statechange`, so an
- * unmounting island leaves no handler behind.
+ * Covers all three cases: a worker already `waiting` at registration time (the tab was closed and
+ * reopened after a deploy), a worker already `installing` when the watch starts (whose
+ * `updatefound` may have already fired — whether it is still installing or already `installed`),
+ * and an `updatefound` arriving while the page is open. An already-installing or later-found
+ * worker is reported only when a worker controls the page, so a first install stays silent. The
+ * returned function detaches every listener it added, including the per-worker `statechange`, so
+ * an unmounting island leaves no handler behind.
  *
  * "Once" is enforced here rather than left to the browser's order of events. A worker is
  * reported at most once however many times its events arrive, only the worker whose `statechange`
@@ -126,6 +147,10 @@ export function watchForUpdate(
     const installing = registration.installing
     if (!installing) return
     unwatch()
+    if (installing.state === "installed") {
+      if (hasController()) report(installing)
+      return
+    }
     // Bound to this worker, so the state read is the state of the worker whose event fired, never
     // that of whichever worker was stored last.
     const listener = () => {
@@ -136,6 +161,7 @@ export function watchForUpdate(
   }
 
   registration.addEventListener("updatefound", onUpdateFound)
+  onUpdateFound()
 
   return () => {
     disposed = true
@@ -145,7 +171,8 @@ export function watchForUpdate(
 }
 
 /**
- * What a waiting worker is told to take over with, when the caller names nothing else.
+ * Default message (`{ action: "skipWaiting" }`) posted by {@link skipWaiting} and
+ * {@link SWUpdater} to tell a waiting service worker to take over.
  *
  * This is a **contract with the service worker**, not an implementation detail. The worker has to
  * recognise the message and call `self.skipWaiting()`; one that speaks a different dialect —
@@ -163,7 +190,8 @@ export function watchForUpdate(
 export const DEFAULT_UPDATE_MESSAGE: unknown = { action: "skipWaiting" }
 
 /**
- * Tell the waiting worker to take over.
+ * Post `message` (default {@link DEFAULT_UPDATE_MESSAGE}) to `registration.waiting` so it takes
+ * over; returns `false` if none waits.
  *
  * @param registration Registration whose waiting worker should take over.
  * @param message What to post; see {@link DEFAULT_UPDATE_MESSAGE} for the contract it carries.
@@ -180,7 +208,8 @@ export function skipWaiting(
 }
 
 /**
- * Reload once a new worker takes control of the page.
+ * Subscribe to `controllerchange` on a {@link ContainerLike} and call `reload`, returning an
+ * unsubscribe function.
  *
  * `controllerchange` is the only signal that the new code is actually serving; reloading before
  * it is what produces the classic "reload to get the update, then reload again" double tap.
@@ -195,12 +224,40 @@ export function reloadOnControllerChange(container: ContainerLike, reload: () =>
   return () => container.removeEventListener("controllerchange", listener)
 }
 
-/** Everything {@link startUpdates} needs beyond the container itself. */
+/**
+ * Page-visibility port exposing `visibilityState` and `visibilitychange` listeners, satisfied by
+ * `document`.
+ */
+export interface UpdateVisibility {
+  readonly visibilityState: string
+  addEventListener(type: "visibilitychange", listener: () => void): void
+  removeEventListener(type: "visibilitychange", listener: () => void): void
+}
+
+/** Default minimum interval (5 minutes) between visibility-triggered update checks. */
+export const DEFAULT_UPDATE_CHECK_INTERVAL_MS: number = 5 * 60_000
+
+/**
+ * Options for {@link startUpdates}: `scriptUrl`, `scope`, `visibility`, `checkIntervalMs`, `now`,
+ * `onRegistered`, `onUpdate`, and `onError`.
+ */
 export interface UpdateStart {
   /** Service-worker script URL. Defaults to `"/sw.js"`. */
   scriptUrl?: string
   /** Registration scope. Omitted entirely when absent, matching `register()`'s own default. */
   scope?: string
+  /**
+   * Whose `visibilitychange` triggers `registration.update()`. Defaults to `globalThis.document`
+   * when it exists; `null` disables visibility checks.
+   */
+  visibility?: UpdateVisibility | null
+  /**
+   * Minimum time in milliseconds between visibility-triggered update checks. Defaults to
+   * {@link DEFAULT_UPDATE_CHECK_INTERVAL_MS}.
+   */
+  checkIntervalMs?: number
+  /** Current timestamp in milliseconds for throttling update checks. Defaults to `Date.now`. */
+  now?: () => number
   /** Called with the registration as soon as it resolves. */
   onRegistered?: (registration: RegistrationLike) => void
   /** Called once as soon as an update is waiting. */
@@ -210,7 +267,7 @@ export interface UpdateStart {
 }
 
 /**
- * Register the service worker and watch that registration for an update.
+ * Register the service worker, watch that registration for an update, and re-check on return.
  *
  * This is the whole body of {@link SWUpdater}'s effect, lifted out of the component on purpose.
  * Every test in this repository renders to an HTML string and therefore runs no effect, so a
@@ -219,15 +276,30 @@ export interface UpdateStart {
  * fake container this is an ordinary function, and the script it registers is an ordinary
  * assertion.
  *
+ * Once registration resolves, if a visibility port is present and `registration.update` is a
+ * function, returning to `"visible"` calls `registration.update()` when at least
+ * `checkIntervalMs` has elapsed since registration resolved or the last check. Failures (rejected
+ * promises or synchronous throws) are ignored and never reach `onError`.
+ *
  * @param container Service-worker container to register with.
- * @param options Script URL, scope, and the three ports.
+ * @param options Script URL, scope, visibility throttling options, and callbacks.
  * @returns A function that detaches every listener and abandons a registration still in flight.
  */
 export function startUpdates(
   container: ContainerLike,
-  { scriptUrl = "/sw.js", scope, onRegistered, onUpdate, onError }: UpdateStart = {},
+  {
+    scriptUrl = "/sw.js",
+    scope,
+    visibility = (globalThis as { document?: UpdateVisibility }).document ?? null,
+    checkIntervalMs = DEFAULT_UPDATE_CHECK_INTERVAL_MS,
+    now = Date.now,
+    onRegistered,
+    onUpdate,
+    onError,
+  }: UpdateStart = {},
 ): () => void {
   let stopWatching: (() => void) | undefined
+  let stopVisibility: (() => void) | undefined
   let cancelled = false
 
   container.register(scriptUrl, scope ? { scope } : undefined)
@@ -240,6 +312,24 @@ export function startUpdates(
         hasController: () => Boolean(container.controller),
         onUpdate: () => onUpdate?.(),
       })
+      const update = registration.update
+      if (visibility && typeof update === "function") {
+        // `register()` just checked, so start the throttle clock from now.
+        let lastChecked = now()
+        const onVisibility = () => {
+          if (cancelled || visibility.visibilityState !== "visible") return
+          const current = now()
+          if (current - lastChecked < checkIntervalMs) return
+          lastChecked = current
+          try {
+            Promise.resolve(update.call(registration)).catch(() => {})
+          } catch {
+            // Ignore synchronous failures (such as offline or an unregistered worker).
+          }
+        }
+        visibility.addEventListener("visibilitychange", onVisibility)
+        stopVisibility = () => visibility.removeEventListener("visibilitychange", onVisibility)
+      }
     })
     .catch((error: unknown) => onError?.(error))
 
@@ -247,10 +337,15 @@ export function startUpdates(
     cancelled = true
     stopWatching?.()
     stopWatching = undefined
+    stopVisibility?.()
+    stopVisibility = undefined
   }
 }
 
-/** Every word {@link SWUpdater} shows. */
+/**
+ * Copy overrides for {@link SWUpdater}: bar `message`, `reload` button, and `dismiss` button
+ * labels.
+ */
 export interface SWUpdaterLabels {
   /** The bar's sentence. Defaults to `"A new version is ready"`. */
   message: string
@@ -333,8 +428,8 @@ const dismissButtonClass =
  * *change* to a region it is already watching, and commonly says nothing about a region that
  * arrives with its text already inside it.
  *
- * What is always there is only the region: no class, no padding, no border, no minimum height, so
- * an empty one paints nothing and is zero pixels tall. It is an ordinary in-flow element, which is
+ * The region has no padding, border or minimum height. Its keyboard focus outline leaves the
+ * empty region zero pixels tall. It is an ordinary in-flow element, which is
  * not quite the same as free — a `flex` or `grid` parent charges a full 16px for a child with no
  * height, whether it spaces its children with `gap-4` or with a `space-y-4` margin, because neither
  * a gap nor a margin between flex or grid items collapses. Block flow costs nothing either way.
@@ -378,9 +473,15 @@ export function SWUpdater(
     reload: translate(translator, "SWUpdater.reloadLabel", DEFAULT_SW_UPDATER_LABELS.reload),
     dismiss: translate(translator, "SWUpdater.dismissLabel", DEFAULT_SW_UPDATER_LABELS.dismiss),
   })
-  const [available, setAvailable] = useState(false)
-  const [dismissed, setDismissed] = useState(false)
-  const [registration, setRegistration] = useState<RegistrationLike | null>(null)
+  const showBar = useSignal(false)
+  const registration = useRef<RegistrationLike | null>(null)
+  const region = useRef<HTMLDivElement>(null)
+  const previous = useRef<HTMLElement | null>(null)
+  useFocusFallback(region, () => {
+    // A hidden or disabled control can still be connected but refuse focus.
+    previous.current?.focus()
+    return document.activeElement === document.body ? region.current : null
+  })
   const containerRef = useRef<ContainerLike | undefined>(undefined)
   const stopReload = useRef<(() => void) | undefined>(undefined)
   // The registration effect runs once, so it calls the ports through this ref: a caller that
@@ -398,12 +499,9 @@ export function SWUpdater(
     const stop = startUpdates(resolved, {
       scriptUrl,
       scope,
-      onRegistered: setRegistration,
+      onRegistered: (worker) => registration.current = worker,
       onUpdate: () => {
-        setAvailable(true)
-        // A dismissal is about one update, not about the component: clearing it here is what lets a
-        // later version put the message back into the region the visitor emptied.
-        setDismissed(false)
+        showBar.value = true
         ports.current.onUpdate?.()
       },
       // Still ignored when absent: `startUpdates` itself only calls the port it is given.
@@ -428,16 +526,27 @@ export function SWUpdater(
     }
     // Nothing is waiting to take over, so no `controllerchange` is ever coming — the visitor asked
     // for the new version, so fetch it now instead of leaving the button dead.
-    if (!skipWaiting(registration, updateMessage)) reloadPage()
+    if (!skipWaiting(registration.current, updateMessage)) reloadPage()
   }
 
-  // The region is unconditional and carries no styling of its own. Everything the visitor can see
-  // or press is the conditional part, inside it.
   return (
-    <div role="status" aria-live="polite" aria-atomic="true">
-      {available && !dismissed
+    <div
+      ref={region}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      tabIndex={-1}
+      class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-ring)"
+    >
+      {showBar.value
         ? (
-          <div class={cn(barClass, className)}>
+          <div
+            class={cn(barClass, className)}
+            onFocusIn={({ currentTarget, relatedTarget }) => {
+              if (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)) return
+              previous.current = relatedTarget instanceof HTMLElement ? relatedTarget : null
+            }}
+          >
             <span class="text-sm">{words.message}</span>
             <button type="button" onClick={requestReload} class={reloadButtonClass}>
               {words.reload}
@@ -445,7 +554,7 @@ export function SWUpdater(
             <button
               type="button"
               onClick={() => {
-                setDismissed(true)
+                showBar.value = false
                 onDismiss?.()
               }}
               class={dismissButtonClass}

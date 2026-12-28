@@ -90,7 +90,8 @@ const DEMO_PLANS: PricingPlan[] = [
  * `pending`, the way an app does while it opens checkout, until "Clear pending" stands in for that
  * work ending; the count shows a pending table refusing a second choice. Two more switches leave
  * `pending` alone, for a callback that returns at once, and make the callback throw, which shows
- * the `failed` label and hands the error to `reportError`.
+ * the `failed` label and hands the error to `reportError`. Hold a failure to switch billing periods
+ * before the promise rejects.
  */
 function PricingTableDemo() {
   const callbackOn = useSignal(true)
@@ -99,6 +100,8 @@ function PricingTableDemo() {
   const pending = useSignal(false)
   const marksPending = useSignal(true)
   const fails = useSignal(false)
+  const delay = useSignal(false)
+  const release = useSignal<(() => void) | undefined>()
 
   return (
     <Stack>
@@ -124,6 +127,16 @@ function PricingTableDemo() {
         >
           Make onChoose fail
         </Checkbox>
+        <Checkbox
+          checked={delay.value}
+          onChange={(event) => {
+            delay.value = event.currentTarget.checked
+            if (!delay.value) release.value?.()
+          }}
+          data-e2e="pricing-delay"
+        >
+          Hold the next failure until unchecked
+        </Checkbox>
       </Cluster>
       <PricingTable
         plans={DEMO_PLANS}
@@ -133,7 +146,16 @@ function PricingTableDemo() {
           ? (plan) => {
             chosen.value = plan.id
             calls.value += 1
-            if (fails.value) throw new Error("The demo's onChoose failed on purpose")
+            if (fails.value) {
+              const error = new Error("The demo's onChoose failed on purpose")
+              if (!delay.value || release.value) throw error
+              return new Promise<never>((_, reject) => {
+                release.value = () => {
+                  release.value = undefined
+                  reject(error)
+                }
+              })
+            }
             if (marksPending.value) pending.value = true
           }
           : undefined}
@@ -286,6 +308,7 @@ function PlanOfferDemo() {
   return (
     <Stack>
       <PlanOfferPair />
+      <PlanOfferTwoWays />
       <PlanOfferTrio />
     </Stack>
   )
@@ -320,6 +343,25 @@ function PlanOfferTrio() {
         headingLevel={4}
       />
     </Grid>
+  )
+}
+
+/** One plan paid two ways: the second price beside the first, or below it on a narrow card. */
+function PlanOfferTwoWays() {
+  return (
+    <div class="max-w-md" data-e2e="plan-card-two-ways">
+      <PlanCard
+        planName="Household"
+        description="One plan, paid monthly or once"
+        price="$6 a month"
+        priceNote="or $60 a year, 2 months free"
+        secondPrice={{ price: "or $150 once", notes: ["One payment, no renewal"] }}
+        features={["Up to 6 people", "Export everything to a file at any time"]}
+        action={{ href: "#plan-card-offer", children: "Create an account" }}
+        notes={<p>30-day money-back guarantee.</p>}
+        headingLevel={4}
+      />
+    </div>
   )
 }
 
@@ -366,7 +408,7 @@ function PlanOfferPair() {
 export const billingDemos = {
   PricingTable: {
     summary:
-      "Plans side by side, each with a Choose form that posts its ID, and a monthly or yearly toggle that needs no script.",
+      "Compare plans and switch between monthly and yearly billing without JavaScript using labels at least 44 px tall on phones and 36 px tall from sm up.",
     wide: true,
     props: [
       {
@@ -379,7 +421,7 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes the choice over from the form post once the script runs. That form refuses another submit until a returned promise settles; a throw or a rejection goes to `reportError` and shows the `failed` label.",
+          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. The failure names the plan and period under Choose, or below the switch if the plan is hidden. A new choice clears it.",
       },
       {
         name: "pending",
@@ -403,7 +445,7 @@ export const billingDemos = {
         name: "defaultInterval",
         type: "BillingIntervalValue",
         default: "BillingInterval.Month",
-        description: "The interval shown first.",
+        description: "The initial interval. Choices made before JavaScript loads are kept.",
       },
       {
         name: "labels",
@@ -468,6 +510,12 @@ export const billingDemos = {
         name: "priceNote",
         type: "string",
         description: 'A second price line, such as "or $40 a year".',
+      },
+      {
+        name: "secondPrice",
+        type: "{ price: string; notes?: string[] }",
+        description:
+          "A second way to pay for the same plan, such as once: beside the price on a wide card, below it on a narrow one.",
       },
       {
         name: "features",
@@ -568,6 +616,13 @@ export const billingDemos = {
   notes={<p>30-day money-back guarantee.</p>}
   highlighted
   subgrid
+/>
+
+<PlanCard
+  planName="Household"
+  price="$6 a month"
+  secondPrice={{ price: "or $150 once", notes: ["One payment, no renewal"] }}
+  action={{ href: "/signup", children: "Create an account" }}
 />`,
     render: () => <PlanCardDemo />,
   },

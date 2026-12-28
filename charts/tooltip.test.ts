@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { placeTooltip, visibleBounds } from "./tooltip.ts"
+import { placeTooltip, positionTooltip, visibleBounds } from "./tooltip.ts"
 
 const box = { left: 0, top: 0, right: 400, bottom: 300 }
 const size = { width: 120, height: 60 }
@@ -53,6 +53,84 @@ describe("visibleBounds", () => {
       top: 100,
       right: 367,
       bottom: 804,
+    })
+  })
+})
+
+describe("positionTooltip", () => {
+  /** Runs `run` with temporary `document` and `getComputedStyle` globals, then restores them. */
+  function withGlobals(direction: "ltr" | "rtl" | undefined, run: () => void): void {
+    const savedDoc = Object.getOwnPropertyDescriptor(globalThis, "document")
+    const savedGet = Object.getOwnPropertyDescriptor(globalThis, "getComputedStyle")
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: { documentElement: { clientWidth: 1000, clientHeight: 800 } },
+    })
+    if (direction === undefined) {
+      Reflect.deleteProperty(globalThis, "getComputedStyle")
+    } else {
+      Object.defineProperty(globalThis, "getComputedStyle", {
+        configurable: true,
+        writable: true,
+        value: () => ({ direction }),
+      })
+    }
+    try {
+      run()
+    } finally {
+      if (savedDoc) Object.defineProperty(globalThis, "document", savedDoc)
+      else Reflect.deleteProperty(globalThis, "document")
+      if (savedGet) Object.defineProperty(globalThis, "getComputedStyle", savedGet)
+      else Reflect.deleteProperty(globalThis, "getComputedStyle")
+    }
+  }
+
+  function fakeRoot(rect: { left: number; top: number; right: number; bottom: number }) {
+    return { getBoundingClientRect: () => rect } as unknown as HTMLElement
+  }
+
+  function fakeTooltip(width: number, height: number) {
+    return {
+      offsetWidth: width,
+      offsetHeight: height,
+      style: {} as Record<string, string>,
+      dataset: {} as Record<string, string>,
+    } as unknown as HTMLElement
+  }
+
+  it("writes insetInlineStart from the left edge in LTR", () => {
+    withGlobals("ltr", () => {
+      const root = fakeRoot({ left: 100, top: 50, right: 500, bottom: 350 })
+      const tip = fakeTooltip(120, 60)
+      positionTooltip(root, tip, { x: 200, y: 200 })
+      expect(tip.style.insetInlineStart).toBe("112px")
+      expect(tip.style.left).toBeUndefined()
+      expect(tip.style.top).toBe("120px")
+      expect(tip.dataset.side).toBe("right")
+    })
+  })
+
+  it("writes insetInlineStart from the right edge in RTL", () => {
+    withGlobals("rtl", () => {
+      const root = fakeRoot({ left: 100, top: 50, right: 500, bottom: 350 })
+      const tip = fakeTooltip(120, 60)
+      // placed.left = 212 (spans 212..332); from box.right (500): 500 - 212 - 120 = 168.
+      positionTooltip(root, tip, { x: 200, y: 200 })
+      expect(tip.style.insetInlineStart).toBe("168px")
+      expect(tip.style.left).toBeUndefined()
+      expect(tip.style.top).toBe("120px")
+      expect(tip.dataset.side).toBe("right")
+    })
+  })
+
+  it("defaults to LTR when getComputedStyle is unavailable", () => {
+    withGlobals(undefined, () => {
+      const root = fakeRoot({ left: 100, top: 50, right: 500, bottom: 350 })
+      const tip = fakeTooltip(120, 60)
+      positionTooltip(root, tip, { x: 200, y: 200 })
+      expect(tip.style.insetInlineStart).toBe("112px")
+      expect(tip.style.left).toBeUndefined()
     })
   })
 })

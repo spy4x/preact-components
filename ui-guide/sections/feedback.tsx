@@ -45,6 +45,7 @@ import {
   type ToastCorner,
   Toastr,
   type ToastVariant,
+  ToggleSwitch,
   Tooltip,
   UnsavedGuard,
   useFocusAfterRemoval,
@@ -66,6 +67,7 @@ import { entries } from "../record.ts"
 import { decisionCardDemos } from "./decision-card.tsx"
 import { dockDemos } from "./dock.tsx"
 import { DemoNote } from "./demo-note.tsx"
+import { hoverCardDemos } from "./hover-card.tsx"
 import { onboardingDemos } from "./onboarding.tsx"
 import type { DemoFragment } from "../registry.ts"
 
@@ -182,7 +184,7 @@ const undoLabel = "Undo"
 
 /**
  * The `data-e2e` the card's Undo toast gives its action button through `action.dataE2E`. The other
- * two toasts with an action name none, so their buttons carry no hook.
+ * toasts with an action name none, so their buttons carry no hook.
  */
 const undoActionHook = "guide-toast-undo-action"
 
@@ -203,20 +205,22 @@ const renameLabel = "Rename"
  * Where the card puts its stack: inside the card, or in one of the window's corners. The record is
  * the coverage guard for `ToastCorner` — a corner with no entry does not compile.
  */
-const toastPlacements: Record<ToastCorner | "card", string> = {
+const toastPlacements: Record<ToastCorner | "card" | "default" | "custom", string> = {
   card: "In this card",
+  default: "Default (bottom on phones, top end on larger screens)",
   "top-left": "Top left",
   "top-right": "Top right",
   "bottom-left": "Bottom left",
   "bottom-right": "Bottom right",
+  custom: "Start (automatic width on phones)",
 }
 
 /**
  * `Toastr` is positioned for the page corner, so the demo pins it into the card with `static` until
  * a reader picks a corner, which then shows the stack in that corner of the window. And
  * the stack comes out of a real `createToastStore` — the wiring both READMEs show, so the browser
- * checks drive the documented path. `onDismiss` is `store.remove`, `duration: 0` keeps a toast until
- * somebody dismisses it, one button pushes a toast that dismisses itself, one pushes a toast with a
+ * checks drive the documented path. Only the deferred Undo skips removal. A duration of zero
+ * keeps a toast until dismissal. One button pushes a timed toast, one pushes a toast with a
  * delay far past the component's default, and one raises the duration of everything on screen by
  * pushing each entry back under its own id.
  *
@@ -229,8 +233,10 @@ function ToastrDemo() {
   // tear down and nothing a re-render could restart.
   const store = useMemo(() => createToastStore(), [])
   const toasts = store.list.value
-  const placement = useSignal<ToastCorner | "card">("card")
+  const placement = useSignal<keyof typeof toastPlacements>("card")
   const undone = useSignal(0)
+  const deferDismiss = useRef(false)
+  const details = useSignal<string>()
   const renameField = useRef<HTMLInputElement>(null)
 
   const push = (type: ToastVariant, duration: number, body: string, dataE2E?: string) =>
@@ -243,7 +249,7 @@ function ToastrDemo() {
         name="guide-toastr-corner"
         options={entries(toastPlacements).map(([value, label]) => ({ value, label }))}
         value={placement.value}
-        onChange={(value) => placement.value = value as ToastCorner | "card"}
+        onChange={(value) => placement.value = value as keyof typeof toastPlacements}
         data-e2e="toast-corner"
       />
       <Cluster>
@@ -327,6 +333,25 @@ function ToastrDemo() {
         </Button>
         <Button
           variant="outline"
+          data-e2e="toast-deferred"
+          onClick={() =>
+            store.info({
+              body: "Draft deleted",
+              duration: 0,
+              dataE2E: "guide-toast-deferred",
+              action: {
+                label: undoLabel,
+                onAction: () => {
+                  undone.value++
+                  deferDismiss.current = true
+                },
+              },
+            })}
+        >
+          keep open after Undo
+        </Button>
+        <Button
+          variant="outline"
           size="sm"
           data-e2e="toast-undo-long"
           data-label={undoLongLabel}
@@ -375,15 +400,43 @@ function ToastrDemo() {
         <code>data-e2e="{undoActionHook}"</code>, from its action's{" "}
         <code>dataE2E</code>. Each toast shows the title it was pushed with, or its kind's default.
         Rename puts focus in the name field, and it stays there once the toast closes. Hover the
-        stack to pause every timer.
+        stack to pause every timer. On a toast kept open after Undo, Alt+T skips Details and focuses
+        Undo first, then Dismiss once Undo has run.
       </DemoNote>
       {toasts.length === 0 ? <DemoNote>Nothing pushed yet.</DemoNote> : null}
       <Toastr
-        toasts={toasts}
-        onDismiss={store.remove}
+        toasts={toasts.map((toast) =>
+          toast.dataE2E === "guide-toast-deferred"
+            ? {
+              ...toast,
+              body: (
+                <>
+                  {toast.body}{" "}
+                  <Button
+                    variant="outline"
+                    aria-expanded={details.value === toast.id}
+                    onClick={() =>
+                      details.value = details.value === toast.id ? undefined : toast.id}
+                  >
+                    Details
+                  </Button>
+                  {details.value === toast.id && "Moved to trash"}
+                </>
+              ),
+            }
+            : toast
+        )}
+        onDismiss={(id) => {
+          if (deferDismiss.current) deferDismiss.current = false
+          else store.remove(id)
+        }}
         dataE2E="guide-toastr"
         {...(placement.value === "card"
           ? { class: "static! max-w-sm!" }
+          : placement.value === "custom"
+          ? { class: "start-4! end-auto!" }
+          : placement.value === "default"
+          ? {}
           : { corner: placement.value })}
       />
     </Stack>
@@ -421,6 +474,11 @@ function EmptyStateDemo() {
           headingLevel={4}
           title="No devices yet"
           description="Inset: no dashed box inside the card, and a card body's padding."
+          action={
+            <Button size="sm">
+              <IconPlus class="size-4" />Add device
+            </Button>
+          }
         />
       </Card>
       <EmptyState />
@@ -455,6 +513,8 @@ function ModalDemo() {
   // flag itself — so asking for another one means mounting another one.
   const [uncontrolled, setUncontrolled] = useState(0)
   const formOpen = useSignal(false)
+  const loadingOpen = useSignal(false)
+  const listOpen = useSignal(false)
 
   return (
     <Stack gap="sm">
@@ -484,6 +544,22 @@ function ModalDemo() {
           onClick={() => setUncontrolled(uncontrolled + 1)}
         >
           uncontrolled dialog
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="modal-loading-open"
+          onClick={() => loadingOpen.value = true}
+        >
+          loading dialog
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="modal-list-open"
+          onClick={() => listOpen.value = true}
+        >
+          scrolling list dialog
         </Button>
       </Cluster>
 
@@ -536,6 +612,10 @@ function ModalDemo() {
       )}
 
       {formOpen.value && <ModalFormDialog onClose={() => formOpen.value = false} />}
+
+      {loadingOpen.value && <ModalLoadingDialog onClose={() => loadingOpen.value = false} />}
+
+      {listOpen.value && <ModalListDialog onClose={() => listOpen.value = false} />}
 
       {uncontrolled > 0 && (
         <Modal
@@ -604,6 +684,7 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const tags = useSignal<string[]>([])
   const range = useSignal<DateRange | null>(null)
   const discarding = useSignal(false)
+  const cityHelp = useSignal(false)
 
   return (
     <Modal
@@ -626,7 +707,7 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           <p class="flex-1 text-sm text-muted">
             Open a list, the date panel or the help, then press Escape: only that closes. A hint
             shown on a field or the info button goes the same way. Press Escape again to close the
-            dialog.
+            dialog. If a question opens while you type, dismiss it to keep typing in the same field.
           </p>
           <Tooltip
             ariaLabel="About Escape"
@@ -638,19 +719,30 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
             <IconInformationCircle class="size-5" />
           </Tooltip>
         </div>
-        <Tooltip
-          ariaLabel="City"
-          content="Where the trip starts"
-          focusable={false}
-          class="flex w-full flex-col"
-        >
-          <Combobox
-            items={formCities}
-            value={city.value}
-            onChange={(next) => city.value = next}
+        <div class="flex flex-col gap-1">
+          <Cluster>
+            <label for="guide-modal-form-city" class="text-sm font-medium text-foreground">
+              City
+            </label>
+            <Button variant="outline" onClick={() => cityHelp.value = true}>
+              City help
+            </Button>
+          </Cluster>
+          <Tooltip
             ariaLabel="City"
-          />
-        </Tooltip>
+            content="Where the trip starts"
+            focusable={false}
+            class="flex w-full flex-col"
+          >
+            <Combobox
+              id="guide-modal-form-city"
+              items={formCities}
+              value={city.value}
+              onChange={(next) => city.value = next}
+              ariaLabel="City"
+            />
+          </Tooltip>
+        </div>
         <Tooltip
           ariaLabel="Tags"
           content="Pick from the list or type your own"
@@ -681,6 +773,15 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           <p>The trip starts on the first day and ends on the last, both in Paris time.</p>
         </HelpPopover>
       </Stack>
+      <Modal
+        open={cityHelp.value}
+        onClose={() => cityHelp.value = false}
+        title="City help"
+        dataE2E="guide-modal-city-help"
+        footer={<Button onClick={() => cityHelp.value = false}>Back to trip</Button>}
+      >
+        <p class="text-sm text-muted">Start typing, then choose your departure city.</p>
+      </Modal>
       {discarding.value && (
         <ConfirmDialog
           title="Discard changes?"
@@ -695,6 +796,82 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           }}
         />
       )}
+    </Modal>
+  )
+}
+
+/**
+ * A dialog that opens on a tall loading placeholder with nothing focusable in it, then swaps to
+ * short content so Escape can be checked after focus leaves the placeholder.
+ */
+function ModalLoadingDialog({ onClose }: { onClose: () => void }) {
+  const loaded = useSignal(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loaded.value = true
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Loaded content"
+      dataE2E="guide-modal-loading"
+      footer={loaded.value ? <Button onClick={onClose}>Close</Button> : undefined}
+    >
+      {loaded.value
+        ? <p class="text-sm text-muted">Content loaded. Press Escape to close.</p>
+        : (
+          <Stack gap="sm">
+            <p class="text-sm text-muted">Loading items…</p>
+            <LoadingSkeleton rows={12} />
+          </Stack>
+        )}
+    </Modal>
+  )
+}
+
+const shortcutRows = Array.from({ length: 30 }, (_, index) => ({
+  id: index + 1,
+  action: `Shortcut action ${index + 1}`,
+  keys: `Ctrl+${index + 1}`,
+}))
+
+/**
+ * A scrolling plain list with its only control in the footer, so the scrolling body must be
+ * keyboard-focusable and named for assistive technology.
+ */
+function ModalListDialog({ onClose }: { onClose: () => void }) {
+  const hints = useSignal(true)
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Keyboard shortcuts"
+      dataE2E="guide-modal-list"
+      footer={
+        <div class="flex items-center justify-between gap-4">
+          <span class="text-sm text-foreground">Show hints</span>
+          <ToggleSwitch
+            value={hints.value}
+            onChange={(next) => hints.value = next}
+            ariaLabel="Show hints"
+          />
+        </div>
+      }
+    >
+      <ul class="flex flex-col gap-2 text-sm text-foreground">
+        {shortcutRows.map((row) => (
+          <li key={row.id} class="flex items-center justify-between gap-4 py-1">
+            <span>{row.action}</span>
+            <span class="text-muted">{row.keys}</span>
+          </li>
+        ))}
+      </ul>
     </Modal>
   )
 }
@@ -979,6 +1156,7 @@ function UnsavedGuardAloneDemo() {
         when
         owns={ownsUnsavedDemo}
         navigate={(href) => outcome.value = `navigate("${href}")`}
+        labels={{ close: "Dismiss" }}
         onDiscard={() => {
           render(null, root)
           dirty.value = false
@@ -1124,14 +1302,50 @@ function DismissibleNoticeDemo() {
 }
 
 /**
+ * A polite `Notice` with `keepRegion`, starting empty so its live region is already in the page
+ * before the text arrives.
+ */
+function LateNoticeDemo() {
+  const shown = useSignal(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Button
+        ref={triggerRef}
+        size="sm"
+        variant="outline"
+        class="self-start"
+        data-e2e="notice-late-show"
+        onClick={() => shown.value = !shown.value}
+      >
+        {shown.value ? "Hide late notice" : "Show late notice"}
+      </Button>
+      <Notice
+        keepRegion
+        tone="success"
+        data-e2e="notice-late"
+        onDismiss={() => {
+          shown.value = false
+          triggerRef.current?.focus()
+        }}
+      >
+        {shown.value ? "Changes saved to this device." : null}
+      </Notice>
+    </>
+  )
+}
+
+/**
  * A list whose rows are removed behind a confirmation, with a pretend request that "Refuse the next
  * removal" makes fail. It shows `ErrorState` with `focusOnAppear` (the refusal in the dialog takes
  * focus), `useFreshError` (the dialog opens again without it) and `useFocusAfterRemoval` (a removed
  * row hands focus to its neighbour, or to "Bring everyone back", the hook's fallback).
  *
  * The rest sits in a collapsed "Test controls" disclosure, for `pages/e2e/ui/removal.spec.ts`,
- * which drives every one: a removal that takes the row at once and ends by hand, a person who
- * leaves with no removal running, and rows that start with something other than their button. The
+ * which drives every one: a removal that takes the row at once and ends by hand, a removal whose
+ * dialog closes while the request is held until "End the request" takes the row off the list (the
+ * person has moved on to that button meanwhile), a person who leaves with no removal running, and
+ * rows that start with something other than their button. The
  * status line there is written from an effect that runs after the hook's, so a check that reads it
  * knows the hook has finished with that state. The disclosure is a `group/code`, the name the
  * card's own Code disclosure uses, so its chevron needs no class outside the theme's class list;
@@ -1144,6 +1358,7 @@ function RemovalDemo() {
   const [refuse, setRefuse] = useState(false)
   const [skipEarlier, setSkipEarlier] = useState(false)
   const [atOnce, setAtOnce] = useState(false)
+  const [held, setHeld] = useState(false)
   const [lead, setLead] = useState<RemovalLead>("none")
   const list = useRef<HTMLUListElement>(null)
   const reset = useRef<HTMLButtonElement>(null)
@@ -1159,6 +1374,7 @@ function RemovalDemo() {
   const remove = (id: string, attempt: number) => {
     setRemovingId(id)
     if (atOnce) return leave(id)
+    if (held) return
     setTimeout(() => {
       if (refuse) {
         const message = attempt === 1
@@ -1186,7 +1402,8 @@ function RemovalDemo() {
             key={name}
             name={name}
             lead={lead === "unseen" && name !== people.at(-1) ? "none" : lead}
-            pending={removingId === name && !atOnce}
+            pending={removingId === name}
+            closeOnConfirm={held}
             error={refusal?.id === name ? refusal.message : null}
             onRemove={remove}
           />
@@ -1221,6 +1438,12 @@ function RemovalDemo() {
             >
               Take the row at once, and end the request by hand
             </Checkbox>
+            <Checkbox
+              checked={held}
+              onChange={(event) => setHeld(event.currentTarget.checked)}
+            >
+              Close the dialog and hold the request
+            </Checkbox>
           </Cluster>
           <RadioGroup
             legend="Each row starts with"
@@ -1233,7 +1456,14 @@ function RemovalDemo() {
             <Button variant="outline" data-e2e="removal-leave" onClick={() => leave("Grace")}>
               Grace leaves by herself
             </Button>
-            <Button variant="outline" data-e2e="removal-end" onClick={() => setRemovingId(null)}>
+            <Button
+              variant="outline"
+              data-e2e="removal-end"
+              onClick={() => {
+                if (held && removingId) leave(removingId)
+                setRemovingId(null)
+              }}
+            >
               End the request
             </Button>
           </Cluster>
@@ -1250,10 +1480,11 @@ function RemovalDemo() {
  * second refusal differently.
  */
 function RemovalRow(
-  { name, lead, pending, error, onRemove }: {
+  { name, lead, pending, closeOnConfirm, error, onRemove }: {
     name: string
     lead: RemovalLead
     pending: boolean
+    closeOnConfirm: boolean
     error: string | null
     onRemove: (id: string, attempt: number) => void
   },
@@ -1275,6 +1506,7 @@ function RemovalRow(
       <Button
         variant="outline"
         size="sm"
+        busy={pending}
         onClick={() => {
           opened()
           attempts.current = 0
@@ -1292,7 +1524,10 @@ function RemovalRow(
           busy={pending}
           busyLabel="Removing…"
           dataE2E="removal-dialog"
-          onConfirm={() => onRemove(name, ++attempts.current)}
+          onConfirm={() => {
+            onRemove(name, ++attempts.current)
+            if (closeOnConfirm) setAsking(false)
+          }}
           onCancel={() => setAsking(false)}
         >
           <Stack>
@@ -1505,7 +1740,11 @@ export const feedbackDemos = {
 // An empty section inside a card, in place of its CardBody:
 <Card>
   <CardHeader title="Devices" />
-  <EmptyState inset title="No devices yet" />
+  <EmptyState
+    inset
+    title="No devices yet"
+    action={<Button size="sm">Add device</Button>}
+  />
 </Card>`,
     render: () => <EmptyStateDemo />,
   },
@@ -1652,10 +1891,17 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
           'A polite status (`role="status"`) that a screen reader reads out when it appears. `false` drops the role, for standing instructions that the reader should find while reading.',
       },
       {
+        name: "keepRegion",
+        type: "boolean",
+        default: `false`,
+        description:
+          "Keeps an empty `sr-only` live region in the page while title, body and action are all empty, so a notice that appears later is announced. Has no effect when `live` is `false` and `urgent` is `false`.",
+      },
+      {
         name: "onDismiss",
         type: "() => void",
         description:
-          "Draws a close button in the top-right corner and calls this when it is pressed. The caller hides the notice.",
+          "Draws a close button in the top corner at the inline end and calls this when it is pressed. The caller hides the notice.",
       },
       {
         name: "dismissLabel",
@@ -1690,6 +1936,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
 // Standing instructions that arrive after a fetch, found while reading:
 <Notice live={false} title="Public demo">
   Anyone can sign in with this account.
+</Notice>
+
+// A polite notice that appears after load, keeping its live region in the page while empty:
+<Notice keepRegion tone="success" onDismiss={() => saved.value = false}>
+  {saved.value ? "Changes saved to this device." : null}
 </Notice>
 
 // One the reader can close; the caller hides it and remembers that:
@@ -1734,6 +1985,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
           copy until then, with a note that newer changes wait.
         </Notice>
         <DismissibleNoticeDemo />
+        <LateNoticeDemo />
       </Stack>
     ),
   },
@@ -1803,7 +2055,8 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
     ),
   },
   Modal: {
-    summary: "A dialog that holds focus until it is closed, on the browser's own `<dialog>`.",
+    summary:
+      "A native `<dialog>` that keeps focus inside, respects `autofocus` and moves focus from the close button to the first editable field on open (the selected radio button if a named group comes first).",
     wide: true,
     props: [
       {
@@ -1854,7 +2107,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   cancelLabel="Close"
   footer={<Button onClick={save}>Save</Button>}
 >
-  <p>Modal body.</p>
+  <label>List name <input name="name" /></label>
 </Modal>`,
     render: () => <ModalDemo />,
   },
@@ -1891,6 +2144,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
 </HelpPopover>`,
     render: () => <HelpPopoverDemo />,
   },
+  ...hoverCardDemos,
   DialogActions: {
     summary:
       "A dialog's button row: Cancel then the submit, stacked full width on a phone with the submit at the bottom, right-aligned from `sm`.",
@@ -1962,7 +2216,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         type: "string",
         default: `"Close"`,
         description:
-          "The name of the cross in the corner, which cancels too. Left out when a footer button has the same name.",
+          "The cross cancels the dialog. It is hidden when its name matches a footer button, ignoring case and surrounding spaces.",
       },
       {
         name: "tone",
@@ -2102,9 +2356,9 @@ export const leaveGuard = createLeaveGuard()
       {
         name: "corner",
         type: `"top-left" | "top-right" | "bottom-left" | "bottom-right"`,
-        default: `"top-right"`,
+        default: "Bottom below 640 px, top end from 640 px",
         description:
-          "The window corner the stack sits in; toasts slide in from that side. Below 640 px it picks the top or the bottom and the stack spans the width.",
+          "Set a corner to keep it at every width. On phones the stack spans the width and slides in from the chosen side.",
       },
       {
         name: "label",
@@ -2127,7 +2381,6 @@ export const leaveGuard = createLeaveGuard()
 <Toastr
   toasts={app.toast.list.value}
   onDismiss={app.toast.remove}
-  corner="bottom-right"
 />`,
     render: () => <ToastrDemo />,
   },

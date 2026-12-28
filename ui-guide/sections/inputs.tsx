@@ -202,6 +202,7 @@ function ToggleSwitchDemo() {
           value={archived.value}
           onChange={(next) => archived.value = next}
           ariaLabel="Show archived"
+          name="archived"
         />
         <span class="text-sm text-muted">
           archived: {archived.value ? "on" : "off"}
@@ -350,13 +351,31 @@ function DropdownRow(
 /**
  * Every shape of `DropdownItem` in one standing menu. The routed link's `navigate` port only
  * records where it was asked to go, so a plain click shows the count below instead of loading the
- * page. The link to another site has the same port, which never sees its clicks. `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
+ * page. The link to another site has the same port, which never sees its clicks.
+ * `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
  */
 function DropdownItemDemo() {
   const navigated = useSignal(0)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // DropdownItem sets tabindex="-1" for <Dropdown>'s roving focus, and this standing menu has no
+  // <Dropdown> wrapper, so restore Tab stops on enabled items after mount.
+  useEffect(() => {
+    const menu = menuRef.current
+    if (!menu) return
+    for (const item of menu.querySelectorAll<HTMLElement>(`[role="menuitem"]`)) {
+      if (item.hasAttribute("disabled") || item.getAttribute("aria-disabled") === "true") continue
+      item.tabIndex = 0
+    }
+  }, [])
   return (
     <Stack gap="sm">
-      <div class="w-56" role="menu" aria-orientation="vertical" aria-label="Item shapes">
+      <div
+        ref={menuRef}
+        class="w-56"
+        role="menu"
+        aria-orientation="vertical"
+        aria-label="Item shapes"
+      >
         <DropdownItem href="#inputs">A link, because it has an href</DropdownItem>
         <DropdownItem
           href="#/system"
@@ -536,15 +555,17 @@ function DropdownItemCheckedDemo() {
         triggerDataE2E="dropdown-checked-trigger"
         menuLabel="Switch group"
       >
-        {GROUPS.map((group) => (
-          <DropdownItem
-            key={group}
-            checked={group === current.value}
-            onClick={() => current.value = group}
-          >
-            {group}
-          </DropdownItem>
-        ))}
+        <div role="group" aria-label="Switch group">
+          {GROUPS.map((group) => (
+            <DropdownItem
+              key={group}
+              checked={group === current.value}
+              onClick={() => current.value = group}
+            >
+              {group}
+            </DropdownItem>
+          ))}
+        </div>
       </Dropdown>
     </DropdownRow>
   )
@@ -1406,6 +1427,8 @@ function FileInputDemo() {
   const singleRefused = useSignal<string[]>([])
   const buttonChosen = useSignal<string[]>([])
   const buttonRefused = useSignal<string[]>([])
+  const formCalls = useSignal(0)
+  const formFiles = useSignal<string[]>([])
 
   return (
     <Stack gap="lg">
@@ -1504,8 +1527,20 @@ function FileInputDemo() {
         <form action="form-demo/" method="post" encType="multipart/form-data">
           <Stack gap="sm">
             <Field id="guide-file-input-form" label="Attachment">
-              <FileInput id="guide-file-input-form" name="attachment" />
+              <FileInput
+                id="guide-file-input-form"
+                name="attachment"
+                accept="image/png,application/pdf"
+                onFiles={(files) => {
+                  formCalls.value = formCalls.peek() + 1
+                  formFiles.value = files.map((f) => f.name)
+                }}
+              />
             </Field>
+            <Note e2e="file-input-form-onfiles">
+              calls: {formCalls.value}, files:{" "}
+              {formFiles.value.length === 0 ? "none" : formFiles.value.join(", ")}
+            </Note>
             <Cluster>
               <Button type="submit" variant="outline">Send</Button>
             </Cluster>
@@ -1931,6 +1966,12 @@ export const inputDemos = {
         type: "boolean",
         description: "Marks the switch invalid; `Field` sets it while it carries an error.",
       },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name: posts `on` while the switch is on and enabled, " +
+          "nothing otherwise, like a checkbox.",
+      },
     ],
     snippet: `<ToggleSwitch
   value={archived.value}
@@ -2233,6 +2274,11 @@ export const inputDemos = {
       },
       { name: "description", type: "ComponentChildren", description: "A hint under the row." },
       { name: "error", type: "string | null", description: "An error under the row, announced." },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name, handed to the switch: the row posts `on` while on.",
+      },
     ],
     snippet: `<ToggleField
   id="show-archived"
@@ -2268,6 +2314,12 @@ export const inputDemos = {
         default: `"auto" / "end"`,
         description:
           "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names. A menu that would run off a side of the screen moves back onto it.",
+      },
+      {
+        name: "containerClasses",
+        type: "string",
+        description:
+          "Classes for the root container; defaults to `relative inline-flex text-start`.",
       },
       {
         name: "scrimClasses",
@@ -2392,11 +2444,13 @@ export const inputDemos = {
   <DropdownItem type="submit">Sign out</DropdownItem>
 </form>
 <DropdownItem busy={signingOut.value} keepOpen onClick={signOut}>Sign out</DropdownItem>
-{groups.map((group) => (
-  <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
-    {group.name}
-  </DropdownItem>
-))}
+<div role="group" aria-label="Switch group">
+  {groups.map((group) => (
+    <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
+      {group.name}
+    </DropdownItem>
+  ))}
+</div>
 <DropdownItem href="/de/" hreflang="de" lang="de" checked={false}>Deutsch</DropdownItem>`,
     render: () => <DropdownItemDemo />,
   },

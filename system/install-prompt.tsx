@@ -8,12 +8,13 @@
  * `@spy4x/preact-signals` or from anything else that knows the same five modes.
  */
 
+import { useSignal } from "@preact/signals"
 import { cn } from "@spy4x/preact-cn"
 import { IconDownload, IconShare } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import type { JSX } from "preact"
-import { useRef, useState } from "preact/hooks"
+import { useRef } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
 /** Every word {@link InstallPrompt} shows, each with an English default. */
@@ -99,9 +100,9 @@ export function InstallPrompt(
   { mode, onInstall, onDismiss, labels, returnFocus, class: className }: InstallPromptProps,
 ): JSX.Element | null {
   const words = useLabels("InstallPrompt", DEFAULT_INSTALL_PROMPT_LABELS, labels)
-  const [busy, setBusy] = useState(false)
+  const busy = useSignal(false)
   /** Which action failed last, or `null`. */
-  const [failed, setFailed] = useState<"install" | "dismiss" | null>(null)
+  const failed = useSignal<"install" | "dismiss" | null>(null)
   const card = useRef<HTMLElement>(null)
   const actions = useRef<HTMLDivElement>(null)
   /** The last mode that offered something, to draw the card by while it shows a failure. */
@@ -110,10 +111,10 @@ export function InstallPrompt(
   const drawn = offered.current
   // A store ends the offer when the install dialog fails to open, so an `unavailable` card stays
   // while Install runs and while its failure shows: it says what happened instead of vanishing.
-  const shown = mode === drawn || (mode === "unavailable" && (busy || failed !== null))
+  const shown = mode === drawn || (mode === "unavailable" && (busy.value || failed.value !== null))
   // Once the offer has ended, a second Install could not open a dialog: the card says so and drops
   // the button rather than inviting a retry that would end the card without a word.
-  const gone = failed === "install" && mode === "unavailable"
+  const gone = failed.value === "install" && mode === "unavailable"
   // Install leaving with focus on it, while the card stays, hands focus to Not now, the last
   // button. This runs first, so the card's own fallback below finds focus still inside the card.
   useFocusFallback(actions, () => (actions.current?.lastElementChild ?? null) as HTMLElement | null)
@@ -126,26 +127,31 @@ export function InstallPrompt(
     action: () => void | Promise<unknown>,
     which: "install" | "dismiss",
   ) => {
-    setFailed(null)
+    if (which === "install" && busy.peek()) return
+    failed.value = null
     let result: void | Promise<unknown>
     try {
       result = action()
     } catch {
       // A port that throws at once, such as blocked storage, fails like a rejected promise.
-      setFailed(which)
+      failed.value = which
       return
     }
     if (!result) return
-    if (which === "install") setBusy(true)
+    if (which === "install") busy.value = true
     result.then(
       // A store with no dialog to open resolves `"unavailable"`: the card says so, not vanishes.
       (outcome) => {
-        if (which === "install" && outcome === "unavailable") setFailed(which)
+        if (which === "install" && outcome === "unavailable") failed.value = which
       },
-      () => setFailed(which),
-    ).finally(() => setBusy(false))
+      () => {
+        failed.value = which
+      },
+    ).finally(() => {
+      if (which === "install") busy.value = false
+    })
   }
-  const message = gone ? words.installGone : failed ? words.failed : ""
+  const message = gone ? words.installGone : failed.value ? words.failed : ""
 
   return (
     <section
@@ -179,7 +185,7 @@ export function InstallPrompt(
       <div ref={actions} class="flex flex-wrap gap-2">
         {drawn === "prompt" && !gone
           ? (
-            <Button variant="primary" busy={busy} onClick={() => run(onInstall, "install")}>
+            <Button variant="primary" busy={busy.value} onClick={() => run(onInstall, "install")}>
               {words.install}
             </Button>
           )

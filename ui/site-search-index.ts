@@ -1,6 +1,6 @@
 // Not exported from the package: how `SiteSearch` loads, checks and searches a site's index.
 
-import { loadIndex, type SearchEntry, type SearchIndex } from "@spy4x/search"
+import { loadIndex, type SearchEntry, type SearchIndex, type SearchIndexJSON } from "@spy4x/search"
 
 /** The longest query `onSearched` reports, in characters. */
 export const MAX_REPORTED_QUERY = 64
@@ -14,7 +14,7 @@ export const MAX_REPORTED_QUERY = 64
  * @param base The page's address, `location.href`.
  */
 export function isSiteHref(href: string | undefined, base: string): boolean {
-  if (href === undefined) return false
+  if (typeof href !== "string") return false
   if (/^mailto:/i.test(href)) return true
   try {
     const url = new URL(href, base)
@@ -47,12 +47,15 @@ export async function fetchSiteIndex(
 ): Promise<SiteIndex> {
   const response = await get(src)
   if (!response.ok) throw new Error(`${src} answered ${response.status}`)
-  // A dynamic import, so a bundler splits arktype into a chunk fetched with the index, not on page
-  // load: arktype is about 157 KB, and its `new Function` probe trips a strict CSP.
-  const { parseSiteIndex } = await import("./site-search-check.ts")
-  const json = parseSiteIndex(await response.json())
-  const blocked = json.entries.filter((entry) => !isSiteHref(entry.href, base)).length
-  return { index: loadIndex(json), blocked }
+  const json: unknown = await response.json()
+  // `loadIndex` parses a string as raw JSON text, so refuse a JSON-encoded string here.
+  if (typeof json === "string") {
+    throw new Error("Not a serialised search index: expected { entries, index }")
+  }
+  const payload = json as SearchIndexJSON
+  const index = loadIndex(payload)
+  const blocked = payload.entries.filter((entry) => !isSiteHref(entry.href, base)).length
+  return { index, blocked }
 }
 
 /** What {@link searchSite} found. */

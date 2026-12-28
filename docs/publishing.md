@@ -7,7 +7,7 @@ The owner decided this on 2026-09-25
 ## Why one version for every package
 
 `deno publish` writes a sibling import as a caret range: `system` imports `@spy4x/preact-cn`,
-and the published `system` asks for `jsr:@spy4x/preact-cn@^19.0.0`. A caret accepts every later
+and the published `system` asks for `jsr:@spy4x/preact-cn@^20.0.0`. A caret accepts every later
 `19.x`. If the packages were published at different versions, a consumer's lockfile
 could combine a `ui` with a `cn` that nobody tested together.
 
@@ -23,10 +23,10 @@ adds to every `.tsx` file, and in the dependency list JSR records. An app must l
 `preact` and one of `@preact/signals`, so those two, `preact/` and `@preact/signals-core` map to
 caret ranges (`npm:preact@^10.29.8`, `npm:@preact/signals@^2.5.1`), and an app on any later
 compatible version resolves the library's imports to its own copy (#370). The `spy4x/ts-libs`
-packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`) are caret
-ranges for the same reason, and so an additive ts-libs type change needs no release here before an
-app can take it (#841). Every other dependency stays an exact pin, published exactly. To see the
-imports a publish will write, read the debug log of a dry run:
+packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`,
+`@spy4x/server`) are caret ranges for the same reason, and so an additive ts-libs type change needs
+no release here before an app can take it (#841). Every other dependency stays an exact pin,
+published exactly. To see the imports a publish will write, read the debug log of a dry run:
 
 ```bash
 DENO_LOG=debug deno publish --dry-run 2>&1 | grep -o 'Unfurled specifier: .*' |

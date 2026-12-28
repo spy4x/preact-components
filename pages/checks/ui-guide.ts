@@ -395,12 +395,11 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
       "because their demo rows pass that validation. The `div` leaves out the list's result " +
       "region, a `p` that is empty on both sides until a search",
   },
-  "demo-CurrencyField": {
-    selector: `[role="listbox"]`,
-    parts: 1,
-    reason: "the demo names every currency with `Intl` where it runs, and the server's and the " +
-      "browser's locale data name some differently: Deno's names KGS Kyrgystani Som, Chromium's " +
-      "Kyrgyz Som",
+  "demo-HoverCard": {
+    selector: `[data-hover-card]`,
+    parts: 3,
+    reason: "HoverCard is served without its card, so the trigger works as a plain link until " +
+      "hydration; the browser mounts one closed card per name of the demo table",
   },
   "demo-LineChart": {
     selector: `[data-chart="line"] > [aria-hidden="true"] .inset-x-3`,

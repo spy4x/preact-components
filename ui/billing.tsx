@@ -3,7 +3,9 @@ import { IconAlertTriangle, IconCheck, IconLockClosed } from "@spy4x/preact-icon
 import { formatMoney, type MoneyOptions } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef, useState } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
+import { type ReadonlySignal, useSignal } from "@preact/signals"
+import { isolate } from "./bdi.tsx"
 import { Button, type ButtonLinkProps } from "./button.tsx"
 import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
@@ -14,6 +16,7 @@ import {
   BADGE_OUTLINE_GRAY,
   GRID_COLUMNS_MD,
 } from "./plain-classes.ts"
+import { TOUCH_HEIGHT } from "./touch-target.ts"
 
 /** How often a plan bills. */
 export enum BillingInterval {
@@ -119,8 +122,8 @@ export interface PricingTableLabels {
    */
   pending: string
   /**
-   * Shown and announced under a plan's "Choose" when `onChoose` threw or its promise rejected,
-   * until any plan's "Choose" is pressed again.
+   * Shown and announced with the plan and its period, if any, after `onChoose` throws or rejects.
+   * Appears under the button or, while that plan is hidden, below the billing switch until retry.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -187,7 +190,7 @@ export interface PricingTableProps {
    * Called with the chosen plan instead of posting its form: the table's submit port. Left out,
    * "Choose" posts the form to `action`, which also happens whenever the page runs no script. While
    * a promise it returns is outstanding, that plan's form refuses another submit. A throw or a
-   * rejection goes to the global `reportError` and shows the `failed` label under that plan. Typed
+   * rejection goes to the global `reportError` and shows the `failed` label for the last choice. Typed
    * `unknown` rather than `Promise<void> | void` so a callback written for the older `void` type,
    * such as an arrow that returns an assignment, still type-checks.
    */
@@ -268,6 +271,8 @@ interface BillingFormProps {
   pending: boolean
   /** Whether this form's submit started the work last; a failure shows only while it holds. */
   current?: boolean
+  /** Let the table follow this form's failure while another period hides the form. */
+  onStart?: (failed: ReadonlySignal<boolean>) => void
   /** Announced while `pending`; `""` keeps the region silent. */
   pendingLabel: string
   /** Shown and announced after `onSubmit` threw or rejected. */
@@ -292,10 +297,10 @@ interface BillingFormProps {
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
 function BillingForm(
-  { action, onSubmit, pending, current = true, pendingLabel, failedLabel, children }:
+  { action, onSubmit, pending, current = true, onStart, pendingLabel, failedLabel, children }:
     BillingFormProps,
 ): JSX.Element {
-  const [failed, setFailed] = useState(false)
+  const failed = useSignal(false)
   const boxRef = useRef<HTMLDivElement>(null)
   // Focus was inside this form when the visitor last submitted, and no return has used that yet.
   const inFormAtSubmitRef = useRef(false)
@@ -312,7 +317,7 @@ function BillingForm(
     if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
   }, [pending])
 
-  const shownFailure = failed && !pending && current
+  const shownFailure = failed.value && !pending && current
   return (
     <div
       ref={boxRef}
@@ -326,11 +331,12 @@ function BillingForm(
         status={pending ? "sending" : shownFailure ? "failed" : "idle"}
         onSubmit={onSubmit &&
           (async () => {
-            setFailed(false)
+            failed.value = false
+            onStart?.(failed)
             try {
               await onSubmit()
             } catch (error) {
-              setFailed(true)
+              failed.value = true
               // Safari before 15.4 has no `reportError`.
               if (typeof globalThis.reportError === "function") globalThis.reportError(error)
               else console.error(error)
@@ -392,26 +398,42 @@ export function PricingTable(
   const chooseName = labels?.chooseName ??
     (labels?.choose === undefined ? base.chooseName : (name: string) => `${words.choose} ${name}`)
   const groupName = useId()
-  const [interval, setInterval] = useState<BillingIntervalValue>(defaultInterval)
+  const interval = useSignal<BillingIntervalValue>(defaultInterval)
+  const switchRef = useRef<HTMLFieldSetElement>(null)
   // The plan whose "Choose" started the current work: only its form announces `pending`, so a
   // screen reader hears it once rather than once per plan.
-  const [chosenId, setChosenId] = useState<string | null>(null)
+  const choice = useSignal<{ plan: PricingPlan; failed: ReadonlySignal<boolean> }>()
+  const chosen = choice.value?.plan
   const intervals = [BillingInterval.Month, BillingInterval.Year].filter((each) =>
     plans.some((plan) => plan.interval === each)
   )
   const toggled = intervals.length > 1
+  const period = chosen?.interval
+  const hidden = toggled && period !== undefined && period !== interval.value
+  const visibleChoice = hidden ? undefined : chosen?.id
+  const periodLabel = period === undefined ? undefined : words.intervals[period]
+  const failure = chosen && !pending && choice.value?.failed.value && words.failed
+    ? `${isolate(chosen.name)}${periodLabel ? ` (${periodLabel})` : ""} — ${words.failed}`
+    : ""
+  const hiddenFailure = hidden && failure
+  // Read a native choice made before hydration before another render restores the default.
+  useLayoutEffect(() => {
+    const checked = switchRef.current?.querySelector<HTMLInputElement>("input:checked")
+    const selected = intervals.find((each) => INTERVAL_KEYS[each] === checked?.value)
+    if (selected !== undefined) interval.value = selected
+  }, [])
   const Heading = `h${headingLevel}` as "h3"
 
   return (
     <div {...dataAttributes(rest)} class={join("group/pricing flex flex-col gap-6", className)}>
       {toggled && (
-        <fieldset class="flex justify-center">
+        <fieldset ref={switchRef} class="flex justify-center">
           <legend class="sr-only">{words.intervalLegend}</legend>
           <div class="inline-flex gap-1 rounded-lg border border-control bg-surface p-1">
             {intervals.map((each) => (
               <label
                 key={each}
-                class="group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus"
+                class={`group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
               >
                 <input
                   type="radio"
@@ -419,8 +441,8 @@ export function PricingTable(
                   name={groupName}
                   value={INTERVAL_KEYS[each]}
                   data-pricing-interval={INTERVAL_KEYS[each]}
-                  checked={interval === each}
-                  onChange={() => setInterval(each)}
+                  checked={interval.value === each}
+                  onChange={() => interval.value = each}
                 />
                 <IconCheck class="hidden size-4 group-has-[:checked]/option:block" />
                 {words.intervals[each]}
@@ -428,6 +450,18 @@ export function PricingTable(
             ))}
           </div>
         </fieldset>
+      )}
+      {toggled && (
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          class={hiddenFailure
+            ? "max-w-lg self-center text-center text-base text-pretty wrap-anywhere text-danger"
+            : "sr-only"}
+        >
+          {hiddenFailure}
+        </p>
       )}
       <ul class={join("grid gap-4", GRID_COLUMNS_MD)}>
         {plans.map((plan) => (
@@ -476,18 +510,17 @@ export function PricingTable(
                 </ul>
               )}
             </div>
-            <div class="pc-card-footer">
+            <div class="pc-card-footer wrap-anywhere">
               <BillingForm
                 action={action}
                 pending={pending}
-                current={chosenId === plan.id}
-                onSubmit={onChoose &&
-                  (() => {
-                    setChosenId(plan.id)
-                    return onChoose(plan)
-                  })}
-                pendingLabel={chosenId === plan.id ? words.pending : ""}
-                failedLabel={words.failed}
+                current={visibleChoice === plan.id}
+                onStart={(failed) => choice.value = { plan, failed }}
+                onSubmit={onChoose
+                  ? () => onChoose(plan)
+                  : undefined}
+                pendingLabel={chosen?.id === plan.id ? words.pending : ""}
+                failedLabel={failure}
               >
                 <input type="hidden" name={fieldName} value={plan.id} />
                 <Button
@@ -496,6 +529,7 @@ export function PricingTable(
                   variant={plan.highlighted ? "primary" : "outline"}
                   class="w-full"
                   aria-label={chooseName(plan.name)}
+                  aria-description={visibleChoice === plan.id && failure || undefined}
                   busy={pending}
                 >
                   {words.choose}
@@ -600,6 +634,13 @@ export interface PlanCardProps {
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
   priceNote?: string
+  /**
+   * A second way to pay for the same plan, such as `{ price: "or $99 once" }`: the price as the
+   * caller formatted it, and muted lines under it. It needs `price`. It sits beside `price` on a
+   * card at least 28rem wide, and below `priceNote` on a narrower one (the query is on the price
+   * block, 23.5rem). One `action` serves both.
+   */
+  secondPrice?: { price: string; notes?: string[] }
   /** What the plan includes, one item per line, each after a check mark, as a list. */
   features?: string[]
   /**
@@ -723,6 +764,7 @@ export function PlanCard(
     description,
     price,
     priceNote,
+    secondPrice,
     features,
     action,
     notes,
@@ -763,6 +805,22 @@ export function PlanCard(
     : status === SubscriptionStatus.Incomplete
     ? words.incomplete
     : null
+  const mainPrice = (
+    <>
+      {hasPrice && (
+        <p class="flex flex-wrap items-baseline gap-1">
+          <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
+            {typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale)}
+          </span>
+          {typeof price !== "string" && price.interval !== undefined &&
+            words.per[price.interval] && (
+            <span class="text-sm text-muted">{words.per[price.interval]}</span>
+          )}
+        </p>
+      )}
+      {priceNote && <p class="text-sm text-muted">{priceNote}</p>}
+    </>
+  )
 
   return (
     <div
@@ -785,20 +843,23 @@ export function PlanCard(
         {statusWord && <span class={join(pillClasses, BADGE_OUTLINE_GRAY)}>{statusWord}</span>}
       </div>
       <div class="pc-card-body flex flex-1 flex-col gap-2">
-        {hasPrice && (
-          <p class="flex flex-wrap items-baseline gap-1">
-            <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
-              {typeof price === "string"
-                ? price
-                : formatPrice(`"${planName}"`, price, formatLocale)}
-            </span>
-            {typeof price !== "string" && price.interval !== undefined &&
-              words.per[price.interval] && (
-              <span class="text-sm text-muted">{words.per[price.interval]}</span>
-            )}
-          </p>
-        )}
-        {priceNote && <p class="text-sm text-muted">{priceNote}</p>}
+        {secondPrice
+          ? (
+            // The container is this block, not the card: containment on a subgrid item would cut
+            // the card off from its parent's rows.
+            <div class="@container">
+              <div class="grid gap-4 @min-[23.5rem]:grid-cols-2 @min-[23.5rem]:gap-x-6 @min-[23.5rem]:items-baseline">
+                <div class="flex flex-col gap-2">{mainPrice}</div>
+                <div class="flex flex-col gap-2">
+                  <p class="text-xl font-semibold">{secondPrice.price}</p>
+                  {secondPrice.notes?.map((note, index) => (
+                    <p key={index} class="text-sm text-muted">{note}</p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )
+          : mainPrice}
         {date && <p class="text-sm text-muted">{date}</p>}
         {warning && (
           <p

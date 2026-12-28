@@ -21,6 +21,7 @@ import { useLabels } from "./i18n.tsx"
 import { Modal } from "./modal.tsx"
 import { Isolated } from "./bdi.tsx"
 import { hintBubbleClasses } from "./hint-bubble.ts"
+import { TOUCH_HEIGHT } from "./touch-target.ts"
 
 /**
  * Region tags that stand for a script: Chinese readers know the language by its script, so
@@ -429,7 +430,7 @@ function LanguageMenu(
           hreflang={tag}
           lang={tag}
           checked={tag === current}
-          class="min-h-11 sm:min-h-9"
+          class={TOUCH_HEIGHT}
         >
           <Name tag={tag} />
         </DropdownItem>
@@ -563,7 +564,7 @@ export function LanguageButton(
     <>
       <Button
         variant="ghost"
-        class="min-h-11 sm:min-h-9"
+        class={TOUCH_HEIGHT}
         aria-haspopup="dialog"
         data-e2e={buttonDataE2E}
         onClick={() => open.value = true}

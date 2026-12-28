@@ -12,8 +12,8 @@ export interface MapMarker {
   /** Longitude, in degrees. */
   lng: number
   /**
-   * This place's name, shown as the list item's own text and, on hover, as the map pin's native
-   * tooltip. Always rendered as text — see `map/README.md` → "Security".
+   * This place's name, shown in the list item and, followed by its status word, in the map pin's
+   * native tooltip and accessible name. Always rendered as text — see `map/README.md` → "Security".
    */
   label: string
   /** Defaults to `"unknown"` when omitted. */

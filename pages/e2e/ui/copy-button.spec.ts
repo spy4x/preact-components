@@ -1,5 +1,5 @@
 import type { Locator, Page } from "playwright-core"
-import { holdMs, scaleTimeout } from "../../checks/harness.ts"
+import { scaleTimeout } from "../../checks/harness.ts"
 import { COPY_BUTTON_CHECKMARK } from "../../checks/ui/shared.ts"
 import type { Spec } from "../runner.ts"
 import { contrast, type Layer, paintedRgb } from "./shared.ts"
@@ -421,25 +421,26 @@ export const specs: readonly Spec[] = [
       await page.evaluate(() => {
         Object.assign(navigator.clipboard, { writeText: () => Promise.resolve() })
       })
+      // Keep the second press's normal 1.5s reset out of this race, even on a busy host.
+      await page.clock.install()
+      await page.clock.pauseAt(Date.now() + 60_000)
       await titled.click()
       await page.locator(`[data-check-copy="titled"] + [role="status"]`)
         .filter({ hasText: "Copied" }).waitFor()
-      const after = await page.evaluate(async (holdFor) => {
+      await page.evaluate(() => {
         const rejectFirst = (globalThis as unknown as Noted).slowReject
-        if (!rejectFirst) return null
+        if (!rejectFirst) throw new Error("the first press's clipboard write was never held open")
         rejectFirst(new DOMException("denied", "NotAllowedError"))
-        // A hold, not a poll: it proves the late failure replaces nothing, and an absence has
-        // no state to poll for.
-        await new Promise((done) => setTimeout(done, holdFor))
-        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-        const button = document.querySelector(`[data-check-copy="titled"]`)!
+      })
+      // Give a stale update time to render without advancing to the reset.
+      await page.clock.runFor(200)
+      const after = await titled.evaluate((button) => {
         return {
           icon: button.querySelector("svg path")?.getAttribute("d") ?? null,
           text: button.textContent?.trim() ?? "",
           region: button.nextElementSibling?.textContent ?? "",
         }
-      }, holdMs(150))
-      if (after === null) throw new Error("the first press's clipboard write was never held open")
+      })
       if (
         after.region !== "Copied" || after.text !== "Copied" || after.icon !== COPY_BUTTON_CHECKMARK
       ) {

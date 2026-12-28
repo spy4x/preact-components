@@ -89,6 +89,10 @@ describe("COMPONENT_CLASSES", () => {
     expect(source).toBe(renderModule([...(await currentLists()).keys()]))
   })
 
+  it("excludes the guide-only scroll-pb-0 override (#2499)", () => {
+    expect(COMPONENT_CLASSES.split(" ")).not.toContain("max-md:[:root:has(&)]:scroll-pb-0!")
+  })
+
   it("makes @source inline emit every listed class, as a scan of the same classes would", async () => {
     const inline = await build(`${APP_ENTRY}@source inline("${COMPONENT_CLASSES}");\n`, [])
     const scanned = await build(APP_ENTRY, COMPONENT_CLASSES.split(" "))

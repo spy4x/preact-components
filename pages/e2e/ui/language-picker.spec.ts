@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn, axeCleanPassesIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
 
 /**
  * Starts recording every row of the list inside `root` that becomes selected or busy, which is
@@ -157,10 +157,10 @@ function languagePickerSpecs(): Spec[] {
       colorScheme,
       run: async (page) => {
         const { dialog, option } = await openDialog(page)
-        const english = await axePasses(page, [`dialog[data-e2e="language-dialog"]`])
+        const english = await axeCleanIn(page, [`dialog[data-e2e="language-dialog"]`])
         await option("العربية").click()
         await dialog.getByRole("heading", { name: "اللغة" }).waitFor()
-        await axePasses(page, [`dialog[data-e2e="language-dialog"]`])
+        await axeCleanIn(page, [`dialog[data-e2e="language-dialog"]`])
         return english
       },
     })),
@@ -241,14 +241,23 @@ function languagePickerSpecs(): Spec[] {
         const card = page.locator("#demo-LanguageButton")
         const opener = card.locator(`[data-e2e="language-button"]`)
         await card.scrollIntoViewIfNeeded()
-        const english = await axePasses(page, [`#demo-LanguageButton [data-e2e="language-button"]`])
+        // Scan the whole card rather than the button alone: axe-core 4.13's icon-ligature check
+        // renders a sole Arabic word left-aligned against its first letter and skips contrast
+        // when fewer than three non-ligature nodes in the same font appear first.
+        const english = await axeCleanIn(page, ["#demo-LanguageButton"])
         await opener.click()
         const dialog = page.locator(`dialog[data-e2e="language-dialog"]`)
         await dialog.getByRole("option", { name: "العربية" }).click()
         await dialog.getByRole("heading", { name: "اللغة" }).waitFor()
         await page.keyboard.press("Escape")
         await dialog.waitFor({ state: "detached" })
-        await axePasses(page, [`#demo-LanguageButton [data-e2e="language-button"]`])
+        const passes = await axeCleanPassesIn(page, ["#demo-LanguageButton"])
+        const buttonContrast = passes
+          .find((rule) => rule.id === "color-contrast")
+          ?.nodes.some((node) => node.html.includes("العربية"))
+        if (!buttonContrast) {
+          throw new Error("axe did not measure colour contrast on the Arabic language button")
+        }
         return english
       },
     })),
@@ -339,22 +348,19 @@ function languagePickerSpecs(): Spec[] {
           `menu ${span.panel} px in ${span.ancestor} px`
       },
     },
-    ...([390, 360] as const).map((width): Spec => ({
-      name:
-        `LanguagePicker menu on a ${width} px phone (#2156): opens 8 px above the globe near the bottom of the viewport, in Arabic too, and 8 px below it near the top, before and after, never scrolling the page; inside the viewport, 16 px in from each side of its ancestor`,
-      pageId: "ui",
-      run: async (page, operation) => {
+    ...([390, 360] as const).flatMap((width): Spec[] => {
+      /**
+       * Prepares the phone viewport and returns a helper that places the globe at `top` px below
+       * the viewport top, opens the menu and throws unless the page held still and the menu sits
+       * on the side `up` names.
+       */
+      const prepare = async (page: Page, operation: (name: string) => void) => {
         operation("preparing the phone viewport and language picker")
         await page.setViewportSize({ width, height: 900 })
         const card = page.locator("#demo-LanguagePicker")
         const menu = card.getByRole("menu")
         const root = `#demo-LanguagePicker div:has(> [data-e2e="language-menu"])`
         await card.scrollIntoViewIfNeeded()
-
-        /**
-         * Scrolls at once so the globe's top sits `top` px below the viewport's top, opens the menu
-         * and throws unless the page held still and the menu sits on the side `up` names.
-         */
         const openAt = async (globe: Locator, top: number, up: boolean) => {
           const placed = await globe.evaluate((element, top) => {
             document.documentElement.style.scrollBehavior = "auto"
@@ -392,37 +398,55 @@ function languagePickerSpecs(): Spec[] {
             throw new Error(`menu not 16 px in from each side, unshifted: ${where}`)
           }
         }
-        const close = async () => {
-          operation("closing the English menu")
-          await page.keyboard.press("Escape")
-          await menu.waitFor({ state: "hidden" })
-        }
-
-        const english = card.getByRole("button", { name: "Language: English", exact: true })
         // The globe's bottom 16 px above the viewport's: the menu fits only above it.
         const nearBottom = 900 - 44 - 16
-        operation("opening the English menu near the top")
-        await openAt(english, 200, false)
-        await close()
-        operation("opening the English menu near the bottom")
-        await openAt(english, nearBottom, true)
-        operation("axe on the English menu")
-        const axe = await axePasses(page, [root])
-        await close()
-        operation("reopening the English menu near the top")
-        await openAt(english, 200, false)
-        await close()
-
-        operation("switching to Arabic")
-        await card.getByRole("option", { name: "العربية" }).click()
-        const arabic = card.getByRole("button", { name: "اللغة: العربية", exact: true })
-        operation("opening the Arabic menu near the bottom")
-        await openAt(arabic, nearBottom, true)
-        operation("axe on the Arabic menu")
-        await axePasses(page, [root])
-        return `down, up, down again, up in Arabic; ${axe} with the menu open upward`
-      },
-    })),
+        return { card, menu, root, openAt, nearBottom }
+      }
+      return [
+        {
+          name:
+            `LanguagePicker menu on a ${width} px phone (#2156): in English opens 8 px above the globe near the bottom of the viewport and 8 px below it near the top, before and after, never scrolling the page; inside the viewport, 16 px in from each side of its ancestor`,
+          pageId: "ui",
+          run: async (page, operation) => {
+            const { card, menu, root, openAt, nearBottom } = await prepare(page, operation)
+            const close = async () => {
+              operation("closing the English menu")
+              await page.keyboard.press("Escape")
+              await menu.waitFor({ state: "hidden" })
+            }
+            const english = card.getByRole("button", { name: "Language: English", exact: true })
+            operation("opening the English menu near the top")
+            await openAt(english, 200, false)
+            await close()
+            operation("opening the English menu near the bottom")
+            await openAt(english, nearBottom, true)
+            operation("axe on the English menu")
+            const axe = await axeCleanIn(page, [root])
+            await close()
+            operation("reopening the English menu near the top")
+            await openAt(english, 200, false)
+            await close()
+            return `down, up, down again; ${axe} with the menu open upward`
+          },
+        },
+        {
+          name:
+            `LanguagePicker menu on a ${width} px phone (#2156): in Arabic opens 8 px above the globe near the bottom of the viewport, never scrolling the page; inside the viewport, 16 px in from each side of its ancestor`,
+          pageId: "ui",
+          run: async (page, operation) => {
+            const { card, root, openAt, nearBottom } = await prepare(page, operation)
+            operation("switching to Arabic")
+            await card.getByRole("option", { name: "العربية" }).click()
+            const arabic = card.getByRole("button", { name: "اللغة: العربية", exact: true })
+            operation("opening the Arabic menu near the bottom")
+            await openAt(arabic, nearBottom, true)
+            operation("axe on the Arabic menu")
+            const axe = await axeCleanIn(page, [root])
+            return `up in Arabic; ${axe} with the menu open upward`
+          },
+        },
+      ]
+    }),
     {
       name:
         "LanguagePicker menu: at 320 px the open panel sits under its globe, inside the header bar around it",
@@ -480,14 +504,14 @@ function languagePickerSpecs(): Spec[] {
         await card.scrollIntoViewIfNeeded()
         await card.getByRole("button", { name: "Language: English", exact: true }).click()
         await menu.waitFor()
-        const english = await axePasses(page, [root])
+        const english = await axeCleanIn(page, [root])
         await page.keyboard.press("Escape")
 
         await card.getByRole("option", { name: "العربية" }).click()
         const globe = card.getByRole("button", { name: "اللغة: العربية", exact: true })
         await globe.click()
         await menu.getByRole("menuitemradio", { name: "العربية", checked: true }).waitFor()
-        await axePasses(page, [root])
+        await axeCleanIn(page, [root])
         const [trigger, panel] = [await globe.boundingBox(), await menu.boundingBox()]
         if (!trigger || !panel || Math.abs(trigger.x - panel.x) > 1) {
           throw new Error(`panel starts at ${panel?.x}, globe at ${trigger?.x}`)

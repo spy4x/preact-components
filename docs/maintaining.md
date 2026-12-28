@@ -12,7 +12,6 @@ released together from a `v*` tag by Woodpecker (#150) — see
 [`docs/publishing.md`](./publishing.md).
 
 No published file may name a private application; the known mentions left are tracked in
-[#1607](https://github.com/spy4x/preact-components/issues/1607) and
 [#1928](https://github.com/spy4x/preact-components/issues/1928). `deno task private-names
 <names-file>` checks every package's dry-run file list before each release tag is pushed — see
 [`docs/pre-publish-checks.md`](./pre-publish-checks.md).
@@ -85,9 +84,9 @@ on a stale, missing or extra file in `llms/`.
 ## Relationship to other repos
 
 - `spy4x/ts-libs` — framework-agnostic TypeScript, published on JSR as `@spy4x/*`. No workspace
-  coupling: packages import `@spy4x/platform`, `@spy4x/time`, `@spy4x/validation` and
-  `@spy4x/search` from JSR through one caret range each in the root `deno.jsonc`, so an app on a
-  newer compatible ts-libs needs no new release of these packages.
+  coupling: packages import `@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`
+  and `@spy4x/server` from JSR through one caret range each in the root `deno.jsonc`, so an app on
+  a newer compatible ts-libs needs no new release of these packages.
 - `spy4x/seed` — the SaaS app template, imports both.
 
 ## Naming policy

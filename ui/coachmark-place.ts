@@ -6,7 +6,10 @@
 import { shiftIntoView } from "./hint-bubble.ts"
 
 /** Side of the target a coachmark sits on. */
-export type CoachmarkSide = "top" | "right" | "bottom" | "left"
+type CoachmarkSide = "top" | "right" | "bottom" | "left"
+
+/** A physical side or the start or end of the target's text direction. */
+export type CoachmarkPlacement = CoachmarkSide | "start" | "end"
 
 /** A box in viewport pixels. */
 export interface PlaceBox {
@@ -56,26 +59,33 @@ function fits(side: CoachmarkSide, top: number, left: number, width: number, hei
 }
 
 /**
- * Place a surface of `width` × `height` on `side` of `target`. When it has no room on that side
+ * Place a surface of `width` × `height` beside `target`. When it has no room on the requested side
  * and has room on the opposite one, it flips there. It is then shifted so the whole of it stays
  * inside the viewport with an 8 px gutter, on both axes (`Tooltip`'s hint shifts only sideways):
  * along the target's edge when the target is near a corner, and over the target when neither side
  * has room.
  *
- * @param side The side the app asked for.
+ * @param placement The side the app asked for.
  * @param target The target's box, from `getBoundingClientRect()`.
  * @param width The surface's width.
  * @param height The surface's height.
  * @param view The viewport's width and height, without scrollbars.
+ * @param rtl Whether the target's text runs right to left.
  * @returns The surface's top-left corner and the side it ended on.
  */
 export function placeCoachmark(
-  side: CoachmarkSide,
+  placement: CoachmarkPlacement,
   target: PlaceBox,
   width: number,
   height: number,
   view: { width: number; height: number },
+  rtl = false,
 ): { top: number; left: number; side: CoachmarkSide } {
+  const side = placement === "start"
+    ? (rtl ? "right" : "left")
+    : placement === "end"
+    ? (rtl ? "left" : "right")
+    : placement
   let chosen = side
   let spot = besides(side, target, width, height)
   if (!fits(side, spot.top, spot.left, width, height, view)) {

@@ -1,6 +1,11 @@
 /**
- * The classes of `Field`'s error and hint lines, shared with the controls that still draw their own
- * deprecated label, hint and error (`FileInput`, `TagInput`), so the two renderings cannot drift.
+ * Package-internal context and classes shared with `Field`:
+ *
+ * - `FieldLabelTarget`: provided by `Field` and read by `CurrencyField`.
+ * - `fieldErrorClass`: used by `FieldError`, `FileInput` (for its rejection line) and `TagInput`
+ *   (for its deprecated error line).
+ * - `fieldHintClass`: used by `Field` and `FileInput` (for its deprecated `hint`).
+ *
  * Not an entry point of the package: an app wraps its control in `./field.tsx`'s `Field`.
  *
  * @module

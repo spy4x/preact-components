@@ -171,8 +171,8 @@ export interface UnsavedGuardProps {
  *   skips the app's entries the same way, and only `beforeunload` asks. Tapping "Stay" and then
  *   pressing Back holds the step and asks again.
  * - Two forms with changes on one page must share one `leaveGuard`: then one dialog asks for
- *   both. Without it each guard holds the step on its own, and "Leave" in the first dialog is
- *   asked again by the second.
+ *   both, and "Leave" calls each dirty guard's `onDiscard` before navigating. Without it each guard
+ *   holds the step on its own, and "Leave" in the first dialog is asked again by the second.
  * - A step to another document (another site, a server-rendered page, the page the tab showed
  *   before the app) unloads this one, so it gets the browser's own question through
  *   `beforeunload`, not the dialog.
@@ -191,13 +191,14 @@ export function UnsavedGuard(
   const asking = leaveGuardInternals(guard)
   // Stands for this component in the guard, which shows the question through one holder only.
   const holder = useRef({}).current
-  // Read at click time, so a caller's inline function does not re-add the listeners every render.
-  const latest = useRef({ owns, navigate, when })
-  latest.current = { owns, navigate, when }
+  // Read at click or leave time, so a caller's inline function does not re-add the listeners every
+  // render.
+  const latest = useRef({ owns, navigate, when, onDiscard })
+  latest.current = { owns, navigate, when, onDiscard }
 
   useEffect(() => {
     if (!when) return
-    const release = asking.hold(holder)
+    const release = asking.hold(holder, () => latest.current.onDiscard?.())
     const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault()
     const onClick = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null
@@ -241,14 +242,12 @@ export function UnsavedGuard(
       message={words.message}
       confirmLabel={words.leave}
       cancelLabel={words.stay}
-      closeLabel={words.close}
+      closeLabel={labels?.close}
       tone="danger"
       onConfirm={() => {
-        // Taken out first: an `onDiscard` that unmounts this guard at once lets go of the guard,
-        // which drops whatever still waits in it.
-        const go = asking.take()
-        onDiscard?.()
-        go?.()
+        // Snapshotted and cleared first: an `onDiscard` that unmounts a guard lets go of it, which
+        // would otherwise skip a later `onDiscard` or drop the waiting navigation.
+        asking.take()?.()
       }}
       onCancel={() => asking.stay()}
     />

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { options, type VNode } from "preact"
+import { Fragment, h, options, type VNode } from "preact"
+import { jsxTemplate } from "preact/jsx-runtime"
 import { render } from "preact-render-to-string"
 import { IconHome } from "@spy4x/preact-icons"
 import type { IconProps } from "@spy4x/preact-icons"
@@ -873,6 +874,97 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     expect(html).not.toContain('data-e2e="rail-shell-overlay-top"')
     expect(html).not.toContain('data-e2e="rail-shell-bottom"')
     expect(html).toContain('data-e2e="rail-shell-overlay-bottom"')
+  })
+
+  it("keeps a top slot written as a precompiled fragment with static links", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => jsxTemplate(['<a href="/a">A</a><a href="/b">B</a>'])}
+      >
+        page
+      </Rail>,
+    )
+    const top = region(html, "rail-shell-top", "div")
+    expect(top).toContain('<a href="/a">A</a>')
+    expect(top).toContain('<a href="/b">B</a>')
+    const sheetTop = region(html, "rail-shell-overlay-top", "div")
+    expect(sheetTop).toContain('<a href="/a">A</a>')
+    expect(sheetTop).toContain('<a href="/b">B</a>')
+  })
+
+  it("keeps a top slot written as a precompiled fragment with empty template strings and link expressions", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => jsxTemplate(["", "", ""], <a href="/a">A</a>, <a href="/b">B</a>)}
+      >
+        page
+      </Rail>,
+    )
+    const top = region(html, "rail-shell-top", "div")
+    expect(top).toContain('<a href="/a">A</a>')
+    expect(top).toContain('<a href="/b">B</a>')
+  })
+
+  it("keeps a top slot written as a precompiled fragment with static markup and an empty expression", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => jsxTemplate(['<a href="/a">A</a>', ""], null)}
+      >
+        page
+      </Rail>,
+    )
+    expect(region(html, "rail-shell-top", "div")).toContain('<a href="/a">A</a>')
+  })
+
+  it("keeps a top slot written as a nested non-empty precompiled fragment", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => jsxTemplate(["", ""], jsxTemplate(['<a href="/a">A</a>']))}
+      >
+        page
+      </Rail>,
+    )
+    expect(region(html, "rail-shell-top", "div")).toContain('<a href="/a">A</a>')
+  })
+
+  it("keeps a top slot written as a regular non-empty fragment", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => h(Fragment, null, <a href="/a">A</a>)}
+      >
+        page
+      </Rail>,
+    )
+    expect(region(html, "rail-shell-top", "div")).toContain('<a href="/a">A</a>')
+  })
+
+  it("treats empty precompiled and regular fragments as empty slots", () => {
+    const empties = [
+      jsxTemplate([""]),
+      jsxTemplate(["", "", ""], null, false),
+      jsxTemplate(["", ""], jsxTemplate([""])),
+      h(Fragment, null),
+      null,
+      false,
+      "",
+    ]
+    for (const empty of empties) {
+      const html = render(
+        <Rail items={itemsOf(6)} top={() => empty} bottom={() => empty} footer={empty}>
+          page
+        </Rail>,
+      )
+      expect(html).not.toContain('data-e2e="rail-shell-top"')
+      expect(html).not.toContain('data-e2e="rail-shell-overlay-top"')
+      expect(html).not.toContain('data-e2e="rail-shell-bottom"')
+      expect(html).not.toContain('data-e2e="rail-shell-overlay-bottom"')
+      expect(html).not.toContain("rail-shell-page")
+    }
   })
 
   it("announces an entry's key shortcuts in every place and shows the first in its tooltip", () => {

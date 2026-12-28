@@ -8,18 +8,18 @@ import { type ReadonlySignal, signal } from "@preact/signals"
  * navigator arrive as ports, so a test needs neither a browser nor a reset between cases.
  */
 
-/** Event port. `window` satisfies it. */
+/** Event target port for `online` and `offline` listeners, satisfied by `window`. */
 export interface OnlineTarget {
   addEventListener(type: "online" | "offline", listener: () => void): void
   removeEventListener(type: "online" | "offline", listener: () => void): void
 }
 
-/** Network-state port. `navigator` satisfies it; `onLine` is optional because Deno has none. */
+/** Network-state port reading `navigator.onLine`, optional because Deno has no `onLine` property. */
 export interface OnlineNavigator {
   readonly onLine?: boolean
 }
 
-/** Everything the store needs from the outside. All optional; defaults are the browser ones. */
+/** Optional browser ports (`window` event target and `navigator.onLine`) for {@link createOnlineStatus}. */
 export interface OnlinePorts {
   /** Where `online` and `offline` events arrive. Defaults to `globalThis.window` when it exists. */
   target?: OnlineTarget | null
@@ -54,8 +54,9 @@ function readOnline(navigator: OnlineNavigator | null): boolean {
 }
 
 /**
- * Create an online status store. It reads `navigator.onLine` once for its first value and listens
- * to nothing until {@link OnlineStatus.watch} runs.
+ * Create a reactive store tracking `navigator.onLine` and window `online`/`offline` events. It
+ * reads `navigator.onLine` once for its first value and listens to nothing until
+ * {@link OnlineStatus.watch} runs.
  *
  * @example
  * ```ts

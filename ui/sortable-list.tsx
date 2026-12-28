@@ -1,6 +1,6 @@
 /**
- * A vertical list whose items move by dragging a handle, on touch screens and with a mouse, and by
- * keyboard.
+ * A vertical list whose items move by dragging a handle, on touch screens and with a mouse, by an
+ * always-visible Move menu, and by keyboard.
  *
  * The list is controlled: it renders `items` in the order the caller gives, reports a finished move
  * through the one `onMove(from, to)` port, and never reorders the caller's data.
@@ -9,15 +9,19 @@
  * an item's handle, the one element with `touch-action: none`, so a finger anywhere else on the
  * list still scrolls the page. While an item is held, the other rows slide out of its way with CSS
  * transforms and nothing in the DOM moves until the drop; near the edge of the scrolling area the
- * area scrolls. The keyboard path is the handle: Space or Enter picks the item up, the arrow keys
- * move it, Space or Enter drops it and Escape puts it back. A polite live region says what happened
- * at every step.
+ * area scrolls. Lists with two or more items also show a Move menu on each row for single-pointer
+ * moves up or down. The keyboard path is the handle: Space or Enter picks the item up, the arrow
+ * keys move it, Space or Enter drops it and Escape puts it back. A polite live region says what
+ * happened at every step.
  */
 
+import { useSignal } from "@preact/signals"
 import { cn } from "@spy4x/preact-cn"
-import { IconBars3 } from "@spy4x/preact-icons"
+import { IconArrowDown, IconArrowUp, IconBars3, IconEllipsisVertical } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useId, useLayoutEffect, useRef, useState } from "preact/hooks"
+import { useId, useLayoutEffect, useRef } from "preact/hooks"
+import { buttonClasses } from "./button.tsx"
+import { Dropdown, DropdownItem } from "./dropdown.tsx"
 import { scrollPageNearEdge, useKeptFocus, usePointerDrag } from "./pointer-drag.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -53,17 +57,26 @@ export interface SortableListLabels {
   dropped: (place: SortablePlace) => string
   /** Announced when Escape, a cancelled touch or focus leaving the handle puts an item back. */
   cancelled: (place: SortablePlace) => string
+  /** Accessible name of an item's Move menu trigger and panel. Defaults to `"Move <item>"`. */
+  moveMenu?: (item: string) => string
+  /** Move-menu item that moves an item one place up. Defaults to `"Move up"`. */
+  moveUp?: string
+  /** Move-menu item that moves an item one place down. Defaults to `"Move down"`. */
+  moveDown?: string
 }
 
 /** The English defaults of {@link SortableListLabels}. */
-export const defaultSortableListLabels: SortableListLabels = {
+export const defaultSortableListLabels: Required<SortableListLabels> = {
   handle: (item) => `Reorder ${item}`,
   instructions:
-    "Press Space or Enter to pick the item up. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
+    "Press Space or Enter to pick the item up. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel. You can also use its Move menu.",
   pickedUp: (at) => `Picked up ${at.item}, position ${at.position} of ${at.total}.`,
   moved: (at) => `Moved ${at.item} to position ${at.position} of ${at.total}.`,
   dropped: (at) => `Dropped ${at.item} at position ${at.position} of ${at.total}.`,
   cancelled: (at) => `Cancelled. ${at.item} is back at position ${at.position} of ${at.total}.`,
+  moveMenu: (item) => `Move ${item}`,
+  moveUp: "Move up",
+  moveDown: "Move down",
 }
 
 export interface SortableListProps<Item extends SortableItem> {
@@ -165,7 +178,7 @@ interface Held {
 
 const listClass = "flex flex-col gap-2"
 const rowClass =
-  "relative flex items-center gap-2 rounded-md border border-subtle bg-surface p-1 pe-3 text-sm text-foreground"
+  "relative flex items-center gap-2 rounded-md border border-subtle bg-surface p-1 text-sm text-foreground"
 const rowSlideClass = "transition-transform duration-150 motion-reduce:transition-none"
 const rowHeldClass = "z-10 shadow-popover ring-2 ring-(--color-selected-text)"
 const handleClass =
@@ -178,40 +191,51 @@ function orderOf(items: readonly SortableItem[]): string {
 }
 
 /**
- * A list whose items are reordered by dragging a handle, by touch or mouse, or from the keyboard.
+ * A list whose items are reordered by dragging a handle, by touch or mouse, through its Move menu,
+ * or from the keyboard.
  *
  * The module doc says how each path works.
  *
  * Markup: a `<ul>` of rows, each a handle `<button>` named by `labels.handle` and described by the
- * instructions, then the caller's `renderItem` body. A held item is shown at its new place before
- * any `onMove`; once dropped, the list shows the caller's `items` again and keeps focus on the
- * dropped item's handle.
+ * instructions, then the caller's `renderItem` body, and (when there are two or more items) a Move
+ * menu named by `labels.moveMenu`. A held item is shown at its new place before any `onMove`; once
+ * dropped, the list shows the caller's `items` again and keeps focus on the control used to move
+ * it.
  */
 export function SortableList<Item extends SortableItem>(
   { items, renderItem, itemLabel, onMove, labels, class: className }: SortableListProps<Item>,
 ): JSX.Element {
-  const text: SortableListLabels = useLabels("SortableList", defaultSortableListLabels, labels, {
-    handle: ["item"],
-    pickedUp: "values",
-    moved: "values",
-    dropped: "values",
-    cancelled: "values",
-  })
+  const text = useLabels<Required<SortableListLabels>>(
+    "SortableList",
+    defaultSortableListLabels,
+    labels,
+    {
+      handle: ["item"],
+      pickedUp: "values",
+      moved: "values",
+      dropped: "values",
+      cancelled: "values",
+      moveMenu: ["item"],
+    },
+  )
   const instructionsId = `sortable-${useId()}-instructions`
   const listRef = useRef<HTMLUListElement>(null)
-  const [held, setHeldState] = useState<Held | null>(null)
-  const [announcement, setAnnouncement] = useState("")
+  const held = useSignal<Held | null>(null)
+  const announcement = useSignal("")
   /** The latest held item, for window listeners and timers that outlive a render. */
   const heldRef = useRef<Held | null>(null)
+  /** Which control of the kept item receives focus after a reorder or cancel. */
+  const focusTargetRef = useRef<"handle" | "move">("handle")
   /** Where the drag began inside the list, in pixels from its top edge; `null` with no drag. */
   const startInList = useRef<number | null>(null)
   /** The latest render's props, for listeners that outlive the render that added them. */
   const latest = useRef({ items, itemLabel, onMove, text })
   latest.current = { items, itemLabel, onMove, text }
+  const currentHeld = held.value
 
   const setHeld = (next: Held | null) => {
     heldRef.current = next
-    setHeldState(next)
+    held.value = next
   }
 
   const placeOf = (id: string, index: number): SortablePlace => {
@@ -229,8 +253,17 @@ export function SortableList<Item extends SortableItem>(
       `[data-sortable-item="${CSS.escape(id)}"] [data-sortable-handle]`,
     ) ?? null
 
-  /** The handle to keep focused after a drop or a cancel, until focus goes somewhere else. */
-  const focus = useKeptFocus(handleOf)
+  const controlOf = (id: string) =>
+    focusTargetRef.current === "move"
+      ? listRef.current?.querySelector<HTMLElement>(
+        `[data-sortable-item="${
+          CSS.escape(id)
+        }"] [data-sortable-move] button[aria-haspopup="menu"]`,
+      ) ?? null
+      : handleOf(id)
+
+  /** The control to keep focused after a drop, menu move or cancel, until focus leaves. */
+  const focus = useKeptFocus(controlOf)
 
   /** Every row's box relative to the list's top edge, in list order. */
   const measure = (): SortableBox[] => {
@@ -249,7 +282,7 @@ export function SortableList<Item extends SortableItem>(
     const boxes = measure()
     if (from === -1 || boxes.length !== items.length) return false
     setHeld({ id, from, to: from, boxes, order: orderOf(items), pointer })
-    setAnnouncement(latest.current.text.pickedUp(placeOf(id, from)))
+    announcement.value = latest.current.text.pickedUp(placeOf(id, from))
     return true
   }
 
@@ -257,7 +290,7 @@ export function SortableList<Item extends SortableItem>(
   const moveTo = (to: number, pointer: number | null) => {
     const now = heldRef.current
     if (now === null) return
-    if (to !== now.to) setAnnouncement(latest.current.text.moved(placeOf(now.id, to)))
+    if (to !== now.to) announcement.value = latest.current.text.moved(placeOf(now.id, to))
     if (to !== now.to || pointer !== now.pointer) setHeld({ ...now, to, pointer })
   }
 
@@ -266,7 +299,7 @@ export function SortableList<Item extends SortableItem>(
     const now = heldRef.current
     if (now === null) return
     setHeld(null)
-    setAnnouncement(latest.current.text.dropped(placeOf(now.id, now.to)))
+    announcement.value = latest.current.text.dropped(placeOf(now.id, now.to))
     if (now.to !== now.from) latest.current.onMove(now.from, now.to)
   }
 
@@ -275,7 +308,7 @@ export function SortableList<Item extends SortableItem>(
     const now = heldRef.current
     if (now === null) return
     setHeld(null)
-    setAnnouncement(latest.current.text.cancelled(placeOf(now.id, now.from)))
+    announcement.value = latest.current.text.cancelled(placeOf(now.id, now.from))
   }
 
   // The caller changed the list under a held item: its indexes no longer mean anything. A layout
@@ -288,11 +321,11 @@ export function SortableList<Item extends SortableItem>(
     cancel()
   }, [order])
 
-  // After a drop or a cancel the caller's new order can re-insert the row, which takes focus off
-  // its handle: put it back. A keyboard-held row also stays in view as it moves.
+  // After a drop, menu move or cancel the caller's new order can re-insert the row, which takes
+  // focus off its control: put it back. A keyboard-held row also stays in view as it moves.
   useLayoutEffect(() => {
-    if (held !== null && held.pointer === null) {
-      handleOf(held.id)?.scrollIntoView?.({ block: "nearest" })
+    if (currentHeld !== null && currentHeld.pointer === null) {
+      handleOf(currentHeld.id)?.scrollIntoView?.({ block: "nearest" })
       return
     }
     focus.restore()
@@ -305,11 +338,33 @@ export function SortableList<Item extends SortableItem>(
   const onHandleBlur = (id: string) => {
     const now = heldRef.current
     const keyboardHeld = now !== null && now.pointer === null && now.id === id
-    if (!keyboardHeld && !focus.isKept(id)) return
+    if (!keyboardHeld && !(focusTargetRef.current === "handle" && focus.isKept(id))) return
     focus.blurred(id, () => {
       const still = heldRef.current
       if (still !== null && still.pointer === null && still.id === id) cancel()
     })
+  }
+
+  /** Focus leaving an item's Move menu wrapper forgets the kept Move target. */
+  const onMoveFocusOut = (event: FocusEvent, id: string) => {
+    if (focusTargetRef.current !== "move" || !focus.isKept(id)) return
+    const current = event.currentTarget
+    const next = event.relatedTarget
+    if (current instanceof Node && next instanceof Node && current.contains(next)) return
+    focus.blurred(id, () => {})
+  }
+
+  /** Move an item through its Move menu, keeping focus on that item's Move trigger. */
+  const moveByMenu = (id: string, from: number, to: number) => {
+    if (to === from || to < 0 || to >= latest.current.items.length) return
+    if (heldRef.current !== null) {
+      drag.end()
+      setHeld(null)
+    }
+    focusTargetRef.current = "move"
+    focus.keep(id)
+    announcement.value = latest.current.text.moved(placeOf(id, to))
+    latest.current.onMove(from, to)
   }
 
   const onHandleKeyDown = (event: KeyboardEvent, id: string) => {
@@ -319,6 +374,7 @@ export function SortableList<Item extends SortableItem>(
       if (!pick) return
       event.preventDefault()
       if (event.repeat) return
+      focusTargetRef.current = "handle"
       focus.forget()
       pickUp(id, null)
       return
@@ -327,6 +383,7 @@ export function SortableList<Item extends SortableItem>(
     if (pick) {
       event.preventDefault()
       if (event.repeat) return
+      focusTargetRef.current = "handle"
       focus.keep(id)
       drop()
       return
@@ -335,6 +392,7 @@ export function SortableList<Item extends SortableItem>(
       // Escape stays with the list, so a dialog around it does not close too.
       event.preventDefault()
       event.stopPropagation()
+      focusTargetRef.current = "handle"
       focus.keep(id)
       cancel()
       return
@@ -354,11 +412,13 @@ export function SortableList<Item extends SortableItem>(
     if (event.detail !== 0) return
     const now = heldRef.current
     if (now === null) {
+      focusTargetRef.current = "handle"
       focus.forget()
       pickUp(id, null)
       return
     }
     if (now.id !== id || now.pointer !== null) return
+    focusTargetRef.current = "handle"
     focus.keep(id)
     drop()
   }
@@ -381,6 +441,7 @@ export function SortableList<Item extends SortableItem>(
     start: (id, _x, y) => {
       const list = listRef.current
       if (list === null || !pickUp(id, 0)) return false
+      focusTargetRef.current = "handle"
       focus.forget()
       // A touch never focuses the button it drags; the drop keeps focus on this handle.
       handleOf(id)?.focus({ preventScroll: true })
@@ -390,11 +451,13 @@ export function SortableList<Item extends SortableItem>(
     move: (_x, y) => follow(y),
     drop: (id) => {
       startInList.current = null
+      focusTargetRef.current = "handle"
       focus.keep(id)
       drop()
     },
     cancel: (id) => {
       startInList.current = null
+      focusTargetRef.current = "handle"
       focus.keep(id)
       cancel()
     },
@@ -409,22 +472,29 @@ export function SortableList<Item extends SortableItem>(
     if (heldRef.current === null) drag.onPointerDown(event, id)
   }
 
-  const offsets = held === null ? [] : sortableOffsets(held.boxes, held.from, held.to)
-  if (held !== null && held.pointer !== null) offsets[held.from] = held.pointer
-  const dragging = held !== null && held.pointer !== null
+  const offsets = currentHeld === null
+    ? []
+    : sortableOffsets(currentHeld.boxes, currentHeld.from, currentHeld.to)
+  if (currentHeld !== null && currentHeld.pointer !== null) {
+    offsets[currentHeld.from] = currentHeld.pointer
+  }
+  const dragging = currentHeld !== null && currentHeld.pointer !== null
+  const hasMove = items.length >= 2
 
   return (
     <div class={cn(dragging && "select-none", className) || undefined}>
       <ul ref={listRef} class={listClass}>
         {items.map((item, index) => {
-          const isHeld = held?.id === item.id
+          const isHeld = currentHeld?.id === item.id
           const offset = offsets[index] ?? 0
+          const moveMenuLabel = text.moveMenu(itemLabel(item))
           return (
             <li
               key={item.id}
               data-sortable-item={item.id}
               class={cn(
                 rowClass,
+                !hasMove && "pe-3",
                 !(isHeld && dragging) && rowSlideClass,
                 isHeld && rowHeldClass,
               )}
@@ -447,6 +517,37 @@ export function SortableList<Item extends SortableItem>(
                 <IconBars3 class="size-5" />
               </button>
               <div class={bodyClass}>{renderItem(item)}</div>
+              {hasMove && (
+                <span
+                  data-sortable-move=""
+                  class="shrink-0"
+                  onFocusOut={(event) => onMoveFocusOut(event, item.id)}
+                >
+                  <Dropdown
+                    trigger={<IconEllipsisVertical class="size-5" aria-hidden="true" />}
+                    triggerClasses={buttonClasses("icon", "md")}
+                    triggerLabel={moveMenuLabel}
+                    menuLabel={moveMenuLabel}
+                    horizontal="end"
+                    vertical={index === items.length - 1 ? "up" : "auto"}
+                  >
+                    <DropdownItem
+                      disabled={index === 0}
+                      onClick={() => moveByMenu(item.id, index, index - 1)}
+                    >
+                      <IconArrowUp class="size-4 shrink-0" aria-hidden="true" />
+                      {text.moveUp}
+                    </DropdownItem>
+                    <DropdownItem
+                      disabled={index === items.length - 1}
+                      onClick={() => moveByMenu(item.id, index, index + 1)}
+                    >
+                      <IconArrowDown class="size-4 shrink-0" aria-hidden="true" />
+                      {text.moveDown}
+                    </DropdownItem>
+                  </Dropdown>
+                </span>
+              )}
             </li>
           )
         })}
@@ -459,7 +560,7 @@ export function SortableList<Item extends SortableItem>(
         data-sortable-live=""
         class="sr-only"
       >
-        {announcement}
+        {announcement.value}
       </div>
     </div>
   )

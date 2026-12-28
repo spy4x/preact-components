@@ -18,6 +18,7 @@ export default {
     "other": "未読{count}件",
   },
   "AppShell.notifications": "通知",
+  "AppShell.switcher": "ワークスペース",
   "AuthForm.busy": "少々お待ちください…",
   "AuthForm.code": "ワンタイムコード",
   "AuthForm.codeHint": "お送りしたコードを入力してください。",

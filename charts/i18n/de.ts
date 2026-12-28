@@ -19,6 +19,7 @@ export default {
   "LineChart.keyboardHint": "Mit den Pfeiltasten wechselst du zwischen den Punkten.",
   "LineChart.loadingLabel": "Wird geladen …",
   "LineChart.missingValuesLabel": "Gestrichelte graue Linien markieren Lücken in den Daten.",
+  "LineChart.reference": "Referenz",
   "LineChart.xLabel": "Punkt",
   "changeText.delta": "{change} gegenüber {period}",
   "changeText.none": "Unverändert gegenüber {period}",

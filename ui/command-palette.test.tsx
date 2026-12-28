@@ -1,6 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { render as mountRender } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import { IconMoon, IconPlus } from "@spy4x/preact-icons"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import {
@@ -14,6 +16,7 @@ import {
   matchOptions,
   rankOptions,
 } from "./command-palette.tsx"
+import { commandPaletteLeavesSubmenu } from "./command-palette-internals.ts"
 import {
   addRecent,
   bestMatch,
@@ -743,6 +746,19 @@ describe("CommandPalette count and key hints", () => {
     }
   })
 
+  it("shows only the move hint even when the disabled reason is empty", () => {
+    const html = render(
+      <CommandPalette
+        options={[{ ...option("Home"), disabledReason: "" }]}
+        labels={{ keysMove: "bouger", keysOpen: "ouvrir", keysAlternative: "autre" }}
+        onSelect={() => {}}
+      />,
+    )
+    expect(html).toContain(">bouger<")
+    expect(html).not.toContain(">ouvrir<")
+    expect(html).not.toContain(">autre<")
+  })
+
   it("leaves the key hints out when nothing is listed", () => {
     const palette = (query: string) =>
       render(
@@ -862,5 +878,295 @@ describe("CommandPalette match highlight and correction line", () => {
     expect(html).toContain(`data-match="detail"`)
     expect(marks(html)).toEqual([])
     expect(correction(html)).toBeUndefined()
+  })
+})
+
+describe("CommandPalette cut list", () => {
+  /** `count` options: the first 60 are invoices and commands, the first 3 are overdue. */
+  const many = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, at) =>
+        option(`${at < 60 ? "Invoice" : "Receipt"} ${1001 + at}`, {
+          ...at < 60 ? { run: () => {} } : {},
+          ...at < 3 ? { detail: "overdue" } : {},
+        }),
+    )
+
+  const drawn = (props: Partial<Parameters<typeof CommandPalette>[0]>, count = 120) => {
+    const html = render(
+      <CommandPalette
+        {...{
+          options: many(count),
+          onSelect: () => {},
+          dataE2E: "palette",
+          ...props,
+        } as Parameters<
+          typeof CommandPalette
+        >[0]}
+      />,
+    )
+    return {
+      rows: html.match(/role="option"/g)?.length ?? 0,
+      line: html.match(/<p data-e2e="palette-cut"[^>]*>([^<]*)<\/p>/)?.[1],
+    }
+  }
+  const says = (shown: number, total: number) => `Showing ${shown} of ${total}. Type to narrow.`
+
+  const cases: {
+    name: string
+    count?: number
+    props?: Partial<Parameters<typeof CommandPalette>[0]>
+    rows: number
+    line?: string
+  }[] = [
+    { name: "no option", count: 0, rows: 0 },
+    { name: "exactly 50", count: 50, rows: 50 },
+    { name: "51", count: 51, rows: 50, line: says(50, 51) },
+    { name: "120 on the empty query", rows: 50, line: says(50, 120) },
+    {
+      name: "a query that matches 60",
+      props: { defaultQuery: "invoice" },
+      rows: 50,
+      line: says(50, 60),
+    },
+    { name: "a query that matches 3", props: { defaultQuery: "overdue" }, rows: 3 },
+    {
+      name: "rankOptions as filter",
+      props: { filter: rankOptions },
+      rows: 50,
+      line: says(50, 120),
+    },
+    {
+      name: "rankOptions as filter with a query that matches 60",
+      props: { filter: rankOptions, defaultQuery: "invoice" },
+      rows: 50,
+      line: says(50, 60),
+    },
+    {
+      name: "matchOptions as filter",
+      props: { filter: matchOptions },
+      rows: 50,
+      line: says(50, 120),
+    },
+    { name: "60 commands after a >", props: { defaultQuery: ">" }, rows: 50, line: says(50, 60) },
+    {
+      name: "a custom filter that returns 60",
+      props: { filter: (all) => all.slice(0, 60) },
+      rows: 60,
+    },
+    {
+      name: "a custom filter around matchOptions",
+      props: { filter: (all, query) => matchOptions(all, query) },
+      rows: 50,
+    },
+  ]
+  for (const { name, count, props = {}, rows, line } of cases) {
+    it(`lists ${rows} rows and says ${line ? "how many there are" : "no line"}: ${name}`, () => {
+      expect(drawn(props, count)).toEqual({ rows, line })
+    })
+  }
+
+  it("takes the line's words from labels", () => {
+    const labels = { showingSome: (shown: number, total: number) => `${shown} sur ${total}` }
+    expect(drawn({ labels }).line).toBe("50 sur 120")
+  })
+
+  it("says the line in Arabic with both numbers", () => {
+    const arabic = createTranslator({ language: "ar", catalogs: [{ source: en, translation: ar }] })
+    const html = render(
+      <I18nContext.Provider value={arabic}>
+        <CommandPalette options={many(120)} dataE2E="palette" onSelect={() => {}} />
+      </I18nContext.Provider>,
+    )
+    expect(html.match(/<p data-e2e="palette-cut"[^>]*>([^<]*)<\/p>/)?.[1]).toBe(
+      "المعروض \u206850\u2069 من أصل \u2068120\u2069. اكتب لتضييق النتائج.",
+    )
+  })
+
+  it("keeps both built-in filters at 50 results when called without a limit", () => {
+    for (const filter of [matchOptions, rankOptions]) {
+      expect(filter(many(120), "")).toHaveLength(50)
+      expect(filter(many(120), "10")).toHaveLength(50)
+    }
+  })
+})
+
+class StubNode extends EventTarget {
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  open = false
+  localName: string
+  tagName: string
+  constructor(readonly nodeType: number, tag: string) {
+    super()
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get lastChild(): StubNode | null {
+    return this.childNodes[this.childNodes.length - 1] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const i = this.parentNode.childNodes.indexOf(this)
+    return i >= 0 ? this.parentNode.childNodes[i + 1] ?? null : null
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  contains(node: StubNode | null): boolean {
+    if (node === this) return true
+    return this.childNodes.some((child) => child.contains(node))
+  }
+  get textContent(): string {
+    return this.nodeType === 3 ? this.data : this.childNodes.map((c) => c.textContent).join("")
+  }
+  set textContent(value: string) {
+    this.childNodes = value ? [new StubNode(3, "#text")] : []
+    if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  findByAttr(name: string, value: string): StubNode | null {
+    if (this.attrs.get(name) === value) return this
+    for (const child of this.childNodes) {
+      const found = child.findByAttr(name, value)
+      if (found) return found
+    }
+    return null
+  }
+  querySelector(): StubNode | null {
+    return null
+  }
+  scrollIntoView() {}
+  focus() {}
+}
+
+describe("CommandPalette list caching (#2524)", () => {
+  it("skips filter on re-render and highlight moves when inputs are unchanged", () => {
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = Object.assign(new EventTarget(), {
+      documentElement: new StubNode(1, "html"),
+      body: new StubNode(1, "body"),
+      activeElement: null as StubNode | null,
+      createElement: (tag: string) => new StubNode(1, tag),
+      createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
+      createTextNode: (text: string) => {
+        const node = new StubNode(3, "#text")
+        node.data = text
+        node.nodeValue = text
+        return node
+      },
+      getElementById: () => null,
+    })
+    Object.assign(globalThis, { document: doc })
+    const host = new StubNode(1, "div")
+    const items = [option("Alpha"), option("Beta"), option("Gamma")]
+    let filterCalls = 0
+    const customFilter = (all: readonly CommandPaletteOption[], q: string) => {
+      filterCalls++
+      return all.filter((item) => item.label.toLowerCase().includes(q.toLowerCase()))
+    }
+    const draw = (
+      opts: readonly CommandPaletteOption[],
+      extra: { labels?: { bestMatch?: string } } = {},
+    ) => {
+      act(() => {
+        mountRender(
+          <CommandPalette
+            options={opts}
+            filter={customFilter}
+            onSelect={() => {}}
+            {...extra}
+          />,
+          host as unknown as Element,
+        )
+      })
+    }
+    try {
+      draw(items)
+      expect(filterCalls).toBe(1)
+
+      // Unchanged inputs on parent re-render.
+      draw(items)
+      expect(filterCalls).toBe(1)
+
+      // Moving the highlight inside the palette must not re-run the filter.
+      const input = host.findByAttr("role", "combobox")
+      expect(input).not.toBeNull()
+      act(() => {
+        input!.dispatchEvent(
+          Object.assign(new Event("keydown", { cancelable: true }), {
+            key: "ArrowDown",
+            ctrlKey: false,
+            metaKey: false,
+            altKey: false,
+          }),
+        )
+      })
+      expect(filterCalls).toBe(1)
+
+      // New options reference (e.g. keepOpen state change) recomputes.
+      draw([...items])
+      expect(filterCalls).toBe(2)
+
+      // Changed label ref recomputes.
+      draw([...items], { labels: { bestMatch: "Top pick" } })
+      expect(filterCalls).toBe(3)
+    } finally {
+      act(() => mountRender(null, host as unknown as Element))
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
+    }
+  })
+})
+
+describe("commandPaletteLeavesSubmenu", () => {
+  const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
+
+  it("leaves an empty submenu on a plain non-repeat Backspace", () => {
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "", true)).toBe(true)
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "a", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "", false)).toBe(false)
+    expect(commandPaletteLeavesSubmenu(key("Delete"), "", true)).toBe(false)
+  })
+
+  it("stays in the submenu on repeated or modified Backspace", () => {
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), repeat: true }, "", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), altKey: true }, "", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), ctrlKey: true }, "", true)).toBe(
+      false,
+    )
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), metaKey: true }, "", true)).toBe(
+      false,
+    )
   })
 })

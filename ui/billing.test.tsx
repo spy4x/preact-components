@@ -666,6 +666,22 @@ describe("PlanCard on offer", () => {
     )
   })
 
+  it("shows a second way to pay after the price note and before the checklist", () => {
+    const secondPrice = { price: "or $99 once", notes: ["Pay once", "Kept for good"] }
+    const html = render(<PlanCard {...offer} secondPrice={secondPrice} />)
+
+    expect(html).toMatch(
+      /\$4 a month<\/span><\/p><p class="text-sm text-muted">or \$40 a year, 2 months free<\/p><\/div><div[^>]*><p class="text-xl font-semibold">or \$99 once<\/p><p class="text-sm text-muted">Pay once<\/p><p class="text-sm text-muted">Kept for good<\/p><\/div><\/div><\/div><ul /,
+    )
+  })
+
+  it("draws the price straight in the card's body without a second way to pay", () => {
+    const html = render(<PlanCard {...offer} />)
+
+    expect(html).toMatch(/<div class="pc-card-body[^"]*"><p class="flex flex-wrap/)
+    expect(html).toMatch(/2 months free<\/p><ul /)
+  })
+
   it("keeps the current plan's price smaller than a plan on offer's", () => {
     const price = { amount: 1200, currency: "EUR", interval: BillingInterval.Month }
     const current = render(

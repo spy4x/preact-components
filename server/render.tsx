@@ -91,6 +91,8 @@ interface RenderState {
   /** How many `<svg>` elements the vnode being rendered is inside: their `<title>` is no head tag. */
   svgDepth: number
   renderedHead: boolean
+  /** Original `type` and `props` of patched vnodes, restored after each finishes rendering. */
+  restores: { vnode: VNode; type: VNode["type"]; props: VNode["props"] }[]
 }
 
 let STATE: RenderState | null = null
@@ -136,16 +138,45 @@ hooks.__b = (vnode: VNode) => {
 hooks.diffed = (vnode: VNode) => {
   if (ISLAND_ROOTS.has(vnode) && STATE) STATE.islandDepth--
   if (vnode.type === "svg" && STATE) STATE.svgDepth--
+  if (STATE) restoreVNode(STATE, vnode)
   oldDiffed?.(vnode)
+}
+
+function restoreVNode(state: RenderState, vnode: VNode): void {
+  const { restores } = state
+  for (let i = restores.length - 1; i >= 0; i--) {
+    if (restores[i].vnode !== vnode) continue
+    const [entry] = restores.splice(i, 1)
+    vnode.type = entry.type
+    vnode.props = entry.props
+    return
+  }
 }
 
 function patch(state: RenderState, vnode: VNode): void {
   const type = vnode.type
   // deno-lint-ignore no-explicit-any
   const props = vnode.props as Record<string, any>
+  let saved = false
+  // deno-lint-ignore no-explicit-any
+  let nextProps: Record<string, any> = props
+  const save = () => {
+    if (saved) return
+    saved = true
+    state.restores.push({ vnode, type, props })
+  }
+  const writable = () => {
+    if (nextProps === props) {
+      save()
+      nextProps = { ...props }
+      vnode.props = nextProps
+    }
+    return nextProps
+  }
   if (typeof type === "function") {
     const island = ISLANDS.get(type)
     if (!island || state.islandDepth > 0) return
+    save()
     vnode.type = (props: Record<string, unknown>) => {
       const index = state.islands.push({ ...island, props: islandProps(island, props) }) - 1
       const root = h(type as ComponentType, props)
@@ -160,21 +191,24 @@ function patch(state: RenderState, vnode: VNode): void {
     return
   }
   if (typeof type !== "string") return
-  if (type === "a") setActiveUrl(props, state.url)
-  if (type === "img" || type === "source") hashAssets(props)
-  if (type === "link" && props.rel === "preload" && props.as === "image") hashPreload(props)
+  if (type === "a") setActiveUrl(props, state.url, writable)
+  if (type === "img" || type === "source") hashAssets(props, writable)
+  if (type === "link" && props.rel === "preload" && props.as === "image") {
+    hashPreload(props, writable)
+  }
   if (type === "head") {
     state.renderedHead = true
-    props.children = [props.children, h(HeadEnd, {})]
+    writable().children = [props.children, h(HeadEnd, {})]
     return
   }
   if (type === "body") {
-    props.children = [props.children, h(BodyEnd, {})]
+    writable().children = [props.children, h(BodyEnd, {})]
     return
   }
   // An icon's `<title>` names the icon; it neither takes nor gives the page's title.
   if (state.svgDepth > 0 || !HEAD_TAGS.has(type)) return
-  const key = headKey(type, vnode.key, props)
+  const key = headKey(type, vnode.key, nextProps)
+  save()
   vnode.type = (props: Record<string, unknown>) => {
     const inHead = useContext(HeadContext)
     const own = h(type, props)
@@ -271,22 +305,40 @@ function islandProps(island: IslandRef, props: Record<string, unknown>): Record<
 
 // Fresh's asset() and active-link rules, kept so the HTML stays the same.
 
-function hashAssets(props: Record<string, unknown>): void {
+function hashAssets(
+  props: Record<string, unknown>,
+  writable: () => Record<string, unknown>,
+): void {
   if (props["data-fresh-disable-lock"]) return
-  if (typeof props.src === "string") props.src = asset(props.src)
+  if (typeof props.src === "string") {
+    const next = asset(props.src)
+    if (next !== props.src) writable().src = next
+  }
   for (const name of ["srcset", "srcSet"]) {
     const value = props[name]
-    if (typeof value === "string") props[name] = hashSrcset(value)
+    if (typeof value === "string") {
+      const next = hashSrcset(value)
+      if (next !== value) writable()[name] = next
+    }
   }
 }
 
 /** An image preload's `href` and `imagesrcset`, rewritten like an `<img>`'s `src` and `srcset`. */
-function hashPreload(props: Record<string, unknown>): void {
+function hashPreload(
+  props: Record<string, unknown>,
+  writable: () => Record<string, unknown>,
+): void {
   if (props["data-fresh-disable-lock"]) return
-  if (typeof props.href === "string") props.href = asset(props.href)
+  if (typeof props.href === "string") {
+    const next = asset(props.href)
+    if (next !== props.href) writable().href = next
+  }
   for (const name of ["imagesrcset", "imageSrcSet"]) {
     const value = props[name]
-    if (typeof value === "string") props[name] = hashSrcset(value)
+    if (typeof value === "string") {
+      const next = hashSrcset(value)
+      if (next !== value) writable()[name] = next
+    }
   }
 }
 
@@ -307,18 +359,36 @@ export const BUILD_ID_KEY = "__v"
 /** `path` with the build id, when it is a path on this site. */
 export function asset(path: string): string {
   if (!path.startsWith("/") || path.startsWith("//")) return path
-  const url = new URL(path, "https://asset.local")
+  let url: URL
+  try {
+    url = new URL(path, "https://asset.local")
+  } catch {
+    return path
+  }
   if (url.host !== "asset.local" || url.searchParams.has(BUILD_ID_KEY)) return path
   url.searchParams.set(BUILD_ID_KEY, ASSETS.buildId)
   return url.pathname + url.search + url.hash
 }
 
-function setActiveUrl(props: Record<string, unknown>, url: URL): void {
+function setActiveUrl(
+  props: Record<string, unknown>,
+  url: URL,
+  writable: () => Record<string, unknown>,
+): void {
   const href = props.href
-  if (typeof href !== "string" || !href.startsWith("/") || props["aria-current"] !== undefined) {
+  if (
+    typeof href !== "string" || !href.startsWith("/") || href.startsWith("//") ||
+    props["aria-current"] !== undefined
+  ) {
     return
   }
-  const needle = new URL(href, "http://localhost")
+  let needle: URL
+  try {
+    needle = new URL(href, "http://localhost")
+  } catch {
+    return
+  }
+  if (needle.host !== "localhost") return
   // A `#fragment` link points at a place on a page, not at a page: a footer's `/features#billing`
   // on `/features` must not read as a second "current page". A caller marks one itself.
   if (needle.hash) return
@@ -326,16 +396,18 @@ function setActiveUrl(props: Record<string, unknown>, url: URL): void {
   const current = trim(url.pathname)
   const target = trim(needle.pathname)
   if (current === target) {
+    const next = writable()
     if (needle.search && needle.search !== url.search) {
-      props["data-ancestor"] = "true"
-      props["aria-current"] = "true"
+      next["data-ancestor"] = "true"
+      next["aria-current"] = "true"
     } else {
-      props["data-current"] = "true"
-      props["aria-current"] = "page"
+      next["data-current"] = "true"
+      next["aria-current"] = "page"
     }
   } else if (current.startsWith(`${target}/`) || target === "/") {
-    props["data-ancestor"] = "true"
-    props["aria-current"] = "true"
+    const next = writable()
+    next["data-ancestor"] = "true"
+    next["aria-current"] = "true"
   }
 }
 
@@ -396,6 +468,7 @@ export async function renderPage<S>(
     islandDepth: 0,
     svgDepth: 0,
     renderedHead: false,
+    restores: [],
   }
   try {
     let html = renderToString(tree ?? h(Fragment, {}))
@@ -423,6 +496,11 @@ export async function renderPage<S>(
       headers,
     })
   } finally {
+    while (STATE.restores.length > 0) {
+      const entry = STATE.restores.pop()!
+      entry.vnode.type = entry.type
+      entry.vnode.props = entry.props
+    }
     STATE = previous
   }
 }

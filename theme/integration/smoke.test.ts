@@ -1589,13 +1589,17 @@ describe("theme preset", () => {
     })
   }
 
-  it("emits the disabled and focus-visible states of a button", async () => {
+  it("emits the disabled and focus-visible states of a button, including the light house ring", async () => {
     const css = await preset()
     const btn = css.slice(css.indexOf(".btn {"))
+    const lightBtn = btn.slice(0, btn.indexOf(`&${DARK_VARIANT_LISTS[0]}`))
     expect(btn).toContain("&:disabled")
     expect(btn).toContain("cursor: not-allowed")
     expect(btn).toContain("&:focus-visible")
     expect(btn).toContain("outline-width: 2px")
+    expect(lightBtn).toMatch(
+      /&:focus-visible \{\s*outline-color: var\(--color-ring, var\(--color-accent-900, oklch\(0\.381 0\.176 304\.987\)\)\);/,
+    )
   })
 
   it(
@@ -2045,16 +2049,23 @@ describe("theme preset", () => {
     const withoutTokens = await compilePreset(
       `@import "tailwindcss/theme.css";\n@import "tailwindcss/preflight.css";\n` +
         `@import "./preset.css";\n@import "tailwindcss/utilities.css";\n`,
-      ["bg-primary", "btn"],
+      ["bg-primary", "border-button", "btn"],
       ["preset.css"],
     )
     expect(declarationsOf(withoutTokens, ".bg-primary")).toContain(
       "var(--color-primary, oklch(0.381 0.176 304.987))",
     )
-    // `.btn`'s dark focus ring reads a token nothing sets without tokens.css or ink.css; with no
-    // fallback it would draw the button's own text colour, 1.03:1 on the page (#297's review).
+    expect(declarationsOf(withoutTokens, ".border-button")).toContain(
+      "border-color: var(--color-border-button, oklch(0.64 0.025 264.364))",
+    )
+    // `.btn`'s focus rings read tokens nothing sets without tokens.css or ink.css; with no
+    // fallback they would draw the browser's own ring or the button's text colour.
+    const button = withoutTokens.slice(withoutTokens.indexOf(".btn {"))
+    const lightButton = button.slice(0, button.indexOf(`&${DARK_VARIANT_LISTS[0]}`))
+    expect(lightButton).toMatch(
+      /&:focus-visible \{\s*outline-color: var\(--color-ring, var\(--color-accent-900, oklch\(0\.381 0\.176 304\.987\)\)\);/,
+    )
     for (const marker of DARK_VARIANT_LISTS) {
-      const button = withoutTokens.slice(withoutTokens.indexOf(".btn {"))
       const block = button.slice(button.indexOf(`&${marker} {\n`))
       expect(declarationsOf(block, "&:focus-visible")).toContain(
         "outline-color: var(--color-focus-ring, var(--color-primary-muted, oklch(0.714 0.203 305.504)))",

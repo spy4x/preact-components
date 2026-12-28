@@ -27,6 +27,7 @@ export default {
   "LineChart.keyboardHint": "تنقّل بين النقاط بمفاتيح الأسهم.",
   "LineChart.loadingLabel": "جارٍ التحميل…",
   "LineChart.missingValuesLabel": "الخطوط الرمادية المتقطعة تُظهر مواضع البيانات الناقصة.",
+  "LineChart.reference": "المرجع",
   "LineChart.xLabel": "النقطة",
   "changeText.delta": "{change} مقارنةً بـ{period}",
   "changeText.none": "دون تغيير مقارنةً بـ{period}",

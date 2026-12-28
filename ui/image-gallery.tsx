@@ -428,6 +428,16 @@ export function thumbnailKey(images: readonly { src: string }[], index: number):
   return `${src}#${occurrence}`
 }
 
+/** Compute every thumbnail key in one pass, matching {@link thumbnailKey}. */
+function thumbnailKeys(images: readonly { src: string }[]): string[] {
+  const counts = new Map<string, number>()
+  return images.map(({ src }) => {
+    const occurrence = counts.get(src) ?? 0
+    counts.set(src, occurrence + 1)
+    return `${src}#${occurrence}`
+  })
+}
+
 /** The English words of `ImageGallery`, each one a prop of its own. */
 const IMAGE_GALLERY_LABELS: Required<Pick<ImageGalleryProps, "previousLabel" | "nextLabel">> = {
   previousLabel: "Previous image",
@@ -544,6 +554,7 @@ export function ImageGallery(
   }
   const atStart = position === 0
   const atEnd = position >= shown.length - 1
+  const keys = thumbnailKeys(shown)
 
   const list = (
     <ul
@@ -555,7 +566,7 @@ export function ImageGallery(
       {shown.map((image, index) => {
         if (!strip) {
           return (
-            <li key={thumbnailKey(shown, index)}>
+            <li key={keys[index]}>
               <button
                 type="button"
                 class={thumbButtonClass}
@@ -592,7 +603,7 @@ export function ImageGallery(
           </button>
         )
         return (
-          <li key={thumbnailKey(shown, index)} class={slideClass(image)}>
+          <li key={keys[index]} class={slideClass(image)}>
             {captions
               ? (
                 <figure class={figureClass}>

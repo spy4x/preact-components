@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { createElement, Fragment, options, type VNode } from "preact"
+import { jsxTemplate } from "preact/jsx-runtime"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import {
@@ -11,6 +12,7 @@ import {
   hasQuestion,
   labelOr,
 } from "./confirm-dialog.tsx"
+import { ENGLISH, I18nContext } from "./i18n.tsx"
 
 /** A panel with both ports wired and both verbs named, which is how a caller should write one. */
 function dialog(overrides: Partial<Parameters<typeof ConfirmDialog>[0]> = {}) {
@@ -134,13 +136,65 @@ describe("ConfirmDialog", () => {
     expect(render(dialog({ closeLabel: "  " }))).toContain('aria-label="Close"')
   })
 
-  it("leaves the header dismiss control out when a footer button has its name", () => {
-    for (const overrides of [{ cancelLabel: "Close" }, { confirmLabel: "Close" }]) {
+  it("omits the cross when a footer name matches regardless of case or surrounding spaces", () => {
+    for (
+      const overrides of [
+        { cancelLabel: "Close" },
+        { cancelLabel: "close" },
+        { cancelLabel: " CLOSE ", closeLabel: " " },
+        { confirmLabel: "Close" },
+        { confirmLabel: "close" },
+        { cancelLabel: " ", closeLabel: "CANCEL" },
+      ]
+    ) {
       const html = render(dialog(overrides))
 
       expect(html).not.toContain("aria-label=")
       expect(html.match(/<button/g)?.length).toBe(2)
     }
+  })
+
+  it("keeps the cross for distinct words and accents without changing the labels", () => {
+    const html = render(dialog({ cancelLabel: "Close account", confirmLabel: "Closé" }))
+
+    expect(html).toContain('aria-label="Close"')
+    expect(html).toContain("Close account")
+    expect(html).toContain("Closé")
+  })
+
+  it("ignores surrounding spaces in translated names", () => {
+    const translator = {
+      ...ENGLISH,
+      t: (key: string) => key === "ConfirmDialog.closeLabel" ? " Close " : key,
+    }
+    const html = render(
+      <I18nContext.Provider value={translator}>
+        {dialog({ cancelLabel: "Close" })}
+      </I18nContext.Provider>,
+    )
+
+    expect(html).not.toContain("aria-label=")
+  })
+
+  it("uses Turkish casing for the dotless i", () => {
+    const html = render(
+      <I18nContext.Provider value={{ ...ENGLISH, language: "tr" }}>
+        {dialog({ closeLabel: "ÇIK", cancelLabel: "Çık" })}
+      </I18nContext.Provider>,
+    )
+
+    expect(html).not.toContain("aria-label=")
+    expect(html).toContain("Çık")
+  })
+
+  it("still compares names when the translator has an invalid language tag", () => {
+    const html = render(
+      <I18nContext.Provider value={{ ...ENGLISH, language: "en_US" }}>
+        {dialog({ cancelLabel: "close" })}
+      </I18nContext.Provider>,
+    )
+
+    expect(html).not.toContain("aria-label=")
   })
 
   it("names the verb on the confirming button rather than an OK default", () => {
@@ -190,6 +244,29 @@ describe("ConfirmDialog", () => {
     const cancel = html.split("<button").find((part) => part.includes(">Keep it</button>"))
 
     expect(cancel).toContain("border-button")
+  })
+
+  it("places autofocus on the cancel button only", () => {
+    const html = render(dialog())
+    const cancel = buttonTagged(html, "confirm-dialog-cancel")
+    const confirm = buttonTagged(html, "confirm-dialog-confirm")
+    const close = html.match(/<button[^>]*aria-label="Close"[^>]*>/)?.[0] ?? ""
+
+    expect(cancel).toMatch(/\sautofocus[\s=>]/)
+    expect(confirm).not.toMatch(/\sautofocus[\s=>]/)
+    expect(close).not.toMatch(/\sautofocus[\s=>]/)
+  })
+
+  it("keeps autofocus on cancel in a three-way panel and disables it while busy", () => {
+    const three = render(threeWay())
+    expect(buttonTagged(three, "confirm-dialog-cancel")).toMatch(/\sautofocus[\s=>]/)
+    expect(buttonTagged(three, "confirm-dialog-secondary")).not.toMatch(/\sautofocus[\s=>]/)
+    expect(buttonTagged(three, "confirm-dialog-confirm")).not.toMatch(/\sautofocus[\s=>]/)
+
+    const busy = render(dialog({ busy: true }))
+    const cancel = buttonTagged(busy, "confirm-dialog-cancel")
+    expect(cancel).toMatch(/\sautofocus[\s=>]/)
+    expect(cancel).toMatch(/\sdisabled[\s=>]/)
   })
 
   it("mounts a dialog the client can make modal", () => {
@@ -342,6 +419,7 @@ describe("ConfirmDialog's second action", () => {
 
     expect(footer.match(/<button/g)?.length).toBe(2)
     expect(html).not.toContain("confirm-dialog-secondary")
+    expect(html).toContain('aria-label="Close"')
   })
 
   it("marks the second button busy and disables confirm and cancel when it is the busy one", () => {
@@ -377,7 +455,7 @@ describe("ConfirmDialog's second action", () => {
   })
 
   it("leaves the header dismiss control out when the second button has its name", () => {
-    const html = render(threeWay({}, { label: "Close" }))
+    const html = render(threeWay({}, { label: " CLOSE " }))
 
     expect(html).not.toContain("aria-label=")
     expect(html.match(/<button/g)?.length).toBe(3)
@@ -460,6 +538,25 @@ describe("hasQuestion", () => {
     expect(hasQuestion(<>{null}</>)).toBe(false)
     expect(hasQuestion(<>Gone for good.</>)).toBe(true)
   })
+
+  it("reads precompiled fragment template text (issue #2571)", () => {
+    expect(hasQuestion(jsxTemplate(["Delete it?"]))).toBe(true)
+    expect(hasQuestion(jsxTemplate(["Delete it?", ""], null))).toBe(true)
+  })
+
+  it("looks through precompiled fragment expressions (issue #2571)", () => {
+    expect(hasQuestion(jsxTemplate(["", ""], <span>Delete it?</span>))).toBe(true)
+    expect(hasQuestion(jsxTemplate(["", "", ""], null, <em>Hi</em>))).toBe(true)
+    expect(hasQuestion(jsxTemplate(["", ""], jsxTemplate(["Nested"])))).toBe(true)
+  })
+
+  it("treats blank precompiled fragments as empty (issue #2571)", () => {
+    expect(hasQuestion(jsxTemplate([""]))).toBe(false)
+    expect(hasQuestion(jsxTemplate(["   "]))).toBe(false)
+    expect(hasQuestion(jsxTemplate(["", ""], null))).toBe(false)
+    expect(hasQuestion(jsxTemplate(["   ", "\n"], undefined, false, "", []))).toBe(false)
+    expect(hasQuestion(jsxTemplate(["", ""], jsxTemplate(["   "])))).toBe(false)
+  })
 })
 
 describe("ConfirmDialog with a body that renders nothing", () => {
@@ -487,5 +584,36 @@ describe("ConfirmDialog with a body that renders nothing", () => {
     expect(described).toBeTruthy()
     expect(body).toContain("<p>Two rows</p>")
     expect(body).toContain("<p>go for good.</p>")
+  })
+
+  it("describes itself by a precompiled fragment with static text (issue #2571)", () => {
+    const html = render(dialog({ children: jsxTemplate(["Delete it?"]) }))
+    const described = html.match(/aria-describedby="([^"]+)"/)?.[1] as string
+    const carriesId = html.match(new RegExp(`id="${described}"`, "g")) ?? []
+    const body = html.split(`id="${described}"`)[1] ?? ""
+
+    expect(described).toBeTruthy()
+    expect(carriesId.length).toBe(1)
+    expect(body).toContain("Delete it?")
+  })
+
+  it("describes itself by a precompiled fragment with a span expression (issue #2571)", () => {
+    const html = render(dialog({ children: jsxTemplate(["", ""], <span>Delete it?</span>) }))
+    const described = html.match(/aria-describedby="([^"]+)"/)?.[1] as string
+    const carriesId = html.match(new RegExp(`id="${described}"`, "g")) ?? []
+    const body = html.split(`id="${described}"`)[1] ?? ""
+
+    expect(described).toBeTruthy()
+    expect(carriesId.length).toBe(1)
+    expect(body).toContain("<span>Delete it?</span>")
+  })
+
+  it("omits aria-describedby for a whitespace-only precompiled fragment (issue #2571)", () => {
+    expect(render(dialog({ children: jsxTemplate(["   "]) }))).not.toContain("aria-describedby")
+  })
+
+  it("omits aria-describedby for a precompiled fragment with a null expression (issue #2571)", () => {
+    expect(render(dialog({ children: jsxTemplate(["", ""], null) })))
+      .not.toContain("aria-describedby")
   })
 })

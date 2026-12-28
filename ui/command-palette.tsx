@@ -12,6 +12,7 @@ import { useCallback, useEffect, useId, useRef } from "preact/hooks"
 import { type EntryMatch, matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
 import { comboboxKeyAction, fold } from "./combobox.tsx"
 import { comboboxKey } from "./combobox-internals.ts"
+import { commandPaletteLeavesSubmenu } from "./command-palette-internals.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
 import { useLabels } from "./i18n.tsx"
@@ -71,7 +72,8 @@ export interface CommandPaletteOption {
   state?: string
   /**
    * Why the command cannot run now, such as `"Needs a connection"`. The row stays listed, dimmed,
-   * with this in place of its `detail`; Enter or a click runs nothing and says this instead.
+   * with this in place of its `detail`. Enter, a click or Tab into a submenu or text prompt
+   * says this instead of activating the row.
    */
   disabledReason?: string
   /**
@@ -165,9 +167,15 @@ export interface CommandPaletteLabels {
   bestMatch: string
   /**
    * What the palette announces once typing pauses, for one result or more. No result is said by
-   * `empty`.
+   * `empty`, and a cut list by `showingSome`.
    */
   results: (count: number) => string
+  /**
+   * The muted line under a list cut to 50 of more results, which is also what the palette
+   * announces then in place of `results`. Optional, so a caller's own complete labels still type
+   * check.
+   */
+  showingSome?: (shown: number, total: number) => string
   /** The word after ↑ ↓ in the key hints under the list. */
   keysMove: string
   /** The word after Enter in the key hints under the list. */
@@ -203,6 +211,7 @@ export const defaultCommandPaletteLabels: Readonly<Required<CommandPaletteLabels
   recent: "Recent",
   bestMatch: "Best match",
   results: (count) => count === 1 ? "1 result" : `${count} results`,
+  showingSome: (shown, total) => `Showing ${shown} of ${total}. Type to narrow.`,
   keysMove: "move",
   keysOpen: "open",
   keysAlternative: "alternative",
@@ -211,6 +220,9 @@ export const defaultCommandPaletteLabels: Readonly<Required<CommandPaletteLabels
   textNeeded: "Type the text first.",
   textPlaceholder: "Type here…",
 }
+
+/** The most results the built-in filters list unless told otherwise. */
+const LIST_LIMIT = 50
 
 /**
  * The hotkeys a palette opens on when the caller names none: `/`, and ⌘K on Apple platforms or
@@ -266,7 +278,7 @@ export interface CommandPaletteTrigger {
   open: (query?: string) => void
   /**
    * The ref for the trigger's element, so focus goes back to it when the palette closes and the
-   * element that had focus as it opened is gone or hidden, or none had it, as after a hotkey
+   * element that had focus as it opened cannot take it back, or none had it, as after a hotkey
    * pressed on the page. Without it, focus then leaves the field.
    */
   ref: (element: HTMLElement | null) => void
@@ -283,11 +295,8 @@ export interface CommandPaletteTrigger {
 export interface CommandPaletteBaseProps<T extends CommandPaletteOption> {
   /**
    * Called with the option the reader picked, right after the palette's dialog is told to close:
-   * the browser has already put focus back where it was before the palette opened, but the
-   * palette's own close handling, which focuses that element or the trigger, runs later, as a
-   * separate task. Focus
-   * `onSelect` moves to an element outside the palette other than the trigger and the element
-   * focused before it stays there. An option with `run` runs that instead, and a disabled one
+   * focus moved outside the palette by `onSelect` stays there, including on the trigger.
+   * An option with `run` runs that instead, and a disabled one
    * (`disabledReason`) neither. `details` says whether the pick was the alternative one and carries
    * a `takesText` option's text.
    */
@@ -372,6 +381,10 @@ export interface CommandPaletteLocalProps<T extends CommandPaletteOption>
    * The options a query shows, in order. Defaults to {@link matchOptions}, which forgives typos,
    * word order, the other keyboard layout and the other alphabet. {@link rankOptions} is the plain
    * substring ranking the palette used before.
+   *
+   * Given neither, or either of those two itself, the palette lists the first 50 matches and says
+   * under the list how many there are. Another function, a wrapper around them included, lists
+   * what it returns with no such line.
    */
   filter?: (options: readonly T[], query: string) => readonly T[]
   search?: never
@@ -450,7 +463,7 @@ export interface CommandPaletteGroup<T extends CommandPaletteOption> {
 export function rankOptions<T extends Pick<CommandPaletteOption, "label" | "detail">>(
   options: readonly T[],
   query: string,
-  limit = 50,
+  limit: number = LIST_LIMIT,
 ): T[] {
   if (isBlank(query)) return options.slice(0, limit)
   const needle = fold(query.trim())
@@ -527,7 +540,7 @@ const MATCH_MARK =
 export function matchOptions<T extends MatchableOption>(
   options: readonly T[],
   query: string,
-  limit = 50,
+  limit: number = LIST_LIMIT,
 ): T[] {
   if (isBlank(query)) return options.slice(0, limit)
   const needle = fold(query.trim())
@@ -596,8 +609,8 @@ interface Remote<T> {
  * move through, as `Combobox` does. Home and End jump to either end, Enter picks the highlighted
  * result, and Escape, the close button or a click on the backdrop closes it, with focus back on the
  * element that had it before the palette opened: the trigger after a click, the field or button it
- * was opened from otherwise. When that element is gone or hidden, or none had focus, focus goes to
- * the trigger while it is drawn. `trigger` can be a function that draws a trigger of its own, or
+ * was opened from otherwise. When that element cannot take focus or none had it, focus goes to
+ * the trigger if it can take focus. `trigger` can be a function that draws a trigger of its own, or
  * none, and opens the palette with text already typed. `/` and ⌘K (Ctrl+K off Apple
  * platforms) open it unless `hotkeys` says otherwise, whatever trigger is drawn. The page behind
  * does not scroll while it is open.
@@ -625,6 +638,7 @@ interface Remote<T> {
  * The first enabled command whose name or alias starts with the query is pinned on top under "Best
  * match"; a disabled one is never pinned. With `recent` the empty query lists the last picks under
  * "Recent". Once typing pauses for 250 ms, a polite live region says how many results there are.
+ * A list its own filter cut says so under it, with how many matched.
  * From `sm`, for a fine pointer, a line under a non-empty list shows the keys.
  *
  * @param props See {@link CommandPaletteProps}.
@@ -649,6 +663,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
       withText: ["label", "text"],
       results: ["count"],
       showingResultsFor: ["query"],
+      showingSome: ["shown", "total"],
     },
   )
   const matchLabels = useLabels(
@@ -666,7 +681,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
   }, [])
   /** The trigger focus goes back to: the custom one's element, or the palette's own button. */
   const triggerElement = () => typeof triggerShape === "function" ? custom.current : trigger.current
-  // What had focus when the palette opened: where focus goes back to while it is drawn.
+  // What had focus when the palette opened.
   const before = useRef<HTMLElement | null>(null)
   const id = useId()
   const query = useSignal(props.defaultQuery ?? "")
@@ -689,8 +704,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
   const ranKeptOpen = useRef<{ id: string; state: string | undefined } | null>(null)
   // The recent picks, newest first, as storage had them when the palette last opened.
   const recent = useSignal<readonly string[]>([])
-  // The result count the live region says, once typing has paused; `null` while it has not.
-  const counted = useSignal<number | null>(null)
+  // The rows listed, and the cut line, that the live region says once typing has paused; `null`
+  // while it has not.
+  const counted = useSignal<[shown: number, cut: string] | null>(null)
   // A click on the backdrop lands on the dialog element itself; the press has to begin there too.
   const backdrop = useBackdropPress((event) => event.target === dialog.current)
 
@@ -716,42 +732,74 @@ export function CommandPalette<T extends CommandPaletteOption>(
   /** What the filter matches for `text` at `at`: nothing in a text mode, the rest after a ">". */
   const needleFor = (at: T | undefined, text: string) =>
     at?.takesText ? "" : !at && !remoteMode && text.startsWith(">") ? text.slice(1).trim() : text
-  /** The options listed at `at` (the top level when `undefined`) for `text`, ungrouped. */
-  const listFor = (at: T | undefined, text: string): readonly T[] => {
+  /**
+   * The options listed at `at` (the top level when `undefined`) for `text`, ungrouped; and,
+   * when a built-in filter listed them, how many matched, which may be more.
+   */
+  const listFor = (at: T | undefined, text: string): [readonly T[], number?] => {
     const current = latest.current
-    const filter = (current.search === undefined && current.filter) || matchOptions
-    if (at?.takesText) return [at]
-    if (at) return filter(at.children ?? [], text)
-    if (current.search !== undefined) return remote.value.options
-    const commands = text.startsWith(">")
-    return filter(
-      commands ? current.options.filter((option) => option.run !== undefined) : current.options,
-      needleFor(at, text),
-    )
+    if (at?.takesText) return [[at]]
+    if (!at && remoteMode) return [remote.value.options]
+    // With no `search` there are `options`.
+    const options = at
+      ? at.children ?? []
+      : text.startsWith(">")
+      ? current.options!.filter((option) => option.run)
+      : current.options!
+    const needle = needleFor(at, text)
+    const filter = current.filter || matchOptions
+    // A caller's own filter is listed as it comes.
+    if (filter !== matchOptions && filter !== rankOptions) return [filter(options, needle)]
+    // Asked for every match at once, so the ones past the cut are counted.
+    const all = (filter as typeof matchOptions<T>)(options, needle, Infinity)
+    return [all.slice(0, LIST_LIMIT), all.length]
   }
   /**
    * The groups listed at `at` for `text`. At the top level one group is pinned above the rest: the
    * Best match for a query, or the Recent picks on a query with no letter or digit outside command
    * mode. Its rows leave their own group, so no option is listed twice.
    */
-  const groupsFor = (at: T | undefined, text: string): CommandPaletteGroup<T>[] => {
-    const listed = listFor(at, text)
-    if (at !== undefined) return groupOptions(listed)
+  const groupsFor = (
+    at: T | undefined,
+    text: string,
+    listed = listFor(at, text)[0],
+  ): CommandPaletteGroup<T>[] => {
+    if (at) return groupOptions(listed)
     const best = bestMatch(listed, needleFor(at, text))
-    const pinned: CommandPaletteGroup<T> | undefined = best !== undefined
+    const pinned: CommandPaletteGroup<T> | undefined = best
       ? { label: labels.bestMatch, options: [best] }
-      : isBlank(text) && !text.startsWith(">") && latest.current.recent !== undefined
+      : isBlank(text) && !text.startsWith(">") && latest.current.recent
       ? { label: labels.recent, options: recentOptions(recent.value, listed) }
       : undefined
-    if (pinned === undefined || pinned.options.length === 0) return groupOptions(listed)
+    if (!pinned?.options.length) return groupOptions(listed)
     return [pinned, ...groupOptions(listed.filter((option) => !pinned.options.includes(option)))]
   }
+  const listCache = useRef<
+    [unknown[], number, CommandPaletteGroup<T>[], T[], OptionMatch | undefined] | null
+  >(null)
+  const deps = [
+    level,
+    composedQuery,
+    level ? level.children : remoteMode ? remote.value.options : props.options,
+    remoteMode,
+    props.filter,
+    recent.value,
+    !!props.recent,
+    labels.bestMatch,
+    labels.recent,
+  ]
   const needle = needleFor(level, composedQuery)
-  const groups = groupsFor(level, composedQuery)
-  const flat = groups.flatMap((group) => group.options)
-  // Matched once here, as a custom `filter` or a `search` answer lists it too: the correction line
-  // follows the first listed result, whoever chose it.
-  const firstMatch = flat[0] === undefined ? undefined : optionMatch(needle, flat[0])
+  let hit = listCache.current
+  if (!hit || deps.some((v, i) => v !== hit![0][i])) {
+    const [l, t = 0] = listFor(level, composedQuery)
+    const g = groupsFor(level, composedQuery, l)
+    const f = g.flatMap((group) => group.options)
+    // Matched once here, as a custom `filter` or a `search` answer lists it too: the correction
+    // line follows the first listed result, whoever chose it.
+    hit = [deps, t, g, f, f[0] && optionMatch(needle, f[0])]
+    listCache.current = hit
+  }
+  const [, total, groups, flat, firstMatch] = hit
   const corrected = firstMatch?.corrected
 
   /**
@@ -798,6 +846,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
        * the first starts on the first row; a submenu entered meanwhile keeps its own highlight.
        */
       const list = (next: Remote<T>) => {
+        // A native dismissal can close the dialog a frame before its close event.
+        if (!dialog.current?.open) return
         const before = rows()
         const kept = remote.value.early
           ? before[Math.min(activeIndex.value, before.length - 1)]
@@ -843,16 +893,29 @@ export function CommandPalette<T extends CommandPaletteOption>(
     }, delay)
   }
 
-  /** Lets the page scroll again, if the palette locked it. */
-  const unlock = () => {
-    lock.current?.release()
+  /**
+   * Cleans up after one opening, once: the lock is held from `open()` until here. A dialog's
+   * `close` event comes a frame after the dialog closes, so `open()` calls this first, or a
+   * reopening within that frame would be cleaned up in place of the opening that closed.
+   */
+  const settleClose = () => {
+    // Open: a `close` event arriving late, for an earlier opening that `open()` cleaned up.
+    if (!lock.current || dialog.current?.open) return
+    cancel()
+    lock.current.release()
     lock.current = null
+    focusOnClose(triggerElement(), before.current, input.current, () => {
+      const now = document.activeElement
+      return now !== null && now !== document.body && !dialog.current?.contains(now)
+    })
+    latest.current.onOpenChange?.(false)
   }
 
   useEffect(() => {
     return () => {
       cancel()
-      unlock()
+      // Released, not forgotten: a `close` event still on its way has its opening to clean up.
+      lock.current?.release()
     }
   }, [])
 
@@ -869,6 +932,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
 
   /** Opens the palette with `typed`, or else `defaultQuery`, in the field and the caret after it. */
   const open = (typed?: string) => {
+    // First: its `onOpenChange(false)` may open the palette itself.
+    settleClose()
     if (dialog.current?.open) return
     const text = typed ?? latest.current.defaultQuery ?? ""
     query.value = text
@@ -886,7 +951,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     // lock is the one `Modal` holds too, counted: a page something else has already locked, such as
     // an open `Modal` behind the palette or an app dialog that adds a class, keeps that lock, and a
     // `Modal` the palette's `onSelect` opens keeps the page locked after the palette lets go.
-    lock.current ??= acquireScrollLock()
+    lock.current = acquireScrollLock()
     before.current = focusBefore(document.activeElement as HTMLElement | null, document.body)
     dialog.current?.showModal()
     latest.current.onOpenChange?.(true)
@@ -905,7 +970,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
     event.preventDefault()
     open(typed)
   }
-  const close = () => dialog.current?.close()
+  const close = () => {
+    cancel()
+    dialog.current?.close()
+  }
 
   /** Opens `option`'s submenu or text mode, with the field emptied. */
   const enter = (option: T) => {
@@ -1004,7 +1072,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
     if (isImeKeyPress(event)) return
     const modified = event.ctrlKey || event.metaKey || event.altKey
-    if (event.key === "Backspace" && event.currentTarget.value === "" && level !== undefined) {
+    if (commandPaletteLeavesSubmenu(event, event.currentTarget.value, level !== undefined)) {
       event.preventDefault()
       return back()
     }
@@ -1014,7 +1082,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
       highlighted !== level && (highlighted.children !== undefined || highlighted.takesText)
     ) {
       event.preventDefault()
-      return enter(highlighted)
+      return choose(highlighted)
     }
     if (pickWhenAnswered.current !== null && MOVEMENT_KEY.test(event.key)) {
       // An Enter waits for this query's answer and picks its first row; the rows listed meanwhile
@@ -1105,9 +1173,11 @@ export function CommandPalette<T extends CommandPaletteOption>(
     : remote.value.status === Status.ERROR
     ? labels.error
     : ""
+  // What the line under a cut list says, and the live region with it; empty for a whole list.
+  const cut = total > flat.length ? labels.showingSome(flat.length, total) : ""
   // The count is said once typing pauses, so a screen reader is not told it on every keystroke.
   // Emptied on each change, so the same count is said again after the next pause.
-  const countFor = `${needle}\n${flat.length}\n${remote.value.status}\n${path.value.length}`
+  const countFor = `${needle}\n${flat.length}\n${cut}\n${remote.value.status}\n${path.value.length}`
   const mounted = useRef(false)
   useEffect(() => {
     counted.value = null
@@ -1117,10 +1187,11 @@ export function CommandPalette<T extends CommandPaletteOption>(
       mounted.current = true
       return
     }
-    const pause = setTimeout(() => counted.value = flat.length, COUNT_PAUSE_MS)
+    const pause = setTimeout(() => counted.value = [flat.length, cut], COUNT_PAUSE_MS)
     return () => clearTimeout(pause)
   }, [countFor])
-  const countText = paletteCount(status, counted.value, labels.results)
+  const [shown = null, said] = counted.value ?? []
+  const countText = paletteCount(status, shown, said ? () => said : labels.results)
   const firstHotkey = hotkeys[0]
   const shortcuts = hotkeys.length === 0
     ? undefined
@@ -1187,7 +1258,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
           // A touch target on a phone, however short its text.
           "max-sm:min-h-11",
           disabled ? "cursor-default" : "cursor-pointer",
-          isActive ? "bg-selected-soft text-selected" : !disabled && "hover:bg-hover",
+          isActive
+            ? "bg-selected-soft text-selected forced-colors:outline-2 forced-colors:outline-solid forced-colors:outline-[CanvasText] forced-colors:-outline-offset-2"
+            : !disabled && "hover:bg-hover",
         )}
       >
         {iconSlot && (
@@ -1309,19 +1382,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
         ref={dialog}
         aria-label={labels.search}
         data-e2e={dataE2E}
-        onClose={() => {
-          cancel()
-          unlock()
-          // The browser has already put focus back where it was before the palette opened. A pick
-          // that moved it on since, such as a command that opened a dialog or a navigation that
-          // focused the new page, keeps it there.
-          const now = document.activeElement
-          const moved = now !== null && now !== document.body && now !== before.current &&
-            now !== triggerElement() && !dialog.current?.contains(now)
-          if (!moved) focusOnClose(triggerElement(), before.current, input.current)
-          before.current = null
-          latest.current.onOpenChange?.(false)
-        }}
+        onClose={settleClose}
         onPointerDown={backdrop.onPointerDown}
         onClick={(event) => {
           if (backdrop.isBackdropClick(event)) close()
@@ -1342,7 +1403,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               <button
                 type="button"
                 aria-label={labels.back}
-                data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-back`}
+                data-e2e={dataE2E && `${dataE2E}-back`}
                 // Focus stays in the field, as on a row.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={back}
@@ -1356,7 +1417,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               }
               <span
                 id={crumbId}
-                data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-path`}
+                data-e2e={dataE2E && `${dataE2E}-path`}
                 class="max-w-[50%] shrink-0 truncate rounded-md bg-selected-soft px-2 py-1 text-sm font-medium text-selected"
               >
                 {levels.map((option) => option.label).join(" › ")}
@@ -1397,7 +1458,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               else onTyped(text)
             }}
             onKeyDown={onKeyDown}
-            class="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-placeholder"
+            class="h-12 min-w-0 flex-1 bg-transparent text-base focus:outline-hidden forced-colors:focus:-outline-offset-2 placeholder:text-placeholder"
           />
           {
             /* A slow search over results still listed says so here, beside the field (on a phone,
@@ -1407,7 +1468,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           {remote.value.status === Status.SLOW && flat.length > 0 && (
             <span
               aria-hidden="true"
-              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-searching`}
+              data-e2e={dataE2E && `${dataE2E}-searching`}
               class={join(SIDE_LABEL, "text-muted")}
             >
               {labels.loading}
@@ -1419,7 +1480,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           {remote.value.status === Status.ERROR && flat.length > 0 && (
             <span
               aria-hidden="true"
-              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-failed`}
+              data-e2e={dataE2E && `${dataE2E}-failed`}
               class={join(SIDE_LABEL, "text-danger")}
             >
               {labels.error}
@@ -1443,7 +1504,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           <button
             type="button"
             aria-label={labels.close}
-            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-close`}
+            data-e2e={dataE2E && `${dataE2E}-close`}
             onClick={close}
             class="-me-2 flex size-11 shrink-0 sm:size-9 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground"
           >
@@ -1463,7 +1524,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           }
           <p
             role="status"
-            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-status`}
+            data-e2e={dataE2E && `${dataE2E}-status`}
             class={flat.length === 0
               // A failed search in the danger colour, so it does not read as "nothing matched".
               ? `m-2 px-3 py-6 text-center text-sm ${
@@ -1478,7 +1539,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           </p>
           <p
             role="status"
-            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-count`}
+            data-e2e={dataE2E && `${dataE2E}-count`}
             class="sr-only"
           >
             {countText}
@@ -1489,7 +1550,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           }
           {corrected !== undefined && (
             <p
-              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-corrected`}
+              data-e2e={dataE2E && `${dataE2E}-corrected`}
               dir="auto"
               class="mx-2 px-3 pt-3 text-xs text-muted [overflow-wrap:anywhere]"
             >
@@ -1528,6 +1589,15 @@ export function CommandPalette<T extends CommandPaletteOption>(
             )}
           </ul>
         </div>
+        {cut && (
+          <p
+            data-e2e={dataE2E && `${dataE2E}-cut`}
+            dir="auto"
+            class="shrink-0 border-t border-subtle px-4 py-2 text-start text-xs text-muted"
+          >
+            {cut}
+          </p>
+        )}
         {
           /* The keys, for a reader with a mouse and a keyboard: from `sm`, where the main pointer
           is fine, and only while a row is listed. Hidden from screen readers, which hear the
@@ -1536,7 +1606,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
         {flat.length > 0 && (
           <div
             aria-hidden="true"
-            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-keys`}
+            data-e2e={dataE2E && `${dataE2E}-keys`}
             class="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-subtle px-4 py-2 text-xs text-muted sm:pointer-fine:flex"
           >
             <span class="inline-flex items-center gap-1">
@@ -1544,14 +1614,18 @@ export function CommandPalette<T extends CommandPaletteOption>(
               <HotkeyHint keys="arrowdown" apple={apple} labels={kbdLabels} />
               {labels.keysMove}
             </span>
-            <span class="inline-flex items-center gap-1">
-              <HotkeyHint keys="enter" apple={apple} labels={kbdLabels} />
-              {labels.keysOpen}
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <HotkeyHint keys="mod+enter" apple={apple} labels={kbdLabels} />
-              {labels.keysAlternative}
-            </span>
+            {active >= 0 && flat[active].disabledReason === undefined && (
+              <>
+                <span class="inline-flex items-center gap-1">
+                  <HotkeyHint keys="enter" apple={apple} labels={kbdLabels} />
+                  {labels.keysOpen}
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <HotkeyHint keys="mod+enter" apple={apple} labels={kbdLabels} />
+                  {labels.keysAlternative}
+                </span>
+              </>
+            )}
           </div>
         )}
       </dialog>

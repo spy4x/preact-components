@@ -23,6 +23,7 @@ export default {
     "other": "غير مقروء: {count}",
   },
   "AppShell.notifications": "الإشعارات",
+  "AppShell.switcher": "مساحة العمل",
   "AuthForm.busy": "لحظة من فضلك…",
   "AuthForm.code": "رمز لمرة واحدة",
   "AuthForm.codeHint": "أدخل الرمز الذي أرسلناه إليك.",

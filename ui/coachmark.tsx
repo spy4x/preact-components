@@ -4,11 +4,11 @@ import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX, RefObject } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
-import { type CoachmarkSide, placeCoachmark } from "./coachmark-place.ts"
+import { coachmarkClosesOnKey } from "./coachmark-internals.ts"
+import { type CoachmarkPlacement, placeCoachmark } from "./coachmark-place.ts"
 import { translate, useLabels, useT } from "./i18n.tsx"
 
-/** Side of the target a coachmark sits on. */
-export type CoachmarkPlacement = CoachmarkSide
+export type { CoachmarkPlacement }
 
 /**
  * Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to
@@ -27,13 +27,15 @@ export interface CoachmarkProps {
   open: boolean
   /** The element the coachmark points at. */
   target: CoachmarkTarget
+  /** A change focuses the heading even when the target and title stay the same. */
+  stepId?: string
   /** The heading. It names the coachmark for a screen reader too. */
   title: string
   /** The body. It describes the target, which points at it through `aria-describedby`. */
   children?: ComponentChildren
   /**
-   * Side of the target to sit on. Defaults to `"bottom"`; it flips when there is no room there, and
-   * shifts along the target to stay inside the viewport.
+   * Side of the target to sit on. Defaults to `"bottom"`. Start and end follow the target's text
+   * direction. The hint flips when there is no room and shifts to stay inside the viewport.
    */
   placement?: CoachmarkPlacement
   /** Called on Escape, on the × button and on Go to. The app sets `open` to `false`. */
@@ -75,24 +77,49 @@ const TARGET_RING =
   "var(--color-focus-ring, var(--color-primary-muted, oklch(0.558 0.288 302.321)))"
 
 /** Whether an element can be pointed at: it has a box, and `visibility` does not hide it. */
-function isVisible(element: HTMLElement): boolean {
-  const box = element.getBoundingClientRect()
+function isVisible(element: HTMLElement, box = element.getBoundingClientRect()): boolean {
   return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden"
 }
 
-/**
- * The visible element `target` names: for a selector, the first match that is visible, so a control
- * the page draws twice (a rail on a wide screen, a tab bar on a narrow one) is found where it shows.
- * `null` when nothing visible matches, or the selector is invalid.
- */
-function resolveTarget(target: CoachmarkTarget): HTMLElement | null {
+/** Sample the centre and corners inside the viewport, looking through our own surface. */
+function exposed(element: HTMLElement, box: DOMRect, surface: HTMLElement): boolean {
+  const left = Math.max(0, box.left)
+  const right = Math.min(innerWidth, box.right)
+  const top = Math.max(0, box.top)
+  const bottom = Math.min(innerHeight, box.bottom)
+  if (right <= left || bottom <= top) return false
+  const hit = (x: number, y: number) => {
+    const front = document.elementsFromPoint(x, y).find((node) => !surface.contains(node))
+    return front !== undefined && element.contains(front)
+  }
+  return hit((left + right) / 2, (top + bottom) / 2) ||
+    hit(left, top) || hit(right - 1, top) || hit(left, bottom - 1) || hit(right - 1, bottom - 1)
+}
+
+/** Keep a usable highlight. With no exposed match, retain a box for scrolling and sheet mode. */
+function resolveTarget(
+  target: CoachmarkTarget,
+  surface: HTMLElement,
+  current: HTMLElement | null = null,
+  box = current?.getBoundingClientRect(),
+): HTMLElement | null {
   if (typeof target !== "string") {
     return target.current !== null && isVisible(target.current) ? target.current : null
   }
   try {
-    for (const element of document.querySelectorAll<HTMLElement>(target)) {
-      if (isVisible(element)) return element
+    let fallback: HTMLElement | null = null
+    if (current && box && current.matches(target) && isVisible(current, box)) {
+      if (exposed(current, box, surface)) return current
+      fallback = current
     }
+    for (const element of document.querySelectorAll<HTMLElement>(target)) {
+      if (element === current) continue
+      const rect = element.getBoundingClientRect()
+      if (!isVisible(element, rect)) continue
+      if (exposed(element, rect, surface)) return element
+      fallback ??= element
+    }
+    return fallback
   } catch {
     // An invalid selector names nothing.
   }
@@ -137,13 +164,14 @@ const COACHMARK_LABELS: Required<Pick<CoachmarkProps, "closeLabel">> = {
  * scroll, a resize, a target that moves and a surface that grows; on a fast scroll it can trail the
  * target by a frame. Below 640 px wide, and when the target is missing, hidden or cannot be
  * scrolled into view, the coachmark is a sheet along the bottom edge instead. A selector that
- * matches several elements names the first visible one, found when the coachmark opens or its
- * target changes. The target gets an
+ * matches several elements prefers an exposed match. If Go to disappears while focused,
+ * focus returns to the heading. The target gets an
  * outline and `aria-describedby` while the coachmark is shown, and each goes back to what it was
  * afterwards.
  *
  * The coachmark is not modal: the page stays usable, and Tab is not trapped. Opening it remembers
- * the focused element and focuses the heading; a new target or title focuses the heading again.
+ * the focused element and focuses the heading; a new step id, target or title focuses it again.
+ * Go to is disabled while the target is disabled.
  * The last control, Go to, focuses the target and clicks it, so a link is followed and a button
  * opens what it opens, then asks to close with `"goto"`; that close leaves focus where the click
  * put it. Escape anywhere on the page asks to close, unless something already handled it, a modal
@@ -153,13 +181,16 @@ const COACHMARK_LABELS: Required<Pick<CoachmarkProps, "closeLabel">> = {
  * has moved on keeps their place.
  *
  * The dialog is named by its heading and described by its body and `describedBy`. An off-screen
- * target is scrolled into view at once; if the page is still running a smooth scroll of its own,
- * that scroll can win, and the step then shows as a sheet until the target is back on screen.
+ * target is scrolled into view at once. If the page is still running a smooth scroll when the
+ * coachmark opens, it re-checks when that glide ends and scrolls the target into view if it is
+ * still off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do four
+ * idle frames, so scrolling away afterwards still works.
  */
 export function Coachmark(
   {
     open,
     target,
+    stepId,
     title,
     children,
     placement = "bottom",
@@ -188,9 +219,10 @@ export function Coachmark(
   const hasBody = children != null && children !== false
   const surfaceRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const goToRef = useRef<HTMLButtonElement>(null)
   /** The target found when the coachmark last opened or moved, or `null` when there is none. */
   const targetRef = useRef<HTMLElement | null>(null)
-  const savedRef = useRef<Saved | null>(null)
+  const disabled = useSignal(false)
   const mode = useSignal<CoachmarkMode>("sheet")
   const spot = useSignal({ top: 0, left: 0 })
   /** The shown target's name for Go to, or `null` when there is no target to go to. */
@@ -235,17 +267,19 @@ export function Coachmark(
     } catch {
       // No Popover API: the element is laid out in place, which is still readable.
     }
-    const element = resolveTarget(target)
-    targetRef.current = element
-    goToName.value = element === null ? null : nameOf(element)
-    if (element === null) {
-      console.warn(
-        `Coachmark: no visible target for ${
-          typeof target === "string" ? `"${target}"` : "the ref"
-        }; showing the step as a sheet.`,
-      )
-    } else {
-      savedRef.current = {
+    let saved: Saved | null = null
+    const mark = (element: HTMLElement | null) => {
+      const previous = targetRef.current
+      if (previous && saved) {
+        previous.style.outline = saved.outline
+        previous.style.outlineOffset = saved.outlineOffset
+        if (saved.describedBy === null) previous.removeAttribute("aria-describedby")
+        else previous.setAttribute("aria-describedby", saved.describedBy)
+      }
+      targetRef.current = element
+      goToName.value = element === null ? null : nameOf(element)
+      if (!element) return
+      saved = {
         outline: element.style.outline,
         outlineOffset: element.style.outlineOffset,
         describedBy: element.getAttribute("aria-describedby"),
@@ -253,23 +287,97 @@ export function Coachmark(
       element.style.outline = `2px solid ${TARGET_RING}`
       element.style.outlineOffset = "2px"
       if (hasBody) {
-        const before = savedRef.current.describedBy
+        const before = saved.describedBy
         element.setAttribute("aria-describedby", before ? `${before} ${bodyId}` : bodyId)
       }
-      if (!inViewport(element.getBoundingClientRect())) {
+    }
+    let element = resolveTarget(target, surface)
+    mark(element)
+    if (element === null) {
+      console.warn(
+        `Coachmark: no visible target for ${
+          typeof target === "string" ? `"${target}"` : "the ref"
+        }; showing the step as a sheet.`,
+      )
+    } else if (!inViewport(element.getBoundingClientRect())) {
+      element.scrollIntoView({ block: "center", behavior: "instant" })
+    }
+
+    // Re-check once an already-running page glide stops, so a smooth scroll started before this
+    // step opened cannot leave the target off-screen as a sheet. Disarm on the first user input
+    // or after 4 idle frames, so scrolling away afterwards is never undone.
+    let armed = element !== null
+    let sawScroll = false
+    let idleFrames = 0
+    const mayScroll = (event: Event) =>
+      event.target === document ||
+      (event.target instanceof Node && element !== null && event.target.contains(element))
+    const onScroll = (event: Event) => {
+      if (mayScroll(event)) sawScroll = true
+    }
+    const onScrollEnd = (event: Event) => {
+      if (!mayScroll(event)) return
+      disarm()
+      if (element !== null && element.isConnected && !inViewport(element.getBoundingClientRect())) {
         element.scrollIntoView({ block: "center", behavior: "instant" })
       }
     }
+    function disarm() {
+      if (!armed) return
+      armed = false
+      document.removeEventListener("scroll", onScroll, true)
+      document.removeEventListener("scrollend", onScrollEnd, true)
+      globalThis.removeEventListener("wheel", disarm, true)
+      globalThis.removeEventListener("touchstart", disarm, true)
+      globalThis.removeEventListener("pointerdown", disarm, true)
+      globalThis.removeEventListener("keydown", disarm, true)
+    }
+    if (armed) {
+      const options = { capture: true, passive: true }
+      document.addEventListener("scroll", onScroll, options)
+      document.addEventListener("scrollend", onScrollEnd, options)
+      globalThis.addEventListener("wheel", disarm, options)
+      globalThis.addEventListener("touchstart", disarm, options)
+      globalThis.addEventListener("pointerdown", disarm, options)
+      globalThis.addEventListener("keydown", disarm, options)
+    }
 
     // Measured on every frame while shown: a scroll, a resize, a target that moves and a surface
-    // that grows all change the place, and no single event or observer reports all four. It reads
-    // two boxes and renders only when the place changed.
+    // that grows all change the place. A cover can move without changing either box.
     let frame = 0
+    let width = innerWidth
+    // Only watch for DOM changes while waiting for a match. Coalesce changes into the next layout.
+    let changed = false
+    const observer = new MutationObserver(() => changed = true)
+    const watch = () => {
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden"],
+      })
+    }
+    if (!element) watch()
     const layout = () => {
       frame = requestAnimationFrame(layout)
-      const current = targetRef.current
-      const at = current?.getBoundingClientRect()
-      if (!current || !at || innerWidth < SHEET_BELOW || !inViewport(at)) {
+      if (armed && !sawScroll && idleFrames++ >= 4) disarm()
+      let at = element?.getBoundingClientRect()
+      if (element || changed || width !== innerWidth) {
+        changed = false
+        element = resolveTarget(target, surface, element, at)
+        if (element !== targetRef.current) {
+          if (!element && document.activeElement === goToRef.current) {
+            headingRef.current?.focus({ preventScroll: true })
+          }
+          mark(element)
+          if (element) observer.disconnect()
+          else watch()
+          at = element?.getBoundingClientRect()
+        }
+      }
+      width = innerWidth
+      disabled.value = element?.matches(":disabled") ?? false
+      if (!element || !at || innerWidth < SHEET_BELOW || !inViewport(at)) {
         mode.value = "sheet"
         return
       }
@@ -282,6 +390,8 @@ export function Coachmark(
         surface.offsetWidth,
         surface.offsetHeight,
         { width: document.documentElement.clientWidth, height: innerHeight },
+        (placement === "start" || placement === "end") &&
+          getComputedStyle(element).direction === "rtl",
       )
       mode.value = "measured"
       if (top !== spot.value.top || left !== spot.value.left) spot.value = { top, left }
@@ -290,16 +400,9 @@ export function Coachmark(
 
     return () => {
       cancelAnimationFrame(frame)
-      const saved = savedRef.current
-      if (element !== null && saved !== null) {
-        element.style.outline = saved.outline
-        element.style.outlineOffset = saved.outlineOffset
-        if (saved.describedBy === null) element.removeAttribute("aria-describedby")
-        else element.setAttribute("aria-describedby", saved.describedBy)
-      }
-      savedRef.current = null
-      targetRef.current = null
-      goToName.value = null
+      observer.disconnect()
+      disarm()
+      mark(null)
       if (!openRef.current) {
         try {
           surface.hidePopover()
@@ -308,18 +411,18 @@ export function Coachmark(
         }
       }
     }
-  }, [open, target, placement])
+  }, [open, target, placement, hasBody])
 
   // A new step: focus its heading. After the effect above, so the surface is already shown.
   useLayoutEffect(() => {
     if (open) headingRef.current?.focus({ preventScroll: true })
-  }, [open, target, title])
+  }, [open, target, title, stepId])
 
   // One listener for the component's life, reading `open` at press time (the shape `Tooltip` uses
   // for the race in #252), so an Escape in the same task as opening is not lost.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !openRef.current || event.defaultPrevented) return
+      if (!coachmarkClosesOnKey(event, openRef.current)) return
       // A dialog's Escape is the dialog's. The dialog may have closed before the key reaches
       // `document`, so a key from inside any dialog is ignored too, not only one while a modal is
       // open.
@@ -334,9 +437,24 @@ export function Coachmark(
   // Go to activates the target and asks to close. Focus stays where the target's click left it, so
   // the close does not hand it back. A target that cannot take focus gets a tabindex for as long as
   // it holds focus: taking it away on close would drop focus to the page.
-  const goTo = () => {
-    const element = targetRef.current
-    if (element === null) return
+  const goTo = ({ detail, clientX, clientY }: MouseEvent) => {
+    const element = resolveTarget(target, surfaceRef.current!, targetRef.current)
+    if (!element || element.matches(":disabled")) return
+    // The next press can land on a control the target just revealed. Keep focus on the
+    // target and swallow repeat clicks at this spot even after the coachmark unmounts.
+    if (detail > 0) {
+      const guard = new AbortController()
+      const options = { capture: true, signal: guard.signal }
+      const blockRepeat = (event: MouseEvent) => {
+        if (event.type === "click" && event.detail === 0) return
+        if (Math.hypot(event.clientX - clientX, event.clientY - clientY) > 6) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      document.addEventListener("pointerdown", blockRepeat, options)
+      document.addEventListener("click", blockRepeat, options)
+      setTimeout(() => guard.abort(), 400)
+    }
     if (element.tabIndex < 0 && !element.hasAttribute("tabindex")) {
       element.setAttribute("tabindex", "-1")
       element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true })
@@ -391,7 +509,14 @@ export function Coachmark(
           <div class="flex flex-col gap-2">
             {footer && <div class="flex flex-wrap items-center gap-2">{footer}</div>}
             {goToName.value !== null && (
-              <Button variant="outline" size="sm" class="self-start" onClick={goTo}>
+              <Button
+                ref={goToRef}
+                variant="outline"
+                size="sm"
+                class="self-start"
+                disabled={disabled.value}
+                onClick={goTo}
+              >
                 {goToLabel(goToName.value)}
               </Button>
             )}

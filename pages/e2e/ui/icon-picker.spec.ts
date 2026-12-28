@@ -58,6 +58,57 @@ function iconPickerSpecs(): Spec[] {
     },
     {
       name:
+        "IconPicker: in Arabic the picker switches to RTL, names tiles in Arabic, and finds smartphone by موبايل",
+      pageId: "ui",
+      run: async (page) => {
+        await card(page).getByText("العربية", { exact: true }).click()
+        await card(page).getByRole("radio", { name: "العربية", checked: true }).waitFor()
+        const dir = await card(page).locator(`[data-e2e="icon-picker"]`).evaluate((element) =>
+          element.closest("[dir]")?.getAttribute("dir")
+        )
+        if (dir !== "rtl") throw new Error(`expected dir="rtl" for Arabic, got "${dir}"`)
+        const group = card(page).getByRole("group", { name: "أيقونة", exact: true })
+        await group.getByRole("radio", { name: "سيارة", exact: true, checked: true }).waitFor()
+        await search(page).fill("موبايل")
+        const phone = group.getByRole("radio", { name: "هاتف", exact: true })
+        await phone.waitFor()
+        const value = await phone.getAttribute("value")
+        if (value !== "smartphone") {
+          throw new Error(`expected "smartphone" for موبايل, got "${value}"`)
+        }
+        const count = await group.getByRole("radio").count()
+        if (count > 6) throw new Error(`"موبايل" left ${count} icons`)
+      },
+    },
+    {
+      name: "IconPicker: a tile's name bubble stays below the search box at 390 and 1440 px",
+      pageId: "ui",
+      run: async (page) => {
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 })
+          const firstTile = card(page).locator("label").filter({
+            has: page.locator(`[data-e2e="icon-picker-tile"]`),
+          }).first()
+          await firstTile.hover()
+          const hint = firstTile.locator("[data-icon-hint]")
+          await hint.waitFor({ state: "visible" })
+          const searchBox = await search(page).boundingBox()
+          const hintBox = await hint.boundingBox()
+          if (!searchBox || !hintBox) {
+            throw new Error(`missing bounding box at ${width} px`)
+          }
+          if (hintBox.y < searchBox.y + searchBox.height) {
+            throw new Error(
+              `at ${width} px the bubble starts at ${hintBox.y}, overlapping the search box ending at ${
+                searchBox.y + searchBox.height
+              }`,
+            )
+          }
+        }
+      },
+    },
+    {
+      name:
         "IconPicker: Enter in the search chooses the first icon without submitting the form, ArrowDown moves to the checked tile, Escape empties the box",
       pageId: "ui",
       run: async (page) => {

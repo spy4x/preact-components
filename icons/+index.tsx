@@ -52,7 +52,7 @@ export function IconAlertTriangle(props: IconProps): JSX.Element {
   )
 }
 
-/** Lucide outline (stroke-2); matches Lucide's "archive" exactly, not Heroicons. */
+/** Archive icon (Lucide outline, stroke-2); matches Lucide's "archive" exactly, not Heroicons. */
 export function IconArchive(props: IconProps): JSX.Element {
   return svgIcon(
     props,

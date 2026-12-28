@@ -187,10 +187,20 @@ export function ConfirmDialog(
   const second = secondText === "" ? undefined : secondaryAction
   const secondBusy = busy && busyAction === "secondary" && second !== undefined
   const confirmBusy = busy && !secondBusy
-  // No two buttons of the panel share a name: `Modal` draws no corner control without a label.
-  const cornerLabel = [cancelText, confirmText, secondText].includes(closeText)
-    ? undefined
-    : closeText
+  // Compare names in the interface language without changing the text on the buttons.
+  function buttonName(label: string) {
+    const text = label.trim()
+    try {
+      return text.toLocaleLowerCase(translator.language)
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return text.toLowerCase()
+    }
+  }
+  const cornerLabel =
+    [cancelText, confirmText, secondText].map(buttonName).includes(buttonName(closeText))
+      ? undefined
+      : closeText
   // The question's own id, from the framework's hook for the same reason `Modal`'s title id is:
   // unique on a page, and the same string in the server's render and the browser's.
   const questionId = `confirm-question-${useId()}`
@@ -213,6 +223,7 @@ export function ConfirmDialog(
         <>
           <Button
             variant="outline"
+            autofocus
             disabled={busy}
             data-e2e={cancelDataE2E}
             onClick={() => onCancel()}
@@ -306,7 +317,10 @@ export function labelOr(label: string | undefined, fallback: string): string {
  * behind. A blank string is what an unfilled template renders to. And a **list** is the one that
  * reads as content while holding none: `{rows.map(…)}` over an empty collection arrives as `[]`,
  * and a fragment can wrap exactly the same nothing. Both are checked through, recursively, because
- * a list of blanks and a fragment around an empty list are the same nothing one layer down.
+ * a list of blanks and a fragment around an empty list are the same nothing one layer down. A
+ * precompiled JSX fragment (`"jsx": "precompile"`) holds static chunks in `props.tpl` and
+ * interpolated values in `props.exprs` instead of `props.children`, so `tpl` is checked for
+ * non-whitespace text and `exprs` is checked recursively.
  *
  * **Where it is wrong, and why it stays wrong.** A caller's own component that renders nothing —
  * `<EmptyNote />` returning `null` — counts as a question here, and so does a fragment around one.
@@ -324,7 +338,17 @@ export function hasQuestion(body: ComponentChildren): boolean {
   if (typeof body === "string") return body.trim() !== ""
   if (Array.isArray(body)) return body.some(hasQuestion)
   if (isValidElement(body) && body.type === Fragment) {
-    return hasQuestion((body.props as { children?: ComponentChildren }).children)
+    const props = body.props as {
+      children?: ComponentChildren
+      tpl?: readonly string[]
+      exprs?: ComponentChildren
+    }
+    if (Array.isArray(props.tpl)) {
+      return props.tpl.some((part) => typeof part === "string" && part.trim() !== "")
+        ? true
+        : hasQuestion(props.exprs)
+    }
+    return hasQuestion(props.children)
   }
   return true
 }

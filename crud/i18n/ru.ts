@@ -15,10 +15,17 @@ export default {
   "CrudEditor.addTitle": "Добавить {entity}",
   "CrudEditor.archiveLabel": "В архиве",
   "CrudEditor.cancelLabel": "Отмена",
+  "CrudEditor.changedElsewhereLabel":
+    "Эту запись изменили в другом месте. Мы оставили ваши правки.",
   "CrudEditor.editTitle": "Изменить {entity}",
+  "CrudEditor.loadErrorLabel": "Не удалось загрузить запись.",
   "CrudEditor.notFoundLabel": "Не удалось найти {entity}",
+  "CrudEditor.retryLabel": "Повторить",
   "CrudEditor.saveErrorLabel": "Не получилось сохранить",
   "CrudEditor.saveLabel": "Сохранить",
+  "CrudEditor.saveRetryLabel": "Попробуйте ещё раз.",
+  "CrudEditor.unavailableLabel":
+    "Запись недоступна. Скопируйте свои правки, прежде чем уйти со страницы.",
   "CrudList.actionsLabel": "Действия",
   "CrudList.addLabel": "Добавить",
   "CrudList.emptyTitle": "Здесь пока пусто",

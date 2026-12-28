@@ -216,7 +216,7 @@ function unsavedHistorySpecs(): Spec[] {
     },
     {
       name:
-        "UnsavedGuard: two forms with changes that share a leave guard put one entry back, and Leave arrives where Back was going",
+        "UnsavedGuard: two forms with changes that share a leave guard put one entry back, and Leave discards both before arriving where Back was going",
       pageId: "ui",
       run: async (page) => {
         const { open, type, viewIs, dialog, leave, dialogsAre } = unsavedHistoryDemo(page)
@@ -231,6 +231,12 @@ function unsavedHistorySpecs(): Spec[] {
         await leave.click()
         await viewIs("list")
         await dialogsAre(0)
+        const discarded = page.locator(`[data-e2e="unsaved-history-discarded"]`)
+        await discarded.waitFor()
+        const text = await discarded.textContent()
+        if (text !== "Discarded: tags, note") {
+          throw new Error(`discarded "${text}", not "Discarded: tags, note"`)
+        }
       },
     },
     {
@@ -292,6 +298,7 @@ export const specs: readonly Spec[] = [
 
       await lists.click()
       await dialog.waitFor()
+      await dialog.getByRole("button", { name: "Close", exact: true }).waitFor()
       // The dialog alone: while it is open the page behind it is inert, and axe skips that.
       const { violations } = await new AxeBuilder({ page }).include("dialog[open]").analyze()
       if (violations.length > 0) {
@@ -355,6 +362,30 @@ export const specs: readonly Spec[] = [
       await state.getByText(/^Unsaved: no\. Outcome: navigate\("\/.*unsaved-demo\/notes\/4"\)$/)
         .waitFor()
       await dialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name:
+      "UnsavedGuard: labels.close names the corner close button, and clicking it stays without discarding or navigating",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-UnsavedGuard")
+      const state = card.locator(`[data-e2e="unsaved-alone-state"]`)
+      const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" })
+
+      await card.locator(`[data-e2e="unsaved-alone-draft"]`).fill("An unsaved change")
+      await state.getByText("Unsaved: yes. Outcome: nothing yet", { exact: true }).waitFor()
+      await card.locator(`[data-e2e="unsaved-alone-link"]`).click()
+      await dialog.waitFor()
+      const names = await dialog.getByRole("button").evaluateAll((buttons) =>
+        buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim())
+      )
+      if (!names.includes("Dismiss")) {
+        throw new Error(`dialog buttons are [${names.join(", ")}], without "Dismiss"`)
+      }
+      await dialog.getByRole("button", { name: "Dismiss", exact: true }).click()
+      await dialog.waitFor({ state: "detached" })
+      await state.getByText("Unsaved: yes. Outcome: nothing yet", { exact: true }).waitFor()
     },
   },
   {

@@ -14,6 +14,7 @@ AppShell.connection.open	0d21bd52022ca7f7
 AppShell.connection.reconnecting	27b80374e1151af6
 AppShell.counter	0c32099069d6bff6
 AppShell.notifications	788011833a5a0f22
+AppShell.switcher	87bb59ba2f92f2a5
 AuthForm.busy	7ce83d453683ff27
 AuthForm.code	1b774f3cfe6aae23
 AuthForm.codeHint	12faf0cb936f565e

@@ -1,6 +1,7 @@
 import { cn } from "@spy4x/preact-cn"
+import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useCallback, useEffect, useRef, useState } from "preact/hooks"
+import { useCallback, useEffect, useRef } from "preact/hooks"
 import { enhancedFormFocusMove } from "./enhanced-form-internals.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -111,21 +112,27 @@ export interface EnhancedFormProps {
    * uses for a callback-less step. `data` includes the pressed submit button's `name` and `value`,
    * as a native post does.
    *
-   * A rejected promise, and a synchronous throw, both resolve to `"failed"` — the sending state
-   * always ends, whichever way this callback fails. The error is not swallowed: it goes to the
-   * global `reportError`, so it reaches the console and the app's `error` listener.
+   * A throw or rejection sets the current submit to `"failed"`. Global `reportError` (or
+   * `console.error` without it) receives a fresh `Error("EnhancedForm submission failed")`.
+   * The callback's error may contain submitted values and stays private.
    */
   onSubmit?: (data: FormData) => Promise<void> | void
   /** The form's fields. Rendered inside a `<fieldset>` this component disables while sending. */
   children: ComponentChildren
   /** Shown in place of `children` while a background submit is in flight. The fields stay mounted,
-   * hidden and disabled, so a failed submit brings back what the visitor typed. Omit it to keep
-   * `children` on screen, disabled. */
+   * hidden and disabled, so a failed submit brings back what the visitor typed only when `failed`
+   * is left out. Omit it to keep `children` on screen, disabled. */
   sending?: ComponentChildren
   /** Replaces `children` once a background submit resolves. */
   done?: ComponentChildren
-  /** Replaces `children` once a background submit rejects. Omit it to keep `children` on screen,
-   * re-enabled, so the visitor can retry without losing what they typed. */
+  /**
+   * Replaces `children` once a background submit rejects. The fields unmount, so every value the
+   * component did not get from the caller is lost. A form that keeps its own state then stays
+   * `"failed"`, with no way back to the fields, until the page reloads. For a retry, either omit
+   * this, which keeps `children` on screen and re-enabled, or drive the `status` prop and keep the
+   * fields' values in the caller's own state, so setting `status` back to `"idle"` brings them
+   * back as they were.
+   */
   failed?: ComponentChildren
   /**
    * Copy overrides, merged over the English defaults per key. `""` for a key keeps the live region
@@ -234,9 +241,10 @@ export interface EnhancedFormProps {
  * it happen. Focus goes to the shown slot's wrapper when a slot is on screen, else to the region;
  * both take `tabIndex={-1}`, so they hold focus without joining the tab order, and the next Tab
  * from the wrapper reaches the slot's own first link or button. A region hidden from sighted
- * people — `sr-only` behind a slot, or a caller's class such as `SubscribeForm`'s while sending — is
- * never focused: the flag stays set, so the next status recovers focus instead. The form reads that
- * off the region's box (one pixel or less each way), so a caller needs no prop to say it. Focus the
+ * people — `sr-only` behind a slot, a caller's class such as `SubscribeForm`'s while sending, or an
+ * empty region whose height is zero — is never focused: the flag stays set, so the next status
+ * recovers focus instead. The form reads that off the region's box (one pixel or less either way),
+ * so a caller needs no prop to say it. Focus the
  * form put on the region moves to the slot once a slot hides the region, and a slot removed while
  * it holds focus sets the flag again, as disabling the pressed button does. Clearing the flag is
  * what keeps a visitor who has since clicked on plain text — which also lands focus on `<body>` —
@@ -281,12 +289,11 @@ export function EnhancedForm(
   }: EnhancedFormProps,
 ): JSX.Element {
   const copy = useLabels<Required<EnhancedFormLabels>>("EnhancedForm", defaultLabels, labels)
-  const [ownStatus, setStatus] = useState<EnhancedFormStatus>("idle")
-  const status = controlledStatus ?? ownStatus
+  const ownStatus = useSignal<EnhancedFormStatus>("idle")
+  const status = controlledStatus ?? ownStatus.value
   // Checked synchronously, before either branch of `handleSubmit` runs, so two submits that arrive
   // in the same tick — a fast double click, or a `requestSubmit()` racing the disabled button — both
-  // see the flag the first one set, however far the `useState` update above has (or has not) been
-  // applied yet.
+  // see the flag the first one set, even before the disabled fieldset renders.
   const busyRef = useRef(false)
   const mountedRef = useRef(true)
   const regionRef = useRef<HTMLParagraphElement>(null)
@@ -326,16 +333,12 @@ export function EnhancedForm(
   }, [])
 
   useEffect(() => {
-    // A page restored from the back/forward cache is the same JS heap this component was already
-    // running in — nothing remounts, so a `"sending"` left over from before the visitor navigated
-    // away stays `"sending"` forever unless something resets it. The promise that would have settled
-    // it belonged to the page that was frozen, and it is never coming back — and bumping the id here
-    // is what keeps it from being mistaken for a still-current one if it settles anyway.
+    // A frozen request may never settle. Retire only that request, keeping any result on screen.
     const onPageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return
+      if (!event.persisted || !busyRef.current) return
       submitIdRef.current++
       busyRef.current = false
-      setStatus("idle")
+      ownStatus.value = "idle"
     }
     globalThis.addEventListener("pageshow", onPageShow)
     return () => globalThis.removeEventListener("pageshow", onPageShow)
@@ -354,7 +357,8 @@ export function EnhancedForm(
     // on <body> right now — a visitor who tabbed to a specific control on purpose, inside or outside
     // this form, is left exactly there.
     // Focus goes to text a sighted visitor can see: the shown slot, else the region when it takes
-    // up room. A region hidden by `sr-only` or a caller's class is a 1 px box.
+    // up room. A region hidden by `sr-only` or a caller's class is a 1 px box, and an empty one is
+    // 0 px tall.
     const region = regionRef.current
     const box = region?.getBoundingClientRect()
     const active = globalThis.document?.activeElement
@@ -363,7 +367,7 @@ export function EnhancedForm(
       onBody: active === globalThis.document?.body,
       onRegion: region !== null && active === region,
       slotShown: slotRef.current !== null,
-      regionVisible: box !== undefined && (box.width > 1 || box.height > 1),
+      regionVisible: box !== undefined && box.width > 1 && box.height > 1,
     })
     if (move === "slot") slotRef.current?.focus()
     else if (move === "region") region?.focus()
@@ -393,7 +397,7 @@ export function EnhancedForm(
 
     const data = new FormData(event.currentTarget, event.submitter)
     busyRef.current = true
-    setStatus("sending")
+    ownStatus.value = "sending"
     const id = ++submitIdRef.current
 
     // `Promise.resolve().then(...)` folds a synchronous throw from `onSubmit` into the same
@@ -403,16 +407,15 @@ export function EnhancedForm(
       .then(() => {
         if (submitIdRef.current !== id) return // Superseded by a newer submit or a pageshow reset.
         busyRef.current = false
-        if (mountedRef.current) setStatus("done")
+        if (mountedRef.current) ownStatus.value = "done"
       })
-      .catch((error) => {
-        // Swallowed into `"failed"` for the visitor, but still reported for the developer. Safari
-        // before 15.4 has no `reportError`.
-        if (typeof globalThis.reportError === "function") globalThis.reportError(error)
-        else console.error(error)
+      .catch(() => {
         if (submitIdRef.current !== id) return
         busyRef.current = false
-        if (mountedRef.current) setStatus("failed")
+        if (mountedRef.current) ownStatus.value = "failed"
+        // A callback can throw anything, including the submitted values themselves.
+        const report = globalThis.reportError ?? console.error
+        report(new Error("EnhancedForm submission failed"))
       })
   }
 

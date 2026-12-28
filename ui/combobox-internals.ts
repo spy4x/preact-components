@@ -99,10 +99,21 @@ const plainKeys: readonly string[] = ["ArrowDown", "ArrowUp", "Home", "End", "En
  * @param event Key event, or anything shaped like one.
  */
 export function comboboxKey(
-  event: Pick<KeyboardEvent, "key" | "altKey">,
+  event: Pick<KeyboardEvent, "key" | "altKey"> & {
+    shiftKey?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+  },
 ): ComboboxKey | undefined {
   // Alt is only meaningful on the two arrows, so any other alt chord is the platform's.
   if (event.altKey && event.key !== "ArrowDown" && event.key !== "ArrowUp") return undefined
+  // Shift, Ctrl or Meta with Home/End selects text or jumps the document instead of the list.
+  if (
+    (event.key === "Home" || event.key === "End") &&
+    (event.shiftKey || event.ctrlKey || event.metaKey)
+  ) {
+    return undefined
+  }
   if (!plainKeys.includes(event.key)) return undefined
   const alt = event.altKey
   return (alt ? `Alt+${event.key}` : event.key) as ComboboxKey

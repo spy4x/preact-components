@@ -8,6 +8,7 @@
 
 export {
   ATTACHMENT_LIST_LABELS,
+  attachmentAnnouncement,
   attachmentImages,
   type AttachmentItem,
   AttachmentList,
@@ -135,6 +136,7 @@ export {
 } from "./combobox.tsx"
 export {
   DataTable,
+  dataTableAnnouncement,
   type DataTableBaseProps,
   type DataTableClientProps,
   type DataTableColumn,
@@ -142,6 +144,7 @@ export {
   type DataTableCursor,
   type DataTableDataColumn,
   type DataTableDisplayColumn,
+  type DataTableLabels,
   type DataTableMode,
   type DataTablePaging,
   type DataTablePagingBase,
@@ -252,6 +255,7 @@ export {
 } from "./format.tsx"
 export { HelpPopover, type HelpPopoverProps } from "./help-popover.tsx"
 export { honeypotField, honeypotInput } from "./honeypot.tsx"
+export { HoverCard, type HoverCardProps } from "./hover-card.tsx"
 export {
   ImageGallery,
   type ImageGalleryBaseProps,
@@ -508,6 +512,7 @@ export {
 export { ToggleField, type ToggleFieldProps } from "./toggle-field.tsx"
 export { type ToggleChangeProps, ToggleSwitch, type ToggleSwitchProps } from "./toggle-switch.tsx"
 export { Tooltip, type TooltipPlacement, type TooltipProps } from "./tooltip.tsx"
+export { TOUCH_HEIGHT } from "./touch-target.ts"
 export { Tour, type TourCloseReason, type TourProps, type TourStep } from "./tour.tsx"
 export {
   Turnstile,

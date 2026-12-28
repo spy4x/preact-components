@@ -20,6 +20,7 @@ export default {
     "other": "{count} sin leer",
   },
   "AppShell.notifications": "Notificaciones",
+  "AppShell.switcher": "Espacio de trabajo",
   "AuthForm.busy": "Un momento…",
   "AuthForm.code": "Código de un solo uso",
   "AuthForm.codeHint": "Escribe el código que te enviamos.",

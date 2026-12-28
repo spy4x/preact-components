@@ -32,6 +32,10 @@ export const TILE_LINK =
   "focus-visible:after:ring-focus focus-visible:after:ring-offset-2 " +
   "focus-visible:after:ring-offset-focus"
 
+/** Applies `data-view-transition-name` via typed CSS `attr()` for no-JS SSR under `style-src 'self'`. */
+export const VIEW_TRANSITION_CLASS =
+  "[view-transition-name:attr(data-view-transition-name_type(<custom-ident>),none)]"
+
 /** Props of {@link LookPicture}. */
 export interface LookPictureProps {
   photo: LookPhoto
@@ -71,8 +75,15 @@ export function LookPicture(
         loading={priority ? "eager" : "lazy"}
         fetchpriority={priority ? "high" : undefined}
         decoding="async"
-        class={join("block aspect-3/4 w-full object-cover", imageClass)}
-        style={viewTransitionName ? { viewTransitionName } : undefined}
+        class={join(
+          "block aspect-3/4 w-full object-cover",
+          imageClass,
+          viewTransitionName && VIEW_TRANSITION_CLASS,
+        )}
+        data-view-transition-name={viewTransitionName || undefined}
+        ref={(element) => {
+          if (element) element.style.viewTransitionName = viewTransitionName ?? ""
+        }}
       />
     </picture>
   )

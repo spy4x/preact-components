@@ -1,5 +1,5 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** The parts of the `ErrorState` card's removal demo a spec drives. */
@@ -91,10 +91,7 @@ function removalSpecs(): Spec[] {
         await confirm("Ada")
         await error.filter({ hasText: "Ada could not be removed." }).and(page.locator(":focus"))
           .waitFor()
-        const { violations } = await new AxeBuilder({ page }).include("dialog[open]").analyze()
-        if (violations.length > 0) {
-          throw new Error(`axe on the open dialog: ${violations.map(({ id }) => id).join(", ")}`)
-        }
+        await axeCleanIn(page, "dialog[open]")
       },
     },
     {
@@ -179,6 +176,27 @@ function removalSpecs(): Spec[] {
         await confirm("Grace")
         await removedWithFocusOn(open("Linus"))
         await settledIs("on the list: Ada, Linus · removing Grace")
+        // The person moves on: the click puts focus on this button, and there it must stay.
+        await end.click()
+        await settledIs("on the list: Ada, Linus · removing nobody")
+        await focusIsOn(end)
+      },
+    },
+    {
+      name:
+        "useFocusAfterRemoval: a person who moved on to another control while the request ran keeps focus there when the row leaves",
+      pageId: "ui",
+      run: async (page) => {
+        const { dialog, end, open, showTestControls, tick, confirm, settledIs, focusIsOn } =
+          removalDemo(page)
+        await showTestControls()
+        await tick("Close the dialog and hold the request")
+        await confirm("Grace")
+        await dialog.waitFor({ state: "detached" })
+        await focusIsOn(open("Grace"))
+        await tick("Take the row at once")
+        await open("Grace").press("Enter")
+        if (await dialog.count()) throw new Error("Grace’s pending removal reopened the dialog")
         // The person moves on: the click puts focus on this button, and there it must stay.
         await end.click()
         await settledIs("on the list: Ada, Linus · removing nobody")

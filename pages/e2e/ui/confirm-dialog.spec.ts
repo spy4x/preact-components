@@ -152,7 +152,7 @@ interface EscapeReading {
   closed: boolean
   modal: boolean
   busy: boolean
-  bodyOverflow: string
+  rootOverflow: string
 }
 
 /**
@@ -223,12 +223,12 @@ function confirmDialogBusyFallbackSpecs(): Spec[] {
           modal: element.matches(":modal"),
           busy: element.querySelector('[data-e2e="confirm-dialog-confirm"]')
             ?.getAttribute("aria-busy") === "true",
-          bodyOverflow: document.body.style.overflow,
+          rootOverflow: document.documentElement.style.overflow,
         }))
         if (!seen.cancelled || !seen.closed) {
           throw new Error(`the platform did not close the panel on Escape: ${JSON.stringify(seen)}`)
         }
-        if (!seen.modal || !seen.busy || seen.bodyOverflow !== "hidden") {
+        if (!seen.modal || !seen.busy || seen.rootOverflow !== "hidden") {
           throw new Error(
             `the platform closed the busy panel and it was not shown again, modal, ` +
               `busy and locked: ${JSON.stringify(seen)}`,
@@ -251,8 +251,105 @@ function confirmDialogBusyFallbackSpecs(): Spec[] {
   ]
 }
 
+/** Opening a `ConfirmDialog` focuses Cancel and Enter cancels without confirming; long titles wrap. */
+function confirmDialogFocusAndWrapSpecs(): Spec[] {
+  return [
+    {
+      name:
+        "ConfirmDialog: opening focuses Cancel, and Enter closes it without confirming (two-way, three-way, and refusing cancel)",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-ConfirmDialog")
+
+        const archive = page.getByRole("alertdialog", { name: "Archive invoice INV-0007?" })
+        await card.getByRole("button", { name: "Archive invoice" }).click()
+        await archive.waitFor()
+        const archiveCancel = archive.getByRole("button", { name: "Cancel", exact: true })
+        if (!await archiveCancel.evaluate((button) => button.matches(":focus"))) {
+          throw new Error("Cancel did not receive initial focus in the two-way ConfirmDialog")
+        }
+        await page.keyboard.press("Enter")
+        await archive.waitFor({ state: "detached" })
+        await card.getByText("Outcome: nothing confirmed yet", { exact: true }).waitFor()
+
+        const stop = page.getByRole("alertdialog", { name: "Stop the sync?" })
+        await card.getByRole("button", { name: "Stop sync" }).click()
+        await stop.waitFor()
+        const stopCancel = stop.getByRole("button", { name: "Keep syncing", exact: true })
+        if (!await stopCancel.evaluate((button) => button.matches(":focus"))) {
+          throw new Error("Keep syncing did not receive initial focus in the three-way dialog")
+        }
+        await page.keyboard.press("Enter")
+        await stop.waitFor({ state: "detached" })
+        await card.getByText("Outcome: nothing confirmed yet", { exact: true }).waitFor()
+
+        const leave = page.getByRole("alertdialog", { name: "Unsaved changes" })
+        await card.getByRole("button", { name: "Leave page" }).click()
+        await leave.waitFor()
+        const leaveCancel = leave.getByRole("button", { name: "Stay", exact: true })
+        if (!await leaveCancel.evaluate((button) => button.matches(":focus"))) {
+          throw new Error("Stay did not receive initial focus in the refusing-cancel dialog")
+        }
+        await page.keyboard.press("Enter")
+        await card.getByText("Outcome: cancel refused, the panel stays open", { exact: true })
+          .waitFor()
+        if (!await leave.evaluate((element) => (element as HTMLDialogElement).open)) {
+          throw new Error("Enter on Stay closed a dialog whose onCancel returned false")
+        }
+      },
+    },
+    {
+      name:
+        "ConfirmDialog at 320 px: a 60-letter title word stays inside the dialog with Close in LTR and RTL",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 320, height: 800 })
+        const word = "W".repeat(60)
+        for (const dir of ["ltr", "rtl"] as const) {
+          if (dir === "rtl") {
+            const url = new URL(page.url())
+            url.searchParams.set("dir", "rtl")
+            await page.goto(url.href)
+            await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+            await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+          }
+          await page.locator("#demo-ConfirmDialog")
+            .getByRole("button", { name: "Archive invoice" }).click()
+          const dialog = page.locator("dialog[open]")
+          await page.getByRole("alertdialog", { name: "Archive invoice INV-0007?" }).waitFor()
+          await dialog.locator("h2").evaluate((heading, text) => {
+            heading.textContent = text
+          }, word)
+          const fit = await dialog.evaluate((element) => {
+            const box = element.getBoundingClientRect()
+            const heading = element.querySelector("h2")!
+            const hRect = heading.getBoundingClientRect()
+            const close = element.querySelector<HTMLButtonElement>("header button")!
+            const cRect = close.getBoundingClientRect()
+            return {
+              dialogOverflow: element.scrollWidth > element.clientWidth + 0.5,
+              headingOverflow: heading.scrollWidth > heading.clientWidth + 0.5,
+              headingOutside: hRect.left < box.left - 0.5 || hRect.right > box.right + 0.5,
+              closeOutside: cRect.left < box.left - 0.5 || cRect.right > box.right + 0.5 ||
+                cRect.top < box.top - 0.5 || cRect.bottom > box.bottom + 0.5,
+            }
+          })
+          if (
+            fit.dialogOverflow || fit.headingOverflow || fit.headingOutside || fit.closeOutside
+          ) {
+            throw new Error(`ConfirmDialog overflow at 320 px ${dir}: ${JSON.stringify(fit)}`)
+          }
+          await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
+          await dialog.waitFor({ state: "detached" })
+        }
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...confirmDialogNameSpecs(),
   ...confirmDialogSecondActionSpecs(),
   ...confirmDialogBusyFallbackSpecs(),
+  ...confirmDialogFocusAndWrapSpecs(),
 ]

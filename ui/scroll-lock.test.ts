@@ -1,4 +1,9 @@
-import { countedScrollLock, pageScrollLocked, type ScrollLockPage } from "./scroll-lock.ts"
+import {
+  acquireScrollLock,
+  countedScrollLock,
+  pageScrollLocked,
+  type ScrollLockPage,
+} from "./scroll-lock.ts"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 
@@ -110,5 +115,244 @@ describe("pageScrollLocked", () => {
   it("reads body { overflow: hidden } under an html that scrolls as unlocked", () => {
     expect(pageScrollLocked({ html: "auto", body: "hidden" })).toBe(false)
     expect(pageScrollLocked({ html: "scroll", body: "hidden" })).toBe(false)
+  })
+})
+
+interface StubBrowserOptions {
+  htmlOverflow?: string
+  bodyOverflow?: string
+  scrollingElement?: "html" | "body" | null
+  initialTop?: number
+  initialLeft?: number
+  shiftTo?: { top: number; left: number }
+  withScrollTo?: boolean
+  docWidthGain?: number
+  bodyWidthGain?: number
+}
+
+/** Run `fn` with a stubbed browser `document` and `getComputedStyle`, always releasing and restoring. */
+function withStubBrowser(
+  options: StubBrowserOptions,
+  fn: (probe: {
+    docOverflows: string[]
+    bodyOverflows: string[]
+    scrollTopWrites: number[]
+    scrollLeftWrites: number[]
+    scrollToCalls: ScrollToOptions[]
+    bodyStyle: { overflow: string; paddingRight: string }
+    docStyle: { overflow: string }
+  }) => void,
+): void {
+  const prevDoc = Object.getOwnPropertyDescriptor(globalThis, "document")
+  const prevStyle = Object.getOwnPropertyDescriptor(globalThis, "getComputedStyle")
+  const docOverflows: string[] = []
+  const bodyOverflows: string[] = []
+  const scrollTopWrites: number[] = []
+  const scrollLeftWrites: number[] = []
+  const scrollToCalls: ScrollToOptions[] = []
+  const docGain = options.docWidthGain ?? 0
+  const bodyGain = options.bodyWidthGain ?? 0
+  let docOverflow = ""
+  let bodyOverflow = ""
+  let paddingRight = ""
+  let scrollTop = options.initialTop ?? 0
+  let scrollLeft = options.initialLeft ?? 0
+
+  const docStyle = {
+    get overflow() {
+      return docOverflow
+    },
+    set overflow(value: string) {
+      docOverflow = value
+      docOverflows.push(value)
+    },
+  }
+  const bodyStyle = {
+    get overflow() {
+      return bodyOverflow
+    },
+    set overflow(value: string) {
+      bodyOverflow = value
+      bodyOverflows.push(value)
+    },
+    get paddingRight() {
+      return paddingRight
+    },
+    set paddingRight(value: string) {
+      paddingRight = value
+      if (options.shiftTo) {
+        scrollTop = options.shiftTo.top
+        scrollLeft = options.shiftTo.left
+      }
+    },
+  }
+  const documentElement = {
+    style: docStyle,
+    get clientWidth() {
+      return docOverflow === "hidden" ? 1000 + docGain : 1000
+    },
+  }
+  const body = {
+    style: bodyStyle,
+    get clientWidth() {
+      return bodyOverflow === "hidden" ? 980 + bodyGain : 980
+    },
+    get scrollTop() {
+      return scrollTop
+    },
+    set scrollTop(value: number) {
+      scrollTop = value
+      scrollTopWrites.push(value)
+    },
+    get scrollLeft() {
+      return scrollLeft
+    },
+    set scrollLeft(value: number) {
+      scrollLeft = value
+      scrollLeftWrites.push(value)
+    },
+    ...(options.withScrollTo
+      ? {
+        scrollTo(to: ScrollToOptions) {
+          scrollToCalls.push(to)
+          if (typeof to.top === "number") scrollTop = to.top
+          if (typeof to.left === "number") scrollLeft = to.left
+        },
+      }
+      : {}),
+  }
+  const scrollingElement = options.scrollingElement === "body"
+    ? body
+    : options.scrollingElement === null
+    ? null
+    : documentElement
+  const computed = new Map([
+    [documentElement, { overflowY: options.htmlOverflow ?? "visible" }],
+    [body, { overflowY: options.bodyOverflow ?? "visible" }],
+  ])
+
+  Object.defineProperty(globalThis, "document", {
+    value: { documentElement, body, scrollingElement },
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(globalThis, "getComputedStyle", {
+    value: (element: unknown) =>
+      computed.get(element as typeof documentElement) ?? { overflowY: "" },
+    configurable: true,
+    writable: true,
+  })
+
+  let lock: ReturnType<typeof acquireScrollLock> | undefined
+  try {
+    lock = acquireScrollLock()
+    fn({
+      docOverflows,
+      bodyOverflows,
+      scrollTopWrites,
+      scrollLeftWrites,
+      scrollToCalls,
+      bodyStyle,
+      docStyle,
+    })
+  } finally {
+    try {
+      lock?.release()
+    } finally {
+      if (prevDoc) Object.defineProperty(globalThis, "document", prevDoc)
+      else delete (globalThis as { document?: unknown }).document
+      if (prevStyle) Object.defineProperty(globalThis, "getComputedStyle", prevStyle)
+      else delete (globalThis as { getComputedStyle?: unknown }).getComputedStyle
+    }
+  }
+}
+
+describe("acquireScrollLock", () => {
+  it("restores a shifted body scroll offset with instant scrollTo instead of scrollTop/scrollLeft", () => {
+    withStubBrowser(
+      {
+        htmlOverflow: "visible",
+        bodyOverflow: "auto",
+        initialTop: 120,
+        initialLeft: 30,
+        shiftTo: { top: 0, left: 0 },
+        withScrollTo: true,
+      },
+      ({ scrollToCalls, scrollTopWrites, scrollLeftWrites }) => {
+        expect(scrollToCalls).toEqual([{ left: 30, top: 120, behavior: "instant" }])
+        expect(scrollTopWrites).toEqual([])
+        expect(scrollLeftWrites).toEqual([])
+      },
+    )
+  })
+
+  it("falls back to assigning scrollTop and scrollLeft when body.scrollTo is absent", () => {
+    withStubBrowser(
+      {
+        htmlOverflow: "visible",
+        bodyOverflow: "auto",
+        initialTop: 120,
+        initialLeft: 30,
+        shiftTo: { top: 0, left: 0 },
+        withScrollTo: false,
+      },
+      ({ scrollTopWrites, scrollLeftWrites }) => {
+        expect(scrollTopWrites).toEqual([120])
+        expect(scrollLeftWrites).toEqual([30])
+      },
+    )
+  })
+
+  it("does not call body.scrollTo when the body scroll offset does not shift", () => {
+    withStubBrowser(
+      {
+        htmlOverflow: "visible",
+        bodyOverflow: "auto",
+        initialTop: 120,
+        initialLeft: 30,
+        withScrollTo: true,
+      },
+      ({ scrollToCalls, scrollTopWrites, scrollLeftWrites }) => {
+        expect(scrollToCalls).toEqual([])
+        expect(scrollTopWrites).toEqual([])
+        expect(scrollLeftWrites).toEqual([])
+      },
+    )
+  })
+
+  it("clamps body rather than html when measuring quirks-mode scrolling", () => {
+    withStubBrowser(
+      {
+        htmlOverflow: "visible",
+        bodyOverflow: "visible",
+        scrollingElement: "body",
+        docWidthGain: 20,
+        bodyWidthGain: 12,
+      },
+      ({ docOverflows, bodyOverflows, bodyStyle }) => {
+        expect(docOverflows).toEqual([])
+        expect(bodyOverflows.slice(0, 2)).toEqual(["hidden", ""])
+        expect(bodyStyle.overflow).toBe("hidden")
+        expect(bodyStyle.paddingRight).toBe("12px")
+      },
+    )
+  })
+
+  it("clamps body rather than html when scrollingElement is null", () => {
+    withStubBrowser(
+      {
+        htmlOverflow: "visible",
+        bodyOverflow: "visible",
+        scrollingElement: null,
+        docWidthGain: 20,
+        bodyWidthGain: 12,
+      },
+      ({ docOverflows, bodyOverflows, bodyStyle }) => {
+        expect(docOverflows).toEqual([])
+        expect(bodyOverflows.slice(0, 2)).toEqual(["hidden", ""])
+        expect(bodyStyle.overflow).toBe("hidden")
+        expect(bodyStyle.paddingRight).toBe("12px")
+      },
+    )
   })
 })

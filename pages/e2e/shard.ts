@@ -465,10 +465,10 @@ export function auditPipelineShards(workflowYaml: string): string[] {
 
     const workflowWhen = normalizeWhenList(workflow?.when)
     if (
-      workflowWhen && matchesEvent(workflowWhen, "pull_request") &&
-      !matchesEvent(referenceWhen, "pull_request")
+      workflowWhen && matchesEvent(workflowWhen, "cron") &&
+      !matchesEvent(referenceWhen, "cron")
     ) {
-      problems.push("e2e shard steps do not run on pull_request events")
+      problems.push("e2e shard steps do not run on the nightly cron")
     }
   }
 
