@@ -292,7 +292,8 @@ interface BillingFormProps {
  * While `pending`, the disabled fieldset drops focus to `<body>`: the live region is off screen
  * here, so `EnhancedForm` does not focus it, and the busy button's spinner is what a sighted
  * visitor sees. When `pending` ends, focus goes back to the submit button, provided it was inside
- * this form when the visitor submitted and is still on `<body>` or the region.
+ * this form when the visitor submitted, this is still the latest choice and focus is still on
+ * `<body>` or the region.
  *
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
@@ -311,7 +312,7 @@ function BillingForm(
     const active = globalThis.document?.activeElement
     const armed = inFormAtSubmitRef.current
     inFormAtSubmitRef.current = false
-    if (!box || !active || !armed) return
+    if (!box || !active || !armed || !current) return
     const dropped = active === globalThis.document?.body ||
       (active.getAttribute("role") === "status" && box.contains(active))
     if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
@@ -336,6 +337,8 @@ function BillingForm(
             try {
               await onSubmit()
             } catch (error) {
+              // Let the cleared live region render even when a retry throws synchronously.
+              await Promise.resolve()
               failed.value = true
               // Safari before 15.4 has no `reportError`.
               if (typeof globalThis.reportError === "function") globalThis.reportError(error)

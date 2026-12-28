@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { beforeAndAfterHydration } from "./shared.ts"
@@ -223,6 +224,68 @@ export const specs: readonly Spec[] = [
         throw new Error("A late rejection should leave only the newer Free failure inline")
       }
       return "One yearly Pro failure, focus on Monthly, cleared by a monthly retry"
+    },
+  },
+  {
+    name: "PricingTable: only the latest choice recovers dropped focus after a failed choice",
+    pageId: "ui",
+    expectedPageError: "The demo's onChoose failed on purpose",
+    run: async (page) => {
+      const demo = page.locator(DEMO)
+      const fail = demo.locator("[data-e2e=pricing-fail-toggle]")
+      await fail.check()
+      await demo.locator("[data-plan=free] button").press("Enter")
+      await failure(page, "free", true).waitFor()
+      await fail.uncheck()
+      await demo.locator("[data-pricing-interval=month]").press("ArrowRight")
+      const pro = demo.locator("[data-plan=pro-year] button")
+      const clear = demo.locator("[data-e2e=pricing-clear-pending]")
+      for (const moved of [false, true]) {
+        await pro.press("Enter")
+        await pro.and(page.locator(":disabled")).waitFor()
+        await page.waitForFunction(() => document.activeElement === document.body)
+        if (moved) await fail.focus()
+        // Settle without focusing the demo control, then allow the focus effect to run.
+        await clear.evaluate((button: HTMLButtonElement) => button.click())
+        await pro.and(page.locator(":enabled")).waitFor()
+        await hold(200)
+        if (!await (moved ? fail : pro).evaluate((el) => el.matches(":focus"))) {
+          throw new Error(moved ? "Focus left the checkbox" : "Focus did not return to yearly Pro")
+        }
+      }
+      await axeCleanIn(page, `${DEMO} [data-plan=pro-year]`)
+      return "Yearly Pro recovered dropped focus and left the focused checkbox alone"
+    },
+  },
+  {
+    name: "PricingTable: each immediate Free failure updates the same live region",
+    pageId: "ui",
+    expectedPageError: "The demo's onChoose failed on purpose",
+    run: async (page) => {
+      const demo = page.locator(DEMO)
+      await demo.locator("[data-e2e=pricing-fail-toggle]").check()
+      const free = demo.locator("[data-plan=free]")
+      const changes = await free.locator("[role=status]").evaluateHandle((region) => {
+        const messages: string[] = []
+        new MutationObserver(() => messages.push(region.textContent ?? "")).observe(region, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        })
+        return messages
+      })
+      for (const attempt of [1, 2]) {
+        const reported = page.waitForEvent("pageerror")
+        await free.locator("button").press("Enter")
+        await reported
+        await failure(page, "free", true).waitFor()
+        const messages = await changes.evaluate((list) => list.splice(0))
+        if (!messages.includes(`\u2068Free\u2069 — ${FAILED}`)) {
+          throw new Error(`Free failure ${attempt} did not update the live region`)
+        }
+      }
+      await axeCleanIn(page, `${DEMO} [data-plan=free]`)
+      return "Both attempts updated Free's live region"
     },
   },
   {

@@ -421,14 +421,14 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. The failure names the plan and period under Choose, or below the switch if the plan is hidden. A new choice clears it.",
+          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Each failure updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and period. A new choice clears it.",
       },
       {
         name: "pending",
         type: "boolean",
         default: "false",
         description:
-          "Disables every plan's form and shows a spinner on each Choose; a second choice is refused, with or without a script. Focus parked by the wait returns to Choose when it ends. Clear it on a back/forward-cache restore (`pageshow` with `persisted`).",
+          "Disables every plan's form and shows a spinner on each Choose. A second choice is refused, with or without a script. When the wait ends, focus returns to the last Choose button pressed unless you moved it elsewhere. Clear pending on a back/forward-cache restore (`pageshow` with `persisted`).",
       },
       {
         name: "action",
