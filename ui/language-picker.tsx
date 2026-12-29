@@ -15,7 +15,8 @@ import { textDirection } from "@spy4x/platform/universal/i18n"
 import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
-import { Button, buttonClasses } from "./button.tsx"
+import { Button } from "./button.tsx"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { Dropdown, DropdownItem } from "./dropdown.tsx"
 import { useLabels } from "./i18n.tsx"
 import { Modal } from "./modal.tsx"
@@ -360,7 +361,7 @@ export function LanguagePicker(
  * spot is right under it (see {@link MENU_ROOT}). `group/language` lets the hint below
  * follow the trigger's hover and focus.
  */
-const MENU_TRIGGER = buttonClasses(
+const MENU_TRIGGER = buttonClassesJoined(
   "ghost",
   "none",
   "group/language relative gap-2 size-11 text-sm max-sm:flex sm:size-9 xl:h-9 xl:w-auto xl:px-3",

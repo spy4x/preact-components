@@ -136,9 +136,9 @@ function SiteHeaderNavLink(
 }
 
 /**
- * A top bar for a public site: `brand` on the left; `links` on the right from `lg` up, and in a
- * `<details>`-built disclosure below it; `actions` and the menu button always in view, beside
- * whichever form `links` is currently taking.
+ * A top bar for a public site: `brand` at the start; `links` in the middle from `lg` up, and in a
+ * `<details>`-built disclosure below it; `actions` and the menu button at the end, always in view.
+ * Start and end follow the reading direction, so they swap sides on a right-to-left page.
  *
  * **`links` is reachable with no JavaScript.** `<details>`/`<summary>` opens and closes on a native
  * click with no script running at all, so every link is reachable before hydration and with scripts
@@ -174,8 +174,8 @@ function SiteHeaderNavLink(
  * this, with or without JavaScript.
  *
  * **No links, no navigation.** With `links` empty or left out, neither `<nav>` nor the menu button
- * is drawn, since a button that opens an empty panel is a dead control: the bar is `brand` on the
- * left and `actions` on the right, a single-page tool's top bar.
+ * is drawn, since a button that opens an empty panel is a dead control: the bar is `brand` at the
+ * start and `actions` at the end, a single-page tool's top bar.
  */
 export function SiteHeader(props: SiteHeaderProps): JSX.Element {
   const { links = [], currentPath, brand, actions, labels, class: className } = props
