@@ -104,14 +104,31 @@ Deno.test("hourly skips nightly maintenance and tag publishing", () => {
   const nightly = { event: "cron", cron: "nightly" }
   const tag = { event: "tag", ref: "refs/tags/v*" }
   const routes = Object.fromEntries(
-    ["audit", "notify-nightly", "on-main", "publish"].map((name) => [name, full.steps[name].when]),
+    ["audit", "notify-nightly", "on-main", "full-run", "publish"].map((
+      name,
+    ) => [name, full.steps[name]?.when]),
   )
   expect(routes, "In woodpecker.yml, keep maintenance nightly and publishing on v* tags").toEqual({
     audit: nightly,
     "notify-nightly": { ...nightly, status: ["failure"] },
     "on-main": tag,
+    "full-run": tag,
     publish: tag,
   })
+})
+
+Deno.test("publish waits for main ancestry and the tagged commit's full browser run", () => {
+  expect(full.steps, "In woodpecker.yml, keep publish behind publish-dry, on-main and full-run")
+    .toMatchObject({
+      "on-main": { depends_on: ["publish-dry"] },
+      "full-run": {
+        depends_on: ["on-main"],
+        commands: [
+          "deno run --frozen --allow-env=CI_COMMIT_SHA,CI_COMMIT_TAG --allow-net=api.github.com infra/scripts/release-full-run.ts",
+        ],
+      },
+      publish: { depends_on: ["on-main", "full-run"] },
+    })
 })
 
 Deno.test("nightly browser steps run one at a time in sequence", () => {
