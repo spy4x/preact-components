@@ -19,6 +19,7 @@ import {
   type PricingPlan,
   PricingTable,
   Stack,
+  StruckPrice,
   SubscriptionStatus,
   UpgradePrompt,
 } from "@spy4x/preact-ui"
@@ -315,6 +316,21 @@ function PlanOfferDemo() {
   )
 }
 
+/** A settings line whose current price is lower than the regular one. */
+function StruckPriceDemo() {
+  return (
+    <Stack gap="sm">
+      <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <bdi class="text-3xl font-semibold">$3 a month</bdi>
+        <StruckPrice amount="$4" label="regular price" class="text-xl" />
+      </p>
+      <p class="text-sm text-muted">
+        You keep $3 while you stay subscribed. The regular price is $4 a month.
+      </p>
+    </Stack>
+  )
+}
+
 /** A launch offer: each current amount with the later, standard one struck out after it. */
 function PlanOfferCompare() {
   const note = "Launch offer. The standard price applies once it ends."
@@ -452,7 +468,7 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Each failure updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and period. A new choice clears it.",
+          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Only a failure of the latest choice updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and period. A new choice clears it.",
       },
       {
         name: "pending",
@@ -552,7 +568,7 @@ export const billingDemos = {
         name: "compare",
         type: "PlanComparison",
         description:
-          "Amounts struck out after `price` and `priceNote` for a real offer, with the words spoken before each (`label`) and a visible line saying what they are (`note`).",
+          "Amounts struck out after `price` and `priceNote` for a real offer, with the words spoken before each (`label`) and a visible line saying what they are (`note`). With `secondPrice`, name the payment option in the note because it sits under both options.",
       },
       {
         name: "features",
@@ -674,6 +690,37 @@ export const billingDemos = {
   }}
 />`,
     render: () => <PlanCardDemo />,
+  },
+  StruckPrice: {
+    summary:
+      "A regular amount struck out after a lower current one, next to a visible line that says what the struck amount is.",
+    props: [
+      {
+        name: "amount",
+        type: "string",
+        description: 'The amount to strike out, formatted by the caller, such as "$4".',
+      },
+      {
+        name: "label",
+        type: "string",
+        description:
+          'Spoken before the amount, such as "regular price", because a struck line is not spoken.',
+      },
+      {
+        name: "class",
+        type: "string",
+        description: "Extra classes, usually the text size.",
+      },
+    ],
+    snippet: `<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+  <bdi class="text-3xl font-semibold">$3 a month</bdi>
+  <StruckPrice amount="$4" label="regular price" class="text-xl" />
+</p>
+<p class="text-sm text-muted">
+  You keep $3 while you stay subscribed. The regular price is $4 a month.
+</p>`,
+    wide: false,
+    render: () => <StruckPriceDemo />,
   },
   UpgradePrompt: {
     summary:

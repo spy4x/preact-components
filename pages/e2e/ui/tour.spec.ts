@@ -85,20 +85,79 @@ async function tourUnderModal(page: Page) {
 }
 
 export const specs: Spec[] = [
-  {
-    name: "Tour: Search tips refocuses the same heading with new instructions on Next and Back",
+  ...[360, 390, 1280, 1440].map((width): Spec => ({
+    name: `Tour: Search tips reveals Search and refocuses the heading on each step at ${width}px`,
     pageId: "ui",
     run: async (page) => {
+      await page.setViewportSize({ width, height: 800 })
       const card = page.locator("#demo-Tour")
       const start = card.getByRole("button", { name: "Search tips" })
+      const search = card.locator('[data-e2e="tour-search"]')
+      const searchExposed = () =>
+        search.evaluate((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect()
+          return document.elementFromPoint(x + width / 2, y + height / 2) === el
+        })
       const step = card.locator("[data-coachmark-mode]")
-      await start.press("Enter")
-      await onStep(step, "Search everything")
-      for (const [action, text] of [["Next", "Search looks"], ["Back", "Type a name"]]) {
-        await step.getByRole("button", { name: action, exact: true }).press("Enter")
+      await card.scrollIntoViewIfNeeded()
+      await start.focus()
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      // The guide can shift after the first scroll at a new width.
+      for (let pass = 0; pass < 2; pass++) {
+        await twoFrames(page)
+        await search.evaluate((el) =>
+          scrollBy({ top: el.getBoundingClientRect().top - 710, behavior: "instant" })
+        )
+      }
+      const top = await search.evaluate((el) => el.getBoundingClientRect().top)
+      if (Math.abs(top - 710) > 1) throw new Error(`Search started at ${top}`)
+      await page.keyboard.press("Enter")
+      for (
+        const [action, text] of [
+          ["Search tips", "Type a name"],
+          ["Next", "Search looks"],
+          ["Back", "Type a name"],
+        ]
+      ) {
+        if (action !== "Search tips") {
+          await page.mouse.move(10, 100)
+          // PageDown leaves Search in the viewport but behind the sticky header.
+          const pageDown = width === 1440 && action === "Next"
+          const scrolled = page.evaluate(
+            (event) =>
+              new Promise<void>((done) =>
+                document.addEventListener(event, () => done(), { once: true })
+              ),
+            pageDown ? "scrollend" : "scroll",
+          )
+          if (pageDown) await page.keyboard.press("PageDown")
+          else await page.mouse.wheel(0, 920)
+          await scrolled
+          await twoFrames(page)
+          if (pageDown) {
+            const y = await search.evaluate((el) => el.getBoundingClientRect().top)
+            if (y < 0 || y >= 710 || await searchExposed()) {
+              throw new Error(`PageDown did not leave Search behind the header at ${y}`)
+            }
+          } else if (await search.evaluate((el) => el.getBoundingClientRect().bottom >= 0)) {
+            throw new Error(`Manual scroll undone before ${action}`)
+          }
+          await step.getByRole("button", { name: action, exact: true }).press("Enter")
+        }
         await step.getByText(text).waitFor()
+        await twoFrames(page)
+        const field = await search.boundingBox()
+        const panel = await step.boundingBox()
+        if (
+          !field || !panel || field.y < 0 || field.y + field.height > (width < 640 ? panel.y : 800)
+        ) {
+          throw new Error(`${action} hid Search: ${JSON.stringify({ field, panel })}`)
+        }
+        if (!await searchExposed()) throw new Error(`${action} left Search covered`)
+        // The helper centres the field. Keep it at 710 for PageDown.
+        if (width !== 1440 || action !== "Search tips") await expectNotCovered(search)
         const state = await step.evaluate((el) => ({
-          focused: el.querySelector("h2") === document.activeElement,
+          focused: el.querySelector("h2:focus")?.textContent === "Search everything",
           description: el.getAttribute("aria-describedby")?.split(" ")
             .map((id) => document.getElementById(id)?.textContent).join(" "),
         }))
@@ -113,7 +172,7 @@ export const specs: Spec[] = [
       }
       return "Both steps focused and described, opener restored"
     },
-  },
+  })),
   {
     name: "Tour: Go to waits for New project to be enabled and activates it once",
     pageId: "ui",

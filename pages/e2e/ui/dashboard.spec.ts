@@ -48,7 +48,7 @@ const dashboardSpecs: Spec[] = [
   },
   {
     name:
-      "WidgetStat: a long value fits a 10 rem card on one line, is text-3xl in a wide card, a short value is text-3xl, a value too long for every step wraps inside its card, and the card passes axe",
+      "WidgetStat: a long value fits a 10 rem card on one line, is text-3xl in a wide card, a short value is text-3xl, sizeBy keeps a worded value at its number's size, a value too long for every step wraps inside its card, and the card passes axe",
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-WidgetStat")
@@ -105,6 +105,21 @@ const dashboardSpecs: Spec[] = [
         "the same value in an 18 rem card draws at text-3xl on one line",
         wideLong.fontSize === wideLong.text3xl && wideLong.lines === 1 && wideLong.inside,
         wideLong,
+      )
+
+      const worded = card.locator(`[data-e2e="widget-stat-size-by"] p.tabular-nums`)
+      const about = await measure(worded)
+      const wordTops = await worded.evaluate((el: HTMLElement) => {
+        const text = el.firstChild as Text
+        const range = document.createRange()
+        range.setStart(text, text.data.indexOf("₫"))
+        range.setEnd(text, text.data.length)
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+      })
+      expectThat(
+        "with sizeBy a worded value keeps its number's size, and only the word takes another line",
+        about.fontSize === wideLong.fontSize && about.lines === 2 && wordTops === 1 && about.inside,
+        { ...about, numberLines: wordTops },
       )
 
       await axeCleanIn(page, "#demo-WidgetStat")
@@ -388,6 +403,37 @@ const dashboardSpecs: Spec[] = [
         }
       }
       return notes.join("; ")
+    },
+  },
+  {
+    name: "DashboardGrid: adjacent stat cards stay equally tall when only one title wraps",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const row = page.locator(
+        `#demo-DashboardGrid [data-e2e="dashboard-grid-default"] [data-min-stat-width]`,
+      )
+      await row.waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      const pair = await row.getByRole("group").evaluateAll((cards) =>
+        cards.slice(0, 2).map((card) => {
+          const { top, right, left, height } = card.getBoundingClientRect()
+          const title = card.querySelector("h2")!
+          const lines = title.clientHeight / parseFloat(getComputedStyle(title).lineHeight)
+          return { top, right, left, height, lines }
+        })
+      )
+      const [first, second] = pair
+      if (
+        first.top !== second.top || first.right > second.left || first.lines !== 1 ||
+        second.lines !== 2
+      ) {
+        throw new Error(`Expected adjacent one- and two-line titles: ${JSON.stringify(pair)}`)
+      }
+      if (first.height !== second.height) {
+        throw new Error(`Unequal stat card heights: ${first.height} and ${second.height}`)
+      }
+      return await axeCleanIn(page, "#demo-DashboardGrid")
     },
   },
   {
