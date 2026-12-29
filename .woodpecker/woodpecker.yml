@@ -47,8 +47,12 @@ when:
   # settings ("Crons"). It runs every step but the publishing ones and pushes to ntfy when one fails.
   - event: cron
     cron: nightly
-  # Inactive until a cron named `hourly` is scheduled for `main`. To stop it, delete that cron
-  # in the repository's Woodpecker settings under "Crons".
+  # In Woodpecker Settings → Crons, create `hourly` on `main` with schedule `0 * * * *`
+  # and variable HOURLY_CHECK=true on that cron alone. Without the variable every tick runs
+  # the suite. Disable or delete the cron to stop it. Keep cron cancellation off.
+  # The first hourly pipeline number for a SHA owns its result, even on failure. Later ticks
+  # exit before heavy work. Their green status does not prove the suite passed. Follow the SHA
+  # and pipeline number in the check log. Retry a failure on the original pipeline.
   - &hourly
     event: cron
     cron: hourly
@@ -94,6 +98,11 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - |
+          if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ]; then
+            deno run --frozen --allow-env=CI_PIPELINE_URL,CI_PIPELINE_NUMBER,CI_COMMIT_SHA --allow-net --allow-write=/woodpecker/skip-hourly infra/scripts/hourly.ts
+          fi
+      - &skip_duplicate 'if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ] && [ -f /woodpecker/skip-hourly ]; then exit 0; fi'
       # Downloads the dependencies first, up to three tries, so a cut-off npm download (pipeline
       # 5549) retries instead of failing the check, which then runs from the cache.
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
@@ -117,6 +126,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - deno task publish:dry
 
   # The browser checks (`pages/README.md`, "Running a full run in parts"). They run in Playwright's
@@ -132,6 +142,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - |
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /woodpecker/deno.zip https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip
           echo "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /woodpecker/deno.zip" | sha256sum -c -
@@ -158,6 +169,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=ui
     depends_on: [pages-build]
@@ -168,6 +180,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --except=ui,e2e
     depends_on: [verify-ui]
@@ -178,6 +191,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=1/8
     depends_on: [verify-rest]
@@ -188,6 +202,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=2/8
     depends_on: [verify-e2e-1]
@@ -198,6 +213,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=3/8
     depends_on: [verify-e2e-2]
@@ -208,6 +224,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=4/8
     depends_on: [verify-e2e-3]
@@ -218,6 +235,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=5/8
     depends_on: [verify-e2e-4]
@@ -228,6 +246,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=6/8
     depends_on: [verify-e2e-5]
@@ -238,6 +257,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=7/8
     depends_on: [verify-e2e-6]
@@ -248,6 +268,7 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - *skip_duplicate
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=8/8
     depends_on: [verify-e2e-7]

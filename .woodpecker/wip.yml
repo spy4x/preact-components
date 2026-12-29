@@ -19,6 +19,11 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      - |
+          if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ]; then
+            deno run --frozen --allow-env=CI_PIPELINE_URL,CI_PIPELINE_NUMBER,CI_COMMIT_SHA --allow-net --allow-write=/woodpecker/skip-hourly infra/scripts/hourly.ts
+          fi
+      - &skip_duplicate 'if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ] && [ -f /woodpecker/skip-hourly ]; then exit 0; fi'
       # Downloads the dependencies first, up to three tries, so a cut-off npm download (pipeline
       # 5549) retries instead of failing the check, which then runs from the cache.
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
