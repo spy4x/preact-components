@@ -129,6 +129,37 @@ describe("AttachmentList", () => {
     expect(readOnly).not.toContain("Actions for")
   })
 
+  const link = { label: "View details", href: "/details" }
+
+  it("opens a menu for a link alone and leaves an unlinked neighbour without a menu", () => {
+    const html = render(<AttachmentList id="files" items={[{ ...image, link }, pdf]} />)
+
+    expect(row(html, image.name)).toContain('aria-label="Actions for tickets.png"')
+    expect(row(html, image.name)).toMatch(/<a [^>]*href="\/details"[^>]*>View details<\/a>/)
+    expect(row(html, pdf.name)).not.toContain("Actions for")
+  })
+
+  it("puts the file's link between Download and Remove only on its own row", () => {
+    const html = render(
+      <AttachmentList
+        id="files"
+        items={[image, { ...pdf, link }]}
+        onDownload={noop}
+        onRemove={noop}
+      />,
+    )
+
+    expect(row(html, pdf.name)).toMatch(/>Download<.*>View details<.*>Remove</)
+    expect(row(html, image.name)).not.toContain("<a ")
+  })
+
+  it("ignores the link until the file is ready", () => {
+    for (const status of ["uploading", "waiting", "checking", "failed"] as const) {
+      const html = render(<AttachmentList id="files" items={[{ ...pdf, status, link }]} />)
+      expect(html).not.toContain("Actions for")
+    }
+  })
+
   it("shows an upload's progress as a named bar and a percentage, with a cancel button", () => {
     const html = render(
       <AttachmentList

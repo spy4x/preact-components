@@ -437,7 +437,9 @@ export function AppShell(props: AppShellProps): JSX.Element {
     counter: notifications.unread,
     keyshortcuts: notifications.keyshortcuts,
   }
-  const bellCurrent = bell && currentStates([bell], undefined, currentPath).get(bell)
+  // The bell competes by path only. Its internal key isn't a destination key supplied by the app.
+  const matches = bell && currentStates([...items, bell], currentKey, currentPath, bell)
+  const bellCurrent = bell && matches?.get(bell)
   // Every entry here has an `href`, so `navigate` only ever receives one.
   const entryPorts = {
     navigate,
@@ -607,7 +609,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
         variant="icons"
         items={items}
         currentKey={currentKey}
-        currentPath={currentPath}
+        currentPath={bellCurrent && matches?.size === 1 ? undefined : currentPath}
         navigate={navigate}
         top={switcher && ((place) => {
           const content = switcher(place)

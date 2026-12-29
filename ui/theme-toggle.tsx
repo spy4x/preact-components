@@ -45,7 +45,7 @@ export const defaultThemeToggleLabels: ThemeToggleLabels = {
 
 /**
  * Props of {@link ThemeToggle}. `hotkey` cycles the theme from the keyboard; the button is icon-only,
- * so it shows no `Kbd` hint unless `hotkeyHint` asks for one.
+ * so no tooltip shows the key unless `hotkeyHint` asks for one.
  */
 export interface ThemeToggleProps extends HotkeyProps {
   /**

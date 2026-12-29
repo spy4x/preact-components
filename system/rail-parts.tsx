@@ -196,18 +196,20 @@ function badgeClasses(place: EntryPlace, variant: RailVariant, text: string): st
 /**
  * The tooltip of a desktop cell. It is `fixed`, so the scrolling list does not clip it, at the
  * column's inline-end edge plus 8 px and the cell's vertical middle, which {@link placeTip} writes onto it
- * as `--rail-tip-x` and `--rail-tip-y`; until then (`data-placed` missing) it is not drawn at all.
+ * as `--rail-tip-x` and `--rail-tip-y`. Only the last cell entered or focused
+ * gets `data-active`. Inactive hints stay invisible but laid out so even a newly mounted cell
+ * transitions from a hidden state on its first hover.
  *
  * It shows 300 ms after the pointer comes to rest on the cell, or at once when the cell's control
  * has keyboard focus, and hides at once when neither holds: only the shown state carries the fade,
  * so leaving runs no transition. The delay is a delay, not an animation, so it stays under reduced
  * motion; only the fade is motion-safe. It is hidden while the cell's
- * menu is open, after Escape (the column's `data-tips-hidden`), and always on a screen with no
+ * menu is open, after Escape, and always on a screen with no
  * hover. A transparent strip before it covers the gap back to the cell, so the pointer can rest on
  * the hint (WCAG 1.4.13).
  */
 export const tooltip =
-  "fixed top-[var(--rail-tip-y)] start-[var(--rail-tip-x)] z-40 block -translate-y-1/2 invisible opacity-0 transition-[visibility] duration-0 group-hover/cell:visible group-hover/cell:opacity-100 group-hover/cell:delay-300 group-hover/cell:motion-safe:transition-[opacity,visibility] group-hover/cell:motion-safe:duration-150 group-has-[:focus-visible]/cell:visible group-has-[:focus-visible]/cell:opacity-100 group-has-[:focus-visible]/cell:delay-0 group-has-[:focus-visible]/cell:motion-safe:transition-[opacity,visibility] group-has-[:focus-visible]/cell:motion-safe:duration-150 not-data-[placed]:hidden group-has-[[aria-expanded=true]]/cell:hidden group-data-[tips-hidden]/rail:hidden [@media(hover:none)]:hidden before:absolute before:inset-y-0 before:end-full before:w-6"
+  "fixed top-[var(--rail-tip-y)] start-[var(--rail-tip-x)] z-40 block -translate-y-1/2 invisible opacity-0 transition-[visibility] duration-0 data-[active]:group-hover/cell:visible data-[active]:group-hover/cell:opacity-100 data-[active]:group-hover/cell:delay-300 data-[active]:group-hover/cell:motion-safe:transition-[opacity,visibility] data-[active]:group-hover/cell:motion-safe:duration-150 data-[active]:group-has-[:focus-visible]/cell:visible data-[active]:group-has-[:focus-visible]/cell:opacity-100 data-[active]:group-has-[:focus-visible]/cell:delay-0 data-[active]:group-has-[:focus-visible]/cell:motion-safe:transition-[opacity,visibility] data-[active]:group-has-[:focus-visible]/cell:motion-safe:duration-150 group-has-[[aria-expanded=true]]/cell:hidden [@media(hover:none)]:hidden before:absolute before:inset-y-0 before:end-full before:w-6"
 const tooltipBubble =
   "block max-w-xs rounded-control bg-foreground px-2 py-1 text-xs font-medium text-canvas shadow-popover"
 
@@ -343,10 +345,11 @@ export function currentStates(
   entries: readonly RailItem[],
   currentKey: string | undefined,
   currentPath: string | undefined,
+  pathOnly?: RailItem,
 ): Map<RailItem, RailCurrent> {
   const states = new Map<RailItem, RailCurrent>()
   for (const entry of entries) {
-    const byKey = currentKey !== undefined && entry.key === currentKey
+    const byKey = entry !== pathOnly && currentKey !== undefined && entry.key === currentKey
     const byPath = entry.href !== undefined && currentPath !== undefined &&
       entry.href === currentPath
     if (byKey || byPath) states.set(entry, "page")
@@ -585,8 +588,7 @@ export function Entry(props: EntryProps): JSX.Element {
  * left edge on a right-to-left page, where the column stands on the right), so every tooltip starts
  * on the same line, and at the cell's vertical middle in the window. `--rail-tip-x` is measured from
  * the window's inline-start side, which is where the tooltip's `start-` inset counts from. Read when
- * the hint is about to show, so a scrolled list or page never leaves it behind. `data-placed` lets
- * it show.
+ * the hint is about to show, so a scrolled list or page never leaves it behind.
  */
 export function placeTip(target: EventTarget | null, column: Element | null): void {
   const cell = (target as Element | null)?.closest?.("[data-rail-cell]")
@@ -599,5 +601,9 @@ export function placeTip(target: EventTarget | null, column: Element | null): vo
     : edge.right
   tip.style.setProperty("--rail-tip-x", `${x + 8}px`)
   tip.style.setProperty("--rail-tip-y", `${box.top + box.height / 2}px`)
-  tip.setAttribute("data-placed", "")
+  const previous = column.querySelector("[data-rail-tip][data-active]")
+  if (previous !== tip) {
+    previous?.removeAttribute("data-active")
+    tip.setAttribute("data-active", "")
+  }
 }

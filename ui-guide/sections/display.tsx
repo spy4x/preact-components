@@ -1330,6 +1330,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
   const input = useRef<HTMLInputElement>(null)
+  const history = useRef<HTMLDivElement>(null)
   useEffect(() => {
     filter.value = input.current!.value
   }, [])
@@ -1369,12 +1370,22 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         ref={input}
         aria-label="Filter by invoice number"
         placeholder="Filter by invoice number"
-        onInput={(event) => filter.value = event.currentTarget.value}
+        onInput={(event) => {
+          if (event.currentTarget.value === filter.value) return
+          history.current!.scrollTop = 0
+          filter.value = event.currentTarget.value
+        }}
       />
       <DemoNote e2e="invoice-count">
         {rows.length} invoices · Opened: {opened.value ?? "none"}
       </DemoNote>
-      <div class="h-72 overflow-y-auto" role="region" aria-label="Invoice history" tabIndex={0}>
+      <div
+        ref={history}
+        class="h-72 overflow-y-auto"
+        role="region"
+        aria-label="Invoice history"
+        tabIndex={0}
+      >
         <DataTable
           caption="Invoice history"
           captionHidden
@@ -2707,7 +2718,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "windowing",
         type: "{ rowHeight, focusKey? }",
         description:
-          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab skip rows without controls even after you scroll away. Change focusKey to focus a row by its key.",
+          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab reuse a window of rows to find the next control even after you scroll away. Change focusKey to focus a row by its key.",
       },
       {
         name: "captionHidden",

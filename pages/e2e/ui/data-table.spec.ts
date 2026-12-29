@@ -687,6 +687,41 @@ export const specs: readonly Spec[] = [
       return "Only rows near the viewport stay"
     },
   },
+  ...[390, 1280].map((width): Spec => ({
+    name:
+      `DataTable invoice filter shows the first match before Tab and preserves later scroll at ${width}px`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 800 })
+      const { demo, panel } = await loadInvoices(page)
+      const filter = demo.getByRole("textbox")
+      await scrollHistory(page, { top: 5000 })
+      const first = panel.getByRole("link", { name: "#1", exact: true })
+      await first.waitFor({ state: "detached" })
+      await filter.fill("1")
+      await demo.getByText("272 invoices", { exact: false }).waitFor()
+      // Tabbing to the header can itself scroll the first match into view.
+      const top = await panel.evaluate((node) => node.scrollTop)
+      if (top !== 0) throw new Error(`Filtering left invoice history at ${top}px`)
+      await first.waitFor()
+      const focus = page.locator(":focus")
+      await filter.and(focus).waitFor()
+      for (const target of [panel, panel.locator("thead button"), first]) {
+        await page.keyboard.press("Tab")
+        await target.and(focus).waitFor()
+      }
+
+      await filter.focus()
+      await scrollHistory(page, { top: 5000 })
+      await filter.dispatchEvent("input")
+      await demo.getByRole("button", { name: "Add 10", exact: true }).click()
+      await demo.getByText("282 invoices", { exact: false }).waitFor()
+      if (await panel.evaluate((node) => node.scrollTop === 0)) {
+        throw new Error("Unchanged filter or append reset invoice history")
+      }
+      return "Tab reached invoice #1 and later scrolling survived an unchanged filter and append"
+    },
+  })),
   ...(["Tab", "Shift+Tab"] as const).map((key): Spec => ({
     name: `DataTable Tab order: ${key} skips text rows after a distant scroll`,
     pageId: "ui",
@@ -704,6 +739,47 @@ export const specs: readonly Spec[] = [
         throw new Error(`${key} skipped invoice ${expected}`)
       }
       return `${key} reached invoice ${expected}`
+    },
+  })),
+  ...(["Tab", "Shift+Tab"] as const).map((key): Spec => ({
+    name: `DataTable Tab order: ${key} reuses rows until it leaves the body`,
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      const forward = key === "Tab"
+      const id = forward ? 1 : 1000
+      await page.addStyleTag({
+        content: `${HISTORY} td:not([data-row-key="${id}"]) a { display: none }`,
+      })
+      const { mounted } = await scrollHistory(page, { top: forward ? 0 : 1e6 })
+      await panel.locator(`td[data-row-key="${id}"] a`).focus()
+      await panel.evaluate((node) => {
+        const after = document.createElement("button")
+        after.id = "after-invoices"
+        node.after(after)
+        let added = 0
+        node.dataset.added = "0"
+        new MutationObserver((records) => {
+          for (const record of records) {
+            for (const child of record.addedNodes) {
+              if (child instanceof Element && child.matches("tr[aria-rowindex]")) added++
+            }
+          }
+          node.dataset.added = String(added)
+        }).observe(node.querySelector("tbody")!, { childList: true })
+      })
+      await page.keyboard.press(key)
+      const target = forward ? "#after-invoices" : `${HISTORY} thead button`
+      if (!await page.locator(`${target}:focus`).count()) throw new Error(`${key} missed ${target}`)
+      const added = Number(await panel.getAttribute("data-added"))
+      const remaining = await panel.locator("tr[aria-rowindex]").count()
+      // Returning to the header also brings the first window back on screen.
+      if (added > mounted * 2 || !remaining || remaining > mounted * 2) {
+        throw new Error(
+          `${key} added ${added} rows and left ${remaining} mounted, window ${mounted}`,
+        )
+      }
+      return `${key} added ${added} rows and left ${remaining} mounted`
     },
   })),
   {
