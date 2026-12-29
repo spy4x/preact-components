@@ -79,7 +79,7 @@ export function hidesHint(
 }
 
 /** Listens on the document in the capture phase, and returns the function that stops. */
-function capture<K extends keyof DocumentEventMap>(
+export function capture<K extends keyof DocumentEventMap>(
   type: K,
   listener: (event: DocumentEventMap[K]) => void,
 ): () => void {
@@ -105,7 +105,7 @@ export function TooltipCore(
     focusable = true,
     class: className,
     contentClass,
-    anchored = false,
+    anchored,
   }: Omit<TooltipProps, "ariaLabel" | "label"> & {
     /**
      * A wrapper with no box, so the control is laid out as if it were not wrapped: for a
@@ -116,7 +116,10 @@ export function TooltipCore(
      * It is passive: it takes no pointer and no Escape, and only keyboard focus (`:focus-visible`) or
      * a hovering pointer shows it. It is not drawn while its control scrolls or is out of view.
      */
-    anchored?: boolean
+    anchored?: {
+      observe(control: Element, place: Signal<DOMRectReadOnly | null>): () => void
+      position(surface: HTMLElement, box: DOMRect, width: number, inView: DOMRectReadOnly): void
+    }
     /**
      * The wrapper's name; see `Tooltip`'s. Optional here, for a `focusable={false}` hint that only
      * repeats what its control already says: left out, the group has no name and the control no
@@ -196,41 +199,18 @@ export function TooltipCore(
       if (shift !== 0) surface.style.transform = `translateX(${shift}px)`
       return
     }
-    if (!inView) return
-    const own = surface.getBoundingClientRect()
-    const x = inView.left + (inView.width - own.width) / 2 - own.left
-    const shift = shiftIntoView(box.left + x, box.right + x, width)
-    const top = inView.top < own.height ? inView.bottom : inView.top - own.height
-    surface.style.transform = `translate(${x + shift}px, ${top - own.top}px)`
+    if (inView) anchored.position(surface, box, width, inView)
   }, [engagement, enabled, inView])
 
-  const engaged = anchored && (hovered.value || focused.value)
-  const hidden = dismissed.value || (anchored && !(engaged && inView))
+  const engaged = !!anchored && (hovered.value || focused.value)
+  const hidden = dismissed.value || (!!anchored && !(engaged && inView))
 
   // An anchored surface does not follow its control by CSS. A scroll of a box around the control
   // hides it until the scroll ends and the control is seen again; a parent's new render looks again
   // too. Captured, because an element's scroll does not bubble.
   useLayoutEffect(() => {
     if (!engaged) return
-    const control = wrapperRef.current!.firstElementChild!
-    const observer = new IntersectionObserver((entries) => {
-      const { intersectionRatio, intersectionRect } = entries.at(-1)!
-      place.value = intersectionRatio > 0 ? intersectionRect : null
-    })
-    observer.observe(control)
-    const follow = (event: Event) => {
-      if (!(event.target as Node).contains(control)) return
-      place.value = null
-      observer.unobserve(control)
-      if (event.type === "scrollend") observer.observe(control)
-    }
-    const stopScroll = capture("scroll", follow)
-    const stopScrollEnd = capture("scrollend", follow)
-    return () => {
-      observer.disconnect()
-      stopScroll()
-      stopScrollEnd()
-    }
+    return anchored.observe(wrapperRef.current!.firstElementChild!, place)
   }, [engaged, engagement, anchored && children])
 
   // With `focusable={false}` the description goes on the caller's control, not on the group. It is
