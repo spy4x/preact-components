@@ -573,7 +573,9 @@ export const specs: readonly Spec[] = [
       const panel = page.locator(HISTORY)
       await demo.getByRole("button", { name: "Add 10", exact: true }).click()
       await demo.getByRole("button", { name: "Add 10 and focus" }).click()
-      if (!await panel.locator('td[data-row-key="1"] a:focus').filter({ hasText: "#14" }).count()) {
+      if (
+        !await panel.locator('td[data-row-key="01"] a:focus').filter({ hasText: "#14" }).count()
+      ) {
         throw new Error("The text key did not focus invoice 14")
       }
       await scrollHistory(page, { top: 0 })
