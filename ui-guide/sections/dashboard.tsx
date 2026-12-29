@@ -34,7 +34,7 @@ const demoWidgets = [
 
 const gridDemoWidgets = [
   { id: "count", title: "Notes", size: "stat" },
-  { id: "changed", title: "Notes changed", size: "stat" },
+  { id: "changed", title: "Notes changed today", size: "stat" },
   { id: "shared", title: "Shared", size: "stat" },
   { id: "archived", title: "Archived", size: "stat" },
   { id: "trend", title: "Notes over time", size: "full" },

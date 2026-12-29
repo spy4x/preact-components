@@ -221,7 +221,7 @@ describe("dashboardRows", () => {
       <DashboardGrid label="Widgets" items={[item("a", "stat"), item("b", "stat")]} />,
     )
     expect(html).toContain('role="region" aria-label="Widgets"')
-    expect(html.split('class="min-w-0"').length - 1).toBe(2)
+    expect(html.match(/>[^<>]+</g)).toEqual([">a<", ">b<"])
     expect(html).not.toContain("style=")
     expect(html).toContain('data-min-stat-width="10rem"')
   })
