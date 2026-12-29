@@ -233,6 +233,11 @@ export interface PricingTableProps {
 /** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
 const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
+/** Close a Latin currency symbol like US$ with a left-to-right mark so RTL keeps the $ last. */
+function displayPrice(price: string): string {
+  return /^\u200f\p{N}.*\s[A-Z]+\p{Sc}$/u.test(price) ? price + "\u200e" : price
+}
+
 /**
  * Formats a plan's price with {@link PRICE_FORMAT}.
  *
@@ -242,7 +247,7 @@ const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
  */
 function formatPrice(plan: string, price: PlanPrice, locale: string): string {
   try {
-    return formatMoney(price.amount, price.currency, locale, PRICE_FORMAT)
+    return displayPrice(formatMoney(price.amount, price.currency, locale, PRICE_FORMAT))
   } catch (cause) {
     throw new Error(`cannot format the price of plan ${plan}, amount ${price.amount}`, { cause })
   }
@@ -665,7 +670,7 @@ export function StruckPrice({ amount, label, class: className }: StruckPriceProp
     <span class={join("relative font-normal wrap-anywhere text-muted", className)}>
       <span class="sr-only">{`, ${label} `}</span>
       <s>
-        <bdi>{amount}</bdi>
+        <bdi>{displayPrice(amount)}</bdi>
       </s>
     </span>
   )
@@ -878,7 +883,9 @@ export function PlanCard(
           <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
             {isolatedIf(
               oldPrice,
-              typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale),
+              typeof price === "string"
+                ? displayPrice(price)
+                : formatPrice(`"${planName}"`, price, formatLocale),
             )}
           </span>
           {typeof price !== "string" && price.interval !== undefined &&
