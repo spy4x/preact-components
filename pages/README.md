@@ -261,7 +261,9 @@ A text that matches no spec, or `--grep` with `--only` or `--except`, is a faile
 This is also the repository's browser test path, and CI runs it. On a pull request into `main`,
 `.github/workflows/browser.yml` asks `infra/scripts/browser-plan.ts` which parts to run and
 reports them as the one check `browser`, which is green only when every part that had to run
-passed. Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno task check` and `deno task publish:dry`
+passed. A `v*` tag runs all ten parts and every spec the same way, and the tag build publishes only
+after that run passed ([publishing](../docs/publishing.md)). Woodpecker
+(`.woodpecker/woodpecker.yml`) runs `deno task check` and `deno task publish:dry`
 on every ready pull request and every push to `main`. It repeats the build and all ten parts every
 night and on the first hourly run for each commit on `main`. See the
 [workflow](../.woodpecker/woodpecker.yml) to set up or disable the hourly cron.

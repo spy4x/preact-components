@@ -5,8 +5,8 @@
 # `branch` is checked against the *target* branch of a pull request, so this
 # still runs on every PR into `main` — from a fork or a feature branch — and on
 # a push to `main` itself. A `v*` tag gets its own entry, because a tag build has
-# no branch to match `main` against: it runs the same checks and then publishes to
-# JSR. Releases are excluded.
+# no branch to match `main` against: it runs the same checks, waits for the full
+# browser run of the tagged commit and then publishes to JSR. Releases are excluded.
 #
 # A pull request whose title starts with `[WIP]` runs `wip.yml` (only `check`) instead of this
 # workflow, so a draft's pushes cost one quick step. Branch protection requires this workflow's
@@ -65,10 +65,10 @@ matrix:
     - { SELECT: "<<", ROUTE: "*route_" }
 
 # The browser steps (`pages-build` and the ten `verify-*`) run on nightly and hourly crons. A pull
-# request runs them on GitHub Actions (`.github/workflows/browser.yml`), whose machines are free for
-# a public repository. A push to `main` runs none: the same commit's pull request already did. The
-# nightly run is a second opinion on `main`, on these machines, and catches a break that shows only
-# there within a day.
+# request or a `v*` tag runs them on GitHub Actions (`.github/workflows/browser.yml`), whose
+# machines are free for a public repository. A push to `main` runs none: the same commit's pull
+# request already did. The nightly run is a second opinion on `main`, on these machines, and catches
+# a break that shows only there within a day.
 variables:
   # The agent lane of each event. A release tag and `now/<slug>` pull requests take the reserved
   # `now/` lane, so a release never waits behind the queue of pull requests. On a push or a cron
@@ -135,7 +135,8 @@ steps:
   # checked against the checksum published beside it
   # (`deno-x86_64-unknown-linux-gnu.zip.sha256sum`), into `/woodpecker`: every step of the
   # pipeline shares that folder, and it lies outside the checkout. Change the version and the
-  # checksum together. Not on a tag: a tag is on `main`, whose pull request already ran these.
+  # checksum together. Not on a tag: GitHub Actions runs these for the tagged commit, and the
+  # `full-run` step waits for that run.
   pages-build:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
     when: *browser_when
@@ -314,14 +315,27 @@ steps:
       - git fetch --no-tags --depth=2147483647 origin main
       - git merge-base --is-ancestor "$${CI_COMMIT_SHA}" FETCH_HEAD || { echo "Refusing to publish, commit $${CI_COMMIT_SHA} is not on main"; exit 1; }
 
+  # Waits until the full browser run of the tagged commit, which the tag push started on GitHub
+  # Actions, passed, and fails when it did not. It reads GitHub's public API without a token.
+  full-run:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    depends_on: [on-main]
+    when:
+      event: tag
+      ref: refs/tags/v*
+    environment:
+      DENO_DIR: /woodpecker/deno-dir
+    commands:
+      - deno run --frozen --allow-env=CI_COMMIT_SHA,CI_COMMIT_TAG --allow-net=api.github.com infra/scripts/release-full-run.ts
+
   # Publishes every named workspace member to JSR (`jsr:@spy4x/preact-*`), only on a `v*` tag
-  # and only after both steps above passed. `docs/publishing.md` has the release steps. JSR never
+  # and only after the steps above passed. `docs/publishing.md` has the release steps. JSR never
   # deletes a version, and a version already on JSR is skipped, so re-running a tag build that
   # failed part-way publishes only what is missing. `$$` stops Woodpecker substituting the variable
   # itself; the shell reads the secret.
   publish:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: [on-main]
+    depends_on: [on-main, full-run]
     when:
       event: tag
       ref: refs/tags/v*

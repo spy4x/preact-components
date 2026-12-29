@@ -1,4 +1,5 @@
 import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import { IconImage, IconXMark } from "@spy4x/preact-icons"
 import { type Signal, useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
@@ -160,7 +161,7 @@ export interface FileInputProps {
   "aria-invalid"?: boolean | string
 }
 
-const dropZoneBase = cn(
+const dropZoneBase = join(
   "flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed",
   "border-control px-6 py-8 text-center transition-colors",
   // The native input is clipped to 1px (`sr-only`), so its own `:focus-visible` paints nothing a

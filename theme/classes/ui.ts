@@ -263,6 +263,7 @@ export const CLASSES: readonly string[] = [
   "cursor-help",
   "cursor-not-allowed",
   "cursor-pointer",
+  "dark:[&:dir(rtl)]:shadow-none",
   "dark:[color-scheme:dark]",
   "dark:bg-[var(--color-selected-foreground,var(--color-accent-foreground))]",
   "dark:bg-foreground",
