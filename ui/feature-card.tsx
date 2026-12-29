@@ -120,7 +120,8 @@ export function FeatureCard(
           >
             {linkLabel}
             {/* A word joiner keeps the arrow with the last character without changing the label. */}
-            <span aria-hidden="true" class="whitespace-nowrap before:content-['\2060']">
+            <span aria-hidden="true" class="whitespace-nowrap select-none">
+              {"\u2060"}
               <IconArrowRight class="ms-1 inline size-4 align-middle" />
             </span>
           </a>

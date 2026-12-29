@@ -141,6 +141,7 @@ export const CLASSES: readonly string[] = [
   "after:rotate-45",
   "after:rounded-primary",
   "after:w-1.5",
+  "align-middle",
   "align-top",
   "animate-pulse",
   "appearance-none",
