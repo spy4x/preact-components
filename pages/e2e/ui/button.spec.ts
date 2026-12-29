@@ -653,7 +653,7 @@ function passiveHintSpecs(): Spec[] {
 
 /**
  * Runs `enable` and waits until `document` has the `keydown` listener it turns on: the hook adds it
- * in an effect after the next paint, so on a loaded host a press sent at once is lost.
+ * in a layout effect of the render that follows.
  */
 async function turnKeyOn(page: Page, enable: () => Promise<void>): Promise<void> {
   const listener = await page.evaluateHandle(() => {

@@ -683,8 +683,9 @@ export interface PlanCardProps {
   description?: string
   /**
    * The plan's price, shown under its name: an amount formatted with `formatMoney`, a whole one
-   * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`,
-   * shown as given. Left out, the card shows none.
+   * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`.
+   * It is shown as given, except that a right-to-left amount ending in a currency symbol such as
+   * `US$` gets a closing left-to-right mark. Left out, the card shows none.
    */
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */

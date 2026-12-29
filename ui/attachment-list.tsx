@@ -45,7 +45,9 @@ export interface AttachmentItem {
   src?: string
   /** Extra text after the kind and size on the meta line, such as who added the file. */
   detail?: string
-  /** A related page in the ready file's menu. Plain clicks use `navigate` when supplied. */
+  /**
+   * A related page in the ready file's menu. Plain same-origin clicks use `navigate` when supplied.
+   */
   link?: { label: string; href: string; navigate?: (href: string) => void }
   /**
    * A message in the danger tone under the name, in any state. A failed row without one shows

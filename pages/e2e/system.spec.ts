@@ -3458,23 +3458,13 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await unsentDemo(page, "unsent-demo-offline").scrollIntoViewIfNeeded()
       await unsentDemo(page, "unsent-demo-offline").click()
-      // Direct, not `axeCleanIn`: in both states axe at times cannot decide the contrast of the
-      // body paragraphs and the status text ("partially overlaps other elements"), though nothing
-      // is found over them (#2115): always while sending, in CI also while asking.
       const scan = async (state: string) => {
-        const { violations, passes } = await new AxeBuilder({ page }).include(
-          `dialog[data-e2e="unsent-dialog"]`,
-        )
-          .analyze()
-        if (violations.length > 0) {
-          throw new Error(
-            `${state}: ` +
-              violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`)
-                .join("; "),
-          )
-        }
-        if (!passes.some((rule) => rule.id === "color-contrast")) {
-          throw new Error(`axe did not measure colour contrast in the ${state} dialog`)
+        try {
+          await axeCleanIn(page, `dialog[data-e2e="unsent-dialog"]`)
+        } catch (error) {
+          throw new Error(`${state}: ${error instanceof Error ? error.message : String(error)}`, {
+            cause: error,
+          })
         }
       }
       await openUnsentDialog(page)
