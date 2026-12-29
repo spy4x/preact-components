@@ -123,7 +123,8 @@ export interface PricingTableLabels {
   pending: string
   /**
    * Shown and announced with the plan and its period, if any, after `onChoose` throws or rejects.
-   * Appears under the button or, while that plan is hidden, below the billing switch until retry.
+   * Appears under the button or, while that plan is hidden, below the billing switch. The next
+   * choice clears it.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
