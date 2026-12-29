@@ -175,7 +175,10 @@ const dashboardSpecs: Spec[] = [
         let narrowSize = 0
         for (const width of [9.75, 10, 14, 16, 18]) {
           await value.evaluate((el, rem) => {
-            el.closest<HTMLElement>("[data-e2e]")!.style.width = `${rem}rem`
+            const box = el.closest<HTMLElement>("[data-e2e]")!
+            // A classic scrollbar leaves the demo row narrower than 18 rem.
+            box.style.flexShrink = "0"
+            box.style.width = `${rem}rem`
           }, width)
           const seen = await measure(value)
           expectThat(
