@@ -234,7 +234,7 @@ const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
 /** Close a Latin currency symbol like US$ with a left-to-right mark so RTL keeps the $ last. */
 function displayPrice(price: string): string {
-  return /^\u200f\p{Nd}[\p{Nd}.,٫٬]*\s[A-Za-z]+\p{Sc}$/u.test(price) ? price + "\u200e" : price
+  return /^\u200f\p{N}.*\s[A-Z]+\p{Sc}$/u.test(price) ? price + "\u200e" : price
 }
 
 /**
