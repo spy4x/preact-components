@@ -1320,6 +1320,24 @@ interface InvoiceShortcuts {
   shortcuts: Signal<"plain" | "windowed" | undefined>
 }
 
+/** Keep the initial invoice in cell state so the Tab check can detect a recycled link. */
+function InvoiceLink({ id, opened }: { id: number; opened: Signal<number | undefined> }) {
+  const mountedId = useSignal(id)
+  return (
+    <a
+      class="underline"
+      href="#demo-DataTable"
+      data-mounted-id={mountedId.value}
+      onClick={(event) => {
+        event.preventDefault()
+        opened.value = id
+      }}
+    >
+      #{id}
+    </a>
+  )
+}
+
 /** Compare appending in place with moving focus to the first new invoice. */
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
@@ -1386,18 +1404,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
               key: "id",
               header: "Invoice",
               sortable: true,
-              render: (row) => (
-                <a
-                  class="underline"
-                  href="#demo-DataTable"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    opened.value = row.id
-                  }}
-                >
-                  #{row.id}
-                </a>
-              ),
+              render: (row) => <InvoiceLink id={row.id} opened={opened} />,
             },
             {
               id: "details",
