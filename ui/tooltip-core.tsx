@@ -106,7 +106,10 @@ export function TooltipCore(
     class: className,
     contentClass,
     anchored,
+    visualOnly,
   }: Omit<TooltipProps, "ariaLabel" | "label"> & {
+    /** Hide a duplicate hint from the accessibility tree without hiding its control. */
+    visualOnly?: boolean
     /**
      * A wrapper with no box, so the control is laid out as if it were not wrapped: for a
      * `focusable={false}` hint. The surface is rendered hidden until first engaged, then placed over
@@ -232,6 +235,7 @@ export function TooltipCore(
       ref={surfaceRef}
       id={tooltipId}
       role="tooltip"
+      aria-hidden={visualOnly}
       hidden={hidden}
       class={merge(
         surfaceBase,

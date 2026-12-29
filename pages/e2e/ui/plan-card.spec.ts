@@ -4,6 +4,7 @@ import type { Spec } from "../runner.ts"
 const ROW = `[data-e2e="plan-card-row"]`
 const TWO_WAYS = `[data-e2e="plan-card-two-ways"]`
 const COMPARE = `[data-e2e="plan-card-compare"]`
+const STRUCK = "#demo-StruckPrice"
 
 /** Where the two prices of the `secondPrice` demo card sit, at a viewport of `width`. */
 async function twoPrices(page: Parameters<Spec["run"]>[0], width: number) {
@@ -93,11 +94,66 @@ async function struckAmounts(page: Parameters<Spec["run"]>[0], dir: "ltr" | "rtl
   }, dir)
 }
 
+/**
+ * Wrap each current price that has a struck amount after it, inside `selector` in direction `dir`,
+ * and throw unless each of its lines starts at the row's start edge and the struck amount sits whole
+ * on a line below, inside the demo. `count` is how many such prices to expect.
+ */
+async function wrappedPrices(
+  page: Parameters<Spec["run"]>[0],
+  selector: string,
+  dir: "ltr" | "rtl",
+  count: number,
+) {
+  const demo = page.locator(selector)
+  await demo.scrollIntoViewIfNeeded()
+  const prices = await demo.evaluate((root, dir) => {
+    root.setAttribute("dir", dir)
+    return [...root.querySelectorAll<HTMLElement>("p:has(s)")].map((row) => {
+      const current = row.querySelector("bdi")!
+      const struck = row.querySelector("s")!
+      const original = current.textContent
+      row.style.maxWidth = "16rem"
+      current.textContent = "$1,234,567.00 a month for everyone on the team, billed once a year"
+      const text = document.createRange()
+      text.selectNodeContents(current)
+      const lines = [...text.getClientRects()]
+      const box = row.getBoundingClientRect()
+      const card = (row.closest(".pc-card") ?? root).getBoundingClientRect()
+      const old = struck.getBoundingClientRect()
+      const measured = {
+        price: original,
+        offsets: lines.map((line) => dir === "rtl" ? box.right - line.right : line.left - box.left),
+        struckBelow: struck.getClientRects().length === 1 &&
+          old.top >= Math.max(...lines.map(({ bottom }) => bottom)) - 1,
+        struckInside: old.left >= card.left && old.right <= card.right,
+      }
+      current.textContent = original
+      row.style.removeProperty("max-width")
+      return measured
+    })
+  }, dir)
+  const found = `${dir} ${JSON.stringify(prices)}`
+  if (prices.length !== count) throw new Error(`expected ${count} compared prices: ${found}`)
+  if (
+    prices.some(({ offsets }) =>
+      offsets.length < 2 || offsets.some((offset) => Math.abs(offset) > 0.5)
+    )
+  ) {
+    throw new Error(`expected two or more lines, each at the start edge: ${found}`)
+  }
+  if (prices.some(({ struckBelow, struckInside }) => !struckBelow || !struckInside)) {
+    throw new Error(`expected each struck amount whole, below its price and inside: ${found}`)
+  }
+  return found
+}
+
 const compareSpecs: readonly Spec[] = [1440, 390].flatMap((width) =>
   (["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `PlanCard with compare: at ${width} px in the ${colorScheme} palette, each struck ` +
       "amount follows its current one on the line or wraps below it, left-to-right and " +
-      "right-to-left, nothing overflows and the cards pass axe",
+      "right-to-left, each line of a long current one starts at the start edge, nothing overflows " +
+      "and the cards pass axe",
     pageId: "ui",
     colorScheme,
     run: async (page) => {
@@ -118,17 +174,33 @@ const compareSpecs: readonly Spec[] = [1440, 390].flatMap((width) =>
         ) {
           throw new Error(`the struck amounts are not drawn as wanted: ${found}`)
         }
+        evidence.push(found, await wrappedPrices(page, COMPARE, dir, 3))
         await axeCleanIn(page, COMPARE)
-        evidence.push(found)
       }
       return evidence.join("; ")
     },
   }))
 )
 
+const struckPriceSpecs = [1440, 390].map((width): Spec => ({
+  name: `StruckPrice: at ${width} px each line of a long current price starts at the start edge, ` +
+    "left-to-right and right-to-left, with the struck amount below it",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width, height: 900 })
+    const evidence: string[] = []
+    for (const dir of ["ltr", "rtl"] as const) {
+      evidence.push(await wrappedPrices(page, STRUCK, dir, 1))
+      await axeCleanIn(page, STRUCK)
+    }
+    return evidence.join("; ")
+  },
+}))
+
 /** Specs for the Manage billing form, title alignment, two prices on one card and struck amounts. */
 export const specs: readonly Spec[] = [
   ...compareSpecs,
+  ...struckPriceSpecs,
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `PlanCard: a failed billing callback keeps focus on Manage billing (${colorScheme})`,
     pageId: "ui",

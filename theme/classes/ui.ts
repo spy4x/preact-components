@@ -864,6 +864,7 @@ export const CLASSES: readonly string[] = [
   "pointer-events-auto",
   "pointer-events-none",
   "pointer-fine:block",
+  "pointer-fine:has-[[role=tooltip]:not([hidden])]:data-[fade]:[mask-image:none]",
   "pointer-fine:inline-flex",
   "ps-1",
   "ps-12",
