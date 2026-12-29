@@ -16,6 +16,7 @@
  */
 
 import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import {
   IconAlertTriangle,
   IconBell,
@@ -246,7 +247,7 @@ function defaultTrigger(
 }
 
 /** The account cell's trigger: a 48 px cell, taller with a tag under the avatar. */
-const accountTrigger = cn(
+const accountTrigger = join(
   "flex size-12 cursor-pointer items-center justify-center rounded-[var(--radius-primary,0.5rem)] motion-safe:transition-[color,background-color] motion-safe:duration-150",
   "hover:bg-[var(--color-hover,oklch(0.967_0.003_264.542))] [[data-theme=ink]_&]:hover:bg-canvas",
   focusRing,
@@ -259,7 +260,7 @@ const accountTrigger = cn(
 const accountPanel = "bottom-0 start-[calc(100%+1.25rem)] mb-0 rounded-[var(--radius-card,0.75rem)]"
 
 /** A row of the sheet's account section. */
-const sheetRow = cn(
+const sheetRow = join(
   "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[var(--radius-primary,0.5rem)] px-3 py-2 text-start text-sm font-medium",
   focusRing,
   entryIdle,

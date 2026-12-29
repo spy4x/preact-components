@@ -167,7 +167,33 @@ const dashboardSpecs: Spec[] = [
 
       await axeCleanIn(page, "#demo-WidgetStat")
 
-      // Past the last step the value keeps its smallest size and wraps rather than overflowing.
+      await page.setViewportSize({ width: 360, height: 800 })
+      for (const amount of ["₫ 1.111.111.111", "-₫8,888,888,888"]) {
+        const value = card.getByText(amount, { exact: true })
+        // Exercise wider tabular digits than the guide's default font.
+        await value.evaluate((el) => (el.style.fontFamily = "DejaVu Sans"))
+        let narrowSize = 0
+        for (const width of [9.75, 10, 14, 16, 18]) {
+          await value.evaluate((el, rem) => {
+            const box = el.closest<HTMLElement>("[data-e2e]")!
+            // A classic scrollbar leaves the demo row narrower than 18 rem.
+            box.style.flexShrink = "0"
+            box.style.width = `${rem}rem`
+          }, width)
+          const seen = await measure(value)
+          expectThat(
+            `${amount} fits a ${width} rem card on one line`,
+            seen.cardWidth === width && seen.lines === 1 && seen.inside && seen.overflow <= 0,
+            seen,
+          )
+          if (width === 10) narrowSize = seen.fontSize
+          if (width === 18) {
+            expectThat("the amount grows with its card", seen.fontSize > narrowSize, seen)
+          }
+        }
+      }
+
+      // Past the last step the value wraps rather than overflowing.
       await longValue.evaluate((el) => (el.textContent = "₫123,456,789,012,345,678"))
       const absurd = await measure(longValue)
       expectThat(

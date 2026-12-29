@@ -245,9 +245,9 @@ function syntheticFiles(overrides: Partial<CiFiles> = {}): CiFiles {
   }
 }
 
-Deno.test("holds all eleven Deno pins equal across Woodpecker and GitHub workflows", () => {
+Deno.test("holds all twelve Deno pins equal across Woodpecker and GitHub workflows", () => {
   const result = checkCiDenoVersions(realFiles)
-  expect(result.entries).toHaveLength(11)
+  expect(result.entries).toHaveLength(12)
 })
 
 Deno.test("fails when a Woodpecker image version differs", () => {
