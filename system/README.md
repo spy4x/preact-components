@@ -654,9 +654,10 @@ into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 
 ## The `SiteHeader` contract
 
-`SiteHeader` draws a public-site top bar: `brand` on the left; `links` on the right from `lg` up,
-and in a `<details>` disclosure below it; an optional `actions` slot and the menu button always in
-view, beside whichever form `links` is currently taking. It is the public-site sibling of the app
+`SiteHeader` draws a public-site top bar: `brand` at the start; `links` in the middle from `lg`
+up, and in a `<details>` disclosure below it; an optional `actions` slot and the menu button at the
+end, always in view. Start and end follow the reading direction, so they swap sides on a
+right-to-left page. It is the public-site sibling of the app
 shell's side navigation — that one is a signed-in app's frame, this one is a landing page's
 top bar — and the two share the mobile-panel open/close behaviour rather than each writing their
 own; see `mobile-panel.ts` below.
@@ -667,7 +668,7 @@ opens, and the other way round, with or without JavaScript.
 
 **No links, no navigation.** With `links` empty or left out, the bar draws neither `<nav>` nor the
 menu button, because a button that opens an empty panel is a dead control. What remains is `brand`
-on the left and `actions` on the right: the top bar of a single-page tool, in the design language's
+at the start and `actions` at the end: the top bar of a single-page tool, in the design language's
 shell table.
 
 **Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon?, external?, externalHint?, data-*? }`, and
