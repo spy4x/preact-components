@@ -510,7 +510,7 @@ export const billingDemos = {
         name: "locale",
         type: "string",
         description:
-          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one.",
+          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one. Arabic prices keep the letters and symbol in `US$` in that order.",
       },
     ],
     snippet: `<PricingTable
