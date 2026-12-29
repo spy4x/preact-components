@@ -65,16 +65,18 @@ describe("DecisionCard", () => {
       expect(tag).toContain(`aria-keyshortcuts="${index + 1}"`)
     })
     expect(tags[9]).not.toContain("aria-keyshortcuts")
-    expect([...html.matchAll(/role="tooltip"[^>]*><span[^>]*>([^<]+)/g)].map((m) => m[1]))
+    expect([...html.matchAll(/data-hotkey-hint[^>]*>([^<]+)/g)].map((m) => m[1]))
       .toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "N"])
   })
 
   it("keeps shortcuts on the buttons and draws their hints only in tooltips", () => {
     const html = decision({ onDone: () => {} })
-    expect(html).not.toContain("data-hotkey-hint")
+    expect(html).not.toContain("<kbd")
     expect(buttonTags(html).map((tag) => tag.match(/aria-keyshortcuts="([^"]+)"/)?.[1]))
       .toEqual(["1", "2", "3", "N", "E"])
-    expect(html).toMatch(/Mark done<\/button><span[^>]*role="tooltip"[^>]*><span[^>]*>E</)
+    expect(html).toMatch(
+      /Mark done<\/button><span[^>]*role="tooltip"[^>]*><span[^>]*><span[^>]*>E</,
+    )
   })
 
   it("binds no key with hotkeys off", () => {
@@ -212,9 +214,8 @@ describe("DecisionCard", () => {
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Send answer/)
     expect(html).not.toContain(`role="group" aria-labelledby=`)
     expect(html).toContain('aria-keyshortcuts="Control+Enter"')
-    expect(html).toMatch(
-      /Send answer<\/button><span[^>]*role="tooltip"[^>]*><span[^>]*>Ctrl\+Enter</,
-    )
+    // Disabled until text is typed, so no tooltip yet.
+    expect(html).not.toContain('role="tooltip"')
   })
 
   it("offers Mark done pressed with e, as the main action of a to-do", () => {

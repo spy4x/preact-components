@@ -123,7 +123,8 @@ export interface PricingTableLabels {
   pending: string
   /**
    * Shown and announced with the plan and its period, if any, after `onChoose` throws or rejects.
-   * Appears under the button or, while that plan is hidden, below the billing switch until retry.
+   * Appears under the button or, while that plan is hidden, below the billing switch. The next
+   * choice clears it.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -232,6 +233,11 @@ export interface PricingTableProps {
 /** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
 const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
+/** Close a Latin currency symbol like US$ with a left-to-right mark so RTL keeps the $ last. */
+function displayPrice(price: string): string {
+  return /^\u200f\p{N}.*\s[A-Z]+\p{Sc}$/u.test(price) ? price + "\u200e" : price
+}
+
 /**
  * Formats a plan's price with {@link PRICE_FORMAT}.
  *
@@ -241,7 +247,7 @@ const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
  */
 function formatPrice(plan: string, price: PlanPrice, locale: string): string {
   try {
-    return formatMoney(price.amount, price.currency, locale, PRICE_FORMAT)
+    return displayPrice(formatMoney(price.amount, price.currency, locale, PRICE_FORMAT))
   } catch (cause) {
     throw new Error(`cannot format the price of plan ${plan}, amount ${price.amount}`, { cause })
   }
@@ -432,11 +438,11 @@ export function PricingTable(
       {toggled && (
         <fieldset ref={switchRef} class="flex justify-center">
           <legend class="sr-only">{words.intervalLegend}</legend>
-          <div class="inline-flex gap-1 rounded-lg border border-control bg-surface p-1">
+          <div class="inline-flex flex-wrap gap-1 rounded-lg border border-control bg-surface p-1">
             {intervals.map((each) => (
               <label
                 key={each}
-                class={`group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
+                class={`group/option inline-flex grow cursor-pointer items-center justify-center gap-1 rounded-sm px-3 py-1 text-center text-sm wrap-anywhere font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
               >
                 <input
                   type="radio"
@@ -447,7 +453,7 @@ export function PricingTable(
                   checked={interval.value === each}
                   onChange={() => interval.value = each}
                 />
-                <IconCheck class="hidden size-4 group-has-[:checked]/option:block" />
+                <IconCheck class="hidden size-4 group-has-[:checked]/option:block shrink-0" />
                 {words.intervals[each]}
               </label>
             ))}
@@ -664,7 +670,7 @@ export function StruckPrice({ amount, label, class: className }: StruckPriceProp
     <span class={join("relative font-normal wrap-anywhere text-muted", className)}>
       <span class="sr-only">{`, ${label} `}</span>
       <s>
-        <bdi>{amount}</bdi>
+        <bdi>{displayPrice(amount)}</bdi>
       </s>
     </span>
   )
@@ -877,7 +883,9 @@ export function PlanCard(
           <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
             {isolatedIf(
               oldPrice,
-              typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale),
+              typeof price === "string"
+                ? displayPrice(price)
+                : formatPrice(`"${planName}"`, price, formatLocale),
             )}
           </span>
           {typeof price !== "string" && price.interval !== undefined &&

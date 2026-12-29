@@ -91,8 +91,8 @@ const DEMO_PLANS: PricingPlan[] = [
  * `pending`, the way an app does while it opens checkout, until "Clear pending" stands in for that
  * work ending; the count shows a pending table refusing a second choice. Two more switches leave
  * `pending` alone, for a callback that returns at once, and make the callback throw, which shows
- * the `failed` label and hands the error to `reportError`. Hold a failure to switch billing periods
- * before the promise rejects.
+ * the `failed` label and hands the error to `reportError`. Another holds the next failure until it
+ * is unchecked, so you can switch billing periods before the promise rejects.
  */
 function PricingTableDemo() {
   const callbackOn = useSignal(true)
@@ -455,7 +455,7 @@ function PlanOfferPair() {
 export const billingDemos = {
   PricingTable: {
     summary:
-      "Compare plans and switch between monthly and yearly billing without JavaScript using labels at least 44 px tall on phones and 36 px tall from sm up.",
+      "Switch between monthly and yearly billing without JavaScript using labels that wrap and stay at least 44 px tall on phones and 36 px tall from sm up.",
     wide: true,
     props: [
       {
@@ -468,7 +468,7 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Each failure updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and period. A new choice clears it.",
+          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Only a failure of the latest choice updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and period. A new choice clears it.",
       },
       {
         name: "pending",
@@ -510,7 +510,7 @@ export const billingDemos = {
         name: "locale",
         type: "string",
         description:
-          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one.",
+          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one. Arabic prices keep the letters and symbol in `US$` in that order.",
       },
     ],
     snippet: `<PricingTable

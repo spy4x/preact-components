@@ -17,8 +17,8 @@ export type { CoachmarkPlacement }
 export type CoachmarkCloseReason = "escape" | "close" | "goto"
 
 /**
- * The element a coachmark points at: a CSS selector, which names its first visible match, or a ref
- * the app holds.
+ * The element a coachmark points at: a CSS selector, which prefers an exposed match (one not covered
+ * or clipped out of sight) over one that is only visible, or a ref the app holds.
  */
 export type CoachmarkTarget = string | RefObject<HTMLElement>
 
@@ -181,10 +181,10 @@ const COACHMARK_LABELS: Required<Pick<CoachmarkProps, "closeLabel">> = {
  * has moved on keeps their place.
  *
  * The dialog is named by its heading and described by its body and `describedBy`. Each step
- * scrolls an off-screen target into view and makes room above the sheet when possible.
+ * scrolls an off-screen or fully covered target into view and makes room above the sheet when possible.
  * If the page is still running a smooth scroll when the
  * coachmark opens, it re-checks when that glide ends and scrolls the target into view if it is
- * still off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do four
+ * still hidden; any wheel, touch, pointer or key input disarms that re-check, and so do four
  * idle frames, so scrolling away afterwards still works.
  */
 export function Coachmark(
@@ -300,7 +300,7 @@ export function Coachmark(
           typeof target === "string" ? `"${target}"` : "the ref"
         }; showing the step as a sheet.`,
       )
-    } else if (!inViewport(element.getBoundingClientRect())) {
+    } else if (!exposed(element, element.getBoundingClientRect(), surface)) {
       element.scrollIntoView({ block: "center", behavior: "instant" })
     }
 
@@ -328,7 +328,7 @@ export function Coachmark(
     const onScrollEnd = (event: Event) => {
       if (!mayScroll(event)) return
       disarm()
-      if (element !== null && element.isConnected && !inViewport(element.getBoundingClientRect())) {
+      if (element?.isConnected && !exposed(element, element.getBoundingClientRect(), surface)) {
         element.scrollIntoView({ block: "center", behavior: "instant" })
       }
       clearSheet()

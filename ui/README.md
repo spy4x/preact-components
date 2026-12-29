@@ -72,7 +72,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CardHeader` (`card`): `title`, `action` and `headingLevel?` (`2`–`6`: the title becomes that heading; plain text without it), or `children`; `class`
 - `ChangeList` (`change-list`): `months` (`{ id, title, added, fixed, note? }[]`, newest first; entries `{ text, number?, href? }`), `headingLevel?` (`2` default), `labels?` — new things open, fixes in a counted `<details>`, an anchor on every heading; no JavaScript
 - `Checkbox` (`checkbox`): `children` (the label), `labelClass`, `shape?` (`"square"` or `"round"`), native checkbox attrs; forwards `ref`
-- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `stepId?`, `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
+- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which prefers an exposed match), `stepId?`, `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
 - `Cluster` (`layout`): `gap?` (default `sm`), `align?`, `justify?`, `as?`, `class?` — a wrapping row
 - `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `name?` (posts the chosen hex, empty for none), `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
 - `Combobox` (`combobox`): `items`, `value`, `onChange`, `getLabel?`, `aliasesOf?`, `filter?` (default: `searchEntries` over label and aliases), `groupOf?`, `isGroupLead?`, `onCreate?` (may return a promise), `loading?`, `loadingMessage?`, `ariaLabel?`, `aria-labelledby?`, `id?`, `required?`, `requiredMessage?`, `autoFocus?`
@@ -636,8 +636,11 @@ end of the line, to the right in a left-to-right page and to the left in a right
 
 While a hint is on screen its box — the bridge to the trigger included — sits over whatever is behind
 it and takes the clicks that would have gone there. It is inert again the moment the hint is hidden.
-The reveal itself is Tailwind's `group-hover/tooltip` and `group-focus-within/tooltip`, a named
-group, so hovering a caller's own `.group` around the trigger reveals nothing. Tailwind compiles every
+The hint stays up for `:focus-visible`, including a text field clicked for editing. A tap that
+focuses the trigger also shows the hint until blur or Escape. Clicking a button with a mouse
+leaves only hover holding the hint. Moving away hides it, and Escape reaches the dialog
+even while the pointer is still there. Tailwind's named `group-hover/tooltip` means hovering a
+caller's own `.group` around the trigger reveals nothing. Tailwind compiles every
 hover style inside `@media (hover: hover)`: on a device that reports no hover-capable pointer the
 hint is reached by focus only, which is the right behaviour on a touch screen. The browser checks
 drive both paths: one moves a real pointer onto the trigger and asserts the hint appears and then
@@ -1600,7 +1603,9 @@ component's own state — goes with the row instead of staying behind to describ
 in its old place. `pages/checks/ui.ts` proves it on the catalogue card's Flag column, whose
 checkboxes are deliberately uncontrolled. Keys must be distinct across `rows`. The same key is
 stamped as `data-row-key` on each row's first cell, exported as `rowKeyAttribute`, so a page or a
-browser check can point at a specific row without depending on its rendered text.
+browser check can point at a specific row without depending on its rendered text. To use this
+attribute, choose keys that differ as text. The number `1` and the string `"1"` keep separate row
+state but both produce `data-row-key="1"`.
 
 **Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
 build cells only near the viewport, with two extra rows on either side. The table measures rows
@@ -2448,10 +2453,16 @@ open modal dialog. Holding a key down clicks once: its repeats are cancelled and
 two buttons share a key, the one whose listener was registered first (usually the one mounted first)
 clicks and the other does nothing; a disabled button passes the key on, so the next button with that
 key clicks. The button gets `aria-keyshortcuts` (a `Button` only while enabled and not busy), and a
-`Kbd` hint inside it shows the key where the main pointer is fine (a mouse or a trackpad). `Button` also
-hides the hint below `sm` without turning off the shortcut. The hint is hidden from screen readers,
-which read `aria-keyshortcuts` instead; `hotkeyHint={false}` turns it off, an icon-only button has
-none unless `hotkeyHint` asks, and `kbdLabels` changes its words.
+tooltip shows the key on hover and on keyboard focus where the main pointer is fine (a mouse or a
+trackpad). The key is never printed inside a `Button`, so a hotkey does not widen it; a tab and a
+menu item show theirs inside. The tooltip is passive: a click passes through it, and Escape hides it
+and still reaches a dialog around the button. It is hidden while the page or a box around the button
+scrolls, and back when the scroll ends if the button is in view. A button with a shortcut sits in a
+`display: contents` wrapper, so a parent's direct-child styles (`space-y-*`, `divide-*`) do not
+reach it; space such a row with `gap`.
+`hotkeyHint={false}` turns the tooltip off, an icon-only button has none unless `hotkeyHint` asks,
+and `kbdLabels` changes its words. A button you already wrap in a `Tooltip` needs
+`hotkeyHint={false}`, or it shows two.
 
 A `DropdownItem`'s key works while its menu is closed too, because a menu that shows a key beside an
 item teaches the reader to press it without opening the menu. A closed menu's items are not
@@ -2512,8 +2523,8 @@ or nothing had focus, the palette tries the button, then gives up focus to the p
 button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
 which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
-while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first as a
-button's hotkey hint, from `sm` up and only where the main pointer is fine; `kbdLabels` changes its
+while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first inside
+it, or in the icon's tooltip, only where the main pointer is fine; `kbdLabels` changes its
 words. `hotkeys` names other keys, and `[]` turns them off. Inside a dialog they open the palette
 only when that dialog holds its trigger, and while a modal dialog is open they wait. Two palettes
 bound to the same keys on one page: the first mounted opens, so give the other `hotkeys={[]}`.
@@ -3337,13 +3348,15 @@ it moves over the target. Its place is measured in script on every animation fra
 shown, the same way in every browser, so it follows a scroll, a resize, a target that moves and a
 step whose text grows; on a fast scroll it can trail its target by a frame. Below 640 px wide, and
 when the target is missing or cannot be shown, the step is a sheet along the bottom edge, and a
-missing target logs a warning. A selector that matches several elements names the first visible one,
-so a control the page draws twice, in a rail on a wide screen and a tab bar on a narrow one, is
-found where it shows; an element with no box or under `visibility: hidden` is not visible. While a
-step is shown its target has an outline and `aria-describedby` pointing at the step's text; each
-goes back to what it was afterwards. If the target disappears or becomes hidden, the outline and
-description move to the next visible match, even if it appears later. If another element covers
-the target or a container clips it completely, the step prefers an exposed match. Go to checks
+missing target logs a warning. A selector that matches several elements prefers an exposed match,
+one inside the window that is not covered or clipped out of sight. With none exposed, it keeps a
+visible match to scroll to. So a control the page draws twice, in a rail on a wide screen and a tab
+bar on a narrow one, is found where it shows; an element with no box or under `visibility: hidden`
+is not visible. While a step is shown its target has an outline and `aria-describedby` pointing at
+the step's text; each goes back to what it was afterwards. If the target disappears or becomes
+hidden, the outline and description move to another visible match, even if it appears later. If
+another element covers the target or a container clips it completely, they move to an exposed
+match, if there is one. Go to checks
 again before activating the control and stays disabled while that control is disabled. If Go to
 disappears while focused, focus moves to the heading. A returning target leaves focus in place.
 
@@ -3360,11 +3373,10 @@ The step is a `role="dialog"`, so while focus is inside it the page's `useHotkey
 fire unless a binding sets `inDialogs`. They fire again once focus leaves the step: Tab moves on to
 the page, and Go to closes the step.
 
-A target that is off-screen is scrolled into view at once. If the page is still running a smooth
-scroll when the step opens, it re-checks when that glide ends and scrolls the target back into
-view if it is off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do
-four idle frames, so scrolling away afterwards still leaves the step as a sheet and never points at
-the wrong control.
+Each step scrolls its target into view if it is off-screen or fully covered, for example by a
+sticky header. If a smooth scroll is already running when the step opens, it checks again when
+the glide ends. Any wheel, touch, pointer or key input disarms that re-check, as do four idle
+frames. Scrolling the target off-screen afterwards leaves the step as a sheet.
 
 ## Billing
 

@@ -63,7 +63,8 @@ async function ignoresOuterGroup(page: Page): Promise<string> {
   await page.locator(TRIGGER).hover()
   await shows(page, "hovering its own trigger")
   await page.mouse.move(0, 0)
-  await page.locator(TRIGGER).focus()
+  await page.locator(SIBLING).press("Tab")
+  await page.locator(TRIGGER + ":focus").waitFor()
   await shows(page, "focusing its own trigger")
   return `hidden for the outer group, shown for its trigger, axe ${axe}`
 }

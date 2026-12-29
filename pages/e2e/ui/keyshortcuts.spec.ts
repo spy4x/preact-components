@@ -63,7 +63,11 @@ async function pressAndWatch(page: Page, control: Locator, key: string): Promise
 /** Throw when `control` is missing its hint or its announcement. */
 async function assertShown(control: Locator, { announced }: ShownKey): Promise<void> {
   await control.and(control.page().locator(`[aria-keyshortcuts="${announced}"]`)).waitFor()
-  const hint = control.locator("[data-hotkey-hint]")
+  // A `Button` keeps the hint in the tooltip beside it; the date range trigger draws it inside.
+  const hint = control.locator("[data-hotkey-hint]").or(
+    control.locator("xpath=following-sibling::span[@role='tooltip']//*[@data-hotkey-hint]"),
+  )
+  await control.hover()
   await hint.waitFor()
   const text = (await hint.innerText()).trim()
   if (text !== announced) throw new Error(`the hint reads "${text}", not "${announced}"`)

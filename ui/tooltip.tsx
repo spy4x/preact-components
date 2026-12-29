@@ -87,9 +87,9 @@ export type TooltipProps =
  *   the hint along with it. A press that hid the hint and reaches the trigger is stopped there,
  *   default prevented, so a `Modal` or `Drawer` around it stays open; the next Escape, with the
  *   hint already gone, closes it. An Escape an input method takes does nothing here. The limit:
- *   when focus sits on another control and only the pointer holds the hint, the press belongs to
- *   that control, so the hint hides and the press goes on to whatever it does there, closing a
- *   dialog included.
+ *   when only the pointer holds the hint, the press continues to the dialog, even if a click
+ *   left focus on the button. Focus holds the hint after a tap or for `:focus-visible`, including
+ *   a field clicked for editing.
  *
  *   Attached once on mount rather than only while engaged, and reading `hovered`/`focused` at
  *   press time rather than closing over `engaged`: an effect that (re)attaches only once
