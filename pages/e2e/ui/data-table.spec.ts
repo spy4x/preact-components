@@ -739,6 +739,47 @@ export const specs: readonly Spec[] = [
       return `${key} reached invoice ${expected}`
     },
   })),
+  ...(["Tab", "Shift+Tab"] as const).map((key): Spec => ({
+    name: `DataTable Tab order: ${key} reuses rows until it leaves the body`,
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      const forward = key === "Tab"
+      const id = forward ? 1 : 1000
+      await page.addStyleTag({
+        content: `${HISTORY} td:not([data-row-key="${id}"]) a { display: none }`,
+      })
+      const { mounted } = await scrollHistory(page, { top: forward ? 0 : 1e6 })
+      await panel.locator(`td[data-row-key="${id}"] a`).focus()
+      await panel.evaluate((node) => {
+        const after = document.createElement("button")
+        after.id = "after-invoices"
+        node.after(after)
+        let added = 0
+        node.dataset.added = "0"
+        new MutationObserver((records) => {
+          for (const record of records) {
+            for (const child of record.addedNodes) {
+              if (child instanceof Element && child.matches("tr[aria-rowindex]")) added++
+            }
+          }
+          node.dataset.added = String(added)
+        }).observe(node.querySelector("tbody")!, { childList: true })
+      })
+      await page.keyboard.press(key)
+      const target = forward ? "#after-invoices" : `${HISTORY} thead button`
+      if (!await page.locator(`${target}:focus`).count()) throw new Error(`${key} missed ${target}`)
+      const added = Number(await panel.getAttribute("data-added"))
+      const remaining = await panel.locator("tr[aria-rowindex]").count()
+      // Returning to the header also brings the first window back on screen.
+      if (added > mounted * 2 || !remaining || remaining > mounted * 2) {
+        throw new Error(
+          `${key} added ${added} rows and left ${remaining} mounted, window ${mounted}`,
+        )
+      }
+      return `${key} added ${added} rows and left ${remaining} mounted`
+    },
+  })),
   {
     name: "DataTable Tab order: a long gap keeps only two windows mounted",
     pageId: "ui",

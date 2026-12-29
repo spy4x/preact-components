@@ -9,6 +9,7 @@ import {
   PlanCard,
   type PricingPlan,
   PricingTable,
+  StruckPrice,
   SubscriptionStatus,
   UpgradePrompt,
 } from "./billing.tsx"
@@ -860,6 +861,25 @@ describe("PlanCard under a translator", () => {
     const html = card("en")
     expect(html).toContain(">€12</span>")
     expect(html).toContain("October 31, 2026")
+  })
+})
+
+describe("StruckPrice", () => {
+  it("strikes the amount and reads the caller's words before it", () => {
+    const html = render(
+      <p>
+        <bdi>$3</bdi> a month <StruckPrice amount="$4" label="regular price" />
+      </p>,
+    )
+
+    expect(html).toContain("<s><bdi>$4</bdi></s>")
+    expect(html.replace(/<[^>]*>/g, "")).toBe("$3 a month , regular price $4")
+  })
+
+  it("takes the caller's text size", () => {
+    const html = render(<StruckPrice amount="$4" label="regular price" class="text-xl" />)
+
+    expect(html).toContain("text-xl")
   })
 })
 

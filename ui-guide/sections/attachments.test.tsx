@@ -5,6 +5,13 @@ import { isUuid } from "@spy4x/platform/universal/uuid"
 import { attachmentDemos, waitingAttachment } from "./attachments.tsx"
 
 describe("attachmentDemos", () => {
+  it("links only tickets.png to the Lightbox example", () => {
+    const html = render(<>{attachmentDemos.AttachmentList.render()}</>)
+    const links = html.split("</li>").filter((row) => row.includes('href="#/display/lightbox"'))
+    expect(links).toHaveLength(1)
+    expect(links[0]).toContain("tickets.png")
+  })
+
   it("renders initial attachment rows with version 7 UUIDs", () => {
     const html = render(<>{attachmentDemos.AttachmentList.render()}</>)
     const ids = [...html.matchAll(/id="guide-attachments-([^"]+)-meta"/g)].map((m) => m[1])

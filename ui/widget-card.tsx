@@ -250,6 +250,13 @@ export interface WidgetStatProps {
    * "1,234,567" for "1.2M". The printed value is then hidden from it.
    */
   valueLabel?: string
+  /**
+   * The text whose length picks the size, when `value` holds more than the number, such as
+   * "₫1,234,567,890" for "about ₫1,234,567,890". The value then draws as large as the number alone
+   * would, and its words take a line of their own where the card is too narrow for both. Put an
+   * ordinary space between them: a no-break space would make the number itself break.
+   */
+  sizeBy?: string
   /** Muted lines under the number: what it counts, and its change against the period before. */
   lines?: readonly ComponentChildren[]
 }
@@ -277,7 +284,9 @@ const VALUE_SIZES: readonly { units: number; class: string }[] = [
 
 /** The size classes for a value of this text: the first step of {@link VALUE_SIZES} it fits. */
 function valueSize(text: string): string {
-  const units = [...text].reduce((sum, char) => sum + (/[\s,.'’]/.test(char) ? 0.5 : 1), 0)
+  // Format characters (the direction marks round an amount) take no room on the screen.
+  const units = [...text.replace(/\p{Cf}/gu, "")]
+    .reduce((sum, char) => sum + (/[\s,.'’]/.test(char) ? 0.5 : 1), 0)
   return VALUE_SIZES.find((step) => units <= step.units)?.class ?? "text-base"
 }
 
@@ -286,17 +295,19 @@ function valueSize(text: string): string {
  * never coloured as good or bad.
  *
  * The number never runs out of its card and is never cut or shortened: it steps down from
- * `text-3xl` to `text-base` by its length and its card's width (a container query), and a value
- * too long even for `text-base` wraps rather than overflowing.
+ * `text-3xl` to `text-base` by its length, or that of `sizeBy`, and its card's width (a container
+ * query), and a value too long even for `text-base` wraps rather than overflowing.
  *
  * @param props See {@link WidgetStatProps}.
  */
-export function WidgetStat({ value, valueLabel, lines = [] }: WidgetStatProps): JSX.Element {
+export function WidgetStat(
+  { value, valueLabel, sizeBy, lines = [] }: WidgetStatProps,
+): JSX.Element {
   return (
     <div class="@container flex flex-col gap-1">
       <p
         class={`font-semibold tabular-nums text-foreground wrap-anywhere ${
-          valueSize(String(value))
+          valueSize(sizeBy ?? String(value))
         }`}
       >
         {/* ARIA does not name a paragraph, so the full value is text a screen reader reads. */}
