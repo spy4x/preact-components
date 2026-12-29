@@ -3336,8 +3336,25 @@ export const specs: readonly Spec[] = [
       return "the same button became Review changes with focus on it, and called onReview"
     },
   },
+  ...[
+    ["unsent-cancel", "cancelled"],
+    ["unsent-sign-out-anyway", "signed out anyway"],
+  ].map(([button, outcome]): Spec => ({
+    name: `UnsentChangesDialog: offline sign-out decision: ${outcome}`,
+    pageId: "system",
+    run: async (page) => {
+      await unsentDemo(page, "unsent-demo-offline").click()
+      await openUnsentDialog(page)
+      await unsentDialog(page, "unsent-wait").click()
+      await unsentDialog(page).getByRole("progressbar").waitFor()
+      await unsentDialog(page, button).click()
+      const result = await unsentDemo(page, "unsent-demo-log").textContent()
+      if (result !== outcome) throw new Error(`${button}: expected ${outcome}, got ${result}`)
+      return outcome
+    },
+  })),
   {
-    name: "UnsentChangesDialog: at 390 px the buttons stack full width with the primary on top",
+    name: "UnsentChangesDialog: at 390 px the buttons stack full width in Tab order, primary last",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -3351,13 +3368,19 @@ export const specs: readonly Spec[] = [
         if (!box) throw new Error("a footer button is not drawn")
         return box
       })
-      if (!(send.y < signOut.y && signOut.y < cancel.y)) {
-        throw new Error(`the buttons are not stacked primary first: ${JSON.stringify(boxes)}`)
+      if (!(cancel.y < signOut.y && signOut.y < send.y)) {
+        throw new Error(`the buttons are not stacked Cancel first: ${JSON.stringify(boxes)}`)
       }
       if (new Set([send.width, signOut.width, cancel.width]).size !== 1) {
         throw new Error(`the buttons differ in width: ${JSON.stringify(boxes)}`)
       }
-      return `${send.width} px wide, stacked`
+      await expectUnsentFocus(page, "unsent-wait")
+      await unsentDialog(page).getByRole("button", { name: "Close" }).focus()
+      for (const button of ["unsent-cancel", "unsent-sign-out-anyway", "unsent-wait"]) {
+        await page.keyboard.press("Tab")
+        await expectUnsentFocus(page, button)
+      }
+      return `${send.width} px wide, stacked in Tab order`
     },
   },
   {
@@ -3409,6 +3432,13 @@ export const specs: readonly Spec[] = [
       await scan("asking")
       await unsentDialog(page, "unsent-wait").click()
       await unsentDialog(page, "unsent-status").filter({ hasText: "You're offline." }).waitFor()
+      const bar = unsentDialog(page).getByRole("progressbar")
+      const muted = await bar.evaluate((track) => {
+        const body = track.closest("dialog")?.querySelector("p")
+        return body && track.firstElementChild &&
+          getComputedStyle(track.firstElementChild).backgroundColor === getComputedStyle(body).color
+      })
+      if (!muted) throw new Error("the offline fill does not match the muted body text")
       await scan("offline")
       return "asking and offline: no violations"
     },

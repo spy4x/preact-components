@@ -116,9 +116,14 @@ export function FeatureCard(
             target={target}
             rel={rel}
             aria-describedby={id}
-            class="mt-auto inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+            class="mt-auto self-start rounded-sm text-sm font-medium wrap-anywhere text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
           >
-            {linkLabel} <IconArrowRight class="size-4" />
+            {linkLabel}
+            {/* A word joiner keeps the arrow with the last character without changing the label. */}
+            <span aria-hidden="true" class="whitespace-nowrap select-none">
+              {"\u2060"}
+              <IconArrowRight class="ms-1 inline size-4 align-middle" />
+            </span>
           </a>
         )}
       </div>

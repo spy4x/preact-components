@@ -4459,7 +4459,8 @@ const tags = seoHeadTags(head)`,
       {
         name: "sent",
         type: "number",
-        description: "Sent since Send was pressed, for the progress bar.",
+        description:
+          "Sent since Send was pressed. The heading shows the total, with the unsent count below and progress while online.",
       },
       {
         name: "state",
