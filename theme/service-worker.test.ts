@@ -82,7 +82,7 @@ describe(`serviceWorker`, () => {
     expect(plugin.buildEnd).toBeUndefined()
   })
 
-  it(`hashes after every other plugin's writeBundle, whatever the plugin order`, () => {
+  it(`hashes after every plain writeBundle, whatever the plugin order`, () => {
     const { plugin } = fixture({ "index.html": `x` })
     expect(plugin.writeBundle).toMatchObject({ order: `post`, sequential: true })
   })

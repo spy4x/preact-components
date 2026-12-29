@@ -142,12 +142,14 @@ async function readFiles(
  * Builds the worker at `entry` into the output folder once the app build is written, as one
  * classic script (`iife`). The build id, a hash of every other file in that folder, is defined in
  * the worker as `__BUILD_ID__` (see `buildIdName`); the worker uses it in its cache name. The work
- * runs in `writeBundle`, after every other plugin's `writeBundle` (such as `webManifest`'s), so
- * their files are in the hash whatever the plugin order. A failed app build never reaches
- * `writeBundle`, so it builds no worker and the app build's own error is the one reported. With
- * several environments, the worker goes into the output folder of the environment whose bundle was
- * written (Vite 6+). A build with `build.write: false` writes nothing, so it calls no
- * `writeBundle`; the plugin throws for it rather than build no worker.
+ * runs in a `writeBundle` hook with `order: "post"`, after every plain `writeBundle` (such as
+ * `webManifest`'s) whatever the plugin order, and after every other `post` one listed before it, so
+ * their files are in the hash. A plugin listed after this one whose `writeBundle` is also `post`
+ * writes after the hash: list it before this one. A failed app build never reaches `writeBundle`,
+ * so it builds no worker and the app build's own error is the one reported. With several
+ * environments, the worker goes into the output folder of the environment whose bundle was written
+ * (Vite 6+). A build with `build.write: false` writes nothing, so it calls no `writeBundle`; the
+ * plugin throws for it rather than build no worker.
  *
  * The dev server serves the same worker from memory at `/<fileName>` (under Vite's `base`), built
  * with the same settings, with `__BUILD_ID__` set to `"dev"` and `Cache-Control:
@@ -221,7 +223,8 @@ export function serviceWorker(options: ServiceWorkerOptions): VitePlugin {
       })
     },
     // `post` and `sequential`: Rollup runs `writeBundle` hooks in parallel, so this one waits for
-    // every other plugin's to finish writing before it hashes the folder.
+    // every plain one, and every `post` one listed before it, to finish writing before it hashes
+    // the folder. A `post` one listed after it runs later.
     writeBundle: {
       order: "post",
       sequential: true,

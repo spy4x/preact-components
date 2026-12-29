@@ -1,8 +1,13 @@
 /**
- * Holds this repository's own packages to the spacing scale (#331), and to logical sides (#876): every padding, margin, gap,
- * `space-x/y` and scroll margin/padding class in them uses a step from `SPACING_STEPS`, never an
- * arbitrary value. There is no allow-list: a component that needs an off-scale value takes the
- * nearest step. `docs/spacing.md` has the rule; `@spy4x/preact-theme/spacing` has the checker.
+ * Holds this repository's own packages to the spacing scale and to logical sides.
+ *
+ * Spacing: every padding, margin, gap, `space-x/y` and scroll margin/padding class in them uses a
+ * step from `SPACING_STEPS`, never an arbitrary value. It has no allow-list: a component that needs
+ * an off-scale value takes the nearest step. `docs/spacing.md` has the rule.
+ *
+ * Logical sides: no class names a physical side, except in the files {@link PHYSICAL_SIDES_LEFT}
+ * lists and the classes {@link PHYSICAL_SIDE_EXCEPTIONS} lists. `theme/README.md`, "Logical sides",
+ * has the rule. `@spy4x/preact-theme/spacing` has both checkers.
  *
  * It reads every `.ts`, `.tsx` and `.css` file of every workspace member, test files excepted: a
  * test asserts on classes, and the checker's own test has to spell out the classes it must
@@ -78,7 +83,7 @@ describe("spacing scale", () => {
     expect(await offScale(await sourceFiles())).toEqual([])
   })
 
-  it("reads every package, the preset and the demo, and skips test files and generated files", async () => {
+  it("reads every package, the preset and the demo, but no test or generated file", async () => {
     const files = await sourceFiles()
     for (
       const path of [
@@ -118,9 +123,8 @@ describe("spacing scale", () => {
 
 /**
  * Files that still name a physical side (`ml-`, `left-`, `text-right`, `border-l` and the rest),
- * which do not flip on a right-to-left page. Steps 3 and 4 of #876 convert them to logical classes
- * and delete each file from this list as they go; the list only shrinks, and #876 closes with it
- * empty. Every other file is held to logical sides now.
+ * which do not flip on a right-to-left page. #2294 converts them to logical classes and deletes
+ * them from this list, which only shrinks. Every other file is held to logical sides now.
  */
 const PHYSICAL_SIDES_LEFT = [
   "ui-guide/instructions.tsx",
@@ -139,11 +143,14 @@ const PHYSICAL_SIDE_EXCEPTIONS: Readonly<
   "charts/line-chart.tsx": {
     classes: ["left-[attr(data-left_type(<percentage>))]"],
     reason:
-      "aligns HTML dots, crosshair and X-axis labels with the physical left-to-right SVG viewBox plot coordinates",
+      "aligns HTML dots, crosshair and X-axis labels with the left-to-right SVG plot coordinates",
   },
 }
 
-/** One line per unexcepted class in `files` that names a physical side: `path:line:column class → logical`. */
+/**
+ * One line per unexcepted class in `files` that names a physical side:
+ * `path:line:column class → logical`.
+ */
 async function physicalSides(
   files: string[],
   read: (path: string) => Promise<string> = readSource,
@@ -163,13 +170,13 @@ async function physicalSides(
 }
 
 describe("logical sides", () => {
-  it("finds no class naming a physical side outside the files #876 has yet to convert", async () => {
+  it("finds no class naming a physical side outside the listed files", async () => {
     const files = await sourceFiles()
     expect(await physicalSides(files.filter((path) => !PHYSICAL_SIDES_LEFT.includes(path))))
       .toEqual([])
     const left = await physicalSides(PHYSICAL_SIDES_LEFT)
     console.log(
-      `${left.length} physical side(s) left in ${PHYSICAL_SIDES_LEFT.length} file(s), #876`,
+      `${left.length} physical side(s) left in ${PHYSICAL_SIDES_LEFT.length} file(s), #2294`,
     )
   })
 
