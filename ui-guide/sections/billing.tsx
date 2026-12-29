@@ -321,7 +321,9 @@ function StruckPriceDemo() {
   return (
     <Stack gap="sm">
       <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <bdi class="text-3xl font-semibold">$3 a month</bdi>
+        <span class="text-3xl font-semibold">
+          <bdi>$3 a month</bdi>
+        </span>
         <StruckPrice amount="$4" label="regular price" class="text-xl" />
       </p>
       <p class="text-sm text-muted">
@@ -713,7 +715,7 @@ export const billingDemos = {
       },
     ],
     snippet: `<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-  <bdi class="text-3xl font-semibold">$3 a month</bdi>
+  <span class="text-3xl font-semibold"><bdi>$3 a month</bdi></span>
   <StruckPrice amount="$4" label="regular price" class="text-xl" />
 </p>
 <p class="text-sm text-muted">
