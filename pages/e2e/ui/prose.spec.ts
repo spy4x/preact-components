@@ -1,5 +1,4 @@
 import type { Locator, Page } from "playwright-core"
-import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -263,21 +262,23 @@ const firstColumnSpecs: Spec[] = [
         cell.innerHTML = '<a href="#guide-prose-limits">20 attempts</a>'
       })
       const link = region.getByRole("link", { name: "20 attempts", exact: true })
+      // `expectNotCovered` scrolls its target into view first, which would hide a failure here.
+      const reachable = () =>
+        link.evaluate((node) => {
+          const box = node.getBoundingClientRect()
+          const y = box.y + box.height / 2
+          return [box.left + 1, box.right - 1].every((x) =>
+            document.elementFromPoint(x, y) === node
+          )
+        })
       for (const dir of ["ltr", "rtl"] as const) {
         await region.focus()
         await scrollTable(region, dir, 1)
-        if (
-          await link.evaluate((node) => {
-            const box = node.getBoundingClientRect()
-            const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
-            return top === node
-          })
-        ) {
-          throw new Error(`${dir}: the link is not under the first column before Tab`)
-        }
+        await region.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }))
+        if (await reachable()) throw new Error(`${dir}: the link is not under the first column`)
         await page.keyboard.press("Tab")
         await link.and(page.locator(":focus")).waitFor()
-        await expectNotCovered(link)
+        if (!await reachable()) throw new Error(`${dir}: the first column covers the focused link`)
       }
     },
   },
