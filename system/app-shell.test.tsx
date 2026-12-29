@@ -59,6 +59,48 @@ function accountPanelClasses(header: Partial<AppShellProps["account"]>): string 
 }
 
 describe("AppShell", () => {
+  for (
+    const [item, bell, path, selected, state] of [
+      ["/settings", "/settings/news", "/settings/news", "bell", "page"],
+      ["/settings", "/settings/news", "/settings/news/1", "bell", "true"],
+      ["/settings/news", "/settings", "/settings/news", "item", "page"],
+      ["/settings/news", "/settings", "/settings/news/1", "item", "true"],
+      ["/", "/news", "/other", "neither", "false"],
+    ]
+  ) {
+    it(`marks ${selected} for ${path} across the column, tabs and sheet (bell at ${bell})`, () => {
+      const html = shell({
+        items: [{ ...itemsOf(1)[0], href: item }],
+        notifications: { href: bell },
+        currentPath: path,
+      })
+      for (const [key, href] of [["item", item], ["bell", bell]]) {
+        const tags = html.match(new RegExp(`<a [^>]*href="${href}"[^>]*>`, "g")) ?? []
+        expect(tags).toHaveLength(2)
+        for (const tag of tags) {
+          expect(tag).toContain(`aria-current="${selected === key ? state : "false"}"`)
+        }
+      }
+    })
+  }
+
+  for (const key of ["i2", "notifications"]) {
+    it(`keeps an explicit destination key "${key}" ahead of a bell section`, () => {
+      const html = shell({
+        items: [{ ...itemsOf(1)[0], key }],
+        currentKey: key,
+        currentPath: "/notifications/1",
+      })
+      expect(html.match(/<a href="\/i1" aria-current="page"/g)).toHaveLength(2)
+      expect(html.match(/<a href="\/notifications" aria-current="false"/g)).toHaveLength(2)
+    })
+  }
+
+  it("keeps the current destination without a bell", () => {
+    const html = shell({ notifications: undefined, currentPath: "/i1/1" })
+    expect(html.match(/<a href="\/i1" aria-current="true"/g)).toHaveLength(2)
+  })
+
   it("names the bell with its unread count and hides the badge", () => {
     const column = whole(shell(), "rail-shell-column", "aside")
     expect(column).toContain('aria-label="Notifications, 3 unread"')
