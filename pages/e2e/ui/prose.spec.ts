@@ -1,4 +1,5 @@
 import type { Locator, Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -106,8 +107,214 @@ const noGrowthSpecs: Spec[] = [
   },
 ]
 
+/** The two scrolling tables of the Prose card. */
+const WIDE_TABLES = ["Limits", "Runs per month"]
+
+/** One table region of the Prose card, by its name. */
+function tableRegion(page: Page, name: string) {
+  return page.locator("#demo-Prose [data-prose-table]")
+    .and(page.getByRole("region", { name, exact: true }))
+}
+
+/** Scroll a table region in `dir` to a share of its range: 0 is its start and 1 its end. */
+function scrollTable(region: Locator, dir: "ltr" | "rtl", share: number) {
+  return region.evaluate((box, { dir, share }) => {
+    box.setAttribute("dir", dir)
+    const end = box.scrollWidth - box.clientWidth
+    box.scrollLeft = end * share * (dir === "rtl" ? -1 : 1)
+    if (share > 0 && Math.abs(box.scrollLeft) < 14) throw new Error(`only ${end}px to scroll`)
+  }, { dir, share })
+}
+
+/**
+ * Colours along the header row's top padding, above its text: three points of the first column,
+ * then the pixel just past it and one clear of its shade.
+ */
+async function headerColours(region: Locator) {
+  await region.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }))
+  const png = (await region.screenshot({ animations: "allow" })).toString("base64")
+  return await region.evaluate(async (box, png) => {
+    const image = new Image()
+    image.src = "data:image/png;base64," + png
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.width
+    canvas.height = 1
+    const ctx = canvas.getContext("2d")
+    const cell = box.querySelector("th:first-child")
+    if (!ctx || !cell) throw new Error("no canvas or no header cell")
+    ctx.drawImage(image, 0, -6)
+    const width = Math.round(cell.getBoundingClientRect().width)
+    return [3, width >> 1, width - 3, width + 1, width + 24].map((x) => {
+      const at = getComputedStyle(box).direction === "rtl" ? image.width - 1 - x : x
+      return [...ctx.getImageData(at, 0, 1, 1).data.slice(0, 3)]
+    })
+  }, png)
+}
+
+/** The largest difference of two colours in one RGB channel. */
+function colourGap(a: readonly number[], b: readonly number[]) {
+  return Math.max(...a.map((value, i) => Math.abs(value - b[i])))
+}
+
+const firstColumnSpecs: Spec[] = [
+  {
+    name: "Prose wide tables at 390 px: every first cell stays at the region's start edge at the " +
+      "start, middle and end of the scroll, in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      for (const name of WIDE_TABLES) {
+        const region = tableRegion(page, name)
+        for (const dir of ["ltr", "rtl"] as const) {
+          for (const share of [0, 0.5, 1]) {
+            await scrollTable(region, dir, share)
+            const gaps = await region.evaluate((box, dir) => {
+              const edge = box.getBoundingClientRect()
+              return Array.from(box.querySelectorAll("tr > :first-child"), (cell) => {
+                const at = cell.getBoundingClientRect()
+                return Math.round(dir === "rtl" ? edge.right - at.right : at.left - edge.left)
+              })
+            }, dir)
+            if (gaps.length < 3 || gaps.some((gap) => gap !== 0)) {
+              throw new Error(`${name}, ${dir}, scrolled ${share}: first cells at ${gaps}px`)
+            }
+          }
+        }
+      }
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `Prose tables at 390 px, ${colorScheme}: nothing shows through the first column, and it ` +
+      "has a shade only while the table is scrolled, in LTR and RTL",
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const wide = tableRegion(page, "Limits")
+      const fit = tableRegion(page, "Files")
+      await page.evaluate(() => document.fonts.ready)
+      // A strong colour in the other columns shows wherever they pass behind the first one.
+      for (const region of [wide, fit]) {
+        await region.locator("th:not(:first-child)").evaluateAll((cells) => {
+          for (const cell of cells) cell.style.backgroundColor = "rgb(0 160 0)"
+        })
+      }
+      for (const dir of ["ltr", "rtl"] as const) {
+        await scrollTable(fit, dir, 0)
+        await scrollTable(wide, dir, 0)
+        const [ground, , , ...rest] = await headerColours(wide)
+        const [, , , ...fitting] = await headerColours(fit)
+        for (const [what, [near, far]] of [["unscrolled", rest], ["fitting", fitting]] as const) {
+          if (colourGap(near, far) > 5) {
+            throw new Error(`${dir}: the ${what} table has a shade, ${near} beside ${far}`)
+          }
+        }
+        for (const share of [0.5, 1]) {
+          await scrollTable(wide, dir, share)
+          const [start, middle, end, near, far] = await headerColours(wide)
+          for (const colour of [start, middle, end]) {
+            if (colourGap(colour, ground) > 2) {
+              throw new Error(`${dir}, scrolled ${share}: ${colour} on the ${ground} column`)
+            }
+          }
+          if (colourGap(near, far) <= 5) {
+            throw new Error(`${dir}, scrolled ${share}: no shade, ${near} beside ${far}`)
+          }
+        }
+      }
+    },
+  })),
+  {
+    name:
+      "Prose wide tables at 390 and 320 px: an 84-character unbroken name in the first column " +
+      "leaves at least 25% of the region to the other columns",
+    pageId: "ui",
+    run: async (page) => {
+      const seen: string[] = []
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 })
+        for (const name of WIDE_TABLES) {
+          const [column, region] = await tableRegion(page, name).evaluate((box) => {
+            const cell = box.querySelector("tbody td")
+            if (!cell) throw new Error("the table has no cell")
+            cell.textContent = "averylongunbrokenname".repeat(4)
+            return [cell.getBoundingClientRect().width, box.clientWidth]
+          })
+          const left = Math.round((1 - column / region) * 100)
+          seen.push(`${name} at ${width}px: ${Math.round(column)} of ${region}px, ${left}% left`)
+          if (left < 25) throw new Error(seen.join("; "))
+        }
+      }
+      return seen.join("; ")
+    },
+  },
+  {
+    name:
+      "Prose wide table at 390 px: Tab from the end of the scroll brings a link in the second " +
+      "column clear of the first, in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const region = tableRegion(page, "Limits")
+      await region.locator("tbody td:nth-child(2)").first().evaluate((cell) => {
+        cell.innerHTML = '<a href="#guide-prose-limits">20 attempts</a>'
+      })
+      const link = region.getByRole("link", { name: "20 attempts", exact: true })
+      for (const dir of ["ltr", "rtl"] as const) {
+        await region.focus()
+        await scrollTable(region, dir, 1)
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus")).waitFor()
+        await expectNotCovered(link)
+      }
+    },
+  },
+  {
+    name: "Prose tables with a spanning cell or a single column keep their first cells in the flow",
+    pageId: "ui",
+    run: async (page) => {
+      const region = tableRegion(page, "Limits")
+      await region.waitFor()
+      const seen = await region.evaluate((box) => {
+        const original = box.innerHTML
+        const positions = (change: (table: HTMLTableElement) => void) => {
+          box.innerHTML = original
+          const table = box.querySelector("table")
+          if (!table) throw new Error("the region has no table")
+          change(table)
+          const cells = Array.from(table.rows, (row) => getComputedStyle(row.cells[0]).position)
+          return [...new Set(cells)].join()
+        }
+        return {
+          plain: positions(() => {}),
+          colspan: positions((table) => {
+            table.rows[1].deleteCell(1)
+            table.rows[1].cells[0].colSpan = 2
+          }),
+          rowspan: positions((table) => {
+            table.rows[2].deleteCell(0)
+            table.rows[1].cells[0].rowSpan = 2
+          }),
+          single: positions((table) => {
+            for (const row of table.rows) while (row.cells.length > 1) row.deleteCell(1)
+          }),
+        }
+      })
+      const text = JSON.stringify(seen)
+      if (
+        text !== '{"plain":"sticky","colspan":"static","rowspan":"static","single":"static"}'
+      ) {
+        throw new Error(`first cells: ${text}`)
+      }
+    },
+  },
+]
+
 export const specs: readonly Spec[] = [
   ...noGrowthSpecs,
+  ...firstColumnSpecs,
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name:
       `Prose picture links, ${colorScheme}: Tab rings the image, hover dims it, text stays inline`,

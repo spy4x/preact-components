@@ -592,7 +592,8 @@
  * columns beside it; from `sm` it breaks only when it is longer than its line, so a file name that
  * fits stays whole. A table cell holding code keeps room for a short name on a phone too. A table
  * too wide for the screen scrolls inside the focusable region `Prose` puts it in
- * (`[data-prose-table]`), so the page itself never scrolls sideways.
+ * (`[data-prose-table]`), so the page itself never scrolls sideways, and its first column stays in
+ * view.
  */
 @utility pc-prose {
   @apply max-w-2xl text-base/7 text-pretty wrap-break-word;
@@ -757,9 +758,11 @@
     @apply border-strong;
   }
   /* A table scrolls sideways in its own focusable region, so the page never does; `relative` makes
-     the region clip absolute children such as `sr-only` text too. */
+     the region clip absolute children such as `sr-only` text too. The scroll padding brings a
+     focused link clear of the first column, which stays in view. */
   & :where([data-prose-table]) {
-    @apply relative overflow-x-auto rounded-sm;
+    @apply relative isolate overflow-x-auto rounded-sm;
+    scroll-padding-inline-start: 67%;
   }
   /* Keep the shades on the region, composed with its focus ring. Putting a gradient behind
      the text instead would prevent contrast checks from reading the cells' background. */
@@ -775,6 +778,32 @@
   & :where([data-prose-table] > table) {
     box-shadow:
       inset 28px 0 12px -12px var(--table-ground), inset -28px 0 12px -12px var(--table-ground);
+  }
+  /*
+   * The first column stays in view, so a reader still knows which row a cell belongs to. It covers
+   * the region's shade on that side, so it draws its own once the table is scrolled. The cap leaves
+   * room for the other columns beside a long unbroken name; container units would need size
+   * containment, which collapses a region inside a shrink-to-fit parent. A spanning cell makes the
+   * first cell of a row belong to another column, so such a table scrolls whole.
+   */
+  & :where([data-prose-table] > table:not(:has([colspan], [rowspan])) :is(th, td):first-child:not(:only-child)) {
+    @apply sticky start-0 z-1;
+    max-width: min(50vw, 20rem);
+    background-color: var(--table-ground);
+
+    @supports (animation-timeline: scroll(inline)) {
+      &::after {
+        content: "";
+        @apply absolute inset-y-0 start-full w-3 pointer-events-none opacity-0;
+        background-image: linear-gradient(to right, var(--table-shade), transparent);
+        animation: pc-prose-column-shade linear both;
+        animation-timeline: scroll(nearest inline);
+        animation-range: 0 14px;
+      }
+      &:dir(rtl)::after {
+        background-image: linear-gradient(to left, var(--table-shade), transparent);
+      }
+    }
   }
   & :where([data-prose-table]:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
@@ -1299,6 +1328,12 @@
   border-radius: 0.1875rem;
   background-color: var(--color-primary, oklch(0.381 0.176 304.987));
   vertical-align: middle;
+}
+
+@keyframes pc-prose-column-shade {
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes pc-progress-drift {
