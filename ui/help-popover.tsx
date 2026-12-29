@@ -5,6 +5,7 @@ import { useId } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { useLabels } from "./i18n.tsx"
 import { isPlainEscape } from "./ime.ts"
+import { keepTabInside } from "./modal-internals.ts"
 import { TOUCH_TARGET } from "./touch-target.ts"
 
 export interface HelpPopoverProps {
@@ -45,10 +46,6 @@ const HELP_POPOVER_LABELS: Required<Pick<HelpPopoverProps, "closeLabel">> = {
 const surfaceClasses =
   "m-auto max-h-[calc(100%-2rem)] w-[min(32rem,calc(100%-2rem))] rounded-lg border border-subtle bg-surface pc-focus-offset-surface p-0 text-foreground shadow-popover backdrop:bg-scrim open:flex open:flex-col"
 
-/** What Tab can stop on: the panel's controls that are neither disabled nor out of the order. */
-const TABBABLE = ":is(a[href], button, input, select, textarea, summary, [tabindex])" +
-  `:not(:disabled, [tabindex^="-"])`
-
 /**
  * Once hydrated, stops an Escape on the open panel at the panel, so it closes the panel and not
  * also a `Modal` around it; an Escape the input method takes is left alone.
@@ -57,7 +54,8 @@ const TABBABLE = ":is(a[href], button, input, select, textarea, summary, [tabind
  * after the focused element (the last stop, or inside it) moves to the first stop, and Shift+Tab
  * with no stop before it (the first stop, or the heading) moves to the last. Every other key, and
  * every Tab between two stops, is left to the browser. A closed panel draws nothing, so nothing in
- * it has focus and no key reaches this handler.
+ * it has focus and no key reaches this handler. The rule is `keepTabInside` from
+ * `./modal-internals.ts`, which `Lightbox` shares.
  */
 function keepKeysInside(event: JSX.TargetedKeyboardEvent<HTMLElement>) {
   if (isPlainEscape(event) && event.currentTarget.matches(":popover-open")) {
@@ -66,18 +64,7 @@ function keepKeysInside(event: JSX.TargetedKeyboardEvent<HTMLElement>) {
     event.stopPropagation()
     return
   }
-  if (event.key !== "Tab") return
-  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE)]
-    .filter((stop) => stop.checkVisibility())
-  const [edge, wrapTo] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]]
-  const active = document.activeElement
-  if (!edge || !wrapTo || !active) return
-  const beyond = event.shiftKey
-    ? Node.DOCUMENT_POSITION_PRECEDING
-    : Node.DOCUMENT_POSITION_FOLLOWING
-  if (active !== edge && !(edge.compareDocumentPosition(active) & beyond)) return
-  event.preventDefault()
-  wrapTo.focus()
+  keepTabInside(event, event.currentTarget)
 }
 
 /**

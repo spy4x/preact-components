@@ -396,6 +396,8 @@ export default {
   "LayoutCustomiser.show": "显示{title}",
   "Lightbox.closeLabel": "关闭",
   "Lightbox.counterLabel": "{position}/{total}",
+  "Lightbox.fitLabel": "适应屏幕",
+  "Lightbox.fullSizeLabel": "显示原始大小",
   "Lightbox.label": "图片查看器",
   "Lightbox.nextLabel": "下一张图片",
   "Lightbox.openFileLabel": "打开文件",

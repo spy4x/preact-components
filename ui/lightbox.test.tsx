@@ -330,7 +330,7 @@ describe("Lightbox", () => {
     )
 
     expect(html).toMatch(
-      /<picture><source type="image\/webp" srcset="https:\/\/acme\.example\/img\/a\.webp"\/><img src="https:\/\/acme\.example\/img\/a\.png"/,
+      /<picture class="contents"><source type="image\/webp" srcset="https:\/\/acme\.example\/img\/a\.webp"\/><img src="https:\/\/acme\.example\/img\/a\.png"/,
     )
   })
 
@@ -374,6 +374,42 @@ describe("Lightbox", () => {
     expect(html).toMatch(/<button type="button" aria-label="Next image" class="absolute /)
     expect(html.indexOf('aria-label="Next image"')).toBeLessThan(html.indexOf("<img"))
   })
+
+  it("puts the overlaid previous and next at the bottom on a phone and at the sides from sm up", () => {
+    const html = render(
+      <Lightbox images={IMAGES} index={1} open onClose={() => {}} onIndexChange={() => {}} />,
+    )
+
+    const pager = /aria-label="(Previous|Next) image" class="([^"]*)"/g
+    const classes = [...html.matchAll(pager)].map((match) => match[2])
+    expect(classes).toHaveLength(2)
+    for (const list of classes) {
+      expect(list).toContain("bottom-[max(--spacing(4),env(safe-area-inset-bottom,0px))]")
+      expect(list).toContain("sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2")
+    }
+  })
+
+  it("ends the image column above the overlaid previous and next on a phone", () => {
+    const pager = render(
+      <Lightbox images={IMAGES} index={1} open onClose={() => {}} onIndexChange={() => {}} />,
+    )
+    const single = render(
+      <Lightbox images={[IMAGES[0]]} index={0} open onClose={() => {}} onIndexChange={() => {}} />,
+    )
+
+    const above = "bottom-[calc(max(--spacing(4),env(safe-area-inset-bottom,0px))+--spacing(16))]"
+    expect(pager).toContain(above)
+    expect(single).not.toContain(above)
+  })
+
+  it("renders no full-size control before the image is measured, as on the server", () => {
+    const html = render(
+      <Lightbox images={IMAGES} index={0} open onClose={() => {}} onIndexChange={() => {}} />,
+    )
+
+    expect(html).not.toContain("Show full size")
+    expect(html).not.toContain('role="region"')
+  })
 })
 
 /** Minimal DOM node for mounted Preact tests of Lightbox lifecycle, touch and keyboard guards. */
@@ -391,6 +427,7 @@ class StubNode extends EventTarget {
   pauseCalls = 0
   rect = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }
   onclose = null
+  onload = null
   onerror = null
   onclick = null
   onkeydown = null
@@ -812,6 +849,19 @@ describe("Lightbox video items", () => {
       expect(steps).toEqual([1])
       expect(onCloseRight.defaultPrevented).toBe(true)
     })
+  })
+})
+
+it("returns focus to the size button when tapping the focused region's image to fit", () => {
+  withMountedLightbox(({ doc, host, draw }) => {
+    draw({ images: IMAGES, index: 0, open: true })
+    const image = host.find("img")!
+    Object.assign(image, { complete: true, naturalWidth: 1280, clientWidth: 343 })
+    act(() => void image.dispatchEvent(new Event("load")))
+    act(() => void image.dispatchEvent(new Event("click")))
+    host.findByAttr("role", "region")!.focus()
+    act(() => void image.dispatchEvent(new Event("click")))
+    expect(doc.activeElement?.getAttribute("aria-label")).toBe("Show full size")
   })
 })
 

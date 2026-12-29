@@ -432,6 +432,8 @@ export default {
   "LayoutCustomiser.show": "Afficher {title}",
   "Lightbox.closeLabel": "Fermer",
   "Lightbox.counterLabel": "{position} sur {total}",
+  "Lightbox.fitLabel": "Ajuster à l’écran",
+  "Lightbox.fullSizeLabel": "Afficher en taille réelle",
   "Lightbox.label": "Visionneuse d’images",
   "Lightbox.nextLabel": "Image suivante",
   "Lightbox.openFileLabel": "Ouvrir le fichier",
