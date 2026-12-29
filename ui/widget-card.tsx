@@ -278,9 +278,15 @@ const VALUE_SIZES: readonly { units: number; class: string }[] = [
     class: "text-lg @min-[7.5rem]:text-xl @min-[9rem]:text-2xl @min-[11.25rem]:text-3xl",
   },
   {
-    units: 13,
+    units: 12.5,
     class:
       "text-base @min-[8.875rem]:text-lg @min-[9.75rem]:text-xl @min-[11.75rem]:text-2xl @min-[14.75rem]:text-3xl",
+  },
+  {
+    // Allow 8.5 em for a sign or a currency space with wide tabular figures at tighter tracking.
+    units: 13.5,
+    class:
+      "text-sm tracking-tighter @min-[8.5rem]:text-base @min-[9.625rem]:text-lg @min-[10.625rem]:text-xl @min-[12.75rem]:text-2xl @min-[15.875rem]:text-3xl",
   },
 ]
 
@@ -297,8 +303,8 @@ function valueSize(text: string): string {
  * never coloured as good or bad.
  *
  * The number never runs out of its card and is never cut or shortened: it steps down from
- * `text-3xl` to `text-base` by its length, or that of `sizeBy`, and its card's width (a container
- * query), and a value too long even for `text-base` wraps rather than overflowing.
+ * `text-3xl` to `text-sm` by its length, or that of `sizeBy`, and its card's width (a container
+ * query). Values beyond the size steps wrap at `text-base`.
  *
  * @param props See {@link WidgetStatProps}.
  */

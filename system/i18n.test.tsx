@@ -348,6 +348,11 @@ describe("system English defaults match system/i18n/en.ts", () => {
         count,
       })
       check(
+        "UnsentChangesDialog.batchTitle",
+        DEFAULT_UNSENT_CHANGES_DIALOG_LABELS.batchTitle(count),
+        { count },
+      )
+      check(
         "UnsentChangesDialog.conflicts",
         DEFAULT_UNSENT_CHANGES_DIALOG_LABELS.conflicts(count),
         { count },

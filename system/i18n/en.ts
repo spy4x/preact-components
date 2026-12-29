@@ -140,6 +140,10 @@ export default {
     "one": "{count} change waiting to sync",
     "other": "{count} changes waiting to sync",
   },
+  "UnsentChangesDialog.batchTitle": {
+    "one": "{count} change in total",
+    "other": "{count} changes in total",
+  },
   "UnsentChangesDialog.body":
     "You made them while offline or the connection was slow. They haven't reached the server yet.",
   "UnsentChangesDialog.cancel": "Cancel",
