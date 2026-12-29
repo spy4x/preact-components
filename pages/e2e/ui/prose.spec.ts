@@ -227,13 +227,12 @@ const firstColumnSpecs: Spec[] = [
     },
   })),
   {
-    name:
-      "Prose wide tables at 390 and 320 px: an 84-character unbroken name in the first column " +
-      "leaves at least 25% of the region to the other columns",
+    name: "Prose wide tables at 390, 320 and 1440 px: an 84-character unbroken name in the first " +
+      "column leaves at least 25% of the region to the other columns",
     pageId: "ui",
     run: async (page) => {
       const seen: string[] = []
-      for (const width of [390, 320]) {
+      for (const width of [390, 320, 1440]) {
         await page.setViewportSize({ width, height: 844 })
         for (const name of WIDE_TABLES) {
           const [column, region] = await tableRegion(page, name).evaluate((box) => {
@@ -252,8 +251,8 @@ const firstColumnSpecs: Spec[] = [
   },
   {
     name:
-      "Prose wide table at 390 px: Tab from the end of the scroll brings a link in the second " +
-      "column clear of the first, in LTR and RTL",
+      "Prose wide table at 390 px: Tab brings a link in the second column clear of the first, " +
+      "from under it and from the end of the scroll, in LTR and RTL",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -263,11 +262,21 @@ const firstColumnSpecs: Spec[] = [
       })
       const link = region.getByRole("link", { name: "20 attempts", exact: true })
       for (const dir of ["ltr", "rtl"] as const) {
-        await region.focus()
-        await scrollTable(region, dir, 1)
-        await page.keyboard.press("Tab")
-        await link.and(page.locator(":focus")).waitFor()
-        await expectNotCovered(link)
+        for (const from of ["end", "under"]) {
+          await region.focus()
+          await scrollTable(region, dir, 1)
+          if (from === "under") {
+            await link.evaluate((node, dir) => {
+              const box = node.closest("[data-prose-table]")!
+              const edge = box.getBoundingClientRect()
+              const at = node.getBoundingClientRect()
+              box.scrollLeft += dir === "rtl" ? at.right - edge.right : at.left - edge.left
+            }, dir)
+          }
+          await page.keyboard.press("Tab")
+          await link.and(page.locator(":focus")).waitFor()
+          await expectNotCovered(link)
+        }
       }
     },
   },

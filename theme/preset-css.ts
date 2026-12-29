@@ -792,7 +792,7 @@ export const PRESET_CSS: string = `/*
    */
   & :where([data-prose-table] > table:not(:has([colspan], [rowspan])) :is(th, td):first-child:not(:only-child)) {
     @apply sticky start-0 z-1;
-    max-width: min(50vw, 20rem);
+    max-width: min(50vw, 24rem);
     background-color: var(--table-ground);
 
     @supports (animation-timeline: scroll(inline)) {
