@@ -99,10 +99,11 @@ const listEdge = "flex-wrap border-b border-subtle"
  * the rule on {@link scrollRule} meets the underline as in a wrapping row. `scroll-px-8` makes
  * keyboard focus scroll a tab clear of the 2 rem edge fade. The scrollbar is hidden: a classic
  * desktop one would sit between the underline and the rule, and the edge fades already show that
- * the row scrolls; keys, a trackpad and Shift with the wheel still scroll it.
+ * the row scrolls; keys, a trackpad and Shift with the wheel still scroll it. Lift the mask while
+ * a shortcut is visible, or it clips the hint above the row.
  */
 const listScroll =
-  "flex-nowrap overflow-x-auto [scrollbar-width:none] p-1 pe-2 pb-2 -mb-2 scroll-px-8"
+  "flex-nowrap overflow-x-auto [scrollbar-width:none] p-1 pe-2 pb-2 -mb-2 scroll-px-8 pointer-fine:has-[[role=tooltip]:not([hidden])]:data-[fade]:[mask-image:none]"
 
 /** The rule under a scrolling tab row, on a wrapper outside the box that clips. */
 const scrollRule = "border-b border-subtle"
@@ -357,7 +358,7 @@ export function Tabs(
         )
         if (tab.hotkey === undefined || !hotkeyHint) return button
         return (
-          <KeyTooltip key={tab.id} keys={tab.hotkey} apple={apple} labels={kbdLabels}>
+          <KeyTooltip key={tab.id} keys={tab.hotkey} apple={apple} labels={kbdLabels} visualOnly>
             {button}
           </KeyTooltip>
         )

@@ -48,10 +48,11 @@ const anchor = {
  * `keys` left out draws no tooltip but keeps the wrapper, so the control is not remounted.
  */
 export function KeyTooltip(
-  { keys, apple, labels, children }: {
+  { keys, apple, labels, visualOnly, children }: {
     keys: string | undefined
     apple: boolean
     labels?: Partial<KbdLabels>
+    visualOnly?: boolean
     children: ComponentChildren
   },
 ): JSX.Element {
@@ -62,6 +63,7 @@ export function KeyTooltip(
   return (
     <TooltipCore
       anchored={anchor}
+      visualOnly={visualOnly}
       merge={join}
       focusable={false}
       contentClass="hidden pointer-fine:block"

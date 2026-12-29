@@ -404,7 +404,7 @@ export const specs: readonly Spec[] = [
         await page.setViewportSize({ width, height: 800 })
         const row = page.getByRole("tablist", { name: "Report views" })
         const overview = tab(row, "Overview")
-        const hint = row.getByRole("tooltip")
+        const hint = row.locator('[role="tooltip"]:visible')
         await row.scrollIntoViewIfNeeded()
         if (await hint.count()) throw new Error("a shortcut is visible before interaction")
         if (await overview.locator("[data-hotkey-hint]").count()) {
@@ -425,6 +425,31 @@ export const specs: readonly Spec[] = [
       },
     }))
   ),
+  {
+    name: "Tabs lift the scroll fade while a shortcut is visible and restore it on Escape",
+    pageId: "ui",
+    colorScheme: "light",
+    run: async (page) => {
+      const row = await scrollingRow(page, "ltr")
+      const profile = tab(row, "Profile")
+      const hint = row.locator('[role="tooltip"]').getByText("5", { exact: true })
+      await waitForFade(row, "right")
+      const mask = () => row.evaluate((node) => getComputedStyle(node).maskImage)
+      const fade = await mask()
+      if (!fade.includes("linear-gradient")) throw new Error("missing initial scroll fade")
+      for (const action of ["hover", "focus"] as const) {
+        if (action === "hover") await profile.hover()
+        else await tab(row, "Members").press("Home")
+        await hint.waitFor()
+        if (await mask() !== "none") throw new Error(`scroll fade masks the hint on ${action}`)
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        if (await mask() !== fade) throw new Error(`missing fade after ${action} and Escape`)
+        await page.mouse.move(0, 0)
+      }
+      return await axeCleanIn(page, "#demo-Tabs")
+    },
+  },
   ...ringSpecs(),
   ...fadeSpecs(),
   ...revealSpecs(),

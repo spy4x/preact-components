@@ -372,6 +372,13 @@ describe("Tabs hotkeys", () => {
     expect(html).toContain(">Three</button>")
   })
 
+  it("keeps shortcut tooltips out of the tablist's accessibility tree", () => {
+    const html = render(<Tabs tabs={keyed} active="k-one" onChange={() => {}} />)
+    const hints = html.match(/<span [^>]*role="tooltip"[^>]*>/g) ?? []
+    expect(hints).toHaveLength(2)
+    for (const hint of hints) expect(hint).toContain('aria-hidden="true"')
+  })
+
   it("shows translated keys in tooltips only for keyed tabs", () => {
     const html = render(
       <Tabs tabs={keyed} active="k-one" onChange={() => {}} kbdLabels={{ alt: "Option" }} />,

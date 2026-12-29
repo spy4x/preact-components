@@ -1648,6 +1648,7 @@ const accountTabs: readonly TabItem[] = [
 ].map((label) => ({
   id: `guide-scroll-tab-${label.toLowerCase()}`,
   label,
+  hotkey: label === "Profile" ? "5" : undefined,
   content: `${label} settings.`,
 }))
 
@@ -1670,8 +1671,7 @@ function TabsDemo() {
         tabDataE2E="guide-tab"
       />
       <DemoNote>
-        A row too narrow for its tabs can scroll sideways instead of wrapping; it fades the edge
-        that hides tabs.
+        Scroll sideways to see more tabs. Press 5 to return to Profile.
       </DemoNote>
       <Tabs
         tabs={accountTabs}
