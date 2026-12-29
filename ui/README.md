@@ -198,6 +198,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
+- `MenuEscape` (`menu-escape`): renders nothing; Escape closes the open server-rendered menu that holds focus, as a tiny island under a strict CSP
 - `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `action?`, `error?`, `label?`, `loadError?`, `failedMessage?`, `expiredMessage?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`, `name?` (handed to the switch)
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`, `name?` (posts `name=on` through a hidden input while on and enabled, nothing otherwise, like a checkbox); no `required`: a switch is never empty
@@ -473,7 +474,8 @@ or button with no `role="menuitem"`, in the tab order, because Tab is the only k
 before then. Hydration puts the roles and the name back and takes the items out of the tab order.
 An item a caller renders by hand keeps whatever role and `tabindex` it sets. For an item that
 posts, wrap a `DropdownItem` with `type="submit"` in a `<form role="none">`, as `Shell`'s form-post
-item does: it follows the same rule and posts with or without JavaScript.
+item does: it follows the same rule and posts with or without JavaScript. A page that never hydrates
+its menus gets Escape by rendering `MenuEscape` once (its section is below).
 
 One menu is open at a time. The fallback `<details>` carries `name="pc-menu"`, `MENU_GROUP`, the
 exclusive group `SiteHeader`'s mobile menu joins too, so the browser closes the others as one
@@ -3703,6 +3705,14 @@ and will be removed in the next major release.
   an off-screen current chip (`aria-current="page"`) on load both scroll the row sideways clear of
   the fade and focus-ring padding without scrolling the page. Returns a function that unwires the
   rows it wired; `LinkChips` and `LinkChipsScroll` call it on mount.
+
+### MenuEscape (`./menu-escape`)
+
+A page that renders `Dropdown`, `LanguagePicker` with `mode="menu"` or `SiteHeader` on the server and
+never hydrates them has menus Escape does not close. Re-export `MenuEscape` from a file in `islands/`
+and render it once per page: Escape then closes the open menu that holds focus and moves focus to its
+summary. It does nothing while focus is outside the menu, and a dialog opened over a menu closes
+alone. A hydrated menu keeps its own Escape. It adds no arrow keys and no close on an outside press.
 
 ### Checklist (`./checklist`)
 

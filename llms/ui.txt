@@ -250,6 +250,7 @@ LookTileLabels	type	@spy4x/preact-ui	The words a `LookTile` shows or announces.
 LoopVideo	component	@spy4x/preact-ui	A silent, looping clip that proves a claim on a public page: it plays while at least half of it is on screen, and the visitor can pause it.
 MarkdownText	component	@spy4x/preact-ui	Text written in Markdown, such as a model's answer, rendered from a small, safe subset as Preact nodes.
 MatchableOption	type	@spy4x/preact-ui	What `matchOptions` and `matchOption` read of an option.
+MenuEscape	component	@spy4x/preact-ui	Renders nothing; once mounted, Escape closes the open server-rendered menu that holds focus, a `Dropdown`, a `LanguagePicker` with `mode="menu"` or `SiteHeader`'s phone menu, and moves focus to the button that opened it.
 Modal	component	@spy4x/preact-ui	Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
 MoneyDisplay	component	@spy4x/preact-ui	Renders an amount in `currency`'s smallest unit as display text, through `Intl.NumberFormat`, in the person's region format: `<MoneyDisplay amount={123456} currency="EUR" />` is `1.234,56 €` under a `FormatContext` for `de-DE` and `€1,234.56` for `en-US`, whatever language the words around it are in.
 MoneyInput	component	@spy4x/preact-ui	A text field for an amount in `currency`'s smallest unit: `value`/`onChange` carry the integer, exactly the way `MoneyDisplay` renders it.
