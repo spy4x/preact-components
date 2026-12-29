@@ -671,7 +671,8 @@ export const marketingBlockDemos: DemoFragment = {
         name: "linkLabel",
         type: "string",
         default: `"Learn more"`,
-        description: "The link's text; the heading describes it.",
+        description:
+          "The heading describes the link. Its arrow follows the last word when the text wraps.",
       },
       { name: "media", type: "ComponentChildren", description: "A picture under the text." },
       {
