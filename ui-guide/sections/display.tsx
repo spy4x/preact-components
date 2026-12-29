@@ -3645,6 +3645,12 @@ const rows = [
           "The picked option. `alternative` is true for Ctrl/⌘+Enter, a middle click or a Ctrl/⌘+click (a new tab, for a link); `text` is what was typed for a `takesText` row. Focus `onSelect` moves stays where it went.",
       },
       {
+        name: "onSearched",
+        type: "({ query, results, selected?, chosenPosition?, correction? }) => void",
+        description:
+          "Reports a nonempty top-level search once on pick or dismissal. Counts current results, zero until the first answer. The chosen position starts at one.",
+      },
+      {
         name: "onOpenChange",
         type: "(open: boolean) => void",
         description: "Told when the palette opens and once it has closed.",
@@ -3816,6 +3822,7 @@ clearCommandPaletteRecent(recent.storageKey, recent.storage)
 <CommandPalette
   search={(query, signal) => fetch(\`/api/search?q=\${encodeURIComponent(query)}\`, { signal }).then((r) => r.json())}
   hotkeys={[]}
+  onSearched={({ results, chosenPosition }) => recordSearch(results, chosenPosition)}
   onSelect={open}
 />`,
     render: () => <CommandPaletteDemo />,
@@ -4280,6 +4287,7 @@ function paletteNoteSearch(
 function CommandPaletteDemo() {
   const picked = useSignal("nothing yet")
   const pickedRemote = useSignal("nothing yet")
+  const completed = useSignal(0)
   const pickedForgiving = useSignal("nothing yet")
   const searches = useSignal(0)
   const answered = useSignal(0)
@@ -4340,6 +4348,7 @@ function CommandPaletteDemo() {
             hotkeys={[]}
             searchKey={mango.value ? 1 : 0}
             dataE2E="palette-remote"
+            onSearched={() => completed.value++}
             labels={{ placeholder: "Find a fruit…" }}
             onSelect={(option) => pickedRemote.value = option.label}
           />
@@ -4464,7 +4473,9 @@ function CommandPaletteDemo() {
         Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; open log{" "}
         <span data-e2e="palette-local-open-log">{openLog.value.join(", ") || "none"}</span>; fruit
         {" "}
-        <span data-e2e="palette-remote-picked">{pickedRemote.value}</span>; searches started{" "}
+        <span data-e2e="palette-remote-picked" data-completed={completed.value}>
+          {pickedRemote.value}
+        </span>; searches started{" "}
         <span data-e2e="palette-remote-searches">{searches.value}</span>; answered{" "}
         <span data-e2e="palette-remote-answered">{answered.value}</span>; aborted{" "}
         <span data-e2e="palette-remote-aborted">
