@@ -11,7 +11,7 @@ interface When {
 
 interface Workflow {
   when: When[]
-  steps: Record<string, { when?: When | When[]; depends_on?: string[] }>
+  steps: Record<string, { when?: When | When[]; depends_on?: string[]; commands: string[] }>
 }
 
 const read = async (name: string) =>
@@ -83,6 +83,22 @@ const schedules = [{ event: "cron", cron: "nightly" }, {
   cron: "hourly",
   branch: "main",
 }]
+
+Deno.test("hourly checks history before install and exits every heavy step on a duplicate", () => {
+  const [lookup] = full.steps.check.commands
+  expect(lookup, "In woodpecker.yml, look up only the hourly cron before install").toMatch(
+    /if \[ "\$CI_PIPELINE_EVENT" = cron \] && \[ "\$HOURLY_CHECK" = true \]; then\s+deno run .*hourly\.ts\s+fi/,
+  )
+  for (const [name, step] of Object.entries(full.steps)) {
+    if (!["check", "publish-dry", "pages-build"].includes(name) && !name.startsWith("verify-")) {
+      continue
+    }
+    expect(step.commands[name === "check" ? 1 : 0], `Guard ${name} in woodpecker.yml before work`)
+      .toBe(
+        'if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ] && [ -f /woodpecker/skip-hourly ]; then exit 0; fi',
+      )
+  }
+})
 
 Deno.test("only nightly and hourly on main trigger scheduled checks", () => {
   const crons = full.when.filter((w) => !w.event || events(w).includes("cron"))

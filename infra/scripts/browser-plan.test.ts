@@ -348,7 +348,7 @@ Deno.test("the workflow holds no secret and can only read the repository", () =>
 Deno.test("GitHub and Woodpecker use the same Playwright image and Deno version", () => {
   expect(workflow.jobs.verify.container?.image).toBe(woodpecker.steps["verify-ui"].image)
   const deno = /denoland\/deno:([\d.]+)/.exec(woodpecker.steps.check.image)![1]
-  expect(woodpecker.steps["pages-build"].commands[0]).toContain(`/download/v${deno}/`)
+  expect(woodpecker.steps["pages-build"].commands[1]).toContain(`/download/v${deno}/`)
   const setups = [...Object.values(workflow.jobs), pages.jobs.deploy]
     .flatMap((job) => job.steps)
     .filter((step) => step.uses?.startsWith("denoland/setup-deno@"))
