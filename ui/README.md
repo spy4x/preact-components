@@ -59,7 +59,7 @@ table because the content has no columns to be one.
 
 Each line: the component, its subpath, then its ports and key props.
 
-- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
+- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, link?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
 - `Avatar` (`avatar`): `name`, `src`, `alt`, `size`
 - `AvatarGroup` (`avatar`): `items`, `max`, `label`, `size` (a `role="group"`, not a list)
 - `Badge` (`badge`): `text` or `children`, `tone?` (deprecated `color`), `variant?` (deprecated `type`), `href?` (the whole pill becomes a link), `navigate?`, `data-*?` (on the `span` or the `<a>`)
@@ -2325,13 +2325,17 @@ from `onReject`.
 The files attached to a record, one row each: a 40 px thumbnail (`thumbnailSrc`) or an icon tile,
 the name (two lines at most, broken anywhere), and a line that says where the file stands.
 
-| `status`      | The row shows                                                | Its action                     |
-| ------------- | ------------------------------------------------------------ | ------------------------------ |
-| `"uploading"` | a `Progress` bar and "Uploading, 45%" (`progress`, 0 to 100) | cancel (`onCancel`)            |
-| `"waiting"`   | "Waiting to upload"                                          | remove (`onRemove`)            |
-| `"checking"`  | an indeterminate bar and "Checking…"                         | none                           |
-| `"failed"`    | "Upload failed." in the danger tone, or the item's `error`   | Retry (`onRetry`) and remove   |
-| `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu`: Download, Remove |
+| `status`      | The row shows                                                | Its action                   |
+| ------------- | ------------------------------------------------------------ | ---------------------------- |
+| `"uploading"` | a `Progress` bar and "Uploading, 45%" (`progress`, 0 to 100) | cancel (`onCancel`)          |
+| `"waiting"`   | "Waiting to upload"                                          | remove (`onRemove`)          |
+| `"checking"`  | an indeterminate bar and "Checking…"                         | none                         |
+| `"failed"`    | "Upload failed." in the danger tone, or the item's `error`   | Retry (`onRetry`) and remove |
+| `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu` when needed     |
+
+Set a file's `link` to `{ label, href, navigate? }` to put a related page between Download and
+Remove, or show it alone. As with `DropdownItem`, plain clicks use `navigate` when supplied.
+Without any actions the row has no menu.
 
 A ready image with a `src` opens in `Lightbox`, which pages through every ready image of the list in
 order (`attachmentImages`). A change to `items` while it is open keeps it on the same image; when
@@ -2447,10 +2451,16 @@ open modal dialog. Holding a key down clicks once: its repeats are cancelled and
 two buttons share a key, the one whose listener was registered first (usually the one mounted first)
 clicks and the other does nothing; a disabled button passes the key on, so the next button with that
 key clicks. The button gets `aria-keyshortcuts` (a `Button` only while enabled and not busy), and a
-`Kbd` hint inside it shows the key where the main pointer is fine (a mouse or a trackpad). `Button` also
-hides the hint below `sm` without turning off the shortcut. The hint is hidden from screen readers,
-which read `aria-keyshortcuts` instead; `hotkeyHint={false}` turns it off, an icon-only button has
-none unless `hotkeyHint` asks, and `kbdLabels` changes its words.
+tooltip shows the key on hover and on keyboard focus where the main pointer is fine (a mouse or a
+trackpad). The key is never printed inside a `Button`, so a hotkey does not widen it; a tab and a
+menu item show theirs inside. The tooltip is passive: a click passes through it, and Escape hides it
+and still reaches a dialog around the button. It is hidden while the page or a box around the button
+scrolls, and back when the scroll ends if the button is in view. A button with a shortcut sits in a
+`display: contents` wrapper, so a parent's direct-child styles (`space-y-*`, `divide-*`) do not
+reach it; space such a row with `gap`.
+`hotkeyHint={false}` turns the tooltip off, an icon-only button has none unless `hotkeyHint` asks,
+and `kbdLabels` changes its words. A button you already wrap in a `Tooltip` needs
+`hotkeyHint={false}`, or it shows two.
 
 A `DropdownItem`'s key works while its menu is closed too, because a menu that shows a key beside an
 item teaches the reader to press it without opening the menu. A closed menu's items are not
@@ -2511,8 +2521,8 @@ or nothing had focus, the palette tries the button, then gives up focus to the p
 button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
 which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
-while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first as a
-button's hotkey hint, from `sm` up and only where the main pointer is fine; `kbdLabels` changes its
+while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first inside
+it, or in the icon's tooltip, only where the main pointer is fine; `kbdLabels` changes its
 words. `hotkeys` names other keys, and `[]` turns them off. Inside a dialog they open the palette
 only when that dialog holds its trigger, and while a modal dialog is open they wait. Two palettes
 bound to the same keys on one page: the first mounted opens, so give the other `hotkeys={[]}`.
@@ -3359,11 +3369,10 @@ The step is a `role="dialog"`, so while focus is inside it the page's `useHotkey
 fire unless a binding sets `inDialogs`. They fire again once focus leaves the step: Tab moves on to
 the page, and Go to closes the step.
 
-A target that is off-screen is scrolled into view at once. If the page is still running a smooth
-scroll when the step opens, it re-checks when that glide ends and scrolls the target back into
-view if it is off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do
-four idle frames, so scrolling away afterwards still leaves the step as a sheet and never points at
-the wrong control.
+Each step scrolls its target into view if it is off-screen or fully covered, for example by a
+sticky header. If a smooth scroll is already running when the step opens, it checks again when
+the glide ends. Any wheel, touch, pointer or key input disarms that re-check, as do four idle
+frames. Scrolling the target off-screen afterwards leaves the step as a sheet.
 
 ## Billing
 

@@ -1,5 +1,5 @@
-import type { Page } from "playwright-core"
-import { hold } from "../../checks/harness.ts"
+import type { Locator, Page } from "playwright-core"
+import { hold, requireCentreInView } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
@@ -266,7 +266,42 @@ function primaryFillSpecs(): Spec[] {
   }))
 }
 
-/** The shortcut stays announced even when there is no room or no fine pointer for keycaps. */
+/** A hotkey's tooltip wrapper has no box, so its button sits where a button without one would. */
+function hotkeyLayoutSpecs(): Spec[] {
+  return [390, 1440].map<Spec>((width) => ({
+    name: `Button: a hotkey's tooltip changes no button's box, ${width}px`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.locator('#demo-Button [data-e2e="shown-key-save"]').waitFor()
+      const { count, moved } = await page.evaluate(() => {
+        const hinted = [...document.querySelectorAll("span.contents > button")].filter((button) =>
+          button.parentElement!.querySelector('[role="tooltip"] [data-hotkey-hint]') &&
+          button.getClientRects().length > 0
+        )
+        const box = (element: Element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return [x, y, width, height].map(Math.round).join()
+        }
+        const moved: string[] = []
+        for (const button of hinted) {
+          const wrapper = button.parentElement!
+          const drawn = box(button)
+          wrapper.replaceWith(button)
+          if (box(button) !== drawn) moved.push(`${button.textContent}: ${drawn} → ${box(button)}`)
+          button.replaceWith(wrapper)
+          wrapper.prepend(button)
+        }
+        return { count: hinted.length, moved }
+      })
+      if (count === 0) throw new Error("no button with a hotkey tooltip on the page")
+      if (moved.length > 0) throw new Error(`the tooltip wrapper moved ${moved.join("; ")}`)
+      return `${count} buttons keep their box without the wrapper`
+    },
+  }))
+}
+
+/** A button's shortcut shows in its tooltip, on hover and on focus, with a fine pointer only. */
 function shortcutSpecs(): Spec[] {
   return (["light", "dark"] as const).flatMap((colorScheme) =>
     ["fine", "coarse"].flatMap((pointer) =>
@@ -288,38 +323,332 @@ function shortcutSpecs(): Spec[] {
             throw new Error(`expected a ${pointer} pointer`)
           }
           await page.setViewportSize({ width, height: 900 })
-          const visible = pointer === "fine" && width >= 640
+          const fine = pointer === "fine"
           for (const selector of selectors) {
             const button = page.locator(`${selector}[aria-keyshortcuts="Control+S"]`)
+            const bubble = button.locator("xpath=following-sibling::span[@role='tooltip']")
+            const hint = bubble.locator("[data-hotkey-hint]")
             await button.scrollIntoViewIfNeeded()
-            const hint = button.locator('[data-hotkey-hint][aria-hidden="true"]')
             await hint.waitFor({ state: "attached" })
-            if (await hint.isVisible() !== visible) {
-              throw new Error(`${selector}, ${width}px, ${pointer}: expected visible=${visible}`)
+            if (await button.locator("kbd, [data-hotkey-hint]").count() !== 0) {
+              throw new Error(`${selector}: the key is printed inside the button`)
             }
-            if (!visible) continue
-            const keys = await hint.locator("kbd > span").evaluate((plus) => {
-              const group = plus.parentElement!
+            if (await bubble.isVisible()) throw new Error(`${selector}: shown before any hover`)
+            await button.hover()
+            if (!fine) {
+              if (await bubble.isVisible()) throw new Error(`${selector}: shown on a touch screen`)
+              continue
+            }
+            await hint.waitFor()
+            const drawn = await bubble.evaluate((surface) => {
+              const box = surface.firstElementChild!.getBoundingClientRect()
+              const control = surface.previousElementSibling!.getBoundingClientRect()
+              const text = surface.querySelector("[data-hotkey-hint]")!
               return {
-                text: group.textContent,
-                ordered: group.firstElementChild!.getBoundingClientRect().left <
-                  group.lastElementChild!.getBoundingClientRect().left,
-                color: getComputedStyle(plus).color,
-                label: getComputedStyle(plus.closest("button")!).color,
+                text: text.textContent,
+                direction: getComputedStyle(text).direction,
+                above: box.bottom <= control.top,
+                onScreen: box.left >= 0 && box.right <= document.documentElement.clientWidth,
               }
             })
-            if (keys.text !== "Ctrl+S" || !keys.ordered || keys.color !== keys.label) {
-              throw new Error(`${selector}: ${JSON.stringify(keys)}`)
-            }
+            if (
+              drawn.text !== "Ctrl+S" || drawn.direction !== "ltr" || !drawn.above ||
+              !drawn.onScreen
+            ) throw new Error(`${selector}: ${JSON.stringify(drawn)}`)
+            await axeCleanIn(page, selectors)
+            await page.mouse.move(0, 0)
+            await bubble.waitFor({ state: "hidden" })
+            // At the top edge there is no room above, so keyboard focus draws it below.
+            await button.evaluate((control) => scrollBy(0, control.getBoundingClientRect().top - 2))
+            await button.focus()
+            await hint.waitFor()
+            const below = await bubble.evaluate((surface) =>
+              surface.firstElementChild!.getBoundingClientRect().top >=
+                surface.previousElementSibling!.getBoundingClientRect().bottom
+            )
+            if (!below) throw new Error(`${selector}: not below a button at the top edge`)
+            await page.keyboard.press("Escape")
+            await bubble.waitFor({ state: "hidden" })
+            await button.blur()
           }
           await axeCleanIn(page, selectors)
-          return visible
-            ? "Ctrl + S matches the label and reads left to right"
-            : "Ctrl + S stays announced with hidden keycaps"
+          return fine
+            ? "Ctrl + S shows in a tooltip on hover and focus, left to right"
+            : "Ctrl + S stays announced with no tooltip"
         },
       }))
     )
   )
+}
+
+/**
+ * The queue's `Modal` from the DecisionCard demo, opened: its options are stacked hinted buttons,
+ * and its body scrolls on a short screen.
+ */
+async function hintedModal(page: Page, height = 844) {
+  await page.setViewportSize({ width: 390, height })
+  const card = page.locator("#demo-DecisionCard")
+  await card.locator('[data-e2e="decision-card-open"]').click()
+  const dialog = page.locator('[data-e2e="decision-card-dialog"]')
+  await dialog.locator("h2:focus").waitFor()
+  const option = (name: RegExp) => dialog.getByRole("button", { name })
+  const first = option(/^Release today/)
+  return {
+    dialog,
+    body: dialog.locator(".overflow-y-auto", { hasText: "Release today" }),
+    first,
+    second: option(/^Wait a week/),
+    last: card.locator('[data-e2e="decision-card-last"]'),
+    hintOf: (button: Locator) =>
+      button.locator("xpath=following-sibling::span[@role='tooltip']/span"),
+    tabToFirst: async () => {
+      await dialog.getByRole("button", { name: "More", exact: true }).focus()
+      await page.keyboard.press("Tab")
+      await first.and(page.locator(":focus")).waitFor()
+    },
+  }
+}
+
+/** Waits two frames, so a scroll event the last step caused has reached its listeners. */
+function twoFrames(page: Page): Promise<void> {
+  return page.evaluate(() =>
+    new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  )
+}
+
+/** Runs `act` and waits for the end of the scroll it causes, of `box` or of the page. */
+async function throughScroll(page: Page, act: () => Promise<unknown>, box?: Locator) {
+  const armed = await page.evaluateHandle(
+    (box) => ({
+      ended: new Promise<void>((done) =>
+        (box ?? document).addEventListener("scrollend", () => done(), { once: true })
+      ),
+    }),
+    await box?.elementHandle(),
+  )
+  await act()
+  await armed.evaluate(({ ended }) => ended)
+  await armed.dispose()
+}
+
+/**
+ * Records, on every frame from now on, how `button`'s hint is drawn: `hidden`, `beside` the part of
+ * the button that is in view, or `detached` from it. A smooth scroll moves the button one frame
+ * before the browser sends its `scroll` event, so a frame the page was not told about is left out.
+ *
+ * @returns Waits until the hint rests in a state, throws if it was ever `detached`, and returns the
+ * distinct states so far, in order.
+ */
+async function watchHint(page: Page, button: Locator) {
+  const states = await button.evaluateHandle((button) => {
+    let box = button.parentElement!
+    while (box.parentElement && getComputedStyle(box).overflowY !== "auto") box = box.parentElement
+    const states: string[] = []
+    let told = box.scrollTop
+    document.addEventListener("scroll", () => told = box.scrollTop, true)
+    const sample = () => {
+      requestAnimationFrame(sample)
+      if (box.scrollTop !== told) return
+      const surface = button.nextElementSibling!
+      const hint = surface.firstElementChild!.getBoundingClientRect()
+      const control = button.getBoundingClientRect()
+      const view = box.getBoundingClientRect()
+      const top = Math.max(control.top, view.top, 0)
+      const bottom = Math.min(control.bottom, view.bottom, innerHeight)
+      const gap = hint.top < top ? top - hint.bottom : hint.top - bottom
+      const state = surface.getClientRects().length === 0
+        ? "hidden"
+        : top < bottom && Math.abs(gap - 8) <= 2
+        ? "beside"
+        : "detached"
+      if (states.at(-1) !== state) states.push(state)
+    }
+    sample()
+    return states
+  })
+  return async (state: "beside" | "hidden"): Promise<string> => {
+    // A hint that comes back when it should not has had time to.
+    await twoFrames(page)
+    const rested = await page.waitForFunction(
+      ([states, state]) => states.at(-1) === state,
+      [states, state] as const,
+      { timeout: 5000 },
+    ).then(() => true, () => false)
+    const seen = await states.evaluate((states) => states.join())
+    if (!rested || seen.includes("detached")) {
+      throw new Error(`the hint was ${seen}; wanted ${state} in the end and never detached`)
+    }
+    return seen
+  }
+}
+
+/** A key hint never takes a key press, a click or attention from what the person is doing. */
+function passiveHintSpecs(): Spec[] {
+  const spec = (name: string, run: (page: Page) => Promise<void>): Spec => ({
+    name: `Button hint: ${name}`,
+    pageId: "ui",
+    run: async (page) => {
+      await run(page)
+      return name
+    },
+  })
+  return [
+    spec("a mouse click leaves no hint once the pointer moves away", async (page) => {
+      const button = page.locator('#demo-Button [data-e2e="shown-key-save"]')
+      const bubble = button.locator("xpath=following-sibling::span[@role='tooltip']")
+      await button.click()
+      await page.mouse.move(0, 0)
+      await button.and(page.locator(":focus")).waitFor()
+      await bubble.waitFor({ state: "hidden" })
+    }),
+    spec("after a click in a Modal, one Escape closes it", async (page) => {
+      const { dialog, hintOf } = await hintedModal(page)
+      const toggle = dialog.locator("button[aria-expanded][aria-keyshortcuts]")
+      // Opened and closed again, so the toggle keeps mouse focus; the pointer comes back to it.
+      await toggle.click()
+      await toggle.click()
+      await toggle.and(page.locator(":focus")).waitFor()
+      await page.mouse.move(0, 0)
+      await toggle.hover()
+      await hintOf(toggle).waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    }),
+    spec("Tab shows it, and one Escape closes the Modal", async (page) => {
+      const { dialog, first, hintOf, tabToFirst } = await hintedModal(page)
+      await tabToFirst()
+      await hintOf(first).waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    }),
+    spec("Tab to a button out of view scrolls to it and shows it", async (page) => {
+      const { second, hintOf, tabToFirst } = await hintedModal(page, 360)
+      await tabToFirst()
+      await page.keyboard.press("Tab")
+      await second.and(page.locator(":focus")).waitFor()
+      await twoFrames(page)
+      await hintOf(second).waitFor({ timeout: 2000 })
+    }),
+    spec("it never takes the click of the button stacked above", async (page) => {
+      const { first, second, last, hintOf } = await hintedModal(page)
+      await second.hover()
+      await hintOf(second).waitFor()
+      const above = (await first.boundingBox())!
+      const bubble = (await hintOf(second).boundingBox())!
+      const x = bubble.x + bubble.width / 2
+      const y = bubble.y + bubble.height / 2
+      if (y <= above.y || y >= above.y + above.height) {
+        throw new Error(`the hint at ${y} does not lie over the button above`)
+      }
+      await page.mouse.move(x, y)
+      await hintOf(second).waitFor({ state: "hidden", timeout: 2000 })
+      await page.mouse.down()
+      await page.mouse.up()
+      await last.filter({ hasNotText: "No answer yet." }).waitFor({ timeout: 2000 })
+    }),
+    ...([["Tab", 390, "hotkey-send"], ["Shift+Tab", 1440, "shown-key-sequence"]] as const).map(
+      ([key, width, name]) =>
+        spec(
+          `${key} to a button off a smooth-scrolling page shows it, ${width}px`,
+          async (page) => {
+            await page.setViewportSize({ width, height: 844 })
+            const selector = `#demo-Button [data-e2e="${name}"]`
+            const button = page.locator(selector)
+            await requireCentreInView(page, `document.querySelector('${selector}')`)
+            await button.focus()
+            await page.keyboard.press(key === "Tab" ? "Shift+Tab" : "Tab")
+            await throughScroll(page, () =>
+              button.evaluate((button, below) => {
+                const { top, bottom } = button.getBoundingClientRect()
+                scrollBy({ top: below ? top - innerHeight - 9 : bottom + 9, behavior: "instant" })
+              }, key === "Tab"))
+            const start = await button.evaluate((button) => {
+              const { top, bottom } = button.getBoundingClientRect()
+              const smooth = getComputedStyle(document.documentElement).scrollBehavior
+              return `${smooth}, ${bottom < 0 || top > innerHeight ? "out of view" : "in view"}`
+            })
+            if (start !== "smooth, out of view") throw new Error(`the button starts ${start}`)
+            const hintRests = await watchHint(page, button)
+            await throughScroll(page, () => page.keyboard.press(key))
+            await button.and(page.locator(":focus-visible")).waitFor()
+            await hintRests("beside")
+          },
+        ),
+    ),
+    spec("Tab to a button out of view in a smooth-scrolling container shows it", async (page) => {
+      const { body, first, second, tabToFirst } = await hintedModal(page, 360)
+      await tabToFirst()
+      await throughScroll(page, () => body.evaluate((body) => body.scrollTop = 0), body)
+      const [box, start] = [(await body.boundingBox())!, (await second.boundingBox())!]
+      if (start.y < box.y + box.height) throw new Error("the second choice starts in view")
+      await body.evaluate((body) => body.style.scrollBehavior = "smooth")
+      const hintRests = await watchHint(page, second)
+      await throughScroll(page, () => page.keyboard.press("Tab"), body)
+      await second.and(page.locator(":focus-visible")).waitFor()
+      await hintRests("beside")
+      await (await watchHint(page, first))("hidden")
+    }),
+    spec("a scroll elsewhere on the page leaves it shown", async (page) => {
+      const button = page.locator('#demo-Button [data-e2e="shown-key-save"]')
+      await page.evaluate(() => {
+        const log = document.createElement("div")
+        log.dataset.e2e = "live-log"
+        log.style.cssText = "position: fixed; inset: 0 auto auto 0; height: 40px; overflow: auto"
+        log.innerHTML = `<div style="height: 400px">Log</div>`
+        document.body.append(log)
+      })
+      await button.hover()
+      await (await watchHint(page, button))("beside")
+      const hintRests = await watchHint(page, button)
+      const log = page.locator('[data-e2e="live-log"]')
+      await throughScroll(page, () => log.evaluate((log) => log.scrollTop = 99), log)
+      const states = await hintRests("beside")
+      if (states !== "beside") throw new Error(`the hint was ${states}, wanted beside throughout`)
+    }),
+    spec("a scrolled container brings it back at the button's new place", async (page) => {
+      const { body, first } = await hintedModal(page, 500)
+      await first.hover()
+      const hintRests = await watchHint(page, first)
+      await hintRests("beside")
+      const before = (await first.boundingBox())!.y
+      await throughScroll(
+        page,
+        () => body.evaluate((body) => body.scrollBy({ top: 12, behavior: "smooth" })),
+        body,
+      )
+      const moved = before - (await first.boundingBox())!.y
+      if (moved !== 12) throw new Error(`the button moved ${moved}px, not 12`)
+      await hintRests("beside")
+      await page.mouse.move(0, 0)
+      await hintRests("hidden")
+      await throughScroll(page, () => body.evaluate((body) => body.scrollTop = 0), body)
+      await first.hover()
+      await hintRests("beside")
+    }),
+    spec("a button scrolled out of view shows it only once back in view", async (page) => {
+      const { body, first, tabToFirst } = await hintedModal(page, 360)
+      await tabToFirst()
+      const hintRests = await watchHint(page, first)
+      await hintRests("beside")
+      const top = await body.evaluate((body) => body.scrollTop)
+      await throughScroll(page, () =>
+        first.evaluate((button) => {
+          const body = button.closest(".overflow-y-auto")!
+          body.scrollTop += button.getBoundingClientRect().top - body.getBoundingClientRect().bottom
+        }), body)
+      await hintRests("hidden")
+      await throughScroll(page, () => body.evaluate((body, top) => body.scrollTop = top, top), body)
+      await hintRests("beside")
+    }),
+    spec("with a coarse pointer, one Escape closes the Modal", async (page) => {
+      const session = await page.context().newCDPSession(page)
+      await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
+      const { dialog, tabToFirst } = await hintedModal(page)
+      await tabToFirst()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    }),
+  ]
 }
 
 /**
@@ -511,7 +840,9 @@ function primaryHoverContrastSpecs(): Spec[] {
 }
 
 export const specs: readonly Spec[] = [
+  ...hotkeyLayoutSpecs(),
   ...shortcutSpecs(),
+  ...passiveHintSpecs(),
   ...unavailableSpecs(),
   ...edgeSpecs(),
   ...pressedSpecs(),
