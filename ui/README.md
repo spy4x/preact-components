@@ -72,7 +72,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CardHeader` (`card`): `title`, `action` and `headingLevel?` (`2`–`6`: the title becomes that heading; plain text without it), or `children`; `class`
 - `ChangeList` (`change-list`): `months` (`{ id, title, added, fixed, note? }[]`, newest first; entries `{ text, number?, href? }`), `headingLevel?` (`2` default), `labels?` — new things open, fixes in a counted `<details>`, an anchor on every heading; no JavaScript
 - `Checkbox` (`checkbox`): `children` (the label), `labelClass`, `shape?` (`"square"` or `"round"`), native checkbox attrs; forwards `ref`
-- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `stepId?`, `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
+- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which prefers an exposed match), `stepId?`, `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
 - `Cluster` (`layout`): `gap?` (default `sm`), `align?`, `justify?`, `as?`, `class?` — a wrapping row
 - `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `name?` (posts the chosen hex, empty for none), `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
 - `Combobox` (`combobox`): `items`, `value`, `onChange`, `getLabel?`, `aliasesOf?`, `filter?` (default: `searchEntries` over label and aliases), `groupOf?`, `isGroupLead?`, `onCreate?` (may return a promise), `loading?`, `loadingMessage?`, `ariaLabel?`, `aria-labelledby?`, `id?`, `required?`, `requiredMessage?`, `autoFocus?`
@@ -1603,7 +1603,9 @@ component's own state — goes with the row instead of staying behind to describ
 in its old place. `pages/checks/ui.ts` proves it on the catalogue card's Flag column, whose
 checkboxes are deliberately uncontrolled. Keys must be distinct across `rows`. The same key is
 stamped as `data-row-key` on each row's first cell, exported as `rowKeyAttribute`, so a page or a
-browser check can point at a specific row without depending on its rendered text.
+browser check can point at a specific row without depending on its rendered text. To use this
+attribute, choose keys that differ as text. The number `1` and the string `"1"` keep separate row
+state but both produce `data-row-key="1"`.
 
 **Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
 build cells only near the viewport, with two extra rows on either side. The table measures rows
@@ -3346,13 +3348,15 @@ it moves over the target. Its place is measured in script on every animation fra
 shown, the same way in every browser, so it follows a scroll, a resize, a target that moves and a
 step whose text grows; on a fast scroll it can trail its target by a frame. Below 640 px wide, and
 when the target is missing or cannot be shown, the step is a sheet along the bottom edge, and a
-missing target logs a warning. A selector that matches several elements names the first visible one,
-so a control the page draws twice, in a rail on a wide screen and a tab bar on a narrow one, is
-found where it shows; an element with no box or under `visibility: hidden` is not visible. While a
-step is shown its target has an outline and `aria-describedby` pointing at the step's text; each
-goes back to what it was afterwards. If the target disappears or becomes hidden, the outline and
-description move to the next visible match, even if it appears later. If another element covers
-the target or a container clips it completely, the step prefers an exposed match. Go to checks
+missing target logs a warning. A selector that matches several elements prefers an exposed match,
+one inside the window that is not covered or clipped out of sight. With none exposed, it keeps a
+visible match to scroll to. So a control the page draws twice, in a rail on a wide screen and a tab
+bar on a narrow one, is found where it shows; an element with no box or under `visibility: hidden`
+is not visible. While a step is shown its target has an outline and `aria-describedby` pointing at
+the step's text; each goes back to what it was afterwards. If the target disappears or becomes
+hidden, the outline and description move to another visible match, even if it appears later. If
+another element covers the target or a container clips it completely, they move to an exposed
+match, if there is one. Go to checks
 again before activating the control and stays disabled while that control is disabled. If Go to
 disappears while focused, focus moves to the heading. A returning target leaves focus in place.
 

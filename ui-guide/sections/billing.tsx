@@ -91,8 +91,8 @@ const DEMO_PLANS: PricingPlan[] = [
  * `pending`, the way an app does while it opens checkout, until "Clear pending" stands in for that
  * work ending; the count shows a pending table refusing a second choice. Two more switches leave
  * `pending` alone, for a callback that returns at once, and make the callback throw, which shows
- * the `failed` label and hands the error to `reportError`. Hold a failure to switch billing periods
- * before the promise rejects.
+ * the `failed` label and hands the error to `reportError`. Another holds the next failure until it
+ * is unchecked, so you can switch billing periods before the promise rejects.
  */
 function PricingTableDemo() {
   const callbackOn = useSignal(true)
@@ -510,7 +510,7 @@ export const billingDemos = {
         name: "locale",
         type: "string",
         description:
-          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one.",
+          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one. Arabic prices keep the letters and symbol in `US$` in that order.",
       },
     ],
     snippet: `<PricingTable
