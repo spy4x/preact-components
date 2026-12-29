@@ -286,16 +286,19 @@ const VALUE_SIZES: readonly { units: number; class: string }[] = [
     // Allow 8.5 em for a sign or a currency space with wide tabular figures at tighter tracking.
     units: 13.5,
     class:
-      "text-sm tracking-tighter @min-[8.5rem]:text-base @min-[9.625rem]:text-lg @min-[10.625rem]:text-xl @min-[12.75rem]:text-2xl @min-[15.875rem]:text-3xl",
+      "text-sm tracking-[-0.05em] @min-[8.5rem]:text-base @min-[9.625rem]:text-lg @min-[10.625rem]:text-xl @min-[12.75rem]:text-2xl @min-[15.875rem]:text-3xl",
   },
 ]
 
-/** The size classes for a value of this text: the first step of {@link VALUE_SIZES} it fits. */
-function valueSize(text: string): string {
+/** The classes of the first step of {@link VALUE_SIZES} that `sizeBy` fits, for drawing `value`. */
+function valueSize(value: string, sizeBy = value): string {
   // Format characters (the direction marks round an amount) take no room on the screen.
-  const units = [...text.replace(/\p{Cf}/gu, "")]
+  const units = [...sizeBy.replace(/\p{Cf}/gu, "")]
     .reduce((sum, char) => sum + (/[\s,.'’]/.test(char) ? 0.5 : 1), 0)
-  return VALUE_SIZES.find((step) => units <= step.units)?.class ?? "text-base"
+  const size = VALUE_SIZES.find((step) => units <= step.units)?.class ?? "text-base"
+  // Tracking pulls joined Arabic letters apart; digits do not join, so they stay tight in Arabic,
+  // where the preset sets `tracking-tighter` to 0.
+  return /(?=\p{L})\p{Script=Arabic}/u.test(value) ? size.replace("tracking-[-0.05em] ", "") : size
 }
 
 /**
@@ -315,7 +318,7 @@ export function WidgetStat(
     <div class="@container flex flex-col gap-1">
       <p
         class={`font-semibold tabular-nums text-foreground wrap-anywhere ${
-          valueSize(sizeBy ?? String(value))
+          valueSize(String(value), sizeBy)
         }`}
       >
         {/* ARIA does not name a paragraph, so the full value is text a screen reader reads. */}
