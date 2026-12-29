@@ -150,7 +150,7 @@ export default {
   },
   "UnsentChangesDialog.batchTitle": {
     "one": "{count} cambio en total",
-    "many": "{count} de cambios en total",
+    "many": "{count} cambios en total",
     "other": "{count} cambios en total",
   },
   "UnsentChangesDialog.body":
