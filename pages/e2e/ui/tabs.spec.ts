@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 type Direction = "ltr" | "rtl"
@@ -393,6 +394,34 @@ const altArrowSpec: Spec = {
 }
 
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).flatMap((colorScheme) =>
+    [390, 1440].map((width): Spec => ({
+      name:
+        `Tabs show shortcuts on hover and keyboard focus until Escape (${width}px, ${colorScheme})`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 800 })
+        const row = page.getByRole("tablist", { name: "Report views" })
+        const overview = tab(row, "Overview")
+        const hint = row.getByRole("tooltip")
+        await row.scrollIntoViewIfNeeded()
+        if (await hint.count()) throw new Error("a shortcut is visible before interaction")
+        await overview.hover()
+        await hint.getByText("1", { exact: true }).waitFor()
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        await page.mouse.move(0, 0)
+        await overview.press("ArrowRight")
+        await tab(row, "Detail").and(page.locator(":focus-visible")).waitFor()
+        await hint.getByText("2", { exact: true }).waitFor()
+        const result = await axeCleanIn(page, "#demo-Tabs")
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        return result
+      },
+    }))
+  ),
   ...ringSpecs(),
   ...fadeSpecs(),
   ...revealSpecs(),

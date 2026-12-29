@@ -359,21 +359,32 @@ describe("Tabs hotkeys", () => {
     { id: "k-three", label: "Three", hotkey: "alt+3" },
   ]
 
-  it("announces each tab's hotkey on that tab alone and shows it after the label", () => {
+  it("announces each tab's hotkey on that tab alone", () => {
     const tags = tabTags(render(<Tabs tabs={keyed} active="k-one" onChange={() => {}} />))
     expect(tags[0]).toContain('aria-keyshortcuts="1"')
     expect(hasAttribute(tags[1], "aria-keyshortcuts")).toBe(false)
     expect(tags[2]).toContain('aria-keyshortcuts="Alt+3"')
   })
 
-  it("draws a Kbd hint after a keyed tab's label, and none with hotkeyHint false", () => {
-    const shown = render(<Tabs tabs={keyed} active="k-one" onChange={() => {}} />)
-    expect(countOccurrences(shown, "data-hotkey-hint")).toBe(2)
-    expect(shown).toMatch(/One<span aria-hidden="true" data-hotkey-hint/)
+  it("keeps shortcut hints outside the tab labels", () => {
+    const html = render(<Tabs tabs={keyed} active="k-one" onChange={() => {}} />)
+    expect(html).toContain(">One</button>")
+    expect(html).toContain(">Three</button>")
+  })
+
+  it("shows translated keys in tooltips only for keyed tabs", () => {
+    const html = render(
+      <Tabs tabs={keyed} active="k-one" onChange={() => {}} kbdLabels={{ alt: "Option" }} />,
+    )
+    expect(countOccurrences(html, 'role="tooltip"')).toBe(2)
+    expect(html).toContain(">Option+3</span>")
+  })
+
+  it("hides the tooltip with hotkeyHint false but keeps the announcement", () => {
     const hidden = render(
       <Tabs tabs={keyed} active="k-one" onChange={() => {}} hotkeyHint={false} />,
     )
-    expect(hidden).not.toContain("data-hotkey-hint")
+    expect(hidden).not.toContain('role="tooltip"')
     expect(hidden).toContain('aria-keyshortcuts="1"')
   })
 })

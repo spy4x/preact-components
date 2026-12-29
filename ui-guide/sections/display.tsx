@@ -1659,8 +1659,8 @@ function TabsDemo() {
   return (
     <Stack gap="sm">
       <DemoNote>
-        The left and right arrows move between tabs; Home and End jump to the ends. 1 to 4 select a
-        tab; 3 does nothing, because Archived is disabled.
+        Hover over a tab or use the arrow keys to see its shortcut. Home and End jump to the ends.
+        Press 1 to 4 to select a tab. Archived is disabled, so 3 does nothing.
       </DemoNote>
       <Tabs
         tabs={overviewTabs}
@@ -3003,7 +3003,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "hotkeyHint",
         type: "boolean",
         default: "true",
-        description: "Shows each tab's `hotkey` in a `Kbd` hint after its label.",
+        description: "Shows the tab's shortcut in a tooltip on hover or keyboard focus.",
       },
       {
         name: "kbdLabels",

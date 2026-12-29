@@ -24,7 +24,7 @@ export interface HotkeyHintProps {
 }
 
 /**
- * The keys a row or a tab with a `hotkey` shows inside it, drawn as `Kbd` draws them.
+ * The keys a row with a `hotkey` shows inside it, drawn as `Kbd` draws them.
  * Package-internal: not in `deno.json`'s exports. A sequence reads "G then P", as in `Kbd`.
  *
  * Hidden from screen readers, which hear the key through `aria-keyshortcuts` instead, so it adds

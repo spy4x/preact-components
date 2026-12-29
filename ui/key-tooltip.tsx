@@ -38,7 +38,7 @@ const anchor = {
 }
 
 /**
- * A button's key in a tooltip, for `Button` and `DecisionCard`. Package-internal: not in
+ * A control's key in a tooltip, for `Button`, `Tabs` and `DecisionCard`. Package-internal: not in
  * `deno.json`'s exports.
  *
  * The wrapper has no box, so the control is laid out as it is without one, and adds no tab stop. No

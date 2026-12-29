@@ -2,7 +2,7 @@ import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
 import { useCallback, useLayoutEffect, useRef } from "preact/hooks"
 import { inlineStep, isRightToLeft } from "./direction.ts"
-import { HotkeyHint } from "./hotkey-hint.tsx"
+import { KeyTooltip } from "./key-tooltip.tsx"
 import { revealInRow } from "./reveal-in-row.ts"
 import { SCROLL_FADE, useScrollFade } from "./scroll-fade.ts"
 import {
@@ -75,8 +75,8 @@ export interface TabsProps {
   /** Sets `data-e2e` on every tab button, for end-to-end selectors. */
   tabDataE2E?: string
   /**
-   * Whether a tab with a `hotkey` shows it in a `Kbd` hint after its label. Defaults to `true`. The
-   * hint is never shown where the main pointer is coarse, such as a phone.
+   * Show a tab's `hotkey` in a tooltip on hover or keyboard focus. Defaults to `true`.
+   * The tooltip stays hidden where the main pointer is coarse, such as a phone.
    */
   hotkeyHint?: boolean
   /** The words the hints show for a key; see `KBD_LABELS`. */
@@ -326,7 +326,7 @@ export function Tabs(
     >
       {tabs.map((tab, index) => {
         const isActive = tab.id === active
-        return (
+        const button = (
           <button
             key={tab.id}
             type="button"
@@ -353,10 +353,13 @@ export function Tabs(
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
             {tab.label}
-            {hotkeyHint && tab.hotkey !== undefined && (
-              <HotkeyHint keys={tab.hotkey} apple={apple} labels={kbdLabels} />
-            )}
           </button>
+        )
+        if (tab.hotkey === undefined || !hotkeyHint) return button
+        return (
+          <KeyTooltip key={tab.id} keys={tab.hotkey} apple={apple} labels={kbdLabels}>
+            {button}
+          </KeyTooltip>
         )
       })}
     </div>
