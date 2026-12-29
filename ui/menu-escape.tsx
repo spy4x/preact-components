@@ -3,21 +3,6 @@ import { MENU_GROUP } from "./menu-group.ts"
 import { isPlainEscape } from "./ime.ts"
 
 /**
- * Close the open menu `<details>` around the pressed element and focus its summary. A press
- * another handler took, one outside every open menu, and one in a dialog nearer than the menu are
- * left alone.
- */
-function closeMenuOnEscape(event: KeyboardEvent): void {
-  if (event.defaultPrevented || !isPlainEscape(event)) return
-  if (!(event.target instanceof Element)) return
-  const layer = event.target.closest(`dialog, details[name="${MENU_GROUP}"][open]`)
-  if (!(layer instanceof HTMLDetailsElement)) return
-  event.preventDefault()
-  layer.open = false
-  layer.querySelector<HTMLElement>(":scope > summary")?.focus()
-}
-
-/**
  * Renders nothing; once mounted, Escape closes the open server-rendered menu that holds focus, a
  * `Dropdown`, a `LanguagePicker` with `mode="menu"` or `SiteHeader`'s phone menu, and moves focus
  * to the button that opened it.
@@ -42,9 +27,19 @@ function closeMenuOnEscape(event: KeyboardEvent): void {
  */
 export function MenuEscape(): null {
   useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isPlainEscape(event)) return
+      if (!(event.target instanceof Element)) return
+      // A dialog nearer than the menu keeps its own Escape.
+      const layer = event.target.closest(`dialog, details[name="${MENU_GROUP}"][open]`)
+      if (!(layer instanceof HTMLDetailsElement)) return
+      event.preventDefault()
+      layer.open = false
+      layer.querySelector<HTMLElement>(":scope > summary")?.focus()
+    }
     // On `window`, after every `document` listener: a hydrated menu takes its own Escape first.
-    globalThis.addEventListener("keydown", closeMenuOnEscape)
-    return () => globalThis.removeEventListener("keydown", closeMenuOnEscape)
+    globalThis.addEventListener("keydown", onKeyDown)
+    return () => globalThis.removeEventListener("keydown", onKeyDown)
   }, [])
   return null
 }

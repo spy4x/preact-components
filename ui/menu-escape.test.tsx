@@ -68,12 +68,14 @@ describe("MenuEscape", () => {
     expect(pressEscape({}, new EventTarget())).toBe(false)
   })
 
-  it("acts once on an Escape when the page mounts it twice", () => {
+  it("acts once on an Escape when mounted twice, and still acts once one copy unmounts", () => {
     const second = { childNodes: [] } as unknown as Element
     act(() => mountRender(<MenuEscape />, second))
     pressEscape()
-    act(() => mountRender(null, second))
     expect(menu.focused).toBe(1)
+    act(() => mountRender(null, second))
+    pressEscape()
+    expect(menu.focused).toBe(2)
   })
 
   it("stops listening once unmounted", () => {
