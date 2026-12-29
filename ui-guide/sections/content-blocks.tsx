@@ -2,18 +2,20 @@
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
  * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `MarkdownText`,
  * `TldrBox`, `PostList`, `LinkChips` (with `LinkChipsScroll`, which keeps focused and current
- * chips clear of the phone fade), `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
- * `FactList`. None needs JavaScript; `ProseCodeCopy` and `LinkChipsScroll` add it to a page that
- * has some. They are spread into the Display section.
+ * chips clear of the phone fade), `MenuEscape`, `DocsNav`, `PrevNext`, `ChangeList`,
+ * `SectionHeading` and `FactList`. None needs JavaScript; `ProseCodeCopy`, `LinkChipsScroll` and
+ * `MenuEscape` add it to a page that has some. They are spread into the Display section.
  */
 
 import {
   ChangeList,
   DocsNav,
   FactList,
+  LanguagePicker,
   LinkChips,
   LinkChipsScroll,
   MarkdownText,
+  MenuEscape,
   PostList,
   PrevNext,
   Prose,
@@ -21,6 +23,7 @@ import {
   SectionHeading,
   TldrBox,
 } from "@spy4x/preact-ui"
+import { SiteHeader } from "@spy4x/preact-system/site-header"
 import type { DemoFragment } from "../registry.ts"
 
 /** A short article, as a Markdown renderer hands it over: plain elements, no classes. */
@@ -413,6 +416,40 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
           options={TOPICS_LATE_CURRENT}
         />
         <LinkChipsScroll />
+      </div>
+    ),
+  },
+  MenuEscape: {
+    summary:
+      "Escape closes the open server-rendered menu that holds focus, a `Dropdown`, a `LanguagePicker` menu or `SiteHeader`'s phone menu: renders nothing, so a page that never hydrates them makes it a tiny island.",
+    wide: true,
+    props: [],
+    snippet: `// islands/menu-escape.tsx
+export { MenuEscape as default } from "@spy4x/preact-ui/menu-escape"
+
+// the page's frame
+import MenuEscape from "../islands/menu-escape.tsx"
+<SiteHeader brand="Acme" links={links} actions={<LanguagePicker mode="menu" {...languages} />} />
+<MenuEscape />`,
+    render: () => (
+      <div data-e2e="menu-escape">
+        <SiteHeader
+          brand={<span class="text-lg font-semibold text-foreground">Acme</span>}
+          links={[
+            { label: "Product", href: "/product" },
+            { label: "Pricing", href: "/pricing" },
+          ]}
+          labels={{ nav: "Navigation closed by Escape" }}
+          actions={
+            <LanguagePicker
+              mode="menu"
+              languages={["en", "de", "fr", "ar"]}
+              current="de"
+              href={(tag) => `#language-${tag}`}
+            />
+          }
+        />
+        <MenuEscape />
       </div>
     ),
   },

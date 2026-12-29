@@ -645,6 +645,7 @@ export {
 } from "./toggle-chips.tsx"
 export { type LinkChipOption, LinkChips, type LinkChipsProps } from "./link-chips.tsx"
 export { enhanceLinkChips, LinkChipsScroll } from "./link-chips-scroll.tsx"
+export { MenuEscape } from "./menu-escape.tsx"
 export {
   defaultKanbanLabels,
   KanbanBoard,

@@ -96,6 +96,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-prose-code-copy.tsx": 16_000,
   // Below the default: a server-rendered blog index's tiny island, Preact hooks alone.
   "island-link-chips-scroll.tsx": 16_000,
+  // Below the default: Preact hooks and one key listener, 13,106 bytes. Importing `MENU_GROUP` from
+  // `dropdown.tsx` instead of `menu-group.ts` makes it 23,022 (#2806).
+  "island-menu-escape.tsx": 16_000,
   // Lightbox reaches 32,731 bytes with full-size controls, icons and focus handling (#1674).
   "island-lightbox.tsx": 33_500,
   // ImageGallery includes the same Lightbox controls and reaches 39,497 bytes (#1674).
@@ -237,6 +240,7 @@ describe("a browser bundle of a library component", () => {
       "island-explorable-bars.tsx",
       "island-prose-code-copy.tsx",
       "island-link-chips-scroll.tsx",
+      "island-menu-escape.tsx",
       "island-kbd.tsx",
       "island-card.tsx",
       "island-tag-input.tsx",

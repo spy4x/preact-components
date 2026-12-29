@@ -39,6 +39,7 @@ import { specs as tagInput } from "./ui/tag-input.spec.ts"
 import { specs as toggleChips } from "./ui/toggle-chips.spec.ts"
 import { specs as pagination } from "./ui/pagination.spec.ts"
 import { specs as linkChips } from "./ui/link-chips.spec.ts"
+import { specs as menuEscape } from "./ui/menu-escape.spec.ts"
 import { specs as radio } from "./ui/radio.spec.ts"
 import { specs as radioChips } from "./ui/radio-chips.spec.ts"
 import { specs as subscribeForm } from "./ui/subscribe-form.spec.ts"
@@ -143,6 +144,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "toggle-chips": toggleChips,
   pagination,
   "link-chips": linkChips,
+  "menu-escape": menuEscape,
   radio,
   "radio-chips": radioChips,
   "subscribe-form": subscribeForm,

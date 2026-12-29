@@ -7,6 +7,7 @@ import { readFallback } from "./dropdown-fallback.ts"
 import { dropdownOpensUp, scrollPaddingBottom, viewportBottom } from "./dropdown-flip.ts"
 import { dropdownKeyAction } from "./dropdown-internals.ts"
 export { dropdownOpensUp } from "./dropdown-flip.ts"
+export { MENU_GROUP } from "./menu-group.ts"
 import { buttonClasses } from "./button.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import {
@@ -18,6 +19,7 @@ import {
 } from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import { followLinkClick } from "./link.tsx"
+import { MENU_GROUP } from "./menu-group.ts"
 import { useDismiss } from "./use-dismiss.ts"
 
 /**
@@ -52,13 +54,6 @@ export type DropdownTriggerName =
     triggerNamedByContent: true
     triggerLabel?: never
   }
-
-/**
- * The `name` of the exclusive `<details>` group that every library menu drawn as a `<details>` joins:
- * a `Dropdown` before it hydrates, and `SiteHeader`'s mobile menu. The browser closes the other
- * members when one opens, with no JavaScript. A hydrated `Dropdown` closes them as it opens too.
- */
-export const MENU_GROUP = "pc-menu"
 
 /** Everything about a dropdown except how its trigger is named. */
 export interface DropdownBaseProps {
@@ -590,7 +585,8 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
  * already had focus. The fallback has no Escape and no arrow keys: Enter or Space on the summary
  * toggles it, and Tab walks its items. So it carries no menu roles either: no `role="menu"`,
  * `aria-orientation` or menu name on the panel and no `role="menuitem"` on its items, which a
- * screen reader would otherwise announce as a menu whose keys do nothing.
+ * screen reader would otherwise announce as a menu whose keys do nothing. A page that never
+ * hydrates the menu gets Escape, and only Escape, by rendering `MenuEscape` once.
  *
  * **One menu open at a time.** The fallback joins the {@link MENU_GROUP} `<details>` group, so the
  * browser closes any other member, another fallback or `SiteHeader`'s mobile menu, as it opens. A
