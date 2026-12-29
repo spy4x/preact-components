@@ -269,7 +269,7 @@ night and on the first hourly run for each commit on `main`. See the
 [workflow](../.woodpecker/woodpecker.yml) to set up or disable the hourly cron.
 Only nightly failures send an ntfy alert. A push to `main` runs no browser check
 because its pull request already did. Both run them in Playwright's image, which ships Chromium. The
-Pages deploy waits for the push build, so a red check or a red publish dry-run blocks the publish.
+Pages deploy takes only a commit whose nightly or first hourly run passed ([Deploy](#deploy)).
 
 The planner skips every browser job when a pull request only changes Markdown, top-level server
 TypeScript, `llms/*.txt`, unit tests, or package `deno.json` files that equal the base branch's
@@ -627,14 +627,32 @@ deploys and checks nothing: a pull request's checks run in Woodpecker
 (`.woodpecker/woodpecker.yml`; only `check` while its title starts with `[WIP]`) and its build and
 `verify` parts in `browser.yml`. A push to `main` runs `check` and the publish dry run only.
 
-The workflow starts on a `status` event. When Woodpecker's push build of `main` ends, Woodpecker
-posts the commit status `ci/woodpecker/push/woodpecker`; only a `success` for a commit on `main`
-runs the `deploy` job, so a red check or a red publish dry-run blocks the publish. The browser
-checks do not gate the deploy: they already passed on the commit's pull request. The job first asks GitHub for the head of `main` and deploys only when it is still that
-commit, so a build that finishes late never replaces a newer site. It then checks the commit out,
-installs Deno 2.9.7, runs `deno task --cwd pages build`, uploads `pages/dist` with
-`actions/upload-pages-artifact`, and runs `actions/configure-pages` and `actions/deploy-pages`. To
-deploy again, re-run that workflow run from the Actions tab.
+**Daily**, at 08:40 UTC, `infra/scripts/pages-source.ts` picks the newest commit of `main` whose
+full run passed in Woodpecker: the latest of its `nightly` runs and its first `hourly` run must be a
+success. A later `hourly` run of the same commit skips the suite, so it does not count. The job
+builds that commit. The live commit is in the URL of the newest successful `github-pages` deployment
+(`https://ui.antonshubin.com/?commit=<sha>`), read from GitHub's deployment records. When nothing
+newer than it has passed, the job deploys nothing. It fails, and deploys nothing, when Woodpecker or
+GitHub cannot be read, or when that URL names no commit.
+
+**Hotfix.** In Woodpecker, open Settings → Crons → `hourly` → run now. That tests the head of `main`
+in about 1–2 hours. If the head already had an `hourly` run, the new one is skipped: run the
+`nightly` cron instead. Then deploy the commit; the workflow refuses one whose full run has not
+passed:
+
+```bash
+gh workflow run pages.yml --repo spy4x/preact-components -f commit=<full sha>
+```
+
+**Rollback.** Deploy the older commit, which must have passed too:
+
+```bash
+gh workflow run pages.yml --repo spy4x/preact-components -f commit=<older sha> -f rollback=true
+```
+
+Wait for that run to finish, then stop the next daily run from putting the newer commit back with
+`gh workflow disable pages.yml --repo spy4x/preact-components`. Once the fix has passed, run
+`gh workflow enable pages.yml --repo spy4x/preact-components`.
 
 Deploys share the concurrency group `pages` with `cancel-in-progress: false`: a half-published
 artefact is worse than a slightly stale one.

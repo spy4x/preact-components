@@ -112,7 +112,8 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   every night and on the first hourly run of each SHA (setup in `.woodpecker/woodpecker.yml`).
   A separate cron (`.woodpecker/nightly-check.yml`, `infra/scripts/nightly-check.ts`)
   checks the latest `nightly` run from outside the pipeline and alerts on ntfy if it failed, was
-  killed, is missing, or is older than 26 hours. GitHub Actions also deploys `main` to Pages.
+  killed, is missing, or is older than 26 hours. GitHub Actions deploys a `main` commit that
+  passed one of these full runs to Pages, daily or by hand (`pages/README.md`, "Deploy").
 
 ## Releases
 
