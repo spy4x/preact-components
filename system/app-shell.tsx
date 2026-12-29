@@ -470,7 +470,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
             )}
           >
             <IconAlertTriangle class="size-6 shrink-0" />
-            <span class={iconsCellLabel}>{connectionWord}</span>
+            <span class={iconsCellLabel} dir="auto">{connectionWord}</span>
           </span>
         </RailCell>
       )}
