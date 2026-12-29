@@ -103,6 +103,7 @@ function DashboardGridDemo() {
 
 /** A widget card whose status the reader switches, and whose retry is counted. */
 function WidgetCardDemo() {
+  const caption = "1–30 Jun\nAt 14:02"
   const status = useSignal<WidgetStatus>("ready")
   const retries = useSignal(0)
   return (
@@ -123,7 +124,8 @@ function WidgetCardDemo() {
       </Cluster>
       <WidgetCard
         title="Notes"
-        caption="In the group now"
+        href="#demo-WidgetStat"
+        caption={caption}
         status={status.value}
         loadingLabel="Loading the note count"
         errorMessage="We could not load the note count. Check your connection and try again."
@@ -225,6 +227,11 @@ export const dashboardDemos = {
       },
       { name: "title", type: "string", description: "The heading; with `href`, a link." },
       {
+        name: "caption",
+        type: "ComponentChildren",
+        description: "Muted text below the title. Use `\\n` to start a new line.",
+      },
+      {
         name: "menu",
         type: "ComponentChildren",
         description: "`DropdownItem`s for the card's three-dots menu.",
@@ -256,7 +263,8 @@ export const dashboardDemos = {
     ],
     snippet: `<WidgetCard
   title="Notes"
-  caption="In the group now"
+  href="#demo-WidgetStat"
+  caption={"1–30 Jun\\nAt 14:02"}
   status={count.status}
   loadingLabel="Loading the note count"
   errorMessage="We could not load the note count."
