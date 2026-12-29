@@ -310,6 +310,8 @@ const FAKE_GIT = [
   "#!/usr/bin/env bash",
   'if [ -n "${FAKE_GIT_DEPTH:-}" ]; then exit 2; fi',
   "export FAKE_GIT_DEPTH=1",
+  // The base copy of `ui/deno.json` is the checkout's own, so only the diff's claim differs.
+  'if [ "${1:-} ${2:-}" = "show HEAD^1:ui/deno.json" ]; then cat "$FAKE_GIT_BASE"; exit 0; fi',
   'if [ "${1:-}" != "diff" ]; then exit 1; fi',
   "shift",
   "has_name_only=0",
@@ -339,12 +341,15 @@ const FAKE_GIT = [
   "  md-only)",
   "    printf 'docs/a.md\\0'",
   "    ;;",
+  "  version-only)",
+  "    printf 'ui/deno.json\\0'",
+  "    ;;",
   "  *) exit 1 ;;",
   "esac",
   "",
 ].join("\n")
 
-Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips Markdown-only edits", async () => {
+Deno.test("the CLI plans from the diff on a pull request alone, and runs every part otherwise", async () => {
   const dir = await Deno.makeTempDir()
   try {
     await Deno.mkdir(`${dir}/bin`)
@@ -352,7 +357,11 @@ Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips 
     await Deno.chmod(`${dir}/bin/git`, 0o755)
     const script = fromFileUrl(new URL("./browser-plan.ts", import.meta.url))
     const denoDir = Deno.env.get("DENO_DIR")
-    const runPlan = async (name: string, mode: "rename" | "md-only") => {
+    const runPlan = async (
+      name: string,
+      mode: "rename" | "md-only" | "version-only",
+      event = "pull_request",
+    ) => {
       const out = `${dir}/${name}`
       const result = await new Deno.Command(Deno.execPath(), {
         args: [
@@ -360,7 +369,7 @@ Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips 
           "--no-lock",
           "--allow-run=git",
           "--allow-read",
-          "--allow-env=GITHUB_OUTPUT",
+          "--allow-env=GITHUB_OUTPUT,GITHUB_EVENT_NAME",
           `--allow-write=${out}`,
           script,
         ],
@@ -370,6 +379,8 @@ Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips 
           GITHUB_OUTPUT: out,
           PATH: `${dir}/bin:/usr/bin:/bin`,
           FAKE_GIT_MODE: mode,
+          FAKE_GIT_BASE: fromFileUrl(new URL("../../ui/deno.json", import.meta.url)),
+          ...(event ? { GITHUB_EVENT_NAME: event } : {}),
           HOME: dir,
           ...(denoDir !== undefined ? { DENO_DIR: denoDir } : {}),
         },
@@ -390,18 +401,31 @@ Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips 
     const edit = await runPlan("edit.out", "md-only")
     expect(edit.output).toBe("parts=[]\nfiles=[]\n")
     expect(edit.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md"])}\n`)
+
+    // A release commit changes package versions alone, which a pull request rightly skips.
+    const bump = await runPlan("bump.out", "version-only")
+    expect(bump.output).toBe("parts=[]\nfiles=[]\n")
+
+    // A tag push, or an event nobody planned for, must still run everything.
+    for (const event of ["push", "workflow_dispatch", ""]) {
+      const full = await runPlan(`full-${event}.out`, "version-only", event)
+      expect(full.output, `event "${event}"`).toBe(`parts=${JSON.stringify(PARTS)}\nfiles=[]\n`)
+    }
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
 })
 
-Deno.test("the workflow runs on pull request opens, reopens and pushes only, never on an edit", () => {
+Deno.test("the workflow runs on pull request code changes and release tags, never on an edit", () => {
   expect(workflow.on, "A newer run replaces the older one, so add no `types` or other trigger")
-    .toEqual({ pull_request: { branches: ["main"] } })
+    .toEqual({ pull_request: { branches: ["main"] }, push: { tags: ["v*"] } })
   expect(workflow.concurrency).toEqual({
-    group: "browser-${{ github.event.pull_request.number }}",
+    group: "browser-${{ github.event.pull_request.number || github.ref }}",
     "cancel-in-progress": true,
   })
+  expect(workflow.jobs.changes.steps.at(-1)!.run).toContain(
+    "--allow-env=GITHUB_OUTPUT,GITHUB_EVENT_NAME",
+  )
 })
 
 Deno.test("the workflow holds no secret and can only read the repository", () => {

@@ -647,12 +647,14 @@ export interface StruckPriceProps {
  * The regular amount struck out after a lower current one, as `PlanCard`'s `compare` draws it, for
  * a price outside that card. A screen reader hears `label` before the amount, because a struck
  * line is not spoken. Put it after the current price in a `flex flex-wrap items-baseline gap-x-2`
- * row, with the current price in a `<bdi>`, so a long sum moves to its own line before it breaks.
+ * row, so a long sum moves to its own line before it breaks. Put the current price in a `<bdi>`
+ * inside a `<span>`: a `<bdi>` that is itself the flex item aligns its wrapped lines by the price's
+ * own direction, not the page's.
  *
  * @example
  * ```tsx
  * <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
- *   <bdi class="text-3xl font-semibold">$3</bdi>
+ *   <span class="text-3xl font-semibold"><bdi>$3 a month</bdi></span>
  *   <StruckPrice amount="$4" label="regular price" class="text-xl" />
  * </p>
  * ```
@@ -901,7 +903,14 @@ export function PlanCard(
             oldPriceNote ? "flex flex-wrap items-baseline gap-x-2 text-foreground" : "text-muted",
           )}
         >
-          {isolatedIf(oldPriceNote, priceNote)}
+          {/* A bare `<bdi>` as the flex item would align its wrapped lines by its own direction. */}
+          {oldPriceNote
+            ? (
+              <span>
+                <bdi>{priceNote}</bdi>
+              </span>
+            )
+            : priceNote}
           {oldPriceNote && compare && (
             <StruckPrice amount={oldPriceNote} label={compare.label} class="text-sm" />
           )}

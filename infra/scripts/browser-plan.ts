@@ -1,6 +1,7 @@
 /**
- * Decides which browser parts `.github/workflows/browser.yml` runs for a pull request, from the
- * files it changes. Run on the pull request's merge commit, whose first parent is the base.
+ * Decides which browser parts `.github/workflows/browser.yml` runs: for a pull request, from the
+ * files it changes, and for anything else, such as a release tag, all of them. On a pull request it
+ * runs on the merge commit, whose first parent is the base.
  *
  * @module
  */
@@ -143,13 +144,17 @@ export async function changedFiles(
 if (import.meta.main) {
   const output = Deno.env.get("GITHUB_OUTPUT")
   if (!output) throw new Error("GITHUB_OUTPUT is not set")
-  const changed = await changedFiles(() =>
-    new Deno.Command("git", {
-      // `--no-renames` lists a renamed file's old path too.
-      args: ["diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"],
-      stderr: "inherit",
-    }).output()
-  )
+  // Only a pull request narrows the run. A release tag, or any other event, runs every part: a
+  // release commit changes package versions alone, which would otherwise plan no part at all.
+  const changed = Deno.env.get("GITHUB_EVENT_NAME") === "pull_request"
+    ? await changedFiles(() =>
+      new Deno.Command("git", {
+        // `--no-renames` lists a renamed file's old path too.
+        args: ["diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"],
+        stderr: "inherit",
+      }).output()
+    )
+    : undefined
   const { parts, files, reason } = await plan(changed)
   console.log(`Changed: ${changed ? JSON.stringify(changed) : "unknown"}`)
   console.log(`Plan: ${reason}`)

@@ -1744,18 +1744,19 @@ export const specs: readonly Spec[] = [
       await leadingDialog.waitFor({ state: "detached" })
     },
   },
-  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
-    name:
-      `Modal at 375x500: tall body scrolls alone while header and footer stay in view (${colorScheme})`,
-    pageId: "ui",
-    colorScheme,
-    run: async (page) => {
-      await page.setViewportSize({ width: 375, height: 500 })
-      if (colorScheme === "dark") {
-        await page.locator("html.dark").waitFor({ state: "attached" })
-      }
-      for (const dir of ["ltr", "rtl"] as const) {
+  ...(["light", "dark"] as const).flatMap((colorScheme) =>
+    (["ltr", "rtl"] as const).map((dir): Spec => ({
+      name:
+        `Modal at 375x500: tall body scrolls alone while header and footer stay in view (${colorScheme}, ${dir})`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page, operation) => {
+        await page.setViewportSize({ width: 375, height: 500 })
+        if (colorScheme === "dark") {
+          await page.locator("html.dark").waitFor({ state: "attached" })
+        }
         if (dir === "rtl") {
+          operation("reloading in rtl")
           const url = new URL(page.url())
           url.searchParams.set("dir", "rtl")
           await page.goto(url.href)
@@ -1764,6 +1765,7 @@ export const specs: readonly Spec[] = [
           if (colorScheme === "dark") {
             await page.locator("html.dark").waitFor({ state: "attached" })
           }
+          operation("")
         }
         await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
         const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
@@ -1788,7 +1790,9 @@ export const specs: readonly Spec[] = [
             `Modal colorScheme in dark mode (${dir}) was "${shortCheck.colorScheme}", wanted "dark"`,
           )
         }
+        operation("scanning the short dialog")
         await axeCleanIn(page, `dialog[data-e2e="guide-modal"]`)
+        operation("")
 
         const before = await dialog.evaluate((el) => {
           const body = el.querySelector<HTMLElement>(":scope > div")!
@@ -1895,16 +1899,18 @@ export const specs: readonly Spec[] = [
         // Scan header and footer separately while scrolled: axe leaves paragraphs clipped across
         // an `overflow-y-auto` edge as `incomplete` for `color-contrast`, while the whole short
         // dialog was scanned above.
+        operation("scanning the tall dialog's header and footer")
         await axeCleanIn(page, [
           `dialog[data-e2e="guide-modal"] > header`,
           `dialog[data-e2e="guide-modal"] > footer`,
         ])
+        operation("")
 
         await dialog.getByRole("button", { name: "Close", exact: true }).click()
         await dialog.waitFor({ state: "detached" })
-      }
-    },
-  })),
+      },
+    }))
+  ),
   {
     name:
       "Modal opened on a loading placeholder closes on Escape and returns focus after content loads",

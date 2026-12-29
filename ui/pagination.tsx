@@ -1,4 +1,5 @@
 import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import type { JSX } from "preact"
 import { Button } from "./button.tsx"
 import { useLabels } from "./i18n.tsx"
@@ -170,7 +171,7 @@ const ariaDisabledClasses = "aria-disabled:pointer-events-none aria-disabled:opa
  * Previous and Next: `shrink-0`, because `min-w-11` replaces a flex item's `min-width: auto`, and
  * without it the page list squeezes the button narrower than its label.
  */
-const endClasses = cn(TOUCH_TARGET, "shrink-0", ariaDisabledClasses)
+const endClasses = join(TOUCH_TARGET, "shrink-0", ariaDisabledClasses)
 
 /**
  * The nav is its own container, and the rows follow its width, not the window's: a pager in a

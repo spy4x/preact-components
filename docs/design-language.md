@@ -248,8 +248,8 @@ product.
 - **Stepping through items one at a time wraps around.** In a queue of questions or a `Lightbox`,
   Next on the last item goes to the first, and Previous on the first goes to the last.
   `Pagination`, `PrevNext` and the `j` and `k` row cursor stop at the ends.
-- **A button's shortcut hint lives in its tooltip.** Printed inside the button it widens the
-  button. A row in a menu or in the `CommandPalette` shows its keys at the right edge, as does the
+- **Buttons and tabs show shortcuts in tooltips.** Hover or keyboard focus reveals the shortcut
+  without widening the control. A menu or `CommandPalette` row shows its keys at the right edge, as does the
   palette's search trigger.
 - **Nothing jumps.** A passing message is a toast that lies over the page, so it never moves
   another component. It leaves after about five seconds, or ten when it has an action such as

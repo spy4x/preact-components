@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 type Direction = "ltr" | "rtl"
@@ -393,6 +394,62 @@ const altArrowSpec: Spec = {
 }
 
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).flatMap((colorScheme) =>
+    [390, 1440].map((width): Spec => ({
+      name:
+        `Tabs show shortcuts on hover and keyboard focus until Escape (${width}px, ${colorScheme})`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 800 })
+        const row = page.getByRole("tablist", { name: "Report views" })
+        const overview = tab(row, "Overview")
+        const hint = row.locator('[role="tooltip"]:visible')
+        await row.scrollIntoViewIfNeeded()
+        if (await hint.count()) throw new Error("a shortcut is visible before interaction")
+        if (await overview.locator("[data-hotkey-hint]").count()) {
+          throw new Error("Overview has an inline shortcut")
+        }
+        await overview.hover()
+        await hint.getByText("1", { exact: true }).waitFor()
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        await page.mouse.move(0, 0)
+        await overview.press("ArrowRight")
+        await tab(row, "Detail").and(page.locator(":focus-visible")).waitFor()
+        await hint.getByText("2", { exact: true }).waitFor()
+        const result = await axeCleanIn(page, '#demo-Tabs [role="tablist"]')
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        return result
+      },
+    }))
+  ),
+  {
+    name: "Tabs lift the scroll fade while a shortcut is visible and restore it on Escape",
+    pageId: "ui",
+    colorScheme: "light",
+    run: async (page) => {
+      const row = await scrollingRow(page, "ltr")
+      const profile = tab(row, "Profile")
+      const hint = row.locator('[role="tooltip"]').getByText("5", { exact: true })
+      await waitForFade(row, "right")
+      const mask = () => row.evaluate((node) => getComputedStyle(node).maskImage)
+      const fade = await mask()
+      if (!fade.includes("linear-gradient")) throw new Error("missing initial scroll fade")
+      for (const action of ["hover", "focus"] as const) {
+        if (action === "hover") await profile.hover()
+        else await tab(row, "Members").press("Home")
+        await hint.waitFor()
+        if (await mask() !== "none") throw new Error(`scroll fade masks the hint on ${action}`)
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        if (await mask() !== fade) throw new Error(`missing fade after ${action} and Escape`)
+        await page.mouse.move(0, 0)
+      }
+      return await axeCleanIn(page, '#demo-Tabs [role="tablist"]')
+    },
+  },
   ...ringSpecs(),
   ...fadeSpecs(),
   ...revealSpecs(),
