@@ -1,5 +1,5 @@
 import type { RefObject } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 import {
   createHotkeyMatcher,
   isApplePlatform,
@@ -281,7 +281,7 @@ function useKeydown(
   const latest = useRef(bindings)
   latest.current = bindings
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return
     return listenToKeydown(document, create(() => latest.current, apple ?? isApplePlatform()))
   }, [enabled, apple])
