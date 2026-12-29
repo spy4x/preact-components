@@ -676,9 +676,8 @@ function HelpPopoverDemo() {
  * list, a `DateRangePicker` panel and a `HelpPopover`. Escape with one of them open closes only
  * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags
  * fields and an info button carry a `Tooltip`. A hint that focus shows takes one Escape of its own
- * before the dialog's; with a hint that only the pointer shows, that Escape also closes the dialog.
- * Discard asks first in a `ConfirmDialog` nested inside this one: Escape there closes only the
- * question.
+ * before the dialog's; a hint that only the pointer shows does not keep the dialog open. Discard
+ * asks first in a `ConfirmDialog` nested inside this one: Escape there closes only the question.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
@@ -707,14 +706,14 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
         <div class="flex items-start gap-2">
           <p class="flex-1 text-sm text-muted">
             Open a list, the date panel or the help, then press Escape: only that closes. A hint
-            that focus shows on a field or the info button goes the same way. Press Escape again to
-            close the dialog. When only the mouse pointer shows a hint, one Escape hides it and
-            closes the dialog. If a question opens while you type, dismiss it to keep typing in the
-            same field.
+            on the field you are in, or on a button you reach with Tab, goes the same way. Press
+            Escape again to close the dialog. A hint that only the mouse shows does not keep the
+            dialog open. If a question opens while you type, dismiss it to keep typing in the same
+            field.
           </p>
           <Tooltip
             ariaLabel="About Escape"
-            content="Escape hides this hint first, then closes the dialog. If only the mouse shows the hint, one Escape does both."
+            content="If you came here with Tab, the first Escape hides only this hint"
             placement="start"
             class="min-h-11 min-w-11 shrink-0 items-center justify-center text-muted sm:min-h-9 sm:min-w-9"
             contentClass="max-w-48"
