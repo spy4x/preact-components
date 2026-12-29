@@ -26,7 +26,9 @@ describe("WidgetCard", () => {
       /<div role="group" tabindex="-1" aria-labelledby="(widget-[^"]+)"[^>]*><div[^>]*><div[^>]*><h2 id="\1"/,
     )
     expect(html).toContain(">31</p>")
-    expect(html).toContain('<p class="text-sm text-muted">Last 30 days</p>')
+    expect(html).toContain(">Last 30 days</p>")
+    expect(card({ caption: <em>Today</em> })).toContain("<em>Today</em></p>")
+    expect(card({ caption: "" })).toBe(card())
   })
 
   it("says it is loading to a screen reader and draws no skeleton before its delay", () => {

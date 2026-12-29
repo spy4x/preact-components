@@ -145,12 +145,12 @@ describe("PeriodStepper", () => {
     expect(sizers(html("en-GB"))[2]).toBe("March 2026")
   })
 
-  it("hides the return button on the current period, keeping its key hint but binding no key", () => {
+  it("hides the return button on the current period, binding no key and printing none", () => {
     const november = returnButton(stepper())
     expect(november).toContain("This month")
     expect(isHidden(november)).toBe(true)
     expect(november).not.toContain("aria-keyshortcuts")
-    expect(november).toMatch(/<kbd[^>]*>T<\/kbd>/)
+    expect(november).not.toContain("<kbd")
     const august = returnButton(stepper({ period: AUGUST }))
     expect(isHidden(august)).toBe(false)
     expect(august).toContain(`aria-keyshortcuts="T"`)

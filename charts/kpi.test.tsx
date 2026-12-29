@@ -64,7 +64,7 @@ describe("Kpi", () => {
     expect(render(<Kpi label="a" value={1} />)).toContain("tabular-nums")
   })
 
-  it("uses the WidgetCard title style without forcing capitals", () => {
+  it("limits the label to two lines without forcing capitals", () => {
     const html = render(<Kpi label="Open orders" value={1} />)
 
     expect(html).not.toContain("uppercase")
