@@ -2421,6 +2421,55 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Rail demo: W goes to Writing only while focus is inside the example",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      type Watched = typeof globalThis & { railDemoPresses: boolean[] }
+      // On `window`, in the bubbling phase: it runs after every listener on the page.
+      await page.evaluate(() => {
+        const presses: boolean[] = []
+        ;(globalThis as Watched).railDemoPresses = presses
+        addEventListener("keydown", (event) => {
+          if (event.key === "w") presses.push(event.defaultPrevented)
+        })
+      })
+      const current = inCard(page, RAIL_CARD, "rail-demo-current")
+      const pressW = async (where: string, taken: boolean, goesTo: string) => {
+        await page.keyboard.press("w")
+        const presses = await page.evaluate(() => (globalThis as Watched).railDemoPresses.splice(0))
+        if (presses.length !== 1 || presses[0] !== taken) {
+          throw new Error(`${where}: defaultPrevented per W keydown [${presses}], not [${taken}]`)
+        }
+        if (!taken) await hold(100)
+        await current.filter({ hasText: new RegExp(`^${goesTo}$`) }).waitFor()
+      }
+
+      const outside = inCard(page, "#demo-RailShell", "rail-shell-demo-add-event")
+      await outside.focus()
+      const isOutside = await outside.evaluate((element) =>
+        element === document.activeElement && !element.closest('#demo-Rail, [data-e2e="rail-demo"]')
+      )
+      if (!isOutside) throw new Error("the RailShell card's button is not focused outside the demo")
+      await pressW("on a button outside the example", false, "work")
+      await outside.blur()
+      if (!(await page.evaluate(() => document.activeElement === document.body))) {
+        throw new Error("something still has focus after the blur")
+      }
+      await pressW("with nothing focused", false, "work")
+
+      await inCard(page, RAIL_CARD, "rail-demo-variant-labels").focus()
+      await pressW("on the demo's radio", true, "writing")
+      const work = inCard(page, RAIL_CARD, "rail-shell-column")
+        .getByRole("link", { name: "Work", exact: true })
+      await work.click()
+      await current.filter({ hasText: /^work$/ }).waitFor()
+      await work.focus()
+      await pressW("on a rail link", true, "writing")
+      return "outside and unfocused presses left alone; radio and rail link presses go to writing"
+    },
+  },
+  {
     name: "Rail labels: an entry's key shortcut shows under its label inside the cell on a fine " +
       "pointer, keeps contrast on the current entry, and hides on a coarse pointer",
     pageId: "system",

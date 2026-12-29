@@ -212,8 +212,8 @@ function comparisonTablePhoneSpecs(): Spec[] {
       },
     })),
     ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
-      name: `ComparisonTable: the last product's header paints one colour to its right end, with ` +
-        `no band cut out of it, ${palette}`,
+      name:
+        `ComparisonTable: the last product's header paints one colour in LTR and RTL, ${palette}`,
       pageId: "ui",
       colorScheme: palette === "light" ? "light" : "dark",
       run: async (page) => {
@@ -222,21 +222,30 @@ function comparisonTablePhoneSpecs(): Spec[] {
           await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
           await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
         }
-        // The two-product table fits, so no shadow is drawn and the header's ground is all there is.
-        const header = comparisonScroller(page, 1).locator("thead th").last()
+        const scroller = comparisonScroller(page, 1)
+        const header = scroller.locator("thead th").last()
         await header.scrollIntoViewIfNeeded()
         await header.evaluate((cell) => (cell as HTMLElement).style.color = "transparent")
-        const box = await header.boundingBox()
-        if (box === null) throw new Error("the last product's header has no box")
-        const strip = (x: number) =>
-          page.screenshot({
-            animations: "disabled",
-            clip: { x, y: box.y + box.height / 2 - 4, width: 4, height: 8 },
-          })
-        const start = await strip(box.x + 2)
-        const end = await strip(box.x + box.width - 8)
-        if (!start.equals(end)) {
-          throw new Error("the header's right end is painted another colour than its start")
+        for (const dir of ["ltr", "rtl"]) {
+          await scroller.evaluate((node, dir) => node.setAttribute("dir", dir), dir)
+          if (palette === "light") {
+            const shadow = await header.evaluate((cell) => getComputedStyle(cell).boxShadow)
+            const offset = dir === "rtl" ? 24 : -24
+            const covered = shadow.split(/,(?![^(]*\))/).some((part) =>
+              !part.includes("rgba(0, 0, 0, 0)") && part.endsWith(` ${offset}px 0px 0px 0px inset`)
+            )
+            if (!covered) throw new Error(`${dir}: missing header scroll hint cover: ${shadow}`)
+          }
+          const box = await header.boundingBox()
+          if (box === null) throw new Error("the last product's header has no box")
+          const strip = (x: number) =>
+            page.screenshot({
+              animations: "disabled",
+              clip: { x, y: box.y + box.height / 2 - 4, width: 4, height: 8 },
+            })
+          if (!(await strip(box.x + 2)).equals(await strip(box.x + box.width - 8))) {
+            throw new Error(`${dir}: the last product's header has different colours at its edges`)
+          }
         }
       },
     })),

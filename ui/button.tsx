@@ -153,5 +153,8 @@ export interface ButtonOverloads {
  * pressed Enter would lose their place. It sets `aria-disabled` instead and cancels the press, which
  * also stops a submit button from sending its form a second time. An icon button has no room for a
  * label, so the spinner takes the icon's place and `busyLabel` is not shown.
+ *
+ * The pure mark lets a bundler drop `Button`, and the `cn` it brings, from an island that imports
+ * only a helper from a module that renders one.
  */
-export const Button: ButtonOverloads = createButton(buttonClasses)
+export const Button: ButtonOverloads = /* @__PURE__ */ createButton(buttonClasses)
