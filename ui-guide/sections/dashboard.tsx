@@ -34,7 +34,7 @@ const demoWidgets = [
 
 const gridDemoWidgets = [
   { id: "count", title: "Notes", size: "stat" },
-  { id: "changed", title: "Notes changed", size: "stat" },
+  { id: "changed", title: "Notes changed today", size: "stat" },
   { id: "shared", title: "Shared", size: "stat" },
   { id: "archived", title: "Archived", size: "stat" },
   { id: "trend", title: "Notes over time", size: "full" },
@@ -103,6 +103,7 @@ function DashboardGridDemo() {
 
 /** A widget card whose status the reader switches, and whose retry is counted. */
 function WidgetCardDemo() {
+  const caption = "1–30 Jun\nAt 14:02"
   const status = useSignal<WidgetStatus>("ready")
   const retries = useSignal(0)
   return (
@@ -123,7 +124,8 @@ function WidgetCardDemo() {
       </Cluster>
       <WidgetCard
         title="Notes"
-        caption="In the group now"
+        href="#demo-WidgetStat"
+        caption={caption}
         status={status.value}
         loadingLabel="Loading the note count"
         errorMessage="We could not load the note count. Check your connection and try again."
@@ -225,6 +227,11 @@ export const dashboardDemos = {
       },
       { name: "title", type: "string", description: "The heading; with `href`, a link." },
       {
+        name: "caption",
+        type: "ComponentChildren",
+        description: "Muted text below the title. Use `\\n` to start a new line.",
+      },
+      {
         name: "menu",
         type: "ComponentChildren",
         description: "`DropdownItem`s for the card's three-dots menu.",
@@ -256,7 +263,8 @@ export const dashboardDemos = {
     ],
     snippet: `<WidgetCard
   title="Notes"
-  caption="In the group now"
+  href="#demo-WidgetStat"
+  caption={"1–30 Jun\\nAt 14:02"}
   status={count.status}
   loadingLabel="Loading the note count"
   errorMessage="We could not load the note count."
@@ -273,6 +281,17 @@ export const dashboardDemos = {
     wide: false,
     props: [
       { name: "value", type: "string | number", description: "The number, already formatted." },
+      {
+        name: "valueLabel",
+        type: "string",
+        description: "What a screen reader reads in place of a shortened value.",
+      },
+      {
+        name: "sizeBy",
+        type: "string",
+        description:
+          "The number alone, when the value adds a word to it, so the word does not make the number smaller.",
+      },
       {
         name: "lines",
         type: "ComponentChildren[]",
@@ -305,6 +324,19 @@ export const dashboardDemos = {
           dataE2E="widget-stat-long-wide"
         >
           <WidgetStat value="₫1,234,567,890" lines={["In an 18 rem card"]} />
+        </WidgetCard>
+        <WidgetCard
+          title="Balance"
+          status="ready"
+          loadingLabel="Loading the balance"
+          class="w-72"
+          dataE2E="widget-stat-size-by"
+        >
+          <WidgetStat
+            value="about ₫1,234,567,890"
+            sizeBy="₫1,234,567,890"
+            lines={["As large as the number alone"]}
+          />
         </WidgetCard>
       </div>
     ),

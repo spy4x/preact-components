@@ -26,7 +26,9 @@ describe("WidgetCard", () => {
       /<div role="group" tabindex="-1" aria-labelledby="(widget-[^"]+)"[^>]*><div[^>]*><div[^>]*><h2 id="\1"/,
     )
     expect(html).toContain(">31</p>")
-    expect(html).toContain('<p class="text-sm text-muted">Last 30 days</p>')
+    expect(html).toContain(">Last 30 days</p>")
+    expect(card({ caption: <em>Today</em> })).toContain("<em>Today</em></p>")
+    expect(card({ caption: "" })).toBe(card())
   })
 
   it("says it is loading to a screen reader and draws no skeleton before its delay", () => {
@@ -145,6 +147,18 @@ describe("WidgetStat", () => {
     expect(valueClass("₫1,234,567,890")).toContain("text-base @min-[8.875rem]:text-lg")
   })
 
+  it("does not count invisible direction marks", () => {
+    // Money formatters wrap an amount in isolates, which take no room on the screen.
+    expect(valueClass("\u2068₫1,234,567\u2069")).toBe(valueClass("₫1,234,567"))
+    expect(valueClass("\u200e1234\u200e")).toBe(valueClass("1234"))
+  })
+
+  it("sizes a value by sizeBy, so a word before the number does not shrink it", () => {
+    const html = render(<WidgetStat value="about ₫27,000,000" sizeBy="₫27,000,000" />)
+    expect(html.match(/<p class="([^"]*)"/)?.[1]).toBe(valueClass("₫27,000,000"))
+    expect(html).toContain(">about ₫27,000,000</p>")
+  })
+
   it("draws a value too long for every step at text-base, free to wrap", () => {
     const value = valueClass("₫123,456,789,012,345")
     expect(value).toMatch(/(^| )text-base$/)
@@ -209,7 +223,7 @@ describe("dashboardRows", () => {
       <DashboardGrid label="Widgets" items={[item("a", "stat"), item("b", "stat")]} />,
     )
     expect(html).toContain('role="region" aria-label="Widgets"')
-    expect(html.split('class="min-w-0"').length - 1).toBe(2)
+    expect(html.match(/>[^<>]+</g)).toEqual([">a<", ">b<"])
     expect(html).not.toContain("style=")
     expect(html).toContain('data-min-stat-width="10rem"')
   })

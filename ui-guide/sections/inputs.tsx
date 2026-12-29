@@ -1876,8 +1876,7 @@ function DateRangePickerWithTimeDemo() {
 }
 
 /**
- * `keyshortcuts`: the trigger shows D, which the app binds elsewhere, and binds nothing itself. The
- * long range shows that the text truncates while the hint and the arrow stay visible.
+ * The long range truncates before the arrow. Hover or Tab shows D in a tooltip.
  */
 function DateRangePickerShownKeyDemo() {
   const range = useSignal<DateRange | null>(fixedToday)
@@ -1893,7 +1892,9 @@ function DateRangePickerShownKeyDemo() {
         keyshortcuts={["d"]}
         dataE2E="guide-date-range-shown-key"
       />
-      <Note>The app binds D, so pressing it here does nothing.</Note>
+      <Note>
+        Hover or tab to see D. The app binds D, so pressing it here does nothing.
+      </Note>
     </div>
   )
 }
@@ -1921,7 +1922,7 @@ function DateRangePickersDemo() {
         <Variant title="Weeks from Sunday">
           <DateRangePickerWeekDemo />
         </Variant>
-        <Variant title="A key the app binds">
+        <Variant title="Shortcut">
           <DateRangePickerShownKeyDemo />
         </Variant>
       </Grid>
@@ -2704,7 +2705,7 @@ export const inputDemos = {
         name: "keyshortcuts",
         type: "readonly string[]",
         description:
-          "Keys the app binds itself to open the picker: announced on the trigger, the first shown as a hint before the arrow, none bound.",
+          "Keys the app binds itself to open the picker: announced on the trigger, the first shown in a tooltip, none bound.",
       },
       {
         name: "kbdLabels",
@@ -2745,7 +2746,7 @@ export const inputDemos = {
 // Every label is English by default; override only the ones you need to.
 <DateRangePicker {...props} labels={{ placeholder: "All time" }} />
 
-// Shows D, a key the app binds itself; the picker binds nothing.
+// Shows D in a tooltip. The app binds the key.
 <DateRangePicker {...props} keyshortcuts={["d"]} />
 
 // Size the trigger button itself; class would go on the root container.

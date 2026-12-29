@@ -9,6 +9,7 @@ import {
   PlanCard,
   type PricingPlan,
   PricingTable,
+  StruckPrice,
   SubscriptionStatus,
   UpgradePrompt,
 } from "./billing.tsx"
@@ -104,6 +105,12 @@ describe("PricingTable", () => {
     expect(planItem(html, "pro-year")).toContain("per year")
     expect(planItem(html, "free")).toContain("€0<")
     expect(planItem(html, "free")).not.toContain("per ")
+  })
+
+  it("keeps US$ together in Arabic pricing without changing English", () => {
+    const plans = [{ ...proMonth, amount: 400, currency: "USD" }]
+    expect(render(<PricingTable plans={plans} locale="ar" />)).toContain(">\u200f4\u00a0US$\u200e<")
+    expect(render(<PricingTable plans={plans} locale="en" />)).toContain(">$4<")
   })
 
   it("prints a whole price without cents", () => {
@@ -863,6 +870,25 @@ describe("PlanCard under a translator", () => {
   })
 })
 
+describe("StruckPrice", () => {
+  it("strikes the amount and reads the caller's words before it", () => {
+    const html = render(
+      <p>
+        <bdi>$3</bdi> a month <StruckPrice amount="$4" label="regular price" />
+      </p>,
+    )
+
+    expect(html).toContain("<s><bdi>$4</bdi></s>")
+    expect(html.replace(/<[^>]*>/g, "")).toBe("$3 a month , regular price $4")
+  })
+
+  it("takes the caller's text size", () => {
+    const html = render(<StruckPrice amount="$4" label="regular price" class="text-xl" />)
+
+    expect(html).toContain("text-xl")
+  })
+})
+
 describe("PlanCard with compare", () => {
   const compare = {
     price: "$149",
@@ -883,6 +909,21 @@ describe("PlanCard with compare", () => {
     expect(textOf(html)).toContain("$99, standard price $149")
     expect(textOf(html)).toContain("or $30 a year, standard price $40")
     expect(textOf(html)).toContain(compare.note)
+  })
+
+  it("keeps US$ together in Arabic current and struck prices", () => {
+    const old = { ...compare, price: "\u200f8\u00a0US$", priceNote: "\u200f80\u00a0US$" }
+    for (const price of [{ amount: 400, currency: "USD" }, "\u200f4\u00a0US$"]) {
+      const html = render(<PlanCard {...offer} price={price} compare={old} locale="ar" />)
+      expect(html).toContain("<bdi>\u200f4\u00a0US$\u200e</bdi>")
+      expect(struck(html)).toEqual(["\u200f8\u00a0US$\u200e", "\u200f80\u00a0US$\u200e"])
+    }
+  })
+
+  it("preserves marked prices, Arabic currency names and custom text", () => {
+    for (const price of ["\u200f4\u00a0US$\u200e", "\u200f٤\u00a0ج.م.\u200f", "\u200fPay in US$"]) {
+      expect(render(<PlanCard {...offer} price={price} />)).toContain(`>${price}<`)
+    }
   })
 
   it("puts the struck amount after the interval words of a PlanPrice", () => {

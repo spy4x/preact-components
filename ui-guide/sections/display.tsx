@@ -1320,16 +1320,35 @@ interface InvoiceShortcuts {
   shortcuts: Signal<"plain" | "windowed" | undefined>
 }
 
+/** Keep the initial invoice in cell state so the Tab check can detect a recycled link. */
+function InvoiceLink({ id, opened }: { id: number; opened: Signal<number | undefined> }) {
+  const mountedId = useSignal(id)
+  return (
+    <a
+      class="underline"
+      href="#demo-DataTable"
+      data-mounted-id={mountedId.value}
+      onClick={(event) => {
+        event.preventDefault()
+        opened.value = id
+      }}
+    >
+      #{id}
+    </a>
+  )
+}
+
 /** Compare appending in place with moving focus to the first new invoice. */
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
-  // Invoice 14 comes from another system with text keys, starting at "1".
-  const invoiceKey = (id: number) => id === 14 ? "1" : id
+  // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
+  const invoiceKey = (id: number) => id === 14 ? "01" : id
   const focusKey = useSignal<number | string>()
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
   const input = useRef<HTMLInputElement>(null)
+  const history = useRef<HTMLDivElement>(null)
   useEffect(() => {
     filter.value = input.current!.value
   }, [])
@@ -1369,12 +1388,22 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         ref={input}
         aria-label="Filter by invoice number"
         placeholder="Filter by invoice number"
-        onInput={(event) => filter.value = event.currentTarget.value}
+        onInput={(event) => {
+          if (event.currentTarget.value === filter.value) return
+          history.current!.scrollTop = 0
+          filter.value = event.currentTarget.value
+        }}
       />
       <DemoNote e2e="invoice-count">
         {rows.length} invoices · Opened: {opened.value ?? "none"}
       </DemoNote>
-      <div class="h-72 overflow-y-auto" role="region" aria-label="Invoice history" tabIndex={0}>
+      <div
+        ref={history}
+        class="h-72 overflow-y-auto"
+        role="region"
+        aria-label="Invoice history"
+        tabIndex={0}
+      >
         <DataTable
           caption="Invoice history"
           captionHidden
@@ -1385,18 +1414,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
               key: "id",
               header: "Invoice",
               sortable: true,
-              render: (row) => (
-                <a
-                  class="underline"
-                  href="#demo-DataTable"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    opened.value = row.id
-                  }}
-                >
-                  #{row.id}
-                </a>
-              ),
+              render: (row) => <InvoiceLink id={row.id} opened={opened} />,
             },
             {
               id: "details",
@@ -2598,7 +2616,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "bodyKeys",
         type: "(string | number)[]",
         description:
-          "Each row's own identity, in the same order, so a reordered row keeps its state. Left out, rows are keyed by position.",
+          "Each row's own identity, in the same order, so a reordered row keeps its state. Numbers and strings are distinct. Left out, rows are keyed by position.",
       },
       {
         name: "footerSlot",
@@ -2695,7 +2713,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "rowKey",
         type: "(row) => string | number",
         description:
-          "Each row's own identity, so its checkbox, focus or state moves with it when the rows sort or page.",
+          "Each row's identity, so its checkbox, focus or state moves with it when the rows sort or page. To find a row by `data-row-key`, use keys that differ as text.",
       },
       {
         name: "cursor",
@@ -2707,7 +2725,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "windowing",
         type: "{ rowHeight, focusKey? }",
         description:
-          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab skip rows without controls even after you scroll away. Change focusKey to focus a row by its key.",
+          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab reuse a window of rows to find the next control even after you scroll away. Change focusKey to focus a row by its key.",
       },
       {
         name: "captionHidden",
@@ -3057,7 +3075,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     render: () => <PaginationDemo />,
   },
   Tooltip: {
-    summary: "A short hint that appears when its trigger is hovered or focused.",
+    summary:
+      "Hover, tap or Tab to see a hint, then move the pointer away after a click to hide it.",
     wide: true,
     props: [
       { name: "content", type: "ComponentChildren", description: "The hint." },

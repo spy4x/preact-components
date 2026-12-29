@@ -119,7 +119,9 @@ its own limits (see "How long a run may take"), repeats the static phase and the
 and ends with its own `FILTERED:` line. All three green is a full run; one or two are not.
 
 CI runs `ui` and the nine blocks as one part each, and `e2e` as eight shards
-(see "Shards of the e2e part" below): all at once on a pull request, one at a time in the nightly. On a workstation, use the parts when other browser runs share
+(see "Shards of the e2e part" below). They run in parallel on a pull request and one at a time
+on nightly runs and the first hourly run for each commit on `main`.
+On a workstation, use the parts when other browser runs share
 the machine: run them one after another, or side by side in three terminals. One command is still
 fine on a quiet machine.
 
@@ -260,8 +262,10 @@ This is also the repository's browser test path, and CI runs it. On a pull reque
 `.github/workflows/browser.yml` asks `infra/scripts/browser-plan.ts` which parts to run and
 reports them as the one check `browser`, which is green only when every part that had to run
 passed. Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno task check` and `deno task publish:dry`
-on every ready pull request and every push to `main`, and repeats the build and all ten parts on the
-nightly cron run, where a failed step sends an ntfy alert. A push to `main` runs no browser check
+on every ready pull request and every push to `main`. It repeats the build and all ten parts every
+night and on the first hourly run for each commit on `main`. See the
+[workflow](../.woodpecker/woodpecker.yml) to set up or disable the hourly cron.
+Only nightly failures send an ntfy alert. A push to `main` runs no browser check
 because its pull request already did. Both run them in Playwright's image, which ships Chromium. The
 Pages deploy waits for the push build, so a red check or a red publish dry-run blocks the publish.
 

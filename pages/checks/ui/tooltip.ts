@@ -332,7 +332,7 @@ interface Corner {
  * component rather than the environment.
  *
  * **Focus is ruled out as the revealer**, which is what keeps this from being satisfiable a second
- * way: the component reveals the hint on `group-focus-within/tooltip` too, so the trigger is
+ * way: the component reveals the hint on keyboard focus too, so the trigger is
  * blurred first and `document.activeElement` is read at rest *and* with the hint on screen. A reveal that
  * happened while focus sat on the trigger would prove the focus path over again and say nothing
  * about hovering.

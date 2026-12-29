@@ -23,8 +23,8 @@ Preact + Tailwind primitives extracted from earlier source applications.
   `DemoVideo`, `DialogActions`, `Explorable`, `FactList`, `ImageGallery`, `LanguagePicker`,
   `Lightbox`, `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `MarkdownText`, `Modal`, `OrderBar`,
   `PlanCard`, `PostList`, `PricingTable`, `Prose`, `RadioChips` (its `optionsClass`), `ScreenTour`,
-  `Slider`, `StoryTile`, `ThemePreview`, `ThemeToggle`, `TldrBox`, `Toastr`, `UpgradePrompt` and
-  `YouTubeVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
+  `Slider`, `StoryTile`, `StruckPrice`, `ThemePreview`, `ThemeToggle`, `TldrBox`, `Toastr`,
+  `UpgradePrompt` and `YouTubeVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
   `Modal`, `SiteSearch` hands its to `CommandPalette`, `ZoomableImages` hands its to `Lightbox`, `CurrencyField` hands its to `Combobox`, and
   `SwatchChips` passes `optionsClass` on to `RadioChips`. Their `class` is appended after their own
   classes, and replaces one of them only when it is marked important, `<Lightbox class="p-8!">`.
@@ -59,7 +59,7 @@ table because the content has no columns to be one.
 
 Each line: the component, its subpath, then its ports and key props.
 
-- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
+- `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, link?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
 - `Avatar` (`avatar`): `name`, `src`, `alt`, `size`
 - `AvatarGroup` (`avatar`): `items`, `max`, `label`, `size` (a `role="group"`, not a list)
 - `Badge` (`badge`): `text` or `children`, `tone?` (deprecated `color`), `variant?` (deprecated `type`), `href?` (the whole pill becomes a link), `navigate?`, `data-*?` (on the `span` or the `<a>`)
@@ -72,7 +72,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CardHeader` (`card`): `title`, `action` and `headingLevel?` (`2`–`6`: the title becomes that heading; plain text without it), or `children`; `class`
 - `ChangeList` (`change-list`): `months` (`{ id, title, added, fixed, note? }[]`, newest first; entries `{ text, number?, href? }`), `headingLevel?` (`2` default), `labels?` — new things open, fixes in a counted `<details>`, an anchor on every heading; no JavaScript
 - `Checkbox` (`checkbox`): `children` (the label), `labelClass`, `shape?` (`"square"` or `"round"`), native checkbox attrs; forwards `ref`
-- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `stepId?`, `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
+- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which prefers an exposed match), `stepId?`, `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
 - `Cluster` (`layout`): `gap?` (default `sm`), `align?`, `justify?`, `as?`, `class?` — a wrapping row
 - `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `name?` (posts the chosen hex, empty for none), `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
 - `Combobox` (`combobox`): `items`, `value`, `onChange`, `getLabel?`, `aliasesOf?`, `filter?` (default: `searchEntries` over label and aliases), `groupOf?`, `isGroupLead?`, `onCreate?` (may return a promise), `loading?`, `loadingMessage?`, `ariaLabel?`, `aria-labelledby?`, `id?`, `required?`, `requiredMessage?`, `autoFocus?`
@@ -84,7 +84,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `recentLabel?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `showClearButton?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row; server-rendered `minStatWidth` uses typed CSS `attr()` under `style-src 'self'`, and browsers without typed `attr()` render one column until hydration applies it via CSSOM
 - `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `announce?` (`true` default), `labels?` (`noResults`, `rowCount`, `pageRowCount`), `class?`
-- `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
+- `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: the first appears in a tooltip, combinations are announced on the trigger), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
 - `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `defaultNote?` (initial note or answer text, read on mount; non-empty opens the disclosure), `onNote?(text)` (called untrimmed on every edit, clearing included, and when pre-hydration text is picked up), `notice?` (or `(note) => notice`, redrawn as the note is typed), `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
 - `DemoVideo` (`demo-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` (`{ src, type }[]`, WebM first; at least one), `tracks?` (`{ src, srclang, label, kind?, default? }[]`, WebVTT captions, `kind` defaults to `captions`), `title` (names the link "Play video: {title}" and the video), `playLabel?`, `errorLabel?`, `openFileLabel?`, `eager?`, `loop?` (ignored under reduced motion), `class?`, any other attribute (`id`, `data-*`) on the play link
@@ -182,6 +182,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `StatusMark` (`status-mark`): `status` (a project's `ready`/`in-use`/`beta`/`wip`/`paused`/`archived`/`known-issue`/`outcome`/`live`/`offline`, or a job's `running`/`done`/`parked`/`blocked`/`waiting`/`failed`/`out-of-time`/`out-of-budget`/`out-of-turns`/`stopped`/`queued`/`claimed`; `running` pulses, and holds still under reduced motion), `label?` — a sibling of `Badge`, which has no shape
 - `Steps` (`steps`): `items` of `{ title, text? }`, `headingLevel?` (`3` or `4`, `3` default), `orientation?` (`"horizontal"` from `lg` up), `class?` — an `<ol>` numbered by a CSS counter
 - `StoryTile` (`story-tile`): `href`, `title`, `publishedAt`, `topic?`, `readMinutes?`, `cover?` (`{ variants, alt, sizes? }`), `lead?`, `priority?`, `viewTransitionName?`, `headingLevel?`, `navigate?`, `labels?` — a 3:4 cover (or the title on a panel) as the card, one link; dates in UTC; no JavaScript
+- `StruckPrice` (`billing`): `amount` (formatted by the caller), `label` (spoken before it), `class?` — a regular amount struck out after a lower one, as `PlanCard`'s `compare` draws it, for a price outside that card
 - `SubscribeForm` (`subscribe-form`): `id`, `action`, `onSubmit?` (resolves to `{ status, error? }`), `status?` (`idle`/`sending`/`sent`/`invalid`/`failed`/`already`), `email?`, `error?`, `layout?` (`"inline"` default, or `"stacked"`), `privacyHref?`, `consent?`, `labels?`, `class?` — an email sign-up that posts without JavaScript, with a honeypot
 - `SwatchChips` (`swatch-chips`): `legend`, `name`, `options` (`{ value, name, color, disabled?, id? }[]`), `defaultValue?` or `value?`, `onChange?` — `RadioChips` with a colour swatch before each name; works without JavaScript
 - `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s), `stacked?` (below `sm`, one card per row instead of a sideways scroll; label each value with `TableCellLabel`)
@@ -208,7 +209,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `VirtualList` (`virtual-list`): `items`, `estimates`, `renderItem`, `listRef?` — a page-scrolling list with variable row heights
 - `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render, so an app that renders on the server passes the same `now` to the server and the browser render, or the two can disagree by a minute), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
 - `WidgetCard` (`widget-card`): `title`, `status` (`loading`/`error`/`empty`/`ready`), `size?`, `loadingLabel`, `caption?`, `menu?`, `href?`, `errorMessage?`, `onRetry?`, `emptyLabel?`, `skeletonDelay?`
-- `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `lines?`
+- `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `sizeBy?`, `lines?`
 - `WindowFrame` (`window-frame`): `variant` (`"plain"`, `"browser"`, `"terminal"`, `"phone"`), `title?` (address or terminal title; names the terminal's output), `children`, `caption?` (a `<figcaption>`), `class?`
 - `YouTubeVideo` (`youtube-video`): `videoId`, `poster` (`{ src, srcset?, sizes?, width, height }`, the caller's own file), `title` (names the link "Play video: {title}" and the player), `playLabel?`, `eager?`, `class?`, any other attribute (`id`, `data-*`) on the play link — YouTube's player only after the press
 - `ZoomableImages` (`zoomable-images`): `containerSelector?`, `imageSelector?`, `fallbackAlt?`, `zoomLabel?`, `previousLabel?`, `nextLabel?`, `onOpen?`
@@ -635,8 +636,11 @@ end of the line, to the right in a left-to-right page and to the left in a right
 
 While a hint is on screen its box — the bridge to the trigger included — sits over whatever is behind
 it and takes the clicks that would have gone there. It is inert again the moment the hint is hidden.
-The reveal itself is Tailwind's `group-hover/tooltip` and `group-focus-within/tooltip`, a named
-group, so hovering a caller's own `.group` around the trigger reveals nothing. Tailwind compiles every
+The hint stays up for `:focus-visible`, including a text field clicked for editing. A tap that
+focuses the trigger also shows the hint until blur or Escape. Clicking a button with a mouse
+leaves only hover holding the hint. Moving away hides it, and Escape reaches the dialog
+even while the pointer is still there. Tailwind's named `group-hover/tooltip` means hovering a
+caller's own `.group` around the trigger reveals nothing. Tailwind compiles every
 hover style inside `@media (hover: hover)`: on a device that reports no hover-capable pointer the
 hint is reached by focus only, which is the right behaviour on a touch screen. The browser checks
 drive both paths: one moves a real pointer onto the trigger and asserts the hint appears and then
@@ -1599,7 +1603,9 @@ component's own state — goes with the row instead of staying behind to describ
 in its old place. `pages/checks/ui.ts` proves it on the catalogue card's Flag column, whose
 checkboxes are deliberately uncontrolled. Keys must be distinct across `rows`. The same key is
 stamped as `data-row-key` on each row's first cell, exported as `rowKeyAttribute`, so a page or a
-browser check can point at a specific row without depending on its rendered text.
+browser check can point at a specific row without depending on its rendered text. To use this
+attribute, choose keys that differ as text. The number `1` and the string `"1"` keep separate row
+state but both produce `data-row-key="1"`.
 
 **Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
 build cells only near the viewport, with two extra rows on either side. The table measures rows
@@ -2321,13 +2327,17 @@ from `onReject`.
 The files attached to a record, one row each: a 40 px thumbnail (`thumbnailSrc`) or an icon tile,
 the name (two lines at most, broken anywhere), and a line that says where the file stands.
 
-| `status`      | The row shows                                                | Its action                     |
-| ------------- | ------------------------------------------------------------ | ------------------------------ |
-| `"uploading"` | a `Progress` bar and "Uploading, 45%" (`progress`, 0 to 100) | cancel (`onCancel`)            |
-| `"waiting"`   | "Waiting to upload"                                          | remove (`onRemove`)            |
-| `"checking"`  | an indeterminate bar and "Checking…"                         | none                           |
-| `"failed"`    | "Upload failed." in the danger tone, or the item's `error`   | Retry (`onRetry`) and remove   |
-| `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu`: Download, Remove |
+| `status`      | The row shows                                                | Its action                   |
+| ------------- | ------------------------------------------------------------ | ---------------------------- |
+| `"uploading"` | a `Progress` bar and "Uploading, 45%" (`progress`, 0 to 100) | cancel (`onCancel`)          |
+| `"waiting"`   | "Waiting to upload"                                          | remove (`onRemove`)          |
+| `"checking"`  | an indeterminate bar and "Checking…"                         | none                         |
+| `"failed"`    | "Upload failed." in the danger tone, or the item's `error`   | Retry (`onRetry`) and remove |
+| `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu` when needed     |
+
+Set a file's `link` to `{ label, href, navigate? }` to put a related page between Download and
+Remove, or show it alone. As with `DropdownItem`, plain clicks use `navigate` when supplied.
+Without any actions the row has no menu.
 
 A ready image with a `src` opens in `Lightbox`, which pages through every ready image of the list in
 order (`attachmentImages`). A change to `items` while it is open keeps it on the same image; when
@@ -2443,10 +2453,16 @@ open modal dialog. Holding a key down clicks once: its repeats are cancelled and
 two buttons share a key, the one whose listener was registered first (usually the one mounted first)
 clicks and the other does nothing; a disabled button passes the key on, so the next button with that
 key clicks. The button gets `aria-keyshortcuts` (a `Button` only while enabled and not busy), and a
-`Kbd` hint inside it shows the key where the main pointer is fine (a mouse or a trackpad). `Button` also
-hides the hint below `sm` without turning off the shortcut. The hint is hidden from screen readers,
-which read `aria-keyshortcuts` instead; `hotkeyHint={false}` turns it off, an icon-only button has
-none unless `hotkeyHint` asks, and `kbdLabels` changes its words.
+tooltip shows the key on hover and on keyboard focus where the main pointer is fine (a mouse or a
+trackpad). The key is never printed inside a `Button`, so a hotkey does not widen it; a tab and a
+menu item show theirs inside. The tooltip is passive: a click passes through it, and Escape hides it
+and still reaches a dialog around the button. It is hidden while the page or a box around the button
+scrolls, and back when the scroll ends if the button is in view. A button with a shortcut sits in a
+`display: contents` wrapper, so a parent's direct-child styles (`space-y-*`, `divide-*`) do not
+reach it; space such a row with `gap`.
+`hotkeyHint={false}` turns the tooltip off, an icon-only button has none unless `hotkeyHint` asks,
+and `kbdLabels` changes its words. A button you already wrap in a `Tooltip` needs
+`hotkeyHint={false}`, or it shows two.
 
 A `DropdownItem`'s key works while its menu is closed too, because a menu that shows a key beside an
 item teaches the reader to press it without opening the menu. A closed menu's items are not
@@ -2507,8 +2523,8 @@ or nothing had focus, the palette tries the button, then gives up focus to the p
 button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
 which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
-while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first as a
-button's hotkey hint, from `sm` up and only where the main pointer is fine; `kbdLabels` changes its
+while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first inside
+it, or in the icon's tooltip, only where the main pointer is fine; `kbdLabels` changes its
 words. `hotkeys` names other keys, and `[]` turns them off. Inside a dialog they open the palette
 only when that dialog holds its trigger, and while a modal dialog is open they wait. Two palettes
 bound to the same keys on one page: the first mounted opens, so give the other `hotkeys={[]}`.
@@ -3332,13 +3348,15 @@ it moves over the target. Its place is measured in script on every animation fra
 shown, the same way in every browser, so it follows a scroll, a resize, a target that moves and a
 step whose text grows; on a fast scroll it can trail its target by a frame. Below 640 px wide, and
 when the target is missing or cannot be shown, the step is a sheet along the bottom edge, and a
-missing target logs a warning. A selector that matches several elements names the first visible one,
-so a control the page draws twice, in a rail on a wide screen and a tab bar on a narrow one, is
-found where it shows; an element with no box or under `visibility: hidden` is not visible. While a
-step is shown its target has an outline and `aria-describedby` pointing at the step's text; each
-goes back to what it was afterwards. If the target disappears or becomes hidden, the outline and
-description move to the next visible match, even if it appears later. If another element covers
-the target or a container clips it completely, the step prefers an exposed match. Go to checks
+missing target logs a warning. A selector that matches several elements prefers an exposed match,
+one inside the window that is not covered or clipped out of sight. With none exposed, it keeps a
+visible match to scroll to. So a control the page draws twice, in a rail on a wide screen and a tab
+bar on a narrow one, is found where it shows; an element with no box or under `visibility: hidden`
+is not visible. While a step is shown its target has an outline and `aria-describedby` pointing at
+the step's text; each goes back to what it was afterwards. If the target disappears or becomes
+hidden, the outline and description move to another visible match, even if it appears later. If
+another element covers the target or a container clips it completely, they move to an exposed
+match, if there is one. Go to checks
 again before activating the control and stays disabled while that control is disabled. If Go to
 disappears while focused, focus moves to the heading. A returning target leaves focus in place.
 
@@ -3355,11 +3373,10 @@ The step is a `role="dialog"`, so while focus is inside it the page's `useHotkey
 fire unless a binding sets `inDialogs`. They fire again once focus leaves the step: Tab moves on to
 the page, and Go to closes the step.
 
-A target that is off-screen is scrolled into view at once. If the page is still running a smooth
-scroll when the step opens, it re-checks when that glide ends and scrolls the target back into
-view if it is off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do
-four idle frames, so scrolling away afterwards still leaves the step as a sheet and never points at
-the wrong control.
+Each step scrolls its target into view if it is off-screen or fully covered, for example by a
+sticky header. If a smooth scroll is already running when the step opens, it checks again when
+the glide ends. Any wheel, touch, pointer or key input disarms that re-check, as do four idle
+frames. Scrolling the target off-screen afterwards leaves the step as a sheet.
 
 ## Billing
 
@@ -3394,7 +3411,8 @@ opens the provider's portal, until `onSubmit` takes it over once a script runs. 
 For a real offer, `compare` strikes out the other amount after `price` and `priceNote`. Its `note`
 says whether that amount was charged before or applies once the offer ends. With `secondPrice`,
 the note sits under both options, so name the one it describes, such as "The monthly plan renews
-at $4 a month."
+at $4 a month." A price outside the card, such as a line on a settings screen, strikes its regular
+amount with `StruckPrice` and says in a visible line of its own what that amount is.
 
 Both forms are `EnhancedForm`s. While the app is still working on a submit (opening checkout or the
 portal), it passes `pending`: the form is disabled, its button shows a spinner, and a second submit

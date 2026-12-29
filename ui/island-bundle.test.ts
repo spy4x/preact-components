@@ -83,7 +83,12 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // 69.1 KB (#2422).
   // Scroll-lock quirks-mode clamping and `body.scrollTo` (#2549) plus `Translator.has` in i18n
   // (#2551) bring the bundle from 69,843 B to 70,047 B (#2554).
-  "island-command-palette.tsx": 71_000,
+  // `TooltipCore`, which the icon trigger uses, now also places `Button`'s key hint: 70,778 B on
+  // main to 71,496 B with this merged (#2704).
+  "island-command-palette.tsx": 72_000,
+  // `Button`'s hotkey hint moved into `TooltipCore`, which brings signals and the hint bubble:
+  // 29.6 KB to 40.3 KB (#2704).
+  "island-copy-button.tsx": 42_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
@@ -91,10 +96,12 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-prose-code-copy.tsx": 16_000,
   // Below the default: a server-rendered blog index's tiny island, Preact hooks alone.
   "island-link-chips-scroll.tsx": 16_000,
-  // Lightbox focus wrap and full-size controls bring signals to ImageGallery (37,375 bytes, #1138).
-  // ScreenTour already carries signals and reaches 40,035 bytes with the same controls (#1138).
-  "island-image-gallery.tsx": 38_000,
-  "island-screen-tour.tsx": 41_000,
+  // Lightbox reaches 32,731 bytes with full-size controls, icons and focus handling (#1674).
+  "island-lightbox.tsx": 33_500,
+  // ImageGallery includes the same Lightbox controls and reaches 39,497 bytes (#1674).
+  "island-image-gallery.tsx": 40_000,
+  // ScreenTour includes the same Lightbox controls and reaches 42,512 bytes (#1674).
+  "island-screen-tour.tsx": 43_000,
   // Chips, a listbox of suggestions and the combobox behaviour they share, after `join`: 36.1 KB.
   // `matchEntry` from `@spy4x/platform` 1.140 returning label runs and a corrected query: 37.6 KB
   // (#1970, #1237).
@@ -150,15 +157,18 @@ const JOINED_BUTTON_ISLANDS = [
 const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // `Button`'s hotkey hint bundles `Kbd`'s key names: 55.9 KB, and 56.0 KB once `Kbd` named the
   // page and menu keys (#2121).
-  "island-button.tsx": 57_000,
+  // The hint moved into `TooltipCore`, which brings signals and the hint bubble: 66.6 KB (#2704).
+  "island-button.tsx": 68_000,
   "island-field.tsx": 45_000,
   // `EnhancedForm` now uses `useSignal` for its own status. With signals, the bundle is about 54 KB.
   "island-enhanced-form.tsx": 55_000,
   // The standalone table with signals for the billing choice and form state measures 77.0 KB.
-  "island-pricing-table.tsx": 78_000,
+  // `Button`'s tooltip hint adds `TooltipCore` and the hint bubble: 79.9 KB (#2704).
+  "island-pricing-table.tsx": 81_000,
   // 67.4 KB; 67.6 KB once `CopyButton` joined its classes (#1490). `CopyBlock` merges its own
   // classes through `cn`, so it carries `tailwind-merge` whatever `CopyButton` does.
-  "island-copy-block.tsx": 70_000,
+  // `Button`'s tooltip hint adds `TooltipCore` and the hint bubble: 70.2 KB (#2704).
+  "island-copy-block.tsx": 72_000,
 }
 
 /**

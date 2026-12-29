@@ -16,8 +16,8 @@ function periodAndUsageSpecs(): Spec[] {
       value: example.locator(`[data-e2e="guide-period-month-value"]`),
       back: example.getByRole("button", { name: "This month" }),
       group: example.locator(`:scope > [role="group"]`),
-      /** The return button, the only button directly in the stepper's row; found while hidden. */
-      backSlot: example.locator(`:scope > [role="group"] > div > button`),
+      /** The return button, the row's only button named by its text; found while hidden. */
+      backSlot: example.locator(`:scope > [role="group"] > div button:not([aria-label])`),
       previous: example.getByRole("button", { name: "Previous month" }),
       next: example.getByRole("button", { name: "Next month" }),
     }

@@ -1581,6 +1581,50 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Rail: reveal a clipped entry on mount and selection without moving the page or focus",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      // Start with the second entry (Dashboard) partly below the list's edge.
+      await page.addInitScript(() => {
+        const sheet = new CSSStyleSheet()
+        sheet.replaceSync(
+          '#demo-RailShell [data-e2e="rail-shell-rail"] { flex: none; height: 90px }',
+        )
+        document.adoptedStyleSheets.push(sheet)
+      })
+      await page.reload()
+      await page.locator('html[data-hydrated="true"]').waitFor()
+      const list = rail(page, "rail-shell-rail")
+      const entries = list.locator('[data-e2e="rail-shell-entry"]')
+      const inside = (entry: Locator) =>
+        entry.evaluate((control) => {
+          const box = control.getBoundingClientRect()
+          const nav = control.closest("nav")!.getBoundingClientRect()
+          return box.top >= nav.top && box.bottom <= nav.bottom
+        })
+      if (!await inside(entries.nth(1)) || await list.evaluate((nav) => nav.scrollTop) === 0) {
+        throw new Error("the initial selection was not revealed")
+      }
+      await list.scrollIntoViewIfNeeded()
+      const first = entries.first()
+      await first.focus()
+      const y = await page.evaluate(() => scrollY)
+      for (const entry of [entries.last(), first]) {
+        await entry.evaluate((control: HTMLElement) => control.click())
+        await entry.and(page.locator('[aria-current="page"]')).waitFor()
+        if (!await inside(entry)) throw new Error("the selected entry is still clipped")
+        if (
+          await page.evaluate(() => scrollY) !== y ||
+          !await first.evaluate((e) => e.matches(":focus"))
+        ) {
+          throw new Error("selecting an entry moved the page or focus")
+        }
+      }
+      return "initial selection and both ends revealed in the list alone"
+    },
+  },
+  {
     name: "RailShell at 1440 px: the 72 px column with sidebarTop above the items, " +
       "sidebarBottom at its foot, and an item's counter spoken in its name",
     pageId: "system",
@@ -2262,6 +2306,15 @@ export const specs: readonly Spec[] = [
       if (!focusDelay.split(", ").every((value) => value === "0s")) {
         throw new Error(`a focused cell's tooltip waits ${focusDelay}, not 0s`)
       }
+      await tools.hover()
+      await tipOf(tools).waitFor({ state: "visible" })
+      await expectVisible(tipOf(writing), false, "the previously focused hint")
+      await tipOf(tools).hover()
+      await expectVisible(tipOf(tools), true, "the hint under the pointer")
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      await tipOf(writing).waitFor({ state: "visible" })
+      await expectVisible(tipOf(tools), false, "the previously hovered hint")
       await page.keyboard.press("Escape")
       await tipOf(writing).waitFor({ state: "hidden" })
       if (!(await writing.evaluate((element) => element === document.activeElement))) {
@@ -2460,6 +2513,10 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       const column = inCard(page, APP, "rail-shell-column")
+      const state = inCard(page, APP, "app-shell-demo-switcher-state")
+      await state.selectOption("loading")
+      await inCard(page, APP, "app-shell-demo-switcher-cell").waitFor({ state: "detached" })
+      await state.selectOption("ready")
       await column.scrollIntoViewIfNeeded()
       const cell = inCard(page, APP, "app-shell-demo-switcher-cell")
       const trigger = inCard(page, APP, "app-shell-demo-switcher")
@@ -2546,6 +2603,12 @@ export const specs: readonly Spec[] = [
       await inCard(page, APP, "app-shell-connection").waitFor({ state: "attached" })
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
+      const projects = column.getByRole("link", { name: "Projects", exact: true })
+      await projects.focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      await projects.and(page.locator(":focus-visible")).waitFor()
+      await expectVisible(tipOf(projects), false, "a keyboard hint on a touch screen")
       const labels = column.locator("[data-rail-cell] span").filter({ hasNotText: /\s/ })
       const words = await labels.evaluateAll((spans) =>
         spans.filter((span) =>
@@ -4788,28 +4851,29 @@ export const specs: readonly Spec[] = [
         )
       }
       const account = rail(page, "rail-shell-demo-account-menu-rail")
-      await account.scrollIntoViewIfNeeded()
-      await account.focus()
-      await page.keyboard.press("Shift+Tab")
-      await page.keyboard.press("Tab")
-      await account.and(page.locator(":focus-visible")).waitFor()
-      const drawn = await account.evaluate((element) => {
-        const probe = document.createElement("span")
-        probe.style.color = "var(--color-ring)"
-        element.after(probe)
-        const ring = getComputedStyle(probe).color
-        probe.remove()
-        const style = getComputedStyle(element)
-        return { style: style.outlineStyle, colour: style.outlineColor, ring }
-      })
-      if (drawn.style !== "solid" || drawn.colour !== drawn.ring) {
-        throw new Error(
-          `compact account trigger drew ${drawn.style} ${drawn.colour}; wanted solid ${drawn.ring}`,
-        )
+      for (const width of [1440, 900]) {
+        await page.setViewportSize({ width, height: 900 })
+        await account.scrollIntoViewIfNeeded()
+        await account.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await account.and(page.locator(":focus-visible")).waitFor()
+        const drawn = await account.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ring = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return { style: style.outlineStyle, colour: style.outlineColor, ring }
+        })
+        if (drawn.style !== "solid" || drawn.colour !== drawn.ring) {
+          throw new Error(
+            `compact account trigger drew ${drawn.style} ${drawn.colour}; wanted solid ${drawn.ring}`,
+          )
+        }
       }
-      return `notifications ${Math.round(box.width)}x${
-        Math.round(box.height)
-      }; account ring ${drawn.style} ${drawn.colour}`
+      return "notifications fit and the avatar ring matches at 1440 and 900 px"
     },
   },
 ]

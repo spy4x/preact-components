@@ -233,7 +233,7 @@ export interface DataTableBaseProps<T, K extends Extract<keyof T, string>> {
   /**
    * Identifies one row: the Preact key of its `<tr>`, so a row's DOM and state follow it through a
    * sort or a page turn, and the {@link rowKeyAttribute} stamp on its first cell. Must be distinct
-   * across `rows`.
+   * across `rows`. To identify rows by the attribute, keys must also differ as text.
    */
   rowKey: (row: T) => string | number
   /** Sets `data-e2e` on every body row, forwarded to `Table`. */
@@ -446,7 +446,8 @@ function bodyCell<T, K extends Extract<keyof T, string>>(
  * The same key is `Table`'s `bodyKeys` entry for the row, so each `<tr>` is keyed by the row's
  * identity rather than by its position: a sort or a page turn moves a row's DOM element, and
  * anything a cell holds — a ticked checkbox, focus, a component's own state — along with the row.
- * The attribute is what lets a page or a browser check point at a row without reading its text.
+ * To find a row by this attribute, keys must differ as text. The number `1` and the string `"1"`
+ * keep separate row state but both produce `data-row-key="1"`.
  */
 export const rowKeyAttribute = "data-row-key"
 

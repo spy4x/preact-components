@@ -2,7 +2,7 @@ ATTACHMENT_LIST_LABELS	constant	@spy4x/preact-ui	The English words `AttachmentLi
 AddTagsResult	type	@spy4x/preact-ui	What `addTags` did with the texts it was given.
 AnyDateRangePickerProps	type	@spy4x/preact-ui	Every shape `DateRangePicker` itself accepts, chosen by `withTime`: the default, `DateRangePickerProps`, carries a calendar-day `DateRange`, and `withTime: true` carries a timed `DateTimeRange` instead — see `DateRangePickerTimeProps`.
 AttachmentItem	type	@spy4x/preact-ui	One file of an `AttachmentList`.
-AttachmentList	component	@spy4x/preact-ui	The files attached to a record: one row each with a thumbnail or a file icon, the name, its kind and size, and what it is doing — uploading with a bar, waiting, checking, failed with Retry, or ready with a menu (Download, Remove).
+AttachmentList	component	@spy4x/preact-ui	The files attached to a record: one row each with a thumbnail or a file icon, the name, its kind and size, and what it is doing — uploading with a bar, waiting, checking, failed with Retry, or ready with a menu (Download, an optional link, Remove).
 AttachmentListLabels	type	@spy4x/preact-ui	The words an `AttachmentList` shows.
 AttachmentStatus	type	@spy4x/preact-ui	Where one file of an `AttachmentList` stands: `"uploading"` (bytes on the way), `"waiting"` (queued, such as offline or before its record exists), `"checking"` (uploaded, the server is still confirming it), `"failed"` and `"ready"`.
 Avatar	component	@spy4x/preact-ui	Round image with an initials fallback and a generic-icon last resort.
@@ -53,7 +53,7 @@ ClusterJustify	type	@spy4x/preact-ui	Where a `Cluster`'s children sit along the 
 Coachmark	component	@spy4x/preact-ui	One hint anchored to one element of the page, shown while the app says `open`.
 CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to button, which has just clicked the target.
 CoachmarkPlacement	type	@spy4x/preact-ui	A physical side or the start or end of the target's text direction.
-CoachmarkTarget	type	@spy4x/preact-ui	The element a coachmark points at: a CSS selector, which names its first visible match, or a ref the app holds.
+CoachmarkTarget	type	@spy4x/preact-ui	The element a coachmark points at: a CSS selector, which prefers an exposed match (one not covered or clipped out of sight) over one that is only visible, or a ref the app holds.
 ColorField	component	@spy4x/preact-ui	A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native colour input and a hex text field.
 ColorFieldLabels	type	@spy4x/preact-ui	The words of a `ColorField`, each with an English default.
 ColorPreset	type	@spy4x/preact-ui	One swatch of a `ColorField`: a `#rrggbb` colour and its name.
@@ -184,7 +184,7 @@ GroupSplit	type	@spy4x/preact-ui	How an `AvatarGroup` splits its members between
 HelpPopover	component	@spy4x/preact-ui	A help button that opens a short explanation in a panel, with no JavaScript at all.
 HotkeyBinding	type	@spy4x/preact-ui	One keyboard shortcut for `useHotkeys`: a combination, what it does and how it is listed.
 HotkeyPress	type	@spy4x/preact-ui	A key press as `pickHotkey` sees it: the key, the modifiers and where it landed.
-HotkeyProps	type	@spy4x/preact-ui	The props a component takes to bind a key to its own button: `hotkey` binds it and announces it, and a `Kbd` hint inside the button shows it.
+HotkeyProps	type	@spy4x/preact-ui	The props a component takes to bind a key to its own button: `hotkey` binds it and announces it, and a tooltip on the button shows it.
 HoverCard	component	@spy4x/preact-ui	A small card of facts and quick actions for a named thing in a list, shown when a mouse or pen rests on its name.
 I18nContext	component	@spy4x/preact-ui	Preact context with the translator every component reads its words from; provide one to show the library's labels in the app's language.
 IconPicker	component	@spy4x/preact-ui	An icon picker: a search box over a grid of icons, one of which a person chooses for a category, a list or a folder.
@@ -382,6 +382,7 @@ StatusMarkStatus	type	@spy4x/preact-ui	A project's or feature's lifecycle state 
 StepItem	type	@spy4x/preact-ui	One step of a `Steps` list.
 Steps	component	@spy4x/preact-ui	A numbered "how it works" list: each step a heading and a line of text, joined by a thin line.
 StoryTile	component	@spy4x/preact-ui	One post of a photo-led blog, made to sit beside `LookTile`s: a tall 3:4 cover with no border, then the topic, the title and a muted line with the date and the reading time.
+StruckPrice	component	@spy4x/preact-ui	The regular amount struck out after a lower current one, as `PlanCard`'s `compare` draws it, for a price outside that card.
 SubscribeForm	component	@spy4x/preact-ui	An email sign-up for a public page: one "Email" field and a "Subscribe" button, on one row from `sm`, with a consent line under it.
 SubscribeFormLabels	type	@spy4x/preact-ui	The words of a `SubscribeForm`.
 SubscribeResult	type	@spy4x/preact-ui	What `SubscribeFormProps.onSubmit` resolves to.

@@ -249,9 +249,8 @@ product.
   Next on the last item goes to the first, and Previous on the first goes to the last.
   `Pagination`, `PrevNext` and the `j` and `k` row cursor stop at the ends.
 - **A button's shortcut hint lives in its tooltip.** Printed inside the button it widens the
-  button. A row in a menu or in the `CommandPalette` shows its keys at the right edge, as does the palette's search trigger. Until the
-  library changes `Button`'s default (see "What the library still lacks"), pass
-  `hotkeyHint={false}` and wrap the button in a `<Tooltip focusable={false}>`.
+  button. A row in a menu or in the `CommandPalette` shows its keys at the right edge, as does the
+  palette's search trigger.
 - **Nothing jumps.** A passing message is a toast that lies over the page, so it never moves
   another component. It leaves after about five seconds, or ten when it has an action such as
   Undo.
@@ -351,6 +350,7 @@ An app chooses only its brand hue, its destinations and its content.
 | A small whole number set at once                | `NumberStepper`: − and + around the number, which sits in a fixed-width box with tabular figures so the row never shifts, applied on every change with no Save button. A word such as "Off" may stand for 0 (`zeroLabel`), decided on the number, never on its text. The box is the one tab stop, a spinbutton: the arrows step (left and right swap in right to left), PageUp and PageDown take a larger step, Home and End go to the ends, a digit in range sets it. − and + stay out of the tab order and are disabled at the ends. Pair it with a visible label through `aria-labelledby`. A range or a fraction is `Slider`; an amount a person types is a field.                                                                                                                                                                                                                                                                                                                             |
 | How much of a limit is used                     | `UsageMeter`: three rows that always keep their height, the label with "€412 of €500, 82%", the bar, and a state line ("€88 left", "Close to the limit, €18 left", "Limit reached", "€12 over"). The neutral fill is muted ink, not the brand; warning from `warnAt`, danger past the limit with a tick where it falls. A `marker` adds a tick at a second point, such as the share of the week gone, and `tone="neutral"` keeps the muted colours where nearing the limit is no warning. `Progress` is for work that finishes, not a limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | A plan on a pricing page                        | `PlanCard` with no `status`: a tagline, the price large with a second price line under it (never behind a toggle), a checklist, one full-width link button, small muted footnotes. A second way to pay for the same plan (`secondPrice`, such as once) sits beside the price, or below it on a narrow card, never behind a toggle, with the one button for both. The recommended plan is `highlighted`, with the only primary button; a quieter plan takes no large price, "Free" goes in its tagline. Cards in one row sit in a `Grid`, each with `subgrid`, so every action starts at the same height. No "most popular" badge. A struck-through price only for a real offer (`compare`): the current price first and strongest, the other amount after it, smaller, muted and struck, on each line it applies to. A visible line under the prices says whether the struck amount was charged before or applies once the offer ends. Never an invented price, a percentage badge or a countdown. |
+| A struck price outside a plan card              | `StruckPrice` after the current price, under the same rules as a plan card's `compare`: a real offer only, and a visible line saying what the struck amount is.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 `RadioChips` draws the same chip on native radios in a `<fieldset>` named by its `<legend>`, so it
 renders and switches server-side: the browser keeps the choice, arrow keys move it within one tab
@@ -612,10 +612,6 @@ Smallest change first, and whether it is needed now.
    the `Card` title is `text-lg` at 600. The table above asks for weight 500 and smaller section
    titles. The fix is to move those two to the table's values. **Needed with the first app that
    aligns,** in one release, because it changes every app's headings.
-
-6. **`Button` prints its shortcut hint inside the button.** "Screen behaviour" asks for the hint
-   in the tooltip. The fix is to make that the default of `hotkeyHint`. **Needed with the first
-   app that aligns;** until then an app passes `hotkeyHint={false}` and adds a `<Tooltip focusable={false}>`.
 
 No motion tokens, radius options or per-app font options are needed. `CopyBlock` keeps `cn` rather
 than the lighter `join`: a caller's `class` must replace its own frame, so an island with a
