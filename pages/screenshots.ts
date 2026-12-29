@@ -196,6 +196,13 @@ async function take(devtools: Devtools, url: string, shot: Shot): Promise<void> 
   }
     return document.documentElement.scrollHeight
   })()`)
+  // The uploaded GitHub preview outlives the guide's current counts and version.
+  if (shot.file === "social-preview.png") {
+    await devtools.evaluate<void>(`
+      document.querySelector("[data-overview-stats]").remove()
+      document.querySelector("[data-e2e=ui-guide-title] > span + span").remove()
+    `)
+  }
   const { data } = await devtools.send<{ data: string }>(
     "Page.captureScreenshot",
     shot.fullPage
