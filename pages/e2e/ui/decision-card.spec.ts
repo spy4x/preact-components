@@ -71,8 +71,8 @@ function decisionCard(page: Page) {
 
 export const specs: readonly Spec[] = [
   {
-    name: "DecisionCard at 390 px: hover and Tab reveal shortcuts, Escape hides the hint " +
-      "without moving focus, a second Escape closes the dialog, and axe passes",
+    name: "DecisionCard at 390 px: hover and Tab reveal shortcuts, one Escape closes the " +
+      "dialog with a hint shown, and axe passes",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -87,9 +87,6 @@ export const specs: readonly Spec[] = [
       await first.hover()
       await hint.filter({ hasText: /^1$/ }).waitFor()
       await page.keyboard.press("Escape")
-      await hint.waitFor({ state: "hidden" })
-      await focusedHeading("Release the billing fix today?").waitFor()
-      await page.keyboard.press("Escape")
       await dialog.waitFor({ state: "detached" })
       await page.mouse.move(0, 0)
 
@@ -100,13 +97,12 @@ export const specs: readonly Spec[] = [
       await first.and(page.locator(":focus")).waitFor()
       await hint.filter({ hasText: /^1$/ }).waitFor()
       const axe = await axeCleanIn(page, [`[data-e2e="decision-card-dialog"]`])
-      await page.keyboard.press("Escape")
-      await hint.waitFor({ state: "hidden" })
-      await first.and(page.locator(":focus")).waitFor()
       await page.keyboard.press("Tab")
       await dialog.getByRole("button", { name: /^Wait a week/ }).and(page.locator(":focus"))
         .waitFor()
       await hint.filter({ hasText: /^2$/ }).waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
       return axe
     },
   },

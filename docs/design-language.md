@@ -249,9 +249,8 @@ product.
   Next on the last item goes to the first, and Previous on the first goes to the last.
   `Pagination`, `PrevNext` and the `j` and `k` row cursor stop at the ends.
 - **A button's shortcut hint lives in its tooltip.** Printed inside the button it widens the
-  button. A row in a menu or in the `CommandPalette` shows its keys at the right edge, as does the palette's search trigger. Until the
-  library changes `Button`'s default (see "What the library still lacks"), pass
-  `hotkeyHint={false}` and wrap the button in a `<Tooltip focusable={false}>`.
+  button. A row in a menu or in the `CommandPalette` shows its keys at the right edge, as does the
+  palette's search trigger.
 - **Nothing jumps.** A passing message is a toast that lies over the page, so it never moves
   another component. It leaves after about five seconds, or ten when it has an action such as
   Undo.
@@ -613,10 +612,6 @@ Smallest change first, and whether it is needed now.
    the `Card` title is `text-lg` at 600. The table above asks for weight 500 and smaller section
    titles. The fix is to move those two to the table's values. **Needed with the first app that
    aligns,** in one release, because it changes every app's headings.
-
-6. **`Button` prints its shortcut hint inside the button.** "Screen behaviour" asks for the hint
-   in the tooltip. The fix is to make that the default of `hotkeyHint`. **Needed with the first
-   app that aligns;** until then an app passes `hotkeyHint={false}` and adds a `<Tooltip focusable={false}>`.
 
 No motion tokens, radius options or per-app font options are needed. `CopyBlock` keeps `cn` rather
 than the lighter `join`: a caller's `class` must replace its own frame, so an island with a
