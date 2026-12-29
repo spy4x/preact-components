@@ -407,6 +407,9 @@ export const specs: readonly Spec[] = [
         const hint = row.getByRole("tooltip")
         await row.scrollIntoViewIfNeeded()
         if (await hint.count()) throw new Error("a shortcut is visible before interaction")
+        if (await overview.locator("[data-hotkey-hint]").count()) {
+          throw new Error("Overview has an inline shortcut")
+        }
         await overview.hover()
         await hint.getByText("1", { exact: true }).waitFor()
         await page.keyboard.press("Escape")
