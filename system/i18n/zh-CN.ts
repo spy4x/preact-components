@@ -130,6 +130,9 @@ export default {
   "SyncStatus.waiting": {
     "other": "{count} 项更改待同步",
   },
+  "UnsentChangesDialog.batchTitle": {
+    "other": "共 {count} 项更改",
+  },
   "UnsentChangesDialog.body": "这些更改是在离线或网络较慢时做的，还没有发送到服务器。",
   "UnsentChangesDialog.cancel": "取消",
   "UnsentChangesDialog.close": "关闭",

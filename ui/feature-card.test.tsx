@@ -24,7 +24,7 @@ describe("FeatureCard", () => {
     const html = render(
       <FeatureCard id="sign-in" title="Sign-in" href="/features#sign-in">Text.</FeatureCard>,
     )
-    expect(html).toMatch(/<a href="\/features#sign-in" aria-describedby="sign-in"[^>]*>Learn more /)
+    expect(html).toMatch(/<a href="\/features#sign-in" aria-describedby="sign-in"[^>]*>Learn more</)
   })
 
   it("gives the link the library's focus ring, as a Button has", () => {
