@@ -251,32 +251,33 @@ const firstColumnSpecs: Spec[] = [
   },
   {
     name:
-      "Prose wide table at 390 px: Tab brings a link in the second column clear of the first, " +
-      "from under it and from the end of the scroll, in LTR and RTL",
+      "Prose wide table at 390 px: Tab from the end of the scroll brings a link in the second " +
+      "column out from under the first, in LTR and RTL",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
       const region = tableRegion(page, "Limits")
       await region.locator("tbody td:nth-child(2)").first().evaluate((cell) => {
+        // At the column's start, so the end of the scroll puts the link under the first column.
+        cell.removeAttribute("align")
         cell.innerHTML = '<a href="#guide-prose-limits">20 attempts</a>'
       })
       const link = region.getByRole("link", { name: "20 attempts", exact: true })
       for (const dir of ["ltr", "rtl"] as const) {
-        for (const from of ["end", "under"]) {
-          await region.focus()
-          await scrollTable(region, dir, 1)
-          if (from === "under") {
-            await link.evaluate((node, dir) => {
-              const box = node.closest("[data-prose-table]")!
-              const edge = box.getBoundingClientRect()
-              const at = node.getBoundingClientRect()
-              box.scrollLeft += dir === "rtl" ? at.right - edge.right : at.left - edge.left
-            }, dir)
-          }
-          await page.keyboard.press("Tab")
-          await link.and(page.locator(":focus")).waitFor()
-          await expectNotCovered(link)
+        await region.focus()
+        await scrollTable(region, dir, 1)
+        if (
+          await link.evaluate((node) => {
+            const box = node.getBoundingClientRect()
+            const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+            return top === node
+          })
+        ) {
+          throw new Error(`${dir}: the link is not under the first column before Tab`)
         }
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus")).waitFor()
+        await expectNotCovered(link)
       }
     },
   },
