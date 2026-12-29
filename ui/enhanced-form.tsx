@@ -1,7 +1,7 @@
 import { cn } from "@spy4x/preact-cn"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useCallback, useEffect, useRef } from "preact/hooks"
+import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { enhancedFormFocusMove } from "./enhanced-form-internals.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -295,6 +295,7 @@ export function EnhancedForm(
   // in the same tick — a fast double click, or a `requestSubmit()` racing the disabled button — both
   // see the flag the first one set, even before the disabled fieldset renders.
   const busyRef = useRef(false)
+  const submitterRef = useRef<HTMLElement | null>(null)
   const mountedRef = useRef(true)
   const regionRef = useRef<HTMLParagraphElement>(null)
   // The wrapper of the shown slot: `null` while no slot is on screen.
@@ -336,6 +337,10 @@ export function EnhancedForm(
     // A frozen request may never settle. Retire only that request, keeping any result on screen.
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted || !busyRef.current) return
+      const active = globalThis.document.activeElement
+      if (active !== regionRef.current && !slotRef.current?.contains(active)) {
+        submitterRef.current = null
+      }
       submitIdRef.current++
       busyRef.current = false
       ownStatus.value = "idle"
@@ -343,6 +348,20 @@ export function EnhancedForm(
     globalThis.addEventListener("pageshow", onPageShow)
     return () => globalThis.removeEventListener("pageshow", onPageShow)
   }, [])
+
+  // Only a cache restore returns an uncontrolled submit directly to idle. The fieldset must
+  // already be visible and enabled. The sending slot disappears, but the empty region keeps focus.
+  useLayoutEffect(() => {
+    if (status === "sending") return
+    const submitter = submitterRef.current
+    submitterRef.current = null
+    const active = globalThis.document.activeElement
+    if (
+      status === "idle" && (active === globalThis.document.body || active === regionRef.current)
+    ) {
+      submitter?.focus()
+    }
+  }, [status])
 
   useEffect(() => {
     if (status === "idle") {
@@ -396,6 +415,7 @@ export function EnhancedForm(
     )
 
     const data = new FormData(event.currentTarget, event.submitter)
+    submitterRef.current = controlledStatus === undefined ? event.submitter : null
     busyRef.current = true
     ownStatus.value = "sending"
     const id = ++submitIdRef.current
