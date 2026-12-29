@@ -17,6 +17,47 @@ function marketingBlockSpecs(): Spec[] {
     "#demo-WindowFrame",
   ] as const
   return [
+    ...(["ltr", "rtl"] as const).map((dir): Spec => ({
+      name: `FeatureCard: the arrow follows the last word on short and wrapped ${dir} links`,
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 800 })
+        const link = page.locator("#demo-FeatureCard [data-e2e=feature-card] a").first()
+        await link.evaluate(async (node, dir) => {
+          await document.fonts.ready
+          if (!(node instanceof HTMLAnchorElement)) throw new Error("Missing FeatureCard link")
+          node.dir = dir
+          const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode()
+          const arrow = node.querySelector("svg")
+          if (!text || !arrow) throw new Error("Missing link text or arrow")
+          const range = document.createRange()
+          const short = dir === "ltr" ? "Learn more" : "اعرف المزيد"
+          const long = dir === "ltr"
+            ? "Read more about working offline on all your devices"
+            : "اقرأ المزيد عن العمل دون اتصال على جميع أجهزتك"
+          for (const [label, width] of [[short, 180], [long, 180], [short, 0]] as const) {
+            text.textContent = label
+            range.selectNodeContents(text)
+            // In the last case the words alone fit, but the arrow needs another line.
+            node.style.width = width ? `${width}px` : "max-content"
+            if (!width) node.style.width = `${Math.ceil(range.getBoundingClientRect().width)}px`
+            const lines = range.getClientRects()
+            const last = lines[lines.length - 1]
+            const icon = arrow.getBoundingClientRect()
+            const gap = dir === "ltr" ? icon.left - last.right : last.left - icon.right
+            const offset = icon.y + icon.height / 2 - last.y - last.height / 2
+            if (
+              (lines.length > 1) !== (label === long || !width) || Math.abs(gap - 4) > 1 ||
+              Math.abs(offset) > 2
+            ) {
+              throw new Error(
+                `${dir} ${label}: ${lines.length} lines, gap ${gap}px, offset ${offset}px`,
+              )
+            }
+          }
+        }, dir)
+      },
+    })),
     {
       name:
         "FaqList: a click on a question opens it, and opening another closes it, as one named group",
