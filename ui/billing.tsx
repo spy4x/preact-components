@@ -432,11 +432,11 @@ export function PricingTable(
       {toggled && (
         <fieldset ref={switchRef} class="flex justify-center">
           <legend class="sr-only">{words.intervalLegend}</legend>
-          <div class="inline-flex gap-1 rounded-lg border border-control bg-surface p-1">
+          <div class="inline-flex flex-wrap gap-1 rounded-lg border border-control bg-surface p-1">
             {intervals.map((each) => (
               <label
                 key={each}
-                class={`group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
+                class={`group/option inline-flex grow cursor-pointer items-center justify-center gap-1 rounded-sm px-3 py-1 text-center text-sm wrap-anywhere font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
               >
                 <input
                   type="radio"
@@ -447,7 +447,7 @@ export function PricingTable(
                   checked={interval.value === each}
                   onChange={() => interval.value = each}
                 />
-                <IconCheck class="hidden size-4 group-has-[:checked]/option:block" />
+                <IconCheck class="hidden size-4 group-has-[:checked]/option:block shrink-0" />
                 {words.intervals[each]}
               </label>
             ))}
