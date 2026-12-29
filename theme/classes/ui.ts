@@ -1145,6 +1145,7 @@ export const CLASSES: readonly string[] = [
   "top-[max(--spacing(4),env(safe-area-inset-top,0px))]",
   "top-full",
   "touch-none",
+  "tracking-[-0.05em]",
   "tracking-normal",
   "tracking-tight",
   "tracking-tighter",
