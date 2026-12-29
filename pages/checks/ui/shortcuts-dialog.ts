@@ -100,9 +100,9 @@ export async function shortcutsChecks(devtools: Devtools): Promise<void> {
   // no state to poll for. A press that ran a handler re-renders the counts at once; give a wrong
   // one time to show up.
   const settle = () => hold(200)
-  // The toggle reaches useHotkeys through an effect, which leaves nothing on the page to poll for.
-  // Preact runs effects after the next paint, in a task after an animation frame; two such yields
-  // in the page are past it, however loaded the machine.
+  // The toggle reaches useHotkeys in a layout effect of the next render, and the listener leaves
+  // nothing on the page to poll for. Two yields, each an animation frame and then a task, let that
+  // render settle.
   const effectsRan = () =>
     devtools.evaluate<null>(`(async () => {
       for (let k = 0; k < 2; k++) {
