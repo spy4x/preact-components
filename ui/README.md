@@ -3360,11 +3360,10 @@ The step is a `role="dialog"`, so while focus is inside it the page's `useHotkey
 fire unless a binding sets `inDialogs`. They fire again once focus leaves the step: Tab moves on to
 the page, and Go to closes the step.
 
-A target that is off-screen is scrolled into view at once. If the page is still running a smooth
-scroll when the step opens, it re-checks when that glide ends and scrolls the target back into
-view if it is off-screen; any wheel, touch, pointer or key input disarms that re-check, and so do
-four idle frames, so scrolling away afterwards still leaves the step as a sheet and never points at
-the wrong control.
+Each step scrolls its target into view if it is off-screen or fully covered, for example by a
+sticky header. If a smooth scroll is already running when the step opens, it checks again when
+the glide ends. Any wheel, touch, pointer or key input disarms that re-check, as do four idle
+frames. Scrolling the target off-screen afterwards leaves the step as a sheet.
 
 ## Billing
 
