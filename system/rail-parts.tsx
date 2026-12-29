@@ -12,6 +12,7 @@
 
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import { ariaKeyShortcutList, useApplePlatform } from "@spy4x/preact-ui/hotkeys"
 import { ENGLISH, useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { Kbd, KBD_LABELS, type KbdLabels, keyFaces, sequenceSteps } from "@spy4x/preact-ui/kbd"
@@ -91,7 +92,7 @@ export const entryPrimary =
  * What every entry shares: a rounded, focusable cell whose colours ease under motion-safe. The
  * outline colour is left out of the transition, so the focus ring shows at once, not over 150 ms.
  */
-const entryBase = cn(
+const entryBase = join(
   "relative flex min-w-0 cursor-pointer items-center rounded-primary text-xs font-medium motion-safe:transition-[color,background-color,border-color] motion-safe:duration-150",
   focusRing,
 )
@@ -156,7 +157,7 @@ function labelClasses(place: EntryPlace, variant: RailVariant, hasIcon: boolean)
  * screen can hover, so on a touch screen nothing undoes `sr-only` and the label keeps the clamp's
  * `overflow: hidden`.
  */
-export const iconsCellLabel = cn(
+export const iconsCellLabel = join(
   cellLabelText,
   "[@media(hover:hover)]:sr-only [@media(hover:none)]:-mx-1 [@media(hover:none)]:max-w-none [@media(hover:none)]:self-stretch",
 )

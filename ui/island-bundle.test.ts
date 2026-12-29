@@ -251,6 +251,9 @@ describe("a browser bundle of a library component", () => {
       // the bundler drops it (#1471 built it at load time, which kept it in every importer).
       "island-cn-unused.tsx",
       "island-dashboard-charts.tsx",
+      // Helpers from modules whose components call `cn`, with no component rendered: none of those
+      // modules may call `cn` while it loads (#2132).
+      "island-helpers.ts",
     ]
   ) {
     it(`carries no tailwind-merge, and stays under the ceiling, for ${fixture}`, async () => {
