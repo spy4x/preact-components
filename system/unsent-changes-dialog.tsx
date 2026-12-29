@@ -28,8 +28,10 @@ export type UnsentChangesState = "ask" | "sending" | "offline" | "retrying"
  * progress formatter, and action button labels.
  */
 export interface UnsentChangesDialogLabels {
-  /** Counts pending changes when asking, then the original batch including conflicts. */
+  /** Counts pending changes in the initial title and under the total while waiting. */
   title: (count: number) => string
+  /** Counts all changes while waiting, including sent changes and conflicts. */
+  batchTitle?: (count: number) => string
   /** Why they have not gone out yet. */
   body: string
   /** What signing out now does to them. */
@@ -70,7 +72,8 @@ function changes(count: number): string {
 }
 
 /** The English words {@link UnsentChangesDialog} shows when the caller passes none. */
-export const DEFAULT_UNSENT_CHANGES_DIALOG_LABELS: UnsentChangesDialogLabels = {
+export const DEFAULT_UNSENT_CHANGES_DIALOG_LABELS: Required<UnsentChangesDialogLabels> = {
+  batchTitle: (count) => `${changes(count)} in total`,
   title: (unsent) =>
     englishPlurals.select(unsent) === "one"
       ? `You have ${unsent} unsent change`
@@ -158,18 +161,25 @@ export function UnsentChangesDialog(
     class: className,
   }: UnsentChangesDialogProps,
 ): JSX.Element {
-  const words = useLabels("UnsentChangesDialog", DEFAULT_UNSENT_CHANGES_DIALOG_LABELS, labels, {
-    title: ["count"],
-    conflicts: ["count"],
-    needsChoiceTitle: ["count"],
-    needsChoiceBody: ["count"],
-    progress: ["sent", "total"],
-  })
+  const words = useLabels<Required<UnsentChangesDialogLabels>>(
+    "UnsentChangesDialog",
+    DEFAULT_UNSENT_CHANGES_DIALOG_LABELS,
+    labels,
+    {
+      title: ["count"],
+      batchTitle: ["count"],
+      conflicts: ["count"],
+      needsChoiceTitle: ["count"],
+      needsChoiceBody: ["count"],
+      progress: ["sent", "total"],
+    },
+  )
   const id = useId()
   const bodyId = `unsent-body-${id}`
   const statusId = `unsent-status-${id}`
   const needsChoice = conflicts > 0 && unsent <= conflicts
   const waiting = state !== "ask" && !needsChoice
+  const showBody = !needsChoice && (!waiting || unsent > 0)
   const sendable = Math.max(0, unsent - conflicts)
   const total = sent + sendable
 
@@ -179,8 +189,10 @@ export function UnsentChangesDialog(
       onClose={() => onCancel()}
       title={needsChoice
         ? words.needsChoiceTitle(conflicts)
-        : words.title(waiting ? sent + unsent : unsent)}
-      ariaDescribedBy={needsChoice ? statusId : bodyId}
+        : waiting
+        ? words.batchTitle(sent + unsent)
+        : words.title(unsent)}
+      ariaDescribedBy={showBody ? bodyId : statusId}
       cancelLabel={words.close}
       dataE2E="unsent-dialog"
       class={className}
@@ -209,9 +221,9 @@ export function UnsentChangesDialog(
       }
     >
       <div class="flex flex-col gap-4">
-        {needsChoice ? null : (
+        {showBody && (
           <div id={bodyId} class="flex flex-col gap-2 text-sm text-muted">
-            <p>{words.body}</p>
+            <p>{waiting ? words.title(unsent) : words.body}</p>
             <p>{words.kept}</p>
             {conflicts > 0 ? <p>{words.conflicts(conflicts)}</p> : null}
           </div>

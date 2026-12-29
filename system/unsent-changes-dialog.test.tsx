@@ -53,7 +53,9 @@ describe("UnsentChangesDialog", () => {
   it("does not ask for a choice when the queue reaches zero", () => {
     const markup = html({ unsent: 0, sent: 3, state: "sending" })
 
-    expect(markup).toContain("You have 3 unsent changes")
+    expect(markup).toContain("3 changes in total")
+    expect(markup).not.toContain("You have 3 unsent changes")
+    expect(markup).not.toContain("haven't reached the server")
     expect(statusText(markup)).toBe("Sending changes…3 of 3 sent")
     expect(markup).not.toContain("unsent-review")
   })
@@ -114,8 +116,21 @@ describe("UnsentChangesDialog", () => {
     const counts = { unsent: 2, conflicts: 1, sent: 2 }
     expect(html(counts)).toContain("You have 2 unsent changes")
     for (const state of ["sending", "offline", "retrying"] as const) {
-      expect(html({ ...counts, state })).toContain("You have 4 unsent changes")
+      const markup = html({ ...counts, state })
+      expect(markup).toContain("4 changes in total")
+      expect(markup).not.toContain("You have 4 unsent changes")
+      expect(markup).toContain("You have 2 unsent changes")
     }
+  })
+
+  it("lets callers name the total separately from the pending count", () => {
+    const labels = {
+      title: (n: number) => `${n} pending`,
+      batchTitle: (n: number) => `${n} overall`,
+    }
+    const markup = html({ unsent: 1, sent: 2, state: "offline", labels })
+    expect(markup).toContain("3 overall")
+    expect(markup).toContain("1 pending")
   })
 
   it("names the offline bar with the translated status and shows no measured progress", () => {

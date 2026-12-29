@@ -4460,7 +4460,7 @@ const tags = seoHeadTags(head)`,
         name: "sent",
         type: "number",
         description:
-          "Sent since Send was pressed. This keeps the title count steady and updates progress while online.",
+          "Sent since Send was pressed. The heading shows the total, with the unsent count below and progress while online.",
       },
       {
         name: "state",

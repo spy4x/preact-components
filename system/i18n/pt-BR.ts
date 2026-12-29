@@ -148,6 +148,11 @@ export default {
     "many": "{count} alterações aguardando sincronização",
     "other": "{count} alterações aguardando sincronização",
   },
+  "UnsentChangesDialog.batchTitle": {
+    "one": "{count} alteração no total",
+    "many": "{count} alterações no total",
+    "other": "{count} alterações no total",
+  },
   "UnsentChangesDialog.body":
     "Você fez essas alterações offline ou com a conexão lenta, e elas ainda não chegaram ao servidor.",
   "UnsentChangesDialog.cancel": "Cancelar",

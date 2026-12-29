@@ -1243,7 +1243,8 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   merging it, so a replacement must be marked important (`max-w-lg!`). The caller owns the waiting: on `onSend` it starts sending and passes `state`
   (`sending`, `offline` or `retrying`) and the counts as they drop, then signs out itself once
   nothing sendable is left. The same dialog shows the wait: the primary stays focused and busy, and
-  the title keeps the original count (`sent + unsent`). A polite `role="status"` line counts
+  `labels.batchTitle` shows the original total (`sent + unsent`) above the remaining count
+  (`labels.title`). A polite `role="status"` line counts
   sendable changes ("1 of 3 sent") or shows an unmeasured bar while offline.
   Changes the server refused never send alone: pass them as `conflicts`. Once
   every change left is one (`unsent` equals `conflicts`), the title says they need a choice and the
