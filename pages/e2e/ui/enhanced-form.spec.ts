@@ -274,6 +274,22 @@ const restoreSpecs: Spec[] = ["confirmation", "error and retry"].map((result) =>
   },
 }))
 
+/** Start a contact submission that stays pending with focus on the default status line. */
+async function sendContact(page: Page) {
+  const { form, submit, region } = formParts(page, "contact-form")
+  const outside = page.locator('[data-e2e="contact-form-hang-toggle"]')
+  await outside.check()
+  await form.locator("#guide-contact-name").fill("Ada")
+  await form.locator("#guide-contact-email").fill("ada@example.com")
+  const message = form.locator("#guide-contact-message")
+  const draft = "Please call me tomorrow."
+  await message.fill(draft)
+  await submit.focus()
+  await page.keyboard.press("Enter")
+  await region.and(page.locator(":focus")).waitFor()
+  return { submit, region, outside, message, draft }
+}
+
 export const specs: Spec[] = [
   ...focusSpecs,
   ...restoreSpecs,
@@ -281,16 +297,7 @@ export const specs: Spec[] = [
     name: "EnhancedForm: page restore returns focus from the status line for an Enter retry",
     pageId: "ui",
     run: async (page) => {
-      const { form, submit, region } = formParts(page, "contact-form")
-      await page.locator('[data-e2e="contact-form-hang-toggle"]').check()
-      await form.locator("#guide-contact-name").fill("Ada")
-      await form.locator("#guide-contact-email").fill("ada@example.com")
-      const message = form.locator("#guide-contact-message")
-      const draft = "Please call me tomorrow."
-      await message.fill(draft)
-      await submit.focus()
-      await page.keyboard.press("Enter")
-      await region.and(page.locator(":focus")).waitFor()
+      const { submit, message, draft } = await sendContact(page)
       await pageShow(page, true)
       if (!await submit.and(page.locator(":focus")).isVisible()) {
         throw new Error("restore lost focus on Submit after the status line cleared")
@@ -302,6 +309,24 @@ export const specs: Spec[] = [
       await axeCleanIn(page, '#demo-EnhancedForm [data-e2e="contact-form"]')
     },
   },
+  ...["outside", "body"].map((target): Spec => ({
+    name: `EnhancedForm: page restore leaves focus on ${target} after leaving the status line`,
+    pageId: "ui",
+    run: async (page) => {
+      const { submit, region, outside } = await sendContact(page)
+      if (target === "outside") await outside.focus()
+      else await region.blur()
+      await pageShow(page, true)
+      if (!await submit.isEnabled() || !await submit.isVisible()) {
+        throw new Error("restore left Submit unavailable")
+      }
+      const expected = target === "outside" ? outside : page.locator("body")
+      if (!await expected.evaluate((node) => node === document.activeElement)) {
+        throw new Error(`restore took focus from ${target}`)
+      }
+      await axeCleanIn(page, '#demo-EnhancedForm [data-e2e="contact-form"]')
+    },
+  })),
   ...["outside", "body"].map((target): Spec => ({
     name: `EnhancedForm: page restore leaves focus on ${target} after leaving the sending slot`,
     pageId: "ui",
