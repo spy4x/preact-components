@@ -685,6 +685,41 @@ export const specs: readonly Spec[] = [
       return "Only rows near the viewport stay"
     },
   },
+  ...[390, 1280].map((width): Spec => ({
+    name:
+      `DataTable invoice filter shows the first match before Tab and preserves later scroll at ${width}px`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 800 })
+      const { demo, panel } = await loadInvoices(page)
+      const filter = demo.getByRole("textbox")
+      await scrollHistory(page, { top: 5000 })
+      const first = panel.getByRole("link", { name: "#1", exact: true })
+      await first.waitFor({ state: "detached" })
+      await filter.fill("1")
+      await demo.getByText("272 invoices", { exact: false }).waitFor()
+      // Tabbing to the header can itself scroll the first match into view.
+      const top = await panel.evaluate((node) => node.scrollTop)
+      if (top !== 0) throw new Error(`Filtering left invoice history at ${top}px`)
+      await first.waitFor()
+      const focus = page.locator(":focus")
+      await filter.and(focus).waitFor()
+      for (const target of [panel, panel.locator("thead button"), first]) {
+        await page.keyboard.press("Tab")
+        await target.and(focus).waitFor()
+      }
+
+      await filter.focus()
+      await scrollHistory(page, { top: 5000 })
+      await filter.dispatchEvent("input")
+      await demo.getByRole("button", { name: "Add 10", exact: true }).click()
+      await demo.getByText("282 invoices", { exact: false }).waitFor()
+      if (await panel.evaluate((node) => node.scrollTop === 0)) {
+        throw new Error("Unchanged filter or append reset invoice history")
+      }
+      return "Tab reached invoice #1 and later scrolling survived an unchanged filter and append"
+    },
+  })),
   ...(["Tab", "Shift+Tab"] as const).map((key): Spec => ({
     name: `DataTable Tab order: ${key} skips text rows after a distant scroll`,
     pageId: "ui",
