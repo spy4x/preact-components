@@ -783,12 +783,14 @@ export const specs: readonly Spec[] = [
     },
   })),
   {
-    name: "DataTable Tab order: a long gap keeps only two windows mounted",
+    name: "DataTable Tab order: a long gap preserves cell state within two windows",
     pageId: "ui",
     run: async (page) => {
       const { panel } = await loadInvoices(page)
+      // Tab must find 43 by the link's own state while searching, before the match remounts.
       await page.addStyleTag({
-        content: `${HISTORY} td:not([data-row-key="1"], [data-row-key="43"]) a { display: none }`,
+        content:
+          `${HISTORY} td a:not([data-mounted-id="1"], [data-mounted-id="43"]) { display: none }`,
       })
       await panel.locator('td[data-row-key="1"] a').focus()
       const { mounted } = await scrollHistory(page, { top: 1e6 })
@@ -801,7 +803,8 @@ export const specs: readonly Spec[] = [
         }, { once: true, capture: true })
       })
       await page.keyboard.press("Tab")
-      if (!await panel.locator('td[data-row-key="43"] a:focus').count()) {
+      const focused = panel.locator('td[data-row-key="43"] a[data-mounted-id="43"]:focus')
+      if (!await focused.count() || await focused.textContent() !== "#43") {
         throw new Error("Tab skipped invoice 43")
       }
       const count = Number(await panel.getAttribute("data-mounted"))
