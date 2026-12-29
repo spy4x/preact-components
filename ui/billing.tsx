@@ -133,9 +133,9 @@ export interface PricingTableLabels {
 /** The English words {@link PricingTable} uses when a caller passes none. */
 export const defaultPricingTableLabels: PricingTableLabels = {
   intervalLegend: "Billing period",
-  intervals: intervalWords(ENGLISH, "PricingTable.intervals"),
-  per: intervalWords(ENGLISH, "PricingTable.per"),
-  perUnit: (unit, interval) => perUnitWords(ENGLISH, unit, interval),
+  intervals: intervalWords(ENGLISH, "intervals"),
+  per: intervalWords(ENGLISH, "per"),
+  perUnit: perUnitWords(ENGLISH),
   highlighted: "Most popular",
   choose: "Choose",
   chooseName: (planName) => `Choose ${planName}`,
@@ -143,37 +143,30 @@ export const defaultPricingTableLabels: PricingTableLabels = {
   failed: "Something went wrong. Try again.",
 }
 
-/** One word per interval, from the catalog keys `<prefix>.month` and `<prefix>.year`. */
+/** One word per interval, from the catalog keys under `PricingTable.<field>`. */
 function intervalWords(
   translator: Translator<string>,
-  prefix: "PricingTable.intervals" | "PricingTable.per",
+  field: "intervals" | "per",
 ): Partial<Record<1 | 2, string>> {
+  const key = `PricingTable.${field}` as const
+  const per = field === "per"
   return {
-    [BillingInterval.Month]: translate(
-      translator,
-      `${prefix}.month`,
-      prefix === "PricingTable.per" ? "per month" : "Monthly",
-    ),
-    [BillingInterval.Year]: translate(
-      translator,
-      `${prefix}.year`,
-      prefix === "PricingTable.per" ? "per year" : "Yearly",
-    ),
+    [BillingInterval.Month]: translate(translator, `${key}.month`, per ? "per month" : "Monthly"),
+    [BillingInterval.Year]: translate(translator, `${key}.year`, per ? "per year" : "Yearly"),
   }
 }
 
 /** The text after a price with a unit, per interval: `per seat / month`. */
-function perUnitWords(
-  translator: Translator<string>,
-  unit: string,
-  interval: BillingIntervalValue | undefined,
-): string {
-  if (interval === undefined) {
-    return translate(translator, "PricingTable.perUnit", `per ${unit}`, { unit })
+function perUnitWords(translator: Translator<string>): PricingTableLabels["perUnit"] {
+  return (unit, interval) => {
+    const period = interval === undefined
+      ? ""
+      : interval === BillingInterval.Month
+      ? "Month"
+      : "Year"
+    const fallback = period ? `per ${unit} / ${period.toLowerCase()}` : `per ${unit}`
+    return translate(translator, `PricingTable.perUnit${period}`, fallback, { unit })
   }
-  return interval === BillingInterval.Month
-    ? translate(translator, "PricingTable.perUnitMonth", `per ${unit} / month`, { unit })
-    : translate(translator, "PricingTable.perUnitYear", `per ${unit} / year`, { unit })
 }
 
 /** Heading level of a billing component's own heading. */
@@ -398,10 +391,9 @@ export function PricingTable(
   })
   const words = {
     ...base,
-    intervals: { ...intervalWords(translator, "PricingTable.intervals"), ...labels?.intervals },
-    per: { ...intervalWords(translator, "PricingTable.per"), ...labels?.per },
-    perUnit: labels?.perUnit ??
-      ((unit: string, interval?: BillingIntervalValue) => perUnitWords(translator, unit, interval)),
+    intervals: { ...intervalWords(translator, "intervals"), ...labels?.intervals },
+    per: { ...intervalWords(translator, "per"), ...labels?.per },
+    perUnit: labels?.perUnit ?? perUnitWords(translator),
   }
   // A caller that renamed "Choose" alone renames the button's accessible name with it.
   const chooseName = labels?.chooseName ??
@@ -854,7 +846,7 @@ export function PlanCard(
   const words = {
     ...useLabels("PlanCard", defaultPlanCardLabels, labels, PLAN_CARD_PARAMS),
     status: { ...statusWords(translator), ...labels?.status },
-    per: { ...intervalWords(translator, "PricingTable.per"), ...labels?.per },
+    per: { ...intervalWords(translator, "per"), ...labels?.per },
   }
   const Heading = `h${headingLevel}` as "h2"
   // An empty string draws no price, as `undefined` does, rather than an empty large line.
