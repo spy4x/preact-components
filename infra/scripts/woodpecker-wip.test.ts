@@ -57,7 +57,7 @@ describe("the [WIP] pull request workflows", () => {
     expect(missing).toEqual([])
   })
 
-  it("keeps all eleven browser steps for the nightly run", () => {
+  it("keeps all eleven browser steps for scheduled runs", () => {
     const browser = Object.keys(full.steps)
       .filter((name) => name === "pages-build" || name.startsWith("verify-"))
     expect(browser.length).toBe(11)
@@ -78,12 +78,40 @@ Deno.test("publish-dry waits for check and reuses its Deno cache", () => {
     })
 })
 
-Deno.test("the browser steps run on the nightly cron alone: GitHub runs them on pull requests", () => {
+const schedules = [{ event: "cron", cron: "nightly" }, {
+  event: "cron",
+  cron: "hourly",
+  branch: "main",
+}]
+
+Deno.test("only nightly and hourly on main trigger scheduled checks", () => {
+  const crons = full.when.filter((w) => !w.event || events(w).includes("cron"))
+  expect(crons, "In woodpecker.yml, keep nightly and restrict hourly to main").toEqual(schedules)
+  for (const name of ["check", "publish-dry"]) {
+    expect(full.steps[name].when, `In woodpecker.yml, run ${name} on every event`).toBeUndefined()
+  }
+})
+
+Deno.test("the browser steps run on both crons alone: GitHub runs them on pull requests", () => {
   for (const [name, step] of Object.entries(full.steps)) {
     if (name !== "pages-build" && !name.startsWith("verify-")) continue
-    expect(step.when, `In woodpecker.yml, give ${name} the nightly-only when (browser.yml has PRs)`)
-      .toEqual([{ event: "cron", cron: "nightly" }])
+    expect(step.when, `In woodpecker.yml, run ${name} on nightly and hourly on main`)
+      .toEqual(schedules)
   }
+})
+
+Deno.test("hourly skips nightly maintenance and tag publishing", () => {
+  const nightly = { event: "cron", cron: "nightly" }
+  const tag = { event: "tag", ref: "refs/tags/v*" }
+  const routes = Object.fromEntries(
+    ["audit", "notify-nightly", "on-main", "publish"].map((name) => [name, full.steps[name].when]),
+  )
+  expect(routes, "In woodpecker.yml, keep maintenance nightly and publishing on v* tags").toEqual({
+    audit: nightly,
+    "notify-nightly": { ...nightly, status: ["failure"] },
+    "on-main": tag,
+    publish: tag,
+  })
 })
 
 Deno.test("nightly browser steps run one at a time in sequence", () => {

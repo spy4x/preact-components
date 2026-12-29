@@ -57,6 +57,8 @@ export {
   PricingTable,
   type PricingTableLabels,
   type PricingTableProps,
+  StruckPrice,
+  type StruckPriceProps,
   SubscriptionStatus,
   UpgradePrompt,
   type UpgradePromptLabels,
