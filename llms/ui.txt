@@ -2,7 +2,7 @@ ATTACHMENT_LIST_LABELS	constant	@spy4x/preact-ui	The English words `AttachmentLi
 AddTagsResult	type	@spy4x/preact-ui	What `addTags` did with the texts it was given.
 AnyDateRangePickerProps	type	@spy4x/preact-ui	Every shape `DateRangePicker` itself accepts, chosen by `withTime`: the default, `DateRangePickerProps`, carries a calendar-day `DateRange`, and `withTime: true` carries a timed `DateTimeRange` instead — see `DateRangePickerTimeProps`.
 AttachmentItem	type	@spy4x/preact-ui	One file of an `AttachmentList`.
-AttachmentList	component	@spy4x/preact-ui	The files attached to a record: one row each with a thumbnail or a file icon, the name, its kind and size, and what it is doing — uploading with a bar, waiting, checking, failed with Retry, or ready with a menu (Download, Remove).
+AttachmentList	component	@spy4x/preact-ui	The files attached to a record: one row each with a thumbnail or a file icon, the name, its kind and size, and what it is doing — uploading with a bar, waiting, checking, failed with Retry, or ready with a menu (Download, an optional link, Remove).
 AttachmentListLabels	type	@spy4x/preact-ui	The words an `AttachmentList` shows.
 AttachmentStatus	type	@spy4x/preact-ui	Where one file of an `AttachmentList` stands: `"uploading"` (bytes on the way), `"waiting"` (queued, such as offline or before its record exists), `"checking"` (uploaded, the server is still confirming it), `"failed"` and `"ready"`.
 Avatar	component	@spy4x/preact-ui	Round image with an initials fallback and a generic-icon last resort.

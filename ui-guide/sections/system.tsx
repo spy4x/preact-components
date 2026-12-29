@@ -116,7 +116,7 @@ import {
   type TimelineItem,
 } from "@spy4x/preact-ui"
 import { makeStorage } from "@spy4x/platform/browser/storage"
-import { batch, useSignal } from "@preact/signals"
+import { batch, type ReadonlySignal, useSignal } from "@preact/signals"
 import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
 import { type } from "arktype"
 import type { ComponentChildren } from "preact"
@@ -2288,14 +2288,15 @@ type AppShellSwitcherState = "ready" | "loading" | "failed"
  * sheet: the workspaces as rows, the current one filled.
  */
 function AppShellDemoSwitcher(
-  { place, state, current, onChoose, onRetry }: {
+  { place, state: status, current, onChoose, onRetry }: {
     place: RailPlace
-    state: AppShellSwitcherState
+    state: ReadonlySignal<AppShellSwitcherState>
     current: string
     onChoose: (key: string) => void
     onRetry: () => void
   },
 ) {
+  const state = status.value
   const workspace = railShellWorkspaces.find((item) => item.key === current) ??
     railShellWorkspaces[0]
   if (place === "sheet") {
@@ -2437,7 +2438,7 @@ function AppShellDemo() {
           switcher={admin ? undefined : (place) => (
             <AppShellDemoSwitcher
               place={place}
-              state={switcherState.value}
+              state={switcherState}
               current={workspace.value}
               onChoose={(key) => workspace.value = key}
               onRetry={() => switcherState.value = "ready"}
@@ -2483,7 +2484,7 @@ function AppShellDemo() {
                 Switcher
                 <select
                   class="w-48 rounded-md border border-subtle bg-surface px-2 py-1"
-                  value={switcherState.value}
+                  value={switcherState}
                   onChange={(event) =>
                     switcherState.value = event.currentTarget.value as AppShellSwitcherState}
                   data-e2e="app-shell-demo-switcher-state"
@@ -3381,7 +3382,7 @@ useEffect(() => {
         name: "currentPath",
         type: "string",
         description:
-          'Marks an exact `href` match with `aria-current="page"`, and the item whose `href` is the longest section prefix with `aria-current="true"`. `currentKey` marks by key.',
+          'Marks an exact `href` match with `aria-current="page"`, and the item whose `href` is the longest section prefix with `aria-current="true"`. `currentKey` marks by key. The list scrolls just enough to reveal a newly selected entry.',
       },
       {
         name: "navigate",
@@ -3494,7 +3495,7 @@ useEffect(() => {
         name: "notifications",
         type: "AppShellNotifications",
         description:
-          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G then I)\", and each single press announced; a sequence is not announced.",
+          "The bell's `href` and `unread` count, spoken in its name. The bell and destinations share the closest path match. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G then I)\", and each single press announced; a sequence is not announced.",
       },
       {
         name: "connection",

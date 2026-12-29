@@ -392,7 +392,7 @@ export function DashboardGrid(
                 return (
                   <div
                     key={item.id}
-                    class={cn("min-w-0", wide && "@max-lg:col-span-2")}
+                    class={cn("grid min-w-0 grid-cols-1", wide && "@max-lg:col-span-2")}
                     data-wide={wide ? "true" : undefined}
                   >
                     {item.content}

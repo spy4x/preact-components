@@ -1,5 +1,5 @@
 import { useSignal } from "@preact/signals"
-import type { ComponentChildren, JSX } from "preact"
+import { type ComponentChildren, Fragment, type JSX } from "preact"
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks"
 import type { DataTableCursor } from "./data-table.tsx"
 import { TABBABLE } from "./modal-internals.ts"
@@ -57,14 +57,29 @@ export function WindowedTable<T>({
 
   // A cell can render any component. Inspect the live controls, one window at a time, before
   // the browser performs Tab's default action. Leave focus and both ends to the browser.
-  const search = useSignal<{ start: number; step: number }>()
-  const probe = search.value
-  if (probe) {
+  const search = useSignal<{
+    start: number
+    step: number
+    items: typeof items
+    cells: Map<number, ComponentChildren>
+  }>()
+  const probe = search.value?.items === items ? search.value : undefined
+  const windowKey = visible.join(",")
+  // Only reuse viewport cells during this key press. Normal renders track signals in renderRow.
+  const cells = probe?.step ? probe.cells : new Map(visible.map((i) => [i, renderRow(i)]))
+  const slots = new Map<number, string>()
+  if (probe?.step) {
     const mounted = new Set(visible)
     for (let n = 0; n < mounted.size; n++) {
       const i = probe.start + n * probe.step
-      if (i >= 0 && i < rows.length && !mounted.has(i)) visible.push(i)
+      if (i < 0 || i >= rows.length || mounted.has(i)) break
+      slots.set(i, `probe:${slots.size}`)
+      visible.push(i)
     }
+    visible.sort((a, b) => a - b)
+  } else if (probe && !visible.includes(probe.start)) {
+    // Give the match its permanent key before the browser moves focus into it.
+    visible.push(probe.start)
     visible.sort((a, b) => a - b)
   }
 
@@ -74,12 +89,13 @@ export function WindowedTable<T>({
     for (let i = start; i >= 0 && i < rows.length; i += step) {
       const row = body.current!.querySelector(`:scope > tr[aria-rowindex="${i + 2}"]`)
       if (!row) {
-        search.value = { start: i, step }
+        search.value = { start: i, step, items, cells }
         return
       }
       for (const stop of row.querySelectorAll(TABBABLE)) {
         if (from && !(from.compareDocumentPosition(stop) & direction)) continue
         if (stop.checkVisibility({ visibilityProperty: true }) && !stop.closest("[inert]")) {
+          if (probe) search.value = slots.has(i) ? { ...probe, start: i, step: 0 } : undefined
           return
         }
       }
@@ -87,7 +103,7 @@ export function WindowedTable<T>({
     search.value = undefined
   }
   useLayoutEffect(() => {
-    if (probe) findGap(probe.start, probe.step)
+    if (probe?.step) findGap(probe.start, probe.step)
   }, [probe])
 
   // Include a requested destination in this commit even when it is far outside the viewport.
@@ -105,8 +121,11 @@ export function WindowedTable<T>({
   const scrollArea = useRef<HTMLElement | null>(null)
   const committed = useRef(bodyKeys)
   let held: { row: Element; top: number } | undefined
-  const area = scrollArea.current?.getBoundingClientRect()
-  for (const row of body.current?.querySelectorAll("tr[data-key]") ?? []) {
+  // The temporary rows disappear before paint. Never anchor to them, even on the last pass.
+  const scanning = useRef(false)
+  const anchorBody = probe?.step || scanning.current ? null : body.current
+  const area = anchorBody && scrollArea.current?.getBoundingClientRect()
+  for (const row of anchorBody?.querySelectorAll("tr[data-key]") ?? []) {
     const { top, bottom } = row.getBoundingClientRect()
     if (bottom > (area?.top ?? 0) && top < (area?.bottom ?? innerHeight)) {
       held = { row, top }
@@ -115,6 +134,7 @@ export function WindowedTable<T>({
   }
 
   useLayoutEffect(() => {
+    scanning.current = !!probe?.step
     previous.current = index
     // A sorted, filtered or appended list is not followed.
     const same = committed.current === bodyKeys || committed.current.length === bodyKeys.length &&
@@ -180,7 +200,7 @@ export function WindowedTable<T>({
     })
     for (const row of body.current!.querySelectorAll("tr[data-key]")) observer.observe(row)
     return () => observer.disconnect()
-  }, [layout, visible.join(",")])
+  }, [layout, windowKey, destination])
 
   // Hidden spacer rows preserve native column sizing, including gaps around a focused row.
   const bodyWindow = {
@@ -195,8 +215,15 @@ export function WindowedTable<T>({
     <Table
       {...table}
       bodyWindow={bodyWindow}
-      bodyKeys={visible.map((i) => items[i].key)}
-      bodySlots={visible.map(renderRow)}
+      bodyKeys={visible.map((i) => slots.get(i) ?? items[i].key)}
+      bodySlots={visible.map((i) =>
+        // Reuse the tr, but never carry a cell's local state to another row.
+        slots.has(i)
+          ? <Fragment key={items[i].key}>{renderRow(i)}</Fragment>
+          : cells.has(i)
+          ? cells.get(i)
+          : renderRow(i)
+      )}
       rowProps={(i) => {
         const at = visible[i]
         const key = items[at].key

@@ -19,6 +19,7 @@ import {
   useHotkeyClick,
   useHotkeys,
 } from "./hotkeys.ts"
+import { useRowCursor } from "./row-cursor.ts"
 
 /** A binding that does nothing, overridden field by field. */
 function binding(keys: string, fields: Partial<HotkeyBinding> = {}): HotkeyBinding {
@@ -867,8 +868,8 @@ interface FakePage {
   listeners: Set<(event: KeyboardEvent) => void>
   /** How many times the document was asked for an open modal dialog. */
   modalQueries: number
-  /** Renders `node` into the page, running its effects; `null` unmounts what was there. */
-  show(node: ComponentChild): void
+  /** Renders `node` and presses any keys before passive effects run. `null` unmounts it. */
+  show(node: ComponentChild, ...keys: string[]): void
   /** Sends a press of `key`, outside any field or dialog, to every listener. */
   press(key: string): void
 }
@@ -884,7 +885,11 @@ function onFakePage(run: (page: FakePage) => void): void {
   const page: FakePage = {
     listeners: new Set(),
     modalQueries: 0,
-    show: (node) => act(() => mount(node, container)),
+    show: (node, ...keys) =>
+      act(() => {
+        mount(node, container)
+        for (const key of keys) page.press(key)
+      }),
     press: (key) => {
       const event = {
         key,
@@ -930,6 +935,20 @@ function onFakePage(run: (page: FakePage) => void): void {
 }
 
 describe("useHotkeys on a page", () => {
+  it("marks only the third row current after three J presses at mount", () => {
+    onFakePage((page) => {
+      const rowKeys = ["a", "b", "c", "d"]
+      let current: string[] = []
+      const Rows = () => {
+        const cursor = useRowCursor({ count: rowKeys.length, rowKeys, onOpen: () => {} })
+        current = rowKeys.filter((_, index) => cursor.rowProps(index)["aria-current"] === "true")
+        return null
+      }
+      page.show(h(Rows, null), "j", "j", "j")
+      expect(current).toEqual(["c"])
+    })
+  })
+
   it("stops listening when its shortcuts turn off and when its component unmounts", () => {
     onFakePage((page) => {
       const ran: string[] = []
@@ -937,14 +956,12 @@ describe("useHotkeys on a page", () => {
         useHotkeys([binding("n", { handler: () => void ran.push("n") })], { enabled, apple: false })
         return null
       }
-      page.show(h(Bound, { enabled: true }))
-      page.press("n")
-      page.show(h(Bound, { enabled: false }))
-      page.press("n")
-      page.show(h(Bound, { enabled: true }))
-      page.press("n")
-      page.show(null)
-      page.press("n")
+      page.show(h(Bound, { enabled: true }), "n")
+      page.show(h(Bound, { enabled: false }), "n")
+      expect([ran, page.listeners.size]).toEqual([["n"], 0])
+      page.show(h(Bound, { enabled: true }), "n")
+      expect([ran, page.listeners.size]).toEqual([["n", "n"], 1])
+      page.show(null, "n")
       expect([ran, page.listeners.size]).toEqual([["n", "n"], 0])
     })
   })
