@@ -143,8 +143,15 @@ describe("WidgetStat", () => {
     // A comma counts: "1,234" is 4.5 units, past the short step that "1234" fits.
     expect(valueClass("1234")).toMatch(/(^| )text-3xl$/)
     expect(valueClass("1,234")).toContain("text-xl @min-[6.5rem]:text-2xl")
-    // But only half: "₫1,234,567,890" is 14 characters and 12.5 units, inside the 13-unit step.
+    // But only half: "₫1,234,567,890" is 14 characters and 12.5 units.
     expect(valueClass("₫1,234,567,890")).toContain("text-base @min-[8.875rem]:text-lg")
+  })
+
+  it("gives spaced and signed billions their own size steps before the wrapping fallback", () => {
+    const spaced = valueClass("₫ 1.111.111.111")
+    expect(spaced).not.toBe(valueClass("₫1.111.111.111"))
+    expect(valueClass("-₫8,888,888,888")).toBe(spaced)
+    expect(valueClass("-₫ 8,888,888,888")).not.toBe(spaced)
   })
 
   it("does not count invisible direction marks", () => {
