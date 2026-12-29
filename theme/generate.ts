@@ -1,5 +1,6 @@
 /**
- * Regenerates `tokens-css.ts` and `preset-css.ts` from `tokens.css` and `preset.css`.
+ * Regenerates `tokens-css.ts`, `preset-css.ts`, `ink-css.ts` and `theme-preview-css.ts`, each from
+ * the CSS file it is named after (`tokens.css` and so on).
  *
  * JSR refuses a CSS file as a package export, and a JSR-installed module cannot read a sibling
  * file by a `file:` path either — `import.meta.url` inside a module served from the registry is
@@ -7,13 +8,13 @@
  * stylesheets' text so every consumer gets it with no network call and no read permission is to
  * bake it into a `.ts` module as a string literal, which is what this script does.
  *
- * Run it after editing either CSS file:
+ * Run it after editing any of those CSS files:
  *
  * ```bash
  * deno task --cwd theme generate
  * ```
  *
- * `css-text.test.ts` is what actually stops the two from drifting apart — it fails when a
+ * `css-text.test.ts` is what actually stops each pair from drifting apart — it fails when a
  * generated constant and its source file disagree — this script is the fix for that failure, not
  * the guard against it.
  */

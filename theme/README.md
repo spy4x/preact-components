@@ -165,8 +165,10 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   `runtimeFileSystem` when none is given; an `fs` without `readBytes` throws at once, and a file
   gone before it is read fails the build. The old `readDir` and `readFile` options are deprecated;
   given, each wins over `fs`. `buildIdOf(files)` is the hash, exported for a test.
-  It runs in `writeBundle`, after every other plugin's `writeBundle`, so the manifest
-  `webManifest` writes is in the hash whatever the plugin order. A failed app build, the CSS
+  It runs in a `writeBundle` hook with `order: "post"`, after every plain `writeBundle`, so the
+  manifest `webManifest` writes is in the hash whatever the plugin order. A plugin whose own
+  `writeBundle` is `order: "post"` must be listed before it: listed after, it writes after the hash,
+  and a change in its files alone does not change the build id. A failed app build, the CSS
   guard's included, builds no worker, so its own error is the one Vite reports. The dev server
   (`vite dev`) serves the same worker from memory at `/sw.js` (under Vite's `base`) with
   `Cache-Control: no-cache` and `__BUILD_ID__` set to `"dev"`, so push and end-to-end tests work
@@ -447,7 +449,8 @@ behind an `rtl:` or `ltr:` variant is not reported: it already says which direct
 one; it is off by default, because an app that only ever renders left to right loses nothing.
 
 This repository holds its own packages to it in `infra/scripts/spacing-scale.test.ts`, with a list
-of the files that still have physical classes until #876 converts them.
+of the UI guide's files that still have physical classes and a list of the exact classes that must
+not flip.
 
 Leave test files out: they spell out classes to assert on. Comments are read, because Tailwind's
 own scanner reads them and emits CSS for a class it finds there; a word counts only when it has the
@@ -975,19 +978,28 @@ Import it after `tokens.css`, the same way as `ink.css`:
 ```
 
 The preset's `dark` variant follows the frame as well: it matches inside a dark frame on any page,
-and never inside a light frame, even under `.dark` or the auto-dark marker. So everything in the
-frame, `dark:` utilities and the preset's own dark rules included, takes the frame's palette. The
+and never inside a light frame, even under `.dark` or the auto-dark marker. So `dark:` utilities
+and the preset's own classes in the frame take its palette, apart from the cases below. The
 variant reads the frame through `:where()`, so its specificity is unchanged. It does make every
 compiled dark rule longer: the UI guide's stylesheet grew from 204,309 to 221,333 bytes (27,130 to
 27,565 gzipped), before `theme-preview.css` itself is imported.
 
-Two cases still follow something other than the frame you see:
+Four cases still follow something other than the frame you see:
 
 - `dark:` classes on the frame element itself (through `frameClass`) follow the page, because the
   variant matches only the frame's descendants. Style the frame with tokens, as its default classes
   do.
 - A dark frame nested inside a light frame has its `dark:` utilities off: its descendants are inside
   the outer light frame too, and that exclusion wins. Its tokens are still the dark ones.
+- The preset's dark rules for plain form controls and tables (`:where(.theme-base)`, see "Forms"
+  above) match `dark` on the `theme-base` element, usually `<body>`, so the page decides whether
+  they apply. On a dark page a plain `<thead>` in a light frame gets a fill it has on no light page,
+  and on a light page one in a dark frame gets none. The colours they read are the
+  frame's, except on an ink page (the next case).
+- The tokens only ink sets, such as `--color-focus-ring` and `--color-table-header`, are not among
+  those the frame redeclares, so on an ink page they reach into it. In a light frame there, a
+  focused `pc-input` keeps ink's light ring and a plain `<thead>` ink's dark fill; `.btn`'s ring
+  follows the light frame. In a dark frame all three draw ink's colours.
 
 The frame shows the library's own palette, not the app's: the copies sit in the tokens' layer, so
 an app that wants its brand inside sets its tokens on `[data-preview-frame]`, unlayered.
@@ -1041,15 +1053,15 @@ that change classes in different packages do not conflict.
 slate, zinc, neutral, stone, white or black colour class in a component's source, except in the
 files its allow-list names; the list may only shrink.
 
-`css-text.test.ts` guards the other half: that `TOKENS_CSS`/`PRESET_CSS` — what `+index.ts`
-actually exports — match `tokens.css`/`preset.css` byte for byte. Both constants are generated
-files (`tokens-css.ts`/`preset-css.ts`), written by `generate.ts` and never hand-edited; run it
-after changing either CSS file:
+`css-text.test.ts` guards the other half: that `TOKENS_CSS`, `PRESET_CSS`, `INK_CSS` and
+`THEME_PREVIEW_CSS`, which `+index.ts` exports, match `tokens.css`, `preset.css`, `ink.css` and
+`theme-preview.css` byte for byte. All four constants are in generated files (`tokens-css.ts` and so
+on), written by `generate.ts` and never hand-edited; run it after changing any of those CSS files:
 
 ```bash
 deno task --cwd theme generate
 ```
 
 The test is what actually stops the export and the file from drifting apart — nothing else in
-`deno task check` or in any package's `deno publish --dry-run` reads `tokens-css.ts`/
-`preset-css.ts` against their source, so both stay green even if `generate.ts` is forgotten.
+`deno task check` or in any package's `deno publish --dry-run` reads those files
+against their source, so both stay green even if `generate.ts` is forgotten.
