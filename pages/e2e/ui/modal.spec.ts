@@ -113,9 +113,9 @@ interface FocusedHint {
 
 const focusedHints: readonly FocusedHint[] = [
   {
-    name: "A focused Tooltip button",
+    name: "A Tooltip button reached with Shift+Tab",
     trigger: (dialog) => dialog.getByRole("button", { name: "About Escape" }),
-    focus: (dialog) => dialog.getByRole("button", { name: "About Escape" }).focus(),
+    focus: (dialog) => dialog.getByRole("button", { name: "City help" }).press("Shift+Tab"),
   },
   {
     name: "A Tooltip around a Combobox with its list closed",
@@ -145,7 +145,9 @@ function focusedHintSpecs(): Spec[] {
       const dialog = await openFormDialog(page)
       const trigger = target.trigger(dialog)
       await target.focus(dialog)
-      await hintSurface(trigger, true).waitFor()
+      if (!await hintSurface(trigger, true).isVisible()) {
+        throw new Error("keyboard focus did not reveal the hint immediately")
+      }
 
       await page.keyboard.press("Escape")
       await expectStillOpen(dialog, "the Escape that hid the hint")
@@ -1160,6 +1162,79 @@ export const specs: readonly Spec[] = [
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
+  {
+    name: "A tapped Tooltip button shows its hint until blur or Escape",
+    pageId: "ui",
+    run: async (page: Page) => {
+      const browser = page.context().browser()
+      if (!browser) throw new Error("the spec's page has no browser to open a context in")
+      const context = await browser.newContext({
+        hasTouch: true,
+        isMobile: true,
+        viewport: { width: 390, height: 844 },
+      })
+      try {
+        const touch = await context.newPage()
+        await touch.goto(page.url())
+        await touch.locator(`html[data-hydrated="true"]`).waitFor()
+        const dialog = await openFormDialog(touch)
+        const trigger = dialog.getByRole("button", { name: "About Escape" })
+        await trigger.tap()
+        await trigger.and(touch.locator(":focus")).waitFor()
+        if (!await hintSurface(trigger, true).isVisible()) {
+          throw new Error("the tapped button received focus without showing its hint")
+        }
+        await axeCleanIn(
+          touch,
+          'dialog[data-e2e="guide-modal-form"] button[aria-label="About Escape"]',
+        )
+        await dialog.getByRole("combobox", { name: "City" }).tap()
+        await hintSurface(trigger, true).waitFor({ state: "hidden" })
+        await trigger.tap()
+        await hintSurface(trigger, true).waitFor()
+        await touch.keyboard.press("Escape")
+        await expectStillOpen(dialog, "the Escape that hid the tapped hint")
+        await hintSurface(trigger, false).waitFor({ state: "attached" })
+        await touch.keyboard.press("Escape")
+        await dialog.waitFor({ state: "detached" })
+      } finally {
+        await context.close()
+      }
+    },
+  },
+  {
+    name: "A clicked Tooltip button stays focused but loses its hint when the pointer leaves",
+    pageId: "ui",
+    run: async (page: Page) => {
+      await page.setViewportSize({ width: 360, height: 800 })
+      const dialog = await openFormDialog(page)
+      const trigger = dialog.getByRole("button", { name: "About Escape" })
+      await trigger.click()
+      await hintSurface(trigger, true).waitFor()
+      await page.mouse.move(0, 0)
+      await trigger.and(page.locator(":focus")).waitFor()
+      if (await hintSurface(trigger, true).isVisible()) {
+        throw new Error("the clicked button kept its hint after the pointer left")
+      }
+    },
+  },
+  ...[true, false].map((leave) => ({
+    name: `A clicked Tooltip button ${leave ? "after pointer leave" : "still hovered"} ` +
+      "lets one Escape close the Modal",
+    pageId: "ui" as const,
+    run: async (page: Page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const dialog = await openFormDialog(page)
+      const trigger = dialog.getByRole("button", { name: "About Escape" })
+      await dialog.getByRole("button", { name: "City help" }).press("Shift+Tab")
+      await hintSurface(trigger, true).waitFor()
+      await trigger.click()
+      if (leave) await page.mouse.move(0, 0)
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      await page.locator(`#demo-Modal [data-e2e="modal-form-open"]:focus`).waitFor()
+    },
+  })),
   phoneLayoutSpec,
   desktopCloseSpec,
   nestedDialogSpec,

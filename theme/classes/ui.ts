@@ -421,8 +421,6 @@ export const CLASSES: readonly string[] = [
   "group-focus-visible:ring-inset",
   "group-focus-within/loop:opacity-100",
   "group-focus-within/loop:visible",
-  "group-focus-within/tooltip:opacity-100",
-  "group-focus-within/tooltip:visible",
   "group-has-[:checked]/chip:block",
   "group-has-[:checked]/chip:ring-2",
   "group-has-[:checked]/chip:ring-current",
