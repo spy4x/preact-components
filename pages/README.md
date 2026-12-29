@@ -630,10 +630,10 @@ deploys and checks nothing: a pull request's checks run in Woodpecker
 **Daily**, at 08:40 UTC, `infra/scripts/pages-source.ts` picks the newest commit of `main` whose
 full run passed in Woodpecker: the latest of its `nightly` runs and its first `hourly` run must be a
 success. A later `hourly` run of the same commit skips the suite, so it does not count. The job
-builds that commit and writes its SHA to
-[`deployed-commit.txt`](https://ui.antonshubin.com/deployed-commit.txt) on the site. When nothing
-newer than that SHA has passed, it deploys nothing. It fails, and deploys nothing, when Woodpecker or
-the marker cannot be read.
+builds that commit. The live commit is in the URL of the newest successful `github-pages` deployment
+(`https://ui.antonshubin.com/?commit=<sha>`), read from GitHub's deployment records. When nothing
+newer than it has passed, the job deploys nothing. It fails, and deploys nothing, when Woodpecker or
+GitHub cannot be read, or when that URL names no commit.
 
 **Hotfix.** In Woodpecker, open Settings → Crons → `hourly` → run now. That tests the head of `main`
 in about 1–2 hours. If the head already had an `hourly` run, the new one is skipped: run the

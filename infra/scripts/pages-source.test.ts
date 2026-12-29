@@ -19,32 +19,60 @@ const run = (number: number, commit: string, rest: Record<string, unknown> = {})
 const hourly = (number: number, commit: string, status: string) =>
   run(number, commit, { cron: "hourly", status })
 
+const site = "https://ui.antonshubin.com/"
+const at = (commit: string) => `${site}?commit=${commit}`
+const status = (state: string, environment_url = "") => ({ state, environment_url })
+const succeeded = (url: string) => [status("success", url), status("in_progress")]
+
+interface Deployment {
+  id: number
+  statuses: unknown[]
+}
+
 interface World {
   inputs?: { commit?: string; rollback?: boolean }
   rows?: unknown[]
-  /** The live marker's body, a whole response, or `null` for a 404. */
-  live?: string | Response | null
+  /** The commit of the one successful deployment, or `null` for no deployments. */
+  live?: string | null
+  /** Deployment records in the order GitHub returns them, instead of `live`. */
+  deployments?: Deployment[]
   history?: () => Promise<Response>
+  /** Replaces the answer of one of GitHub's two endpoints. */
+  github?: { list?: () => Promise<Response>; statuses?: () => Promise<Response> }
 }
 
-/** Run the picker against a fake Woodpecker and a fake live site. */
-async function pick({ inputs = {}, rows = [], live = oldest, history }: World) {
+/** Run the picker against a fake Woodpecker and fake GitHub deployment records. */
+async function pick(
+  { inputs = {}, rows = [], live = oldest, deployments, history, github }: World,
+) {
+  const records = deployments ?? (live ? [{ id: 1, statuses: succeeded(at(live)) }] : [])
   const logs: string[] = []
   const urls: URL[] = []
   const chosen = await pagesSource(inputs, {
     commits,
+    token: "test-token",
     log: (line) => logs.push(line),
     fetch: (input, init) => {
       const url = new URL(String(input))
       urls.push(url)
-      if (url.host === "ui.antonshubin.com") {
-        expect(url.pathname).toBe("/deployed-commit.txt")
-        expect(url.search).not.toBe("")
-        expect(init?.cache).toBe("no-store")
-        if (live instanceof Response) return Promise.resolve(live)
-        return Promise.resolve(new Response(live, { status: live === null ? 404 : 200 }))
+      const authorization = new Headers(init?.headers).get("authorization")
+      if (url.origin === "https://api.github.com") {
+        expect(authorization).toBe("Bearer test-token")
+        expect(init?.redirect).toBe("error")
+        expect(init?.signal).toBeInstanceOf(AbortSignal)
+        const base = "/repos/spy4x/preact-components/deployments"
+        if (url.pathname === base) {
+          expect(url.search).toBe("?environment=github-pages&per_page=100")
+          if (github?.list) return github.list()
+          return Promise.resolve(Response.json(records.map(({ id }) => ({ id }))))
+        }
+        const record = records.find(({ id }) => url.pathname === `${base}/${id}/statuses`)
+        expect(url.search).toBe("?per_page=100")
+        if (github?.statuses) return github.statuses()
+        return Promise.resolve(Response.json(record!.statuses))
       }
       expect(url.origin).toBe("https://ci.antonshubin.com")
+      expect(authorization).toBeNull()
       if (history) return history()
       const page = Number(url.searchParams.get("page"))
       return Promise.resolve(Response.json(rows.slice((page - 1) * 50, page * 50)))
@@ -59,7 +87,7 @@ Deno.test("daily deploys the newest passed commit that is newer than the live on
 })
 
 Deno.test("daily does nothing when the live commit is the newest passed one", async () => {
-  const { chosen, logs } = await pick({ rows: [run(1, middle)], live: `${middle}\n` })
+  const { chosen, logs } = await pick({ rows: [run(1, middle)], live: middle })
   expect(chosen).toBeNull()
   expect(logs).toContain(middle)
 })
@@ -130,22 +158,75 @@ Deno.test("a live commit that is not on main stops the deploy unless rolling bac
   expect((await pick({ inputs, rows: [run(1, newest)], live })).chosen).toBe(newest)
 })
 
-Deno.test("an unreadable live marker stops the deploy", async () => {
-  const bad = [
-    new Response(null, { status: 503 }),
-    new Response("<html>"),
-    new Response(`${newest} ${middle}`),
-  ]
-  for (const live of bad) {
-    await expect(pick({ rows: [run(1, newest)], live })).rejects.toThrow("Live marker")
+/** Deploy `newest` as the daily run would, against these deployment records. */
+const daily = (deployments: Deployment[]) => pick({ deployments, rows: [run(1, newest)] })
+/** An older successful deployment of `oldest`, so `newest` is deployable past anything skipped. */
+const older = { id: 1, statuses: succeeded(at(oldest)) }
+/** The same for `newest`, so that skipping to it would deploy nothing. */
+const current = { id: 1, statuses: succeeded(at(newest)) }
+
+Deno.test("a deployment in progress is skipped for the successful one before it", async () => {
+  const running = { id: 2, statuses: [status("in_progress"), status("queued")] }
+  expect((await daily([running, current])).chosen).toBeNull()
+})
+
+Deno.test("a deployment that never succeeded is skipped", async () => {
+  const failed = { id: 2, statuses: [status("failure", at(oldest)), status("in_progress")] }
+  expect((await daily([failed, current])).chosen).toBeNull()
+})
+
+Deno.test("a successful run that deployed nothing is skipped", async () => {
+  const idle = { id: 2, statuses: succeeded("") }
+  expect((await daily([idle, current])).chosen).toBeNull()
+})
+
+Deno.test("a newest success at the plain site URL leaves the live commit unknown", async () => {
+  const plain = { id: 2, statuses: succeeded(site) }
+  await expect(daily([plain, older])).rejects.toThrow("Unknown live commit")
+})
+
+Deno.test("a success counts behind a newer inactive status", async () => {
+  const replaced = { id: 2, statuses: [status("inactive"), ...succeeded(at(newest))] }
+  expect((await daily([replaced, older])).chosen).toBeNull()
+})
+
+Deno.test("the highest deployment id wins whatever order GitHub returns", async () => {
+  const highest = { id: 10, statuses: succeeded(at(newest)) }
+  const lower = { id: 9, statuses: succeeded(at(oldest)) }
+  expect((await daily([older, highest, lower])).chosen).toBeNull()
+})
+
+Deno.test("no deployments leaves the live commit unknown", async () => {
+  await expect(daily([])).rejects.toThrow("Unknown live commit")
+})
+
+Deno.test("a commit parameter that is not a full SHA leaves the live commit unknown", async () => {
+  for (const url of [at("main"), at(""), at(`${newest}0`), "not a URL"]) {
+    await expect(daily([{ id: 2, statuses: succeeded(url) }, older]))
+      .rejects.toThrow("Unknown live commit")
   }
 })
 
-Deno.test("rollback does not read the live marker", async () => {
+Deno.test("a GitHub error or malformed row stops the deploy", async () => {
+  const broken: [() => Promise<Response>, string][] = [
+    [() => Promise.resolve(new Response(null, { status: 403 })), "HTTP 403"],
+    [() => Promise.resolve(new Response(null, { status: 500 })), "HTTP 500"],
+    [() => Promise.reject(new Error("connection lost")), "connection lost"],
+    [() => Promise.resolve(new Response("<html>")), "JSON"],
+    [() => Promise.resolve(Response.json([{ id: "1", state: 1 }])), "must be"],
+  ]
+  for (const [answer, message] of broken) {
+    for (const github of [{ list: answer }, { statuses: answer }]) {
+      await expect(pick({ rows: [run(1, newest)], github })).rejects.toThrow(message)
+    }
+  }
+})
+
+Deno.test("rollback does not read the deployments", async () => {
   const inputs = { commit: oldest, rollback: true }
   const { chosen, urls } = await pick({ inputs, rows: [run(1, oldest)] })
   expect(chosen).toBe(oldest)
-  expect(urls.filter((url) => url.host === "ui.antonshubin.com")).toEqual([])
+  expect(urls.filter((url) => url.origin === "https://api.github.com")).toEqual([])
 })
 
 Deno.test("an explicit passed commit deploys when newer than or equal to the live one", async () => {
@@ -204,7 +285,15 @@ interface Step {
 
 const workflow = parse(await Deno.readTextFile(".github/workflows/pages.yml")) as {
   on: Record<string, unknown>
-  jobs: { deploy: { if?: string; concurrency: unknown; steps: Step[] } }
+  jobs: {
+    deploy: {
+      if?: string
+      concurrency: unknown
+      permissions: Record<string, string>
+      environment: { url: string }
+      steps: Step[]
+    }
+  }
 }
 const { steps } = workflow.jobs.deploy
 const sourceAt = steps.findIndex((step) => step.id === "source")
@@ -232,6 +321,7 @@ Deno.test("the picker runs from main with the inputs passed only through env", (
   expect(steps[sourceAt].env).toEqual({
     COMMIT: "${{ inputs.commit }}",
     ROLLBACK: "${{ inputs.rollback }}",
+    GITHUB_TOKEN: "${{ github.token }}",
   })
   for (const step of steps) expect(step.run ?? "").not.toContain("${{")
 })
@@ -242,15 +332,21 @@ Deno.test("every step after the picker runs only when it chose a commit", () => 
   for (const step of after) expect(step.if).toBe("steps.source.outputs.commit != ''")
 })
 
-Deno.test("the chosen commit is built, then marked, then uploaded", () => {
+Deno.test("the chosen commit is built, then uploaded", () => {
   const after = steps.slice(sourceAt + 1)
   expect(after[0].uses).toMatch(/^actions\/checkout@/)
   expect(after[0].with).toEqual({ ref: chosen, "persist-credentials": false })
   const build = after.findIndex((step) => step.run === "deno task --cwd pages build")
-  const marker = after.findIndex((step) => step.run?.includes("pages/dist/deployed-commit.txt"))
   const upload = after.findIndex((step) => step.uses?.startsWith("actions/upload-pages-artifact@"))
   expect(build).toBeGreaterThan(0)
-  expect(marker).toBeGreaterThan(build)
-  expect(upload).toBeGreaterThan(marker)
-  expect(after[marker].env).toEqual({ SHA: chosen })
+  expect(upload).toBeGreaterThan(build)
+})
+
+Deno.test("the deployment record carries the chosen commit, readable by the picker", () => {
+  expect(workflow.jobs.deploy.environment.url).toBe(
+    "${{ steps.source.outputs.commit && " +
+      "format('https://ui.antonshubin.com/?commit={0}', steps.source.outputs.commit) || '' }}",
+  )
+  expect(workflow.jobs.deploy.permissions.deployments).toBe("read")
+  expect(steps.filter((step) => step.env?.GITHUB_TOKEN)).toEqual([steps[sourceAt]])
 })

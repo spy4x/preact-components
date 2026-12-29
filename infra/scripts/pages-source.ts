@@ -2,27 +2,49 @@ import { type } from "arktype"
 import { cronHistory } from "./hourly-report.ts"
 import { DEFAULT_REQUEST_TIMEOUT_MS } from "./nightly-check.ts"
 
-const liveMarker = "https://ui.antonshubin.com/deployed-commit.txt"
+const deploymentsApi = "https://api.github.com/repos/spy4x/preact-components/deployments"
 const sha = type(/^[0-9a-f]{40}$/)
+const deploymentRows = type({ id: "number.integer" }).array()
+const statusRows = type({ state: "string", environment_url: "string" }).array()
 
 interface Deps {
   fetch: typeof fetch
+  /** GitHub token that can read the repository's deployments. */
+  token: string
   /** `main`'s first-parent commits, newest first. */
   commits: string[]
   log: (line: string) => void
 }
 
-/** The commit the live site was built from, or `null` when the site has no marker. */
-async function liveCommit(fetchImpl: typeof fetch): Promise<string | null> {
-  const response = await fetchImpl(`${liveMarker}?at=${Date.now()}`, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(DEFAULT_REQUEST_TIMEOUT_MS),
-  })
-  const body = (await response.text()).trim()
-  if (response.status === 404) return null
-  if (!response.ok) throw new Error(`Live marker returned HTTP ${response.status}`)
-  if (!sha.allows(body)) throw new Error("Live marker is not a commit SHA")
-  return body
+/**
+ * The commit the live site was built from: the `commit` in the URL of the newest successful
+ * `github-pages` deployment that has one. `null` when that URL names no commit, or none is found.
+ * The deployment's own `sha` is the workflow's commit, not the built one.
+ */
+async function liveCommit({ fetch, token }: Deps): Promise<string | null> {
+  async function get(url: string): Promise<unknown> {
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(DEFAULT_REQUEST_TIMEOUT_MS),
+    })
+    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`)
+    return response.json()
+  }
+  const deployments = deploymentRows.assert(
+    await get(`${deploymentsApi}?environment=github-pages&per_page=100`),
+  )
+  for (const { id } of deployments.sort((a, b) => b.id - a.id)) {
+    const statuses = statusRows.assert(
+      await get(`${deploymentsApi}/${id}/statuses?per_page=100`),
+    )
+    // An empty URL is a run that deployed nothing.
+    const url = statuses.find((status) => status.state === "success")?.environment_url
+    if (!url) continue
+    const commit = URL.parse(url)?.searchParams.get("commit")
+    return sha.allows(commit) ? commit : null
+  }
+  return null
 }
 
 /**
@@ -34,8 +56,9 @@ async function liveCommit(fetchImpl: typeof fetch): Promise<string | null> {
  */
 export async function pagesSource(
   { commit, rollback = false }: { commit?: string; rollback?: boolean },
-  { fetch, commits, log }: Deps,
+  deps: Deps,
 ): Promise<string | null> {
+  const { fetch, commits, log } = deps
   if (commit && !sha.allows(commit)) throw new Error("The commit must be 40 lowercase hex digits")
   if (rollback && !commit) throw new Error("A rollback needs a commit")
   if (commit && !commits.includes(commit)) throw new Error(`${commit} is not on main`)
@@ -56,7 +79,7 @@ export async function pagesSource(
   if (commit && !passed(commit)) throw new Error(`${commit} has not passed a full run`)
   if (rollback) return commit!
 
-  const live = await liveCommit(fetch)
+  const live = await liveCommit(deps)
   if (!live) {
     throw new Error("Unknown live commit: deploy once with an explicit commit and rollback=true")
   }
@@ -84,6 +107,8 @@ export async function pagesSource(
 if (import.meta.main) {
   const output = Deno.env.get("GITHUB_OUTPUT")
   if (!output) throw new Error("Missing GITHUB_OUTPUT")
+  const token = Deno.env.get("GITHUB_TOKEN")
+  if (!token) throw new Error("Missing GITHUB_TOKEN")
   const git = await new Deno.Command("git", {
     args: ["rev-list", "--first-parent", "HEAD"],
     stderr: "inherit",
@@ -94,7 +119,12 @@ if (import.meta.main) {
       commit: Deno.env.get("COMMIT") || undefined,
       rollback: Deno.env.get("ROLLBACK") === "true",
     },
-    { fetch, commits: new TextDecoder().decode(git.stdout).trim().split("\n"), log: console.log },
+    {
+      fetch,
+      token,
+      commits: new TextDecoder().decode(git.stdout).trim().split("\n"),
+      log: console.log,
+    },
   )
   if (chosen) {
     console.log(`Deploying ${chosen}`)

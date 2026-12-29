@@ -5,9 +5,9 @@ name: Pages
 # Pages can only be deployed by a GitHub workflow, which is why this file exists at all.
 #
 # Once a day, after the nightly run, or by hand. `infra/scripts/pages-source.ts` picks the newest
-# commit whose full run passed in Woodpecker and never goes back without `rollback`; it reads the
-# live commit from the site's `deployed-commit.txt`. How to hotfix or roll back: `pages/README.md`,
-# "Deploy".
+# commit whose full run passed in Woodpecker and never goes back without `rollback`. The live commit
+# is in the URL of the newest successful `github-pages` deployment. How to hotfix or roll back:
+# `pages/README.md`, "Deploy".
 on:
   schedule:
     - cron: "40 8 * * *"
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # A deploy in flight is never cancelled: a half-published artefact is worse than a slightly
-    # stale one. One at a time also means each run reads the marker the previous one published.
+    # stale one. One at a time also means each run reads the deployment the previous one recorded.
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -36,9 +36,13 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      deployments: read
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      # The next run reads the live commit from here. Empty when this run deploys nothing.
+      url: >-
+        ${{ steps.source.outputs.commit &&
+        format('https://ui.antonshubin.com/?commit={0}', steps.source.outputs.commit) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,11 +59,12 @@ jobs:
         env:
           COMMIT: ${{ inputs.commit }}
           ROLLBACK: ${{ inputs.rollback }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: >-
           deno run --frozen
           --allow-run=git
-          --allow-net=ci.antonshubin.com,ui.antonshubin.com
-          --allow-env=COMMIT,ROLLBACK,GITHUB_OUTPUT
+          --allow-net=ci.antonshubin.com,api.github.com
+          --allow-env=COMMIT,ROLLBACK,GITHUB_OUTPUT,GITHUB_TOKEN
           --allow-write="${GITHUB_OUTPUT}"
           infra/scripts/pages-source.ts
 
@@ -74,12 +79,6 @@ jobs:
         run: deno task --cwd pages build
 
       - if: steps.source.outputs.commit != ''
-        name: Record the deployed commit
-        env:
-          SHA: ${{ steps.source.outputs.commit }}
-        run: echo "${SHA}" > pages/dist/deployed-commit.txt
-
-      - if: steps.source.outputs.commit != ''
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: pages/dist
@@ -88,5 +87,4 @@ jobs:
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 
       - if: steps.source.outputs.commit != ''
-        id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
