@@ -99,6 +99,7 @@ Deno.test("a new failure after closure opens a fresh issue", async () => {
   await poll(failure)
   issues[0].state = "closed"
   await poll(next, failure)
+  expect(issues).toHaveLength(2)
   expect(issues[1].body).toContain(next.commit)
   expect(issues[1].body).not.toContain(failure.commit)
 })
@@ -132,6 +133,7 @@ Deno.test("empty history creates nothing", async () => {
 Deno.test("a failure beyond the first Woodpecker page counts once", async () => {
   const { poll, issues } = fixture()
   await poll(...Array(50).fill({ ...next, status: "success" }), failure, failure)
+  expect(issues).toHaveLength(1)
   expect(issues[0].body.split(failure.commit)).toHaveLength(2)
 })
 
