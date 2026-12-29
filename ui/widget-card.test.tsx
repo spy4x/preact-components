@@ -154,6 +154,34 @@ describe("WidgetStat", () => {
     expect(valueClass("-₫ 8,888,888,888")).not.toBe(spaced)
   })
 
+  describe("tracking of the last size step", () => {
+    const tightened = "text-sm tracking-[-0.05em] @min-[8.5rem]:text-base"
+    const loose = "text-sm @min-[8.5rem]:text-base"
+
+    it("tightens spaced and signed billions", () => {
+      expect(valueClass("₫ 1.111.111.111")).toContain(tightened)
+      expect(valueClass("-₫8,888,888,888")).toContain(tightened)
+    })
+
+    it("does not tighten a value of the same length that holds an Arabic letter", () => {
+      expect(valueClass("د 1.111.111.111")).toContain(loose)
+    })
+
+    it("does not tighten an Arabic word that sizeBy leaves out", () => {
+      expect(render(<WidgetStat value="نحو ₫ 1.111.111.111" sizeBy="₫ 1.111.111.111" />))
+        .toContain(loose)
+    })
+
+    it("tightens Eastern Arabic digits, which do not join", () => {
+      expect(valueClass("₫ ١.١١١.١١١.١١١")).toContain(tightened)
+      expect(valueClass("₫ ۱.۱۱۱.۱۱۱.۱۱۱")).toContain(tightened)
+    })
+
+    it("tightens an amount that carries the Arabic letter mark", () => {
+      expect(valueClass("\u061c-₫8,888,888,888")).toContain(tightened)
+    })
+  })
+
   it("does not count invisible direction marks", () => {
     // Money formatters wrap an amount in isolates, which take no room on the screen.
     expect(valueClass("\u2068₫1,234,567\u2069")).toBe(valueClass("₫1,234,567"))
