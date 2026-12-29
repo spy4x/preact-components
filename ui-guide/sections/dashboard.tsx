@@ -325,6 +325,20 @@ export const dashboardDemos = {
         >
           <WidgetStat value="₫1,234,567,890" lines={["In an 18 rem card"]} />
         </WidgetCard>
+        <div class="flex flex-wrap gap-4">
+          {["₫ 1.111.111.111", "-₫8,888,888,888"].map((amount) => (
+            <WidgetCard
+              key={amount}
+              title="Balance"
+              status="ready"
+              loadingLabel="Loading the balance"
+              class="w-40"
+              dataE2E="widget-stat-billions"
+            >
+              <WidgetStat value={amount} />
+            </WidgetCard>
+          ))}
+        </div>
         <WidgetCard
           title="Balance"
           status="ready"
