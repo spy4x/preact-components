@@ -71,7 +71,7 @@ async function blur(page: Page): Promise<void> {
 
 /**
  * Ticks `checkbox` and waits until `document` has the `keydown` listener it turns on: the hook adds
- * it in an effect after the next paint, so on a loaded host a press sent at once is lost.
+ * it in a layout effect of the render that follows the tick.
  */
 async function turnKeysOn(page: Page, checkbox: Locator): Promise<void> {
   const listener = await page.evaluateHandle(() => {

@@ -2336,8 +2336,8 @@ the name (two lines at most, broken anywhere), and a line that says where the fi
 | `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu` when needed     |
 
 Set a file's `link` to `{ label, href, navigate? }` to put a related page between Download and
-Remove, or show it alone. As with `DropdownItem`, plain clicks use `navigate` when supplied.
-Without any actions the row has no menu.
+Remove, or show it alone. As with `DropdownItem`, plain same-origin clicks use `navigate` when
+supplied. Without any actions the row has no menu.
 
 A ready image with a `src` opens in `Lightbox`, which pages through every ready image of the list in
 order (`attachmentImages`). A change to `items` while it is open keeps it on the same image; when

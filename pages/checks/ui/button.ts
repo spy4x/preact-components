@@ -395,7 +395,8 @@ export async function hotkeyPropChecks(devtools: Devtools): Promise<void> {
 
   await devtools.evaluate<null>(`(${toggle}.click(), null)`)
   const disabled = await poll(() => devtools.evaluate<boolean>(`${button}.disabled`), 3_000)
-  // The switch reaches the hook through an effect; two frames and a task are past it.
+  // The switch reaches the hook in a layout effect of the next render; two frames and a task are
+  // past it.
   await devtools.evaluate<null>(`(async () => {
     for (let k = 0; k < 2; k++) {
       await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
