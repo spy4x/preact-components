@@ -433,9 +433,9 @@ export default {
   "LanguageDialog.title": "Язык",
   "LanguagePicker.automatic": "Автоматически: {language}, как на устройстве",
   "LanguagePicker.error":
-    "Не получилось загрузить язык ({language}). Проверьте интернет или перезагрузите страницу.",
+    "Не получилось загрузить язык: {language}. Проверьте интернет или перезагрузите страницу.",
   "LanguagePicker.label": "Язык",
-  "LanguagePicker.loading": "Загружаем язык ({language})…",
+  "LanguagePicker.loading": "Загружаем язык: {language}…",
   "LanguagePicker.offline": "Нужен интернет",
   "LayoutCustomiser.close": "Закрыть",
   "LayoutCustomiser.done": "Готово",
