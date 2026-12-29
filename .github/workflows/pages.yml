@@ -1,29 +1,34 @@
 name: Pages
 
-# Deploys `main` to GitHub Pages, and does nothing else: the checks live in Woodpecker
+# Deploys a tested commit of `main` to GitHub Pages: the checks live in Woodpecker
 # (`.woodpecker/woodpecker.yml`) and, for a pull request's browser checks, in `browser.yml`. GitHub
 # Pages can only be deployed by a GitHub workflow, which is why this file exists at all.
 #
-# The deploy waits for Woodpecker: Woodpecker posts a commit status when its push build of `main`
-# ends, and that status event starts this workflow. Only a green `ci/woodpecker/push/woodpecker`
-# status deploys, so a red `check` or `publish-dry` never reaches the site. That push build runs no
-# browser step: the same commit's pull request ran them (`browser.yml`), and the nightly run repeats
-# them on `main`. A `status` event runs the workflow file from `main`, whatever commit the status
-# is for.
+# Once a day, after the nightly run, or by hand. `infra/scripts/pages-source.ts` picks the newest
+# commit whose full run passed in Woodpecker and never goes back without `rollback`; it reads the
+# live commit from the site's `deployed-commit.txt`. How to hotfix or roll back: `pages/README.md`,
+# "Deploy".
 on:
-  status:
+  schedule:
+    - cron: "40 8 * * *"
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of a commit on main whose full run passed
+        type: string
+        required: false
+      rollback:
+        description: Allow a commit older than the live one
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   deploy:
-    if: >-
-      github.event.context == 'ci/woodpecker/push/woodpecker' &&
-      github.event.state == 'success' &&
-      contains(github.event.branches.*.name, 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # A deploy in flight is never cancelled: a half-published artefact is worse than a slightly
-    # stale one. The group sits on the job, not the workflow, so the skipped runs that every other
-    # Woodpecker status starts never join it and cannot cancel a queued deploy.
+    # stale one. One at a time also means each run reads the marker the previous one published.
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -35,43 +40,53 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Two green builds can finish out of order. Only the commit that is still the head of `main`
-      # deploys, so an older build finishing late never replaces a newer site.
-      - name: Check the commit is still the head of main
-        id: head
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.sha }}
-        run: |
-          head="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [ "${head}" = "${SHA}" ]; then
-            echo "deploy=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "::notice::Skipped: ${SHA} is no longer the head of main (${head})"
-          fi
-
-      - if: steps.head.outputs.deploy == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.sha }}
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
 
-      - if: steps.head.outputs.deploy == 'true'
-        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.9.7
 
-      - if: steps.head.outputs.deploy == 'true'
+      - name: Pick the commit to deploy
+        id: source
+        env:
+          COMMIT: ${{ inputs.commit }}
+          ROLLBACK: ${{ inputs.rollback }}
+        run: >-
+          deno run --frozen
+          --allow-run=git
+          --allow-net=ci.antonshubin.com,ui.antonshubin.com
+          --allow-env=COMMIT,ROLLBACK,GITHUB_OUTPUT
+          --allow-write="${GITHUB_OUTPUT}"
+          infra/scripts/pages-source.ts
+
+      - if: steps.source.outputs.commit != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.source.outputs.commit }}
+          persist-credentials: false
+
+      - if: steps.source.outputs.commit != ''
         name: Build the demo
         run: deno task --cwd pages build
 
-      - if: steps.head.outputs.deploy == 'true'
+      - if: steps.source.outputs.commit != ''
+        name: Record the deployed commit
+        env:
+          SHA: ${{ steps.source.outputs.commit }}
+        run: echo "${SHA}" > pages/dist/deployed-commit.txt
+
+      - if: steps.source.outputs.commit != ''
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: pages/dist
 
-      - if: steps.head.outputs.deploy == 'true'
+      - if: steps.source.outputs.commit != ''
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 
-      - if: steps.head.outputs.deploy == 'true'
+      - if: steps.source.outputs.commit != ''
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

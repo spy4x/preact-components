@@ -456,7 +456,7 @@ Deno.test("every action is an allowed one pinned by commit", () => {
   const checkouts = steps
     .map((step) => step.uses)
     .filter((uses): uses is string => uses?.startsWith("actions/checkout@") === true)
-  expect(checkouts.length).toBe(3)
+  expect(checkouts.length).toBe(4)
   expect(new Set(checkouts).size).toBe(1)
   expect(checkouts[0]).not.toBe("actions/checkout@11d5960a326750d5838078e36cf38b85af677262")
 })
