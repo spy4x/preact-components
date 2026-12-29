@@ -270,6 +270,8 @@ export const CLASSES: readonly string[] = [
   "dark:border-red-400",
   "dark:border-red-800",
   "dark:hover:bg-selected-hover!",
+  "dark:inset-ring",
+  "dark:inset-ring-[color:var(--color-muted-foreground)]",
   "dark:shadow-[inset_0_1px_0_var(--color-border-strong)]",
   "dark:shadow-none",
   "dark:text-accent-400",

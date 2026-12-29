@@ -153,7 +153,7 @@ describe("Tooltip", () => {
     }
   })
 
-  it("paints the hint on a bubble inside the surface, not on the surface itself", () => {
+  it("paints the inner bubble with an inset edge only in dark mode", () => {
     const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
     const surface = tooltipSurface(html)
     const surfaceClasses = surface.match(/class="([^"]*)"/)?.[1] ?? ""
@@ -163,6 +163,12 @@ describe("Tooltip", () => {
     expect(surfaceClasses).not.toContain("bg-foreground")
     expect(surface).toContain('<span class="block rounded-md bg-foreground')
     expect(surface).toContain("dark:bg-hover dark:text-foreground")
+    const bubble = surface.match(/<span class="([^"]*)">Retries/)?.[1].split(" ")
+    expect(bubble).toContain("dark:inset-ring")
+    expect(bubble).toContain("dark:inset-ring-[color:var(--color-muted-foreground)]")
+    expect(bubble).not.toContain("inset-ring")
+    expect(bubble).not.toContain("dark:border")
+    expect(bubble).not.toContain("border")
     expect(surface).toContain(">Retries</span>")
   })
 

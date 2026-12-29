@@ -3076,7 +3076,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   Tooltip: {
     summary:
-      "Hover, tap or Tab to see a hint, then move the pointer away after a click to hide it.",
+      "Hover, tap or Tab to see a hint, then move the pointer away after a click to hide it. In dark mode, a thin border separates the hint from the page.",
     wide: true,
     props: [
       { name: "content", type: "ComponentChildren", description: "The hint." },
