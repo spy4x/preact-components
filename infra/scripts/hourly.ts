@@ -49,10 +49,21 @@ if (import.meta.main) {
   const number = Number(Deno.env.get("CI_PIPELINE_NUMBER"))
   const commit = Deno.env.get("CI_COMMIT_SHA")
   if (!commit || !number) throw new Error("Missing CI_COMMIT_SHA or CI_PIPELINE_NUMBER")
-  const first = await canonicalHourly(target, number, commit)
+  await runHourly(target, number, commit, "/woodpecker/skip-hourly", fetch)
+}
+
+/** Record a duplicate for the remaining steps in the shared workspace. */
+export async function runHourly(
+  target: WoodpeckerTarget,
+  number: number,
+  commit: string,
+  marker: string,
+  fetchImpl: typeof fetch,
+) {
+  const first = await canonicalHourly(target, number, commit, fetchImpl)
   console.log(`Hourly main ${commit}: see #${first} for the full suite`)
   if (first !== number) {
     console.log(`Skipping duplicate #${number}`)
-    await Deno.writeTextFile("/woodpecker/skip-hourly", String(first))
+    await Deno.writeTextFile(marker, String(first))
   }
 }

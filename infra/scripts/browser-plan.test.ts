@@ -4,6 +4,7 @@ import { parse } from "@std/yaml"
 import { shardGaps } from "../../pages/e2e/shard.ts"
 import type { Repository } from "./affected-specs.ts"
 import { changedFiles, PARTS, plan, type PlanOptions } from "./browser-plan.ts"
+import { runHourly } from "./hourly.ts"
 
 interface Step {
   uses?: string
@@ -204,6 +205,70 @@ Deno.test("GitHub runs the same ten parts and commands as the nightly, each shar
     return found ? [{ index: Number(found[1]), count: Number(found[2]) }] : []
   })
   expect(shardGaps(shards)).toEqual([])
+})
+
+Deno.test("only duplicate hourly runs skip every heavy step after checking history", async () => {
+  const dir = await Deno.makeTempDir()
+  try {
+    const target = { baseUrl: "https://ci.example.com", repoId: "9" }
+    const commit = "a".repeat(40)
+    const history = [1, 2].map((number) => ({
+      number,
+      branch: "main",
+      event: "cron",
+      cron: "hourly",
+      commit,
+    }))
+    const steps = ["check", "publish-dry", "pages-build", ...PARTS.map((part) => part.name)]
+    // Leave the duplicate's marker in place for the nightly and pull request.
+    const scenarios = [
+      ["cron", true, 1, false],
+      ["cron", true, 2, true],
+      ["cron", false, 2, false],
+      ["pull_request", true, 2, false],
+    ] as const
+    const fetchHistory = () => Promise.resolve(Response.json(history))
+    for (const [event, hourly, number, skip] of scenarios) {
+      if (event === "cron" && hourly) {
+        await runHourly(target, number, commit, `${dir}/skip-hourly`, fetchHistory)
+      }
+      for (const name of steps) {
+        // No external commands can run, even if a guard is removed.
+        const guards = woodpecker.steps[name].commands.slice(0, name === "check" ? 2 : 1)
+        const script = `
+          PATH=""
+          deno() {
+            if [[ "$1" == run && "\${!#}" == infra/scripts/hourly.ts ]]; then
+              echo lookup
+            else
+              echo work
+              exit 0
+            fi
+          }
+          ${guards.join("\n").replaceAll("/woodpecker/", "./")}
+          echo work
+        `
+        const result = await new Deno.Command("bash", {
+          args: ["-e", "-c", script],
+          cwd: dir,
+          clearEnv: true,
+          env: {
+            PATH: "/usr/bin:/bin",
+            CI_PIPELINE_EVENT: event,
+            ...(hourly ? { HOURLY_CHECK: "true" } : {}),
+          },
+        }).output()
+        const lookup = name === "check" && event === "cron" && hourly
+        const context = `${name} on ${event} #${number}, hourly=${hourly}`
+        expect(result.success, `${context}: ${new TextDecoder().decode(result.stderr)}`).toBe(true)
+        expect(new TextDecoder().decode(result.stdout), context).toBe(
+          (lookup ? "lookup\n" : "") + (skip ? "" : "work\n"),
+        )
+      }
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
 })
 
 Deno.test("the matrix comes from the plan and runs each part's arguments", () => {
