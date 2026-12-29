@@ -14,9 +14,8 @@ const ALLOWED = new Set([`axe-clean.ts`, `ui-guide.spec.ts`])
  */
 const LEGACY: Readonly<Record<string, number>> = {
   // Two stay for a reason: the whole-page scan that needs the `region` rule, which runs only over
-  // a whole page, and the one-rule `target-size` scan of a half-covered link. The third is the
-  // UnsentChangesDialog scan, where axe at times cannot decide the text's contrast.
-  "system.spec.ts": 3,
+  // a whole page, and the one-rule `target-size` scan of a half-covered link.
+  "system.spec.ts": 2,
   "ui/confirm-dialog.spec.ts": 2,
   "ui/feedback.spec.ts": 1,
   "ui/help-popover.spec.ts": 1,
