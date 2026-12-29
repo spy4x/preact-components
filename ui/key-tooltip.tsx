@@ -38,7 +38,7 @@ const anchor = {
 }
 
 /**
- * A button's key in a tooltip, for `Button` and `DecisionCard`. Package-internal: not in
+ * A control's key in a tooltip, for `Button`, `Tabs` and `DecisionCard`. Package-internal: not in
  * `deno.json`'s exports.
  *
  * The wrapper has no box, so the control is laid out as it is without one, and adds no tab stop. No
@@ -48,10 +48,11 @@ const anchor = {
  * `keys` left out draws no tooltip but keeps the wrapper, so the control is not remounted.
  */
 export function KeyTooltip(
-  { keys, apple, labels, children }: {
+  { keys, apple, labels, visualOnly, children }: {
     keys: string | undefined
     apple: boolean
     labels?: Partial<KbdLabels>
+    visualOnly?: boolean
     children: ComponentChildren
   },
 ): JSX.Element {
@@ -62,6 +63,7 @@ export function KeyTooltip(
   return (
     <TooltipCore
       anchored={anchor}
+      visualOnly={visualOnly}
       merge={join}
       focusable={false}
       contentClass="hidden pointer-fine:block"
