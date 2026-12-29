@@ -8,6 +8,7 @@
  */
 
 import { Button } from "@spy4x/preact-ui/button"
+import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
 import { Modal } from "@spy4x/preact-ui/modal"
 import { Progress } from "@spy4x/preact-ui/progress"
 import type { JSX } from "preact"
@@ -27,8 +28,8 @@ export type UnsentChangesState = "ask" | "sending" | "offline" | "retrying"
  * progress formatter, and action button labels.
  */
 export interface UnsentChangesDialogLabels {
-  /** The title while some changes can still be sent. Defaults to `"You have 3 unsent changes"`. */
-  title: (unsent: number) => string
+  /** Counts pending changes when asking, then the original batch including conflicts. */
+  title: (count: number) => string
   /** Why they have not gone out yet. */
   body: string
   /** What signing out now does to them. */
@@ -107,7 +108,7 @@ export interface UnsentChangesDialogProps {
   unsent: number
   /** How many of `unsent` wait on a choice: the server refused them, so they never send alone. */
   conflicts?: number
-  /** Changes sent since the person chose to send, for the progress bar. Defaults to `0`. */
+  /** Changes sent since the person chose to send, for the title and progress. Defaults to `0`. */
   sent?: number
   /** Where the dialog stands. Defaults to `"ask"`. */
   state?: UnsentChangesState
@@ -176,13 +177,15 @@ export function UnsentChangesDialog(
     <Modal
       open
       onClose={() => onCancel()}
-      title={needsChoice ? words.needsChoiceTitle(conflicts) : words.title(unsent)}
+      title={needsChoice
+        ? words.needsChoiceTitle(conflicts)
+        : words.title(waiting ? sent + unsent : unsent)}
       ariaDescribedBy={needsChoice ? statusId : bodyId}
       cancelLabel={words.close}
       dataE2E="unsent-dialog"
       class={className}
       footer={
-        <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
+        <DialogActions class="w-full sm:flex-wrap">
           <Button variant="ghost" data-e2e="unsent-cancel" onClick={() => onCancel()}>
             {words.cancel}
           </Button>
@@ -202,7 +205,7 @@ export function UnsentChangesDialog(
           >
             {needsChoice ? words.review : words.send}
           </Button>
-        </div>
+        </DialogActions>
       }
     >
       <div class="flex flex-col gap-4">
@@ -231,13 +234,23 @@ export function UnsentChangesDialog(
                     ? words.retrying
                     : words.sending}
                 </p>
-                <Progress
-                  id={`unsent-progress-${id}`}
-                  label={words.progress(sent, total)}
-                  value={state === "offline" ? null : sent}
-                  max={total}
-                  showValue={false}
-                />
+                {state === "offline"
+                  ? (
+                    <Progress
+                      ariaLabel={words.offline}
+                      value={null}
+                      class="text-muted [&_[data-indeterminate]]:bg-current!"
+                    />
+                  )
+                  : (
+                    <Progress
+                      id={`unsent-progress-${id}`}
+                      label={words.progress(sent, total)}
+                      value={sent}
+                      max={total}
+                      showValue={false}
+                    />
+                  )}
               </>
             )
             : null}

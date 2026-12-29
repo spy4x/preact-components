@@ -50,6 +50,14 @@ describe("UnsentChangesDialog", () => {
     expect(markup).not.toContain("need your choice")
   })
 
+  it("does not ask for a choice when the queue reaches zero", () => {
+    const markup = html({ unsent: 0, sent: 3, state: "sending" })
+
+    expect(markup).toContain("You have 3 unsent changes")
+    expect(statusText(markup)).toBe("Sending changes…3 of 3 sent")
+    expect(markup).not.toContain("unsent-review")
+  })
+
   it("counts one change in the singular", () => {
     const markup = html({ unsent: 1 })
 
@@ -79,6 +87,7 @@ describe("UnsentChangesDialog", () => {
 
     expect(tagOf(markup, "unsent-status")).toContain('role="status"')
     expect(tagOf(markup, "unsent-status")).toContain('aria-live="polite"')
+    expect(tagOf(markup, "unsent-status")).toContain('aria-atomic="true"')
     expect(statusText(markup)).toBe("")
   })
 
@@ -101,10 +110,20 @@ describe("UnsentChangesDialog", () => {
     expect(tagOf(markup, "unsent-sign-out-anyway")).not.toContain("aria-disabled")
   })
 
-  it("says it waits for a connection when offline, with no measured progress", () => {
-    const markup = html({ unsent: 3, state: "offline" })
+  it("counts the whole batch while waiting, including conflicts, and only pending changes when asking", () => {
+    const counts = { unsent: 2, conflicts: 1, sent: 2 }
+    expect(html(counts)).toContain("You have 2 unsent changes")
+    for (const state of ["sending", "offline", "retrying"] as const) {
+      expect(html({ ...counts, state })).toContain("You have 4 unsent changes")
+    }
+  })
 
-    expect(statusText(markup)).toContain("You're offline. We'll send your changes when you're back")
+  it("names the offline bar with the translated status and shows no measured progress", () => {
+    const labels = { offline: "Waiting for a connection" }
+    const markup = html({ unsent: 2, sent: 1, state: "offline", labels })
+
+    expect(statusText(markup)).toBe(labels.offline)
+    expect(markup).toMatch(/role="progressbar"[^>]*aria-label="Waiting for a connection"/)
 
     expect(markup).not.toMatch(/role="progressbar"[^>]*aria-valuenow/)
   })
