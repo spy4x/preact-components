@@ -117,7 +117,7 @@ import {
 } from "@spy4x/preact-ui"
 import { makeStorage } from "@spy4x/platform/browser/storage"
 import { batch, type ReadonlySignal, useSignal } from "@preact/signals"
-import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
+import { createHotkeyListener } from "@spy4x/preact-ui/hotkeys"
 import { type } from "arktype"
 import type { ComponentChildren } from "preact"
 import { useEffect, useRef } from "preact/hooks"
@@ -2161,18 +2161,21 @@ function keepAddress(_href: string): void {}
  * under its icon, for visitors who do not know the icons yet; the icons variant names them in
  * tooltips. On a phone the tab bar holds four destinations and "More" last; Contact is a row of the
  * sheet's last section, and "More" is current while Home or About is. The frame sizes the column
- * through `--rail-height`, as the `RailShell` card's. W goes to Writing, whose tooltip says so. A plain
- * click on an entry goes through `navigate`, which keeps the guide's address, and `onSelect` moves
- * the current marker.
+ * through `--rail-height`, as the `RailShell` card's. While focus is inside the example, W goes to
+ * Writing, whose tooltip says so. A plain click on an entry goes through `navigate`, which keeps the
+ * guide's address, and `onSelect` moves the current marker.
  */
 function RailDemo() {
   const variant = useSignal<RailVariant>("labels")
   const current = useSignal("work")
-  useHotkeys([{ keys: "w", handler: () => current.value = "writing" }])
   return (
     <div
       class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar"
       data-e2e="rail-demo"
+      onKeyDown={createHotkeyListener(
+        () => [{ keys: "w", handler: () => current.value = "writing" }],
+        false,
+      )}
     >
       <Rail
         class="min-h-full"
