@@ -766,7 +766,8 @@ export const PRESET_CSS: string = `/*
      focused link clear of the first column, which stays in view. */
   & :where([data-prose-table]) {
     @apply relative isolate overflow-x-auto rounded-sm;
-    scroll-padding-inline-start: 67%;
+    scroll-padding-inline-start: 75%;
+    container-type: scroll-state;
   }
   /* Keep the shades on the region, composed with its focus ring. Putting a gradient behind
      the text instead would prevent contrast checks from reading the cells' background. */
@@ -788,21 +789,20 @@ export const PRESET_CSS: string = `/*
    * the region's shade on that side, so it draws its own once the table is scrolled. The cap leaves
    * room for the other columns beside a long unbroken name; container units would need size
    * containment, which collapses a region inside a shrink-to-fit parent. A spanning cell makes the
-   * first cell of a row belong to another column, so such a table scrolls whole.
+   * first cell of a row belong to another column, so such a table scrolls whole. The shade is a
+   * scroll-state query, not a scroll-driven animation, which never finishes and so holds up
+   * anything that waits for the page's animations. A browser without these queries draws none.
    */
   & :where([data-prose-table] > table:not(:has([colspan], [rowspan])) :is(th, td):first-child:not(:only-child)) {
     @apply sticky start-0 z-1;
     max-width: min(50vw, 24rem);
     background-color: var(--table-ground);
 
-    @supports (animation-timeline: scroll(inline)) {
+    @container scroll-state(scrollable: inline-start) {
       &::after {
         content: "";
-        @apply absolute inset-y-0 start-full w-3 pointer-events-none opacity-0;
+        @apply absolute inset-y-0 start-full w-3 pointer-events-none;
         background-image: linear-gradient(to right, var(--table-shade), transparent);
-        animation: pc-prose-column-shade linear both;
-        animation-timeline: scroll(nearest inline);
-        animation-range: 0 14px;
       }
       &:dir(rtl)::after {
         background-image: linear-gradient(to left, var(--table-shade), transparent);
@@ -1332,12 +1332,6 @@ export const PRESET_CSS: string = `/*
   border-radius: 0.1875rem;
   background-color: var(--color-primary, oklch(0.381 0.176 304.987));
   vertical-align: middle;
-}
-
-@keyframes pc-prose-column-shade {
-  to {
-    opacity: 1;
-  }
 }
 
 @keyframes pc-progress-drift {
