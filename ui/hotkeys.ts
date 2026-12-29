@@ -1,5 +1,5 @@
 import type { RefObject } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 import {
   createHotkeyMatcher,
   isApplePlatform,
@@ -281,7 +281,7 @@ function useKeydown(
   const latest = useRef(bindings)
   latest.current = bindings
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return
     return listenToKeydown(document, create(() => latest.current, apple ?? isApplePlatform()))
   }, [enabled, apple])
@@ -352,7 +352,7 @@ export function activeShortcuts<Shortcut extends { keys?: string }>(
 
 /**
  * The props a component takes to bind a key to its own button: `hotkey` binds it and announces it,
- * and a `Kbd` hint inside the button shows it.
+ * and a tooltip on the button shows it.
  */
 export interface HotkeyProps {
   /**
@@ -365,9 +365,10 @@ export interface HotkeyProps {
    */
   hotkey?: string
   /**
-   * Whether a `Kbd` hint inside the button shows the key. Defaults to `true`, but to `false` on an
-   * icon-only button, which has no room for one. The hint is never shown on a screen whose main
-   * pointer is coarse, such as a phone, and screen readers skip it: they read `aria-keyshortcuts`.
+   * Whether a tooltip on the button shows the key, on hover and on keyboard focus. Defaults to
+   * `true`, but to `false` on an icon-only button, which usually has a tooltip of its own with its
+   * label. The tooltip is never shown on a screen whose main pointer is coarse, such as a phone.
+   * The key is never printed inside the button. A `DropdownItem` shows its key in the menu row.
    */
   hotkeyHint?: boolean
   /** The words the hint shows for a key; see `KBD_LABELS`. */
