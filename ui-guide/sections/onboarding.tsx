@@ -450,7 +450,7 @@ export const onboardingDemos = {
         type: "{ id, target, title, body?, placement? }[]",
         description:
           "The stops in order. A selector prefers an exposed match. Each new step brings its " +
-          "target into view and focuses the heading, even when both stay the same.",
+          "target into view, even from behind a sticky header, and focuses the heading again.",
       },
       { name: "open", type: "boolean", description: "Whether the tour is shown. The app owns it." },
       {
@@ -520,7 +520,8 @@ const index = useSignal(0)
         name: "target",
         type: "string | RefObject<HTMLElement>",
         description:
-          "A ref or selector. Go to follows the highlight to an exposed match and stays disabled " +
+          "A ref or selector. Opening the hint scrolls a fully covered target into view. " +
+          "Go to follows the highlight to an exposed match and stays disabled " +
           "for disabled controls. If Go to disappears while focused, the heading takes focus.",
       },
       {

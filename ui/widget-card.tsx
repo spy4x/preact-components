@@ -28,7 +28,7 @@ export interface WidgetCardProps {
   href?: string
   /** Follows `href` without a page load: the app's router. */
   navigate?: (href: string) => void
-  /** One muted line under the title: what the number counts, or "As of 14:02" for a saved copy. */
+  /** Muted text below the title. Use a newline to put "As of 14:02" on its own line. */
   caption?: ComponentChildren
   /** The card's own menu: `DropdownItem`s, such as "Hide widget". Omitted, the card has no menu. */
   menu?: ComponentChildren
@@ -147,7 +147,7 @@ export function WidgetCard(
     >
       <div class="flex items-start justify-between gap-2">
         <div class="flex min-w-0 flex-col gap-1">
-          <Heading id={headingId} class="line-clamp-2 text-sm font-medium text-foreground">
+          <Heading id={headingId} class="wrap-anywhere text-sm font-medium text-foreground">
             {href
               ? (
                 <a
@@ -160,7 +160,9 @@ export function WidgetCard(
               )
               : title}
           </Heading>
-          {caption ? <p class="text-sm text-muted">{caption}</p> : null}
+          {caption
+            ? <p class="text-sm text-muted wrap-anywhere whitespace-pre-line">{caption}</p>
+            : null}
         </div>
         {menu
           ? (
@@ -392,7 +394,7 @@ export function DashboardGrid(
                 return (
                   <div
                     key={item.id}
-                    class={cn("min-w-0", wide && "@max-lg:col-span-2")}
+                    class={cn("grid min-w-0 grid-cols-1", wide && "@max-lg:col-span-2")}
                     data-wide={wide ? "true" : undefined}
                   >
                     {item.content}

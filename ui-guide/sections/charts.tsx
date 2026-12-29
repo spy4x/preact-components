@@ -753,8 +753,7 @@ export const chartsDemos = {
       {
         name: "label",
         type: "string",
-        description:
-          "What the number counts, in sentence case. Shows up to two lines like a `WidgetCard` title.",
+        description: "What the number counts, in sentence case. Shows up to two lines.",
       },
       { name: "value", type: "string | number", description: "The number, in tabular figures." },
       {
