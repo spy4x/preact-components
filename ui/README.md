@@ -1600,7 +1600,9 @@ component's own state — goes with the row instead of staying behind to describ
 in its old place. `pages/checks/ui.ts` proves it on the catalogue card's Flag column, whose
 checkboxes are deliberately uncontrolled. Keys must be distinct across `rows`. The same key is
 stamped as `data-row-key` on each row's first cell, exported as `rowKeyAttribute`, so a page or a
-browser check can point at a specific row without depending on its rendered text.
+browser check can point at a specific row without depending on its rendered text. To use this
+attribute, choose keys that differ as text. The number `1` and the string `"1"` keep separate row
+state but both produce `data-row-key="1"`.
 
 **Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
 build cells only near the viewport, with two extra rows on either side. The table measures rows

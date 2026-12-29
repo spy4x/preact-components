@@ -1265,21 +1265,74 @@ class StubNode extends EventTarget {
   }
 }
 
+/** Mount a real Preact tree on the stub document and restore the previous document afterwards. */
+function tableHost() {
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const doc = Object.assign(new EventTarget(), {
+    createElement: (tag: string) => new StubNode(1, tag),
+    createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
+    createTextNode: (text: string) => {
+      const node = new StubNode(3, "#text")
+      node.data = text
+      node.nodeValue = text
+      return node
+    },
+  })
+  Object.assign(globalThis, { document: doc })
+  const host = new StubNode(1, "div")
+  return Object.assign(host, {
+    [Symbol.dispose]() {
+      act(() => mountRender(null, host as unknown as Element))
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
+    },
+  })
+}
+
+Deno.test("plain DataTable keeps each checkbox with its numeric or text key on reorder", () => {
+  using host = tableHost()
+  const boxes = new Map<string | number, HTMLInputElement>()
+  const draw = (rows: (string | number)[]) => {
+    boxes.clear()
+    act(() => {
+      mountRender(
+        <DataTable
+          caption="Invoices"
+          rows={rows}
+          rowKey={(row) => row}
+          columns={[{
+            id: "flag",
+            header: "Flag",
+            render: (row) => (
+              <input
+                type="checkbox"
+                ref={(box) => {
+                  if (box) boxes.set(row, box)
+                }}
+              />
+            ),
+          }]}
+          sort={[]}
+          onSortChange={noop}
+        />,
+        host as unknown as Element,
+      )
+    })
+  }
+  draw([1, "1", "s:1"])
+  boxes.get(1)!.checked = true
+  draw(["1", 1, "s:1"])
+  expect(boxes.get(1)!.checked).toBe(true)
+  expect(boxes.get("1")!.checked).toBeFalsy()
+  boxes.get("1")!.checked = true
+  draw(["s:1", "1", 1])
+  expect(boxes.get("1")!.checked).toBe(true)
+  expect(boxes.get("s:1")!.checked).toBeFalsy()
+})
+
 describe("DataTable sort caching (#2524)", () => {
   it("skips sorting when rows reference and sort rules are unchanged across renders", () => {
-    const prevDocument = (globalThis as { document?: unknown }).document
-    const doc = Object.assign(new EventTarget(), {
-      createElement: (tag: string) => new StubNode(1, tag),
-      createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
-      createTextNode: (text: string) => {
-        const node = new StubNode(3, "#text")
-        node.data = text
-        node.nodeValue = text
-        return node
-      },
-    })
-    Object.assign(globalThis, { document: doc })
-    const host = new StubNode(1, "div")
+    using host = tableHost()
     let sortFieldReads = 0
     const data: Invoice[] = Array.from({ length: 20 }, (_, i) => {
       const name = `M${String(19 - i).padStart(2, "0")}`
@@ -1315,50 +1368,32 @@ describe("DataTable sort caching (#2524)", () => {
         )
       })
     }
-    try {
-      draw(data, [{ key: "merchant", direction: "asc" }], 1)
-      expect(sortFieldReads).toBeGreaterThan(0)
-      expect(host.rowKeys()).toEqual(["INV-19", "INV-18", "INV-17", "INV-16", "INV-15"])
+    draw(data, [{ key: "merchant", direction: "asc" }], 1)
+    expect(sortFieldReads).toBeGreaterThan(0)
+    expect(host.rowKeys()).toEqual(["INV-19", "INV-18", "INV-17", "INV-16", "INV-15"])
 
-      sortFieldReads = 0
-      draw(data, [{ key: "merchant", direction: "asc" }], 2)
-      expect(sortFieldReads).toBe(0)
-      expect(host.rowKeys()).toEqual(["INV-14", "INV-13", "INV-12", "INV-11", "INV-10"])
+    sortFieldReads = 0
+    draw(data, [{ key: "merchant", direction: "asc" }], 2)
+    expect(sortFieldReads).toBe(0)
+    expect(host.rowKeys()).toEqual(["INV-14", "INV-13", "INV-12", "INV-11", "INV-10"])
 
-      sortFieldReads = 0
-      draw(data, [{ key: "merchant", direction: "desc" }], 2)
-      expect(sortFieldReads).toBeGreaterThan(0)
-      expect(host.rowKeys()).toEqual(["INV-5", "INV-6", "INV-7", "INV-8", "INV-9"])
+    sortFieldReads = 0
+    draw(data, [{ key: "merchant", direction: "desc" }], 2)
+    expect(sortFieldReads).toBeGreaterThan(0)
+    expect(host.rowKeys()).toEqual(["INV-5", "INV-6", "INV-7", "INV-8", "INV-9"])
 
-      sortFieldReads = 0
-      draw([...data], [{ key: "merchant", direction: "desc" }], 2)
-      expect(sortFieldReads).toBeGreaterThan(0)
+    sortFieldReads = 0
+    draw([...data], [{ key: "merchant", direction: "desc" }], 2)
+    expect(sortFieldReads).toBeGreaterThan(0)
 
-      sortFieldReads = 0
-      draw(data, [], 1)
-      expect(sortFieldReads).toBe(0)
-      expect(host.rowKeys()).toEqual(["INV-0", "INV-1", "INV-2", "INV-3", "INV-4"])
-    } finally {
-      act(() => mountRender(null, host as unknown as Element))
-      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
-      else (globalThis as { document?: unknown }).document = prevDocument
-    }
+    sortFieldReads = 0
+    draw(data, [], 1)
+    expect(sortFieldReads).toBe(0)
+    expect(host.rowKeys()).toEqual(["INV-0", "INV-1", "INV-2", "INV-3", "INV-4"])
   })
 
   it("re-sorts when a caller mutates a sort rule object in place", () => {
-    const prevDocument = (globalThis as { document?: unknown }).document
-    const doc = Object.assign(new EventTarget(), {
-      createElement: (tag: string) => new StubNode(1, tag),
-      createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
-      createTextNode: (text: string) => {
-        const node = new StubNode(3, "#text")
-        node.data = text
-        node.nodeValue = text
-        return node
-      },
-    })
-    Object.assign(globalThis, { document: doc })
-    const host = new StubNode(1, "div")
+    using host = tableHost()
     const rule: SortRule<keyof Invoice & string> = { key: "merchant", direction: "asc" }
     const sort = [rule]
     const draw = () => {
@@ -1376,17 +1411,11 @@ describe("DataTable sort caching (#2524)", () => {
         )
       })
     }
-    try {
-      draw()
-      expect(host.rowKeys()).toEqual(["INV-2", "INV-1", "INV-3"])
-      rule.direction = "desc"
-      draw()
-      expect(host.rowKeys()).toEqual(["INV-3", "INV-1", "INV-2"])
-    } finally {
-      act(() => mountRender(null, host as unknown as Element))
-      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
-      else (globalThis as { document?: unknown }).document = prevDocument
-    }
+    draw()
+    expect(host.rowKeys()).toEqual(["INV-2", "INV-1", "INV-3"])
+    rule.direction = "desc"
+    draw()
+    expect(host.rowKeys()).toEqual(["INV-3", "INV-1", "INV-2"])
   })
 })
 
