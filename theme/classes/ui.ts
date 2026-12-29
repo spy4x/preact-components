@@ -323,7 +323,6 @@ export const CLASSES: readonly string[] = [
   "flex-1",
   "flex-auto",
   "flex-col",
-  "flex-col-reverse",
   "flex-nowrap",
   "flex-wrap",
   "focus-visible:-outline-offset-2",

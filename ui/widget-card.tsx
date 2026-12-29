@@ -286,7 +286,9 @@ const VALUE_SIZES: readonly { units: number; class: string }[] = [
 
 /** The size classes for a value of this text: the first step of {@link VALUE_SIZES} it fits. */
 function valueSize(text: string): string {
-  const units = [...text].reduce((sum, char) => sum + (/[\s,.'’]/.test(char) ? 0.5 : 1), 0)
+  // Format characters (the direction marks round an amount) take no room on the screen.
+  const units = [...text.replace(/\p{Cf}/gu, "")]
+    .reduce((sum, char) => sum + (/[\s,.'’]/.test(char) ? 0.5 : 1), 0)
   return VALUE_SIZES.find((step) => units <= step.units)?.class ?? "text-base"
 }
 
@@ -392,7 +394,7 @@ export function DashboardGrid(
                 return (
                   <div
                     key={item.id}
-                    class={cn("min-w-0", wide && "@max-lg:col-span-2")}
+                    class={cn("grid min-w-0 grid-cols-1", wide && "@max-lg:col-span-2")}
                     data-wide={wide ? "true" : undefined}
                   >
                     {item.content}

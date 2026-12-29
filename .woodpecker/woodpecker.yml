@@ -47,6 +47,12 @@ when:
   # settings ("Crons"). It runs every step but the publishing ones and pushes to ntfy when one fails.
   - event: cron
     cron: nightly
+  # Inactive until a cron named `hourly` is scheduled for `main`. To stop it, delete that cron
+  # in the repository's Woodpecker settings under "Crons".
+  - &hourly
+    event: cron
+    cron: hourly
+    branch: main
 
 # One row, so the status keeps its name. Its values turn the last line of `labels` into a merge of
 # the event's `route_` anchor.
@@ -54,7 +60,7 @@ matrix:
   include:
     - { SELECT: "<<", ROUTE: "*route_" }
 
-# The browser steps (`pages-build` and the ten `verify-*`) run on the nightly cron only. A pull
+# The browser steps (`pages-build` and the ten `verify-*`) run on nightly and hourly crons. A pull
 # request runs them on GitHub Actions (`.github/workflows/browser.yml`), whose machines are free for
 # a public repository. A push to `main` runs none: the same commit's pull request already did. The
 # nightly run is a second opinion on `main`, on these machines, and catches a break that shows only
@@ -76,6 +82,7 @@ variables:
   - &browser_when
     - event: cron
       cron: nightly
+    - *hourly
 
 # Below `variables`, which defines the anchors it names.
 labels:

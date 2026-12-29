@@ -172,7 +172,7 @@ export function LayoutCustomiser(
       cancelLabel={text.close}
       dataE2E={dataE2E}
       footer={
-        <div class="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+        <div class="flex w-full flex-col gap-2 sm:flex-row sm:justify-between">
           {onReset ? <Button variant="ghost" onClick={onReset}>{text.reset}</Button> : <span />}
           <Button variant="primary" class="w-full sm:w-auto" onClick={onClose}>
             {text.done}
