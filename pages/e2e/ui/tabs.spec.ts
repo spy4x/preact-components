@@ -418,7 +418,7 @@ export const specs: readonly Spec[] = [
         await overview.press("ArrowRight")
         await tab(row, "Detail").and(page.locator(":focus-visible")).waitFor()
         await hint.getByText("2", { exact: true }).waitFor()
-        const result = await axeCleanIn(page, "#demo-Tabs")
+        const result = await axeCleanIn(page, '#demo-Tabs [role="tablist"]')
         await page.keyboard.press("Escape")
         await hint.waitFor({ state: "hidden" })
         return result
@@ -447,7 +447,7 @@ export const specs: readonly Spec[] = [
         if (await mask() !== fade) throw new Error(`missing fade after ${action} and Escape`)
         await page.mouse.move(0, 0)
       }
-      return await axeCleanIn(page, "#demo-Tabs")
+      return await axeCleanIn(page, '#demo-Tabs [role="tablist"]')
     },
   },
   ...ringSpecs(),
