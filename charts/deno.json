@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-charts",
-  "version": "20.7.3",
+  "version": "20.7.4",
   "exports": {
     ".": "./+index.ts",
     "./bars": "./bars.tsx",
