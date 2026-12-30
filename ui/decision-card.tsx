@@ -152,11 +152,11 @@ function DecisionButton(
   { hotkey, keyshortcuts, ...props }: ButtonProps,
 ): JSX.Element {
   const apple = useApplePlatform()
-  const keys = hotkey ?? keyshortcuts?.[0]
+  const keys = props.disabled === true ? undefined : hotkey ?? keyshortcuts?.[0]
   // Button remounts when its hotkey appears. Bind here so focus cannot cancel a pending click.
   const ref = useHotkeyClick<HTMLButtonElement>(hotkey, { enabled: props.disabled !== true })
   return (
-    <KeyTooltip keys={props.disabled === true ? undefined : keys} apple={apple}>
+    <KeyTooltip keys={keys} apple={apple}>
       <Button {...props} ref={ref} aria-keyshortcuts={keys && ariaKeyShortcuts(keys, apple)} />
     </KeyTooltip>
   )

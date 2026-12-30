@@ -178,6 +178,18 @@ describe("Toastr", () => {
     }
   })
 
+  it("enters a toast in 200 ms with ease-out on both sides", () => {
+    for (const corner of ["top-left", "top-right"] as const) {
+      const html = render(
+        <Toastr toasts={[{ id: 1, body: "note" }]} onDismiss={() => {}} corner={corner} />,
+      )
+      const classes = html.match(/<div role="status" class="([^"]*)"/)?.[1].split(/\s+/) ?? []
+      expect(classes, corner).toContain("duration-200")
+      expect(classes, corner).toContain("ease-out")
+      expect(classes, corner).not.toContain("duration-300")
+    }
+  })
+
   it("keeps the caller's order in every corner", () => {
     const toasts = [{ id: 1, body: "first" }, { id: 2, body: "second" }]
     for (const corner of ["top-left", "bottom-right"] as const) {

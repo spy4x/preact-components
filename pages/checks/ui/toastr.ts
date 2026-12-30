@@ -259,7 +259,7 @@ interface ToastTitleReading {
  * title written on it as `data-title`. For each, the check finds the element whose whole text is
  * that title and asserts it is painted, heavier than the body, above the body, and inside the
  * toast's live element — a title a screen reader never hears would be half the fix. The toasts'
- * 300ms entry fade is waited out first, so "painted" is read at full opacity.
+ * 200ms entry fade is waited out first, so "painted" is read at full opacity.
  *
  * @param devtools The connected session, on a hydrated page.
  */
@@ -283,7 +283,7 @@ async function toastrTitleCheck(devtools: Devtools): Promise<void> {
     await until(() => region.children.length === 0)
     parked.success.click()
     titled.click()
-    // The toasts fade in over 300ms; "painted" is read once every part of both is fully opaque.
+    // The toasts fade in over 200ms; "painted" is read once every part of both is fully opaque.
     await until(() =>
       region.children.length >= 2 &&
       [...region.children].every((toast) =>
@@ -450,7 +450,7 @@ async function toastrWarningContrastCheck(devtools: Devtools): Promise<void> {
     parked.clear.click()
     await until(() => region.children.length === 0)
     push.click()
-    // Waits out the toast's 300ms entry fade, so its colours are read at full opacity.
+    // Waits out the toast's 200ms entry fade, so its colours are read at full opacity.
     await until(() => {
       const arrived = region.querySelector('[data-e2e="guide-toast-warning"]')
       return arrived !== null && arrived.getAnimations({ subtree: true }).length === 0
