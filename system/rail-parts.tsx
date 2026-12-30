@@ -144,10 +144,14 @@ const cellLabelText =
  * screen with no hover it shows under the icon, as in the labels variant. A desktop entry with no
  * icon always shows its label. A tab's label stays medium when its tab is current, so it keeps the
  * width it has at rest and a label that fits idle never truncates once it is the current page.
+ *
+ * Every label's own `<span>` takes `dir="auto"`: the ellipsis sits at the end of the box that clips,
+ * so an English label in a right-to-left shell would otherwise lose its start. A sheet row's label
+ * is only as wide as its text, or `dir="auto"` would move a short one to the row's far side.
  */
 function labelClasses(place: EntryPlace, variant: RailVariant, hasIcon: boolean): string {
   if (place === "tab") return tabLabel
-  if (place === "sheet") return "min-w-0 flex-1 truncate"
+  if (place === "sheet") return "min-w-0 truncate"
   if (variant === "labels" || !hasIcon) return cellLabelText
   return iconsCellLabel
 }
@@ -536,7 +540,7 @@ export function Entry(props: EntryProps): JSX.Element {
           <Icon class="size-6" />
         </span>
       )}
-      <span class={labelClasses(place, variant, Icon !== undefined)}>{label}</span>
+      <span class={labelClasses(place, variant, Icon !== undefined)} dir="auto">{label}</span>
       {hint !== undefined && <KeyHint keys={hint} apple={apple} labels={props.kbdLabels} />}
       {hasCount(counter) && <CounterBadge count={counter} place={place} variant={variant} />}
     </>

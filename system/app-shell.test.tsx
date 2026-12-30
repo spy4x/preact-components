@@ -206,6 +206,11 @@ describe("AppShell", () => {
     }
   })
 
+  it("gives the connection cell's word its own direction, so a long one is cut at its end", () => {
+    expect(shell({ connection: "reconnecting" }))
+      .toMatch(/<span class="[^"]*" dir="auto">Reconnecting…<\/span>/)
+  })
+
   it("orders the bottom zone: connection, bell, account", () => {
     const bottom = whole(shell({ connection: "idle" }), "rail-shell-bottom", "aside")
     const connection = bottom.indexOf("app-shell-connection")
