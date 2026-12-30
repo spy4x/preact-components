@@ -311,8 +311,9 @@ Inside that polite area an error toast additionally carries `role="alert"`, whic
 every other variant carries `role="status"`. Both roles imply `aria-atomic`, so a reader announces
 the whole toast rather than the one text node that changed.
 
-The timer pauses while the pointer is over the stack or focus is inside it, and resumes with the
-time it had left once both have left — a toast is reachable by keyboard instead of a race. The
+The timer pauses while the pointer is over the stack, focus is inside it or a modal dialog blocks
+it. A toast that arrives behind a modal gets its full time after the last blocking dialog closes.
+An existing toast resumes with its remaining time once all three conditions clear. The
 pointer leaving does not resume a toast that focus is still inside, nor focus leaving one the
 pointer still rests on. Moving focus _within_ the stack, from a link in a toast's body to its
 dismiss control, does not resume it. Raising a toast's `duration` while it is on screen is the one
