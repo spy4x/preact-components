@@ -54,7 +54,7 @@ export function AccentSwitch() {
       <span class="hidden md:inline">Accent</span>
       <span
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 flex items-center justify-center gap-1 rounded-md border border-subtle bg-surface sm:hidden"
+        class="pointer-events-none absolute inset-0 flex items-center justify-center gap-1 rounded-md border border-strong bg-surface sm:hidden"
       >
         <span class="size-4 rounded-full bg-accent-700 forced-color-adjust-none dark:bg-accent-300" />
         <IconChevronDown class="size-4" />
