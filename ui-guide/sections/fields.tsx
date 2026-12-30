@@ -1782,7 +1782,8 @@ export const fieldDemos = {
       {
         name: "options",
         type: "CurrencyOption[]",
-        description: "`currencyOptions(locale, extras)` can include custom codes such as REWARDPTS.",
+        description:
+          "`currencyOptions(locale, extras)` can include custom codes such as REWARDPTS.",
       },
       {
         name: "required",
