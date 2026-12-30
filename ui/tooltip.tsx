@@ -1,6 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
-import { capture, TooltipCore } from "./tooltip-core.tsx"
+import { capture, lift, TooltipCore } from "./tooltip-core.tsx"
 
 /**
  * Side of the trigger the tooltip is anchored to. `start` and `end` are the ends of a line in the
@@ -133,10 +133,8 @@ function promote(surface: HTMLElement, dismiss: () => void) {
   }
   if (!parent) return
   const before = trigger.getBoundingClientRect()
-  surface.popover = "manual"
-  surface.style.cssText =
-    "position:fixed;inset:auto;translate:none;margin:0;background:transparent;overflow:visible;visibility:visible;opacity:1"
-  surface.showPopover()
+  lift(surface)
+  surface.style.cssText += ";inset:auto;translate:none;overflow:visible"
   // Removing the hint from the scrollable area can clamp the scroll offset after Tab.
   const origin = trigger.getBoundingClientRect()
   surface.style.left = `${left + origin.x - before.x}px`
