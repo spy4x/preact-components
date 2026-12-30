@@ -61,6 +61,21 @@ Deno.test("sign-in, payment and migration code runs every part", () => {
   }
 })
 
+for (
+  const file of [
+    "ui-guide/sections/system.tsx",
+    "pages/checks/system.ts",
+    "pages/e2e/system.spec.ts",
+  ]
+) {
+  Deno.test(`changing ${file} alone runs every part and keeps every sign-in spec`, () => {
+    expect(plan([file])).toEqual({
+      parts: PARTS,
+      reason: `all: ${file} is sign-in, payment or migration code`,
+    })
+  })
+}
+
 Deno.test("an ordinary change runs no browser part", () => {
   for (
     const file of [
@@ -71,6 +86,9 @@ Deno.test("an ordinary change runs no browser part", () => {
       "charts/payload.ts",
       "theme/tokens.css",
       "system/account-menu.tsx",
+      "ui-guide/sections/system-menu.tsx",
+      "pages/checks/system-menu.ts",
+      "pages/e2e/system-menu.spec.ts",
     ]
   ) {
     expect(names(["README.md", file]), file).toEqual([])

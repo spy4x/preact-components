@@ -1453,7 +1453,7 @@ export const fieldDemos = {
         type: "boolean",
         default: "false",
         description:
-          "Hands `required` to the control, which enforces it, and marks the label with a `*`. The `*` also shows for a control that is `required` itself.",
+          "Passes `required` to the control, which enforces it. The `*` follows the label’s last word even when the label wraps. It also appears when the control itself is `required`.",
       },
       {
         name: "suffix",

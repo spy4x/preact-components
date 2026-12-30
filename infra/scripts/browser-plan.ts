@@ -46,6 +46,13 @@ function isHarmless(path: string): boolean {
     /^llms\/[^/]+\.txt$/.test(path) || /\.test\.tsx?$/.test(path)
 }
 
+// These files cover sign-in alongside other system components.
+const SIGN_IN_PATHS = new Set([
+  "ui-guide/sections/system.tsx",
+  "pages/checks/system.ts",
+  "pages/e2e/system.spec.ts",
+])
+
 /**
  * An unknown or empty list of changed files runs every part.
  *
@@ -55,7 +62,9 @@ export function plan(files: readonly string[] | undefined): BrowserPlan {
   if (!files || files.length === 0) {
     return { parts: PARTS, reason: "all: changed files are unknown or empty" }
   }
-  const sensitive = files.find((file) => !isHarmless(file) && SENSITIVE.test(file))
+  const sensitive = files.find((file) =>
+    !isHarmless(file) && (SENSITIVE.test(file) || SIGN_IN_PATHS.has(file))
+  )
   if (sensitive) {
     return {
       parts: PARTS,
