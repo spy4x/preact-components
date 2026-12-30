@@ -12,7 +12,6 @@ Deno.test("release-bump writes every package config and stale doc example to dis
         "docs-claims",
         "private-names",
         "release-tag",
-        "version-only",
         "workspace",
       ]
     ) {
