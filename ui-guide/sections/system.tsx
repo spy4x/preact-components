@@ -3782,11 +3782,17 @@ useEffect(() => {
         type: "string",
         description: "Marks the link whose `href` equals it as the current page.",
       },
-      { name: "brand", type: "ComponentChildren", description: "The bar's left-hand side." },
+      { name: "brand", type: "ComponentChildren", description: "The start of the bar." },
       {
         name: "actions",
         type: "ComponentChildren",
         description: "Buttons that stay in view at every width.",
+      },
+      {
+        name: "phoneMenuFooter",
+        type: "ComponentChildren",
+        description:
+          "Content after the links in the phone menu. Both groups scroll together. Without links there is no menu.",
       },
       {
         name: "data-*",
@@ -3810,6 +3816,15 @@ useEffect(() => {
     },
   ]}
   actions={<Button size="sm" onClick={() => navigate("/get-started")}>Get started</Button>}
+  phoneMenuFooter={
+    <LanguagePicker
+      mode="links"
+      languages={["en", "ar", "fr", "de", "es"]}
+      current="en"
+      href={(tag) => "/" + tag}
+      class="mt-4 border-t border-subtle pt-4 [&_a]:min-h-11 [&_a]:min-w-11 [&>span]:h-11"
+    />
+  }
   data-section="header"
 />`,
     render: () => (
@@ -3817,6 +3832,41 @@ useEffect(() => {
         <SiteHeaderDemo />
         <SiteHeaderLanguageDemo />
         <SiteHeaderBareDemo />
+        {(["en", "ar"] as const).map((language) => {
+          const rtl = language === "ar"
+          return (
+            <div
+              key={language}
+              data-e2e="phone-languages"
+              lang={language}
+              dir={rtl ? "rtl" : "ltr"}
+              class="lg:hidden"
+            >
+              <SiteHeader
+                brand={<span class="text-lg font-semibold">Acme</span>}
+                links={[
+                  { label: rtl ? "الرئيسية" : "Home", href: "/" },
+                  { label: rtl ? "المزايا" : "Features", href: "/features" },
+                  { label: rtl ? "الأسعار" : "Pricing", href: "/pricing" },
+                ]}
+                labels={rtl
+                  ? { menu: "القائمة", nav: "التنقل الرئيسي" }
+                  : { nav: "Navigation with language links" }}
+                actions={<Button size="sm">{rtl ? "ابدأ" : "Start"}</Button>}
+                phoneMenuFooter={
+                  <LanguagePicker
+                    mode="links"
+                    languages={[...DEMO_LANGUAGES, "fr-CA", "es-MX", "en-GB", "nl"]}
+                    current={language}
+                    href={(tag) => `#language-${tag}`}
+                    labels={{ label: rtl ? "اللغة" : "Language" }}
+                    class="mt-4 border-t border-subtle pt-4 [&_a]:min-h-11 [&_a]:min-w-11 [&>span]:h-11"
+                  />
+                }
+              />
+            </div>
+          )
+        })}
       </Stack>
     ),
   },

@@ -1,6 +1,7 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
@@ -4546,6 +4547,60 @@ export const specs: readonly Spec[] = [
         }
       }
       return `ltr both times; the toggle starts ${hidden.toggleStart} px into the right padding`
+    },
+  },
+  {
+    name: "SiteHeader at 320 × 568 without scripts: Tab reaches every page and language link " +
+      "in both directions without sideways scrolling",
+    pageId: "system",
+    run: async (page) => {
+      const browser = page.context().browser()
+      if (!browser) throw new Error("no browser for the script-free phone menu")
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: { width: 320, height: 568 },
+      })
+      try {
+        const tab = await context.newPage()
+        await tab.goto(page.url())
+        for (const dir of ["ltr", "rtl"]) {
+          const selector = `#demo-SiteHeader [data-e2e="phone-languages"][dir="${dir}"]`
+          const header = tab.locator(selector)
+          if (await header.count() !== 1) throw new Error(`missing ${dir} phone language demo`)
+          await header.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }))
+          await header.locator("summary").press("Enter")
+          const panel = header.locator('[data-e2e="site-header-panel"]')
+          if (!await panel.locator("a[hreflang]").count()) {
+            throw new Error(`no ${dir} language links in the open panel`)
+          }
+          const fits = await panel.evaluate((el) =>
+            el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth &&
+            el.getBoundingClientRect().bottom <= innerHeight + 1 &&
+            document.documentElement.scrollWidth <= innerWidth
+          )
+          if (!fits) throw new Error(`${dir} panel must scroll vertically and fit the phone`)
+          for (const link of await panel.locator("a").all()) {
+            await tab.keyboard.press("Tab")
+            if (!await link.evaluate((el) => el.matches(":focus-visible"))) {
+              throw new Error(`Tab missed ${await link.textContent()} in ${dir}`)
+            }
+            await expectNotCovered(link)
+          }
+        }
+      } finally {
+        await context.close()
+      }
+      const demo = '#demo-SiteHeader [data-e2e="phone-languages"]'
+      await expectFitsInLanguages(page, {
+        width: 360,
+        languages: ["ar", "en"],
+        open: async (language) => {
+          await page.locator(`${demo}[lang="${language}"] summary`).press("Enter")
+        },
+        target: () => page.locator(`${demo} details[open] nav:has(a[hreflang])`),
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      return await axeCleanIn(page, `${demo}[lang="en"]`)
     },
   },
   {
