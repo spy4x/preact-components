@@ -2033,7 +2033,7 @@ export const inputDemos = {
   },
   LanguagePicker: {
     summary:
-      "Every language by its own name: a list for an app's settings, or links for a website's footer or header menu. Links need a network connection but work without JavaScript.",
+      "Show each language by its own name in a settings list, a website footer or a header menu.",
     wide: false,
     props: [
       {
@@ -2047,7 +2047,7 @@ export const inputDemos = {
         type: `"list" | "links" | "menu"`,
         default: `"list"`,
         description:
-          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
+          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. Links need a network connection but work without JavaScript. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
       },
       {
         name: "onSelect / href",
@@ -2104,7 +2104,7 @@ export const inputDemos = {
   },
   LanguageDialog: {
     summary:
-      "A choice applies at once and the dialog stays open in the new language, with focus on the chosen row. Turn on Offline to try a list where every language needs a connection. Tab then stops on the list itself.",
+      "A choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
     wide: false,
     props: [
       {
@@ -2121,7 +2121,7 @@ export const inputDemos = {
         name: "automatic / pending / unavailable / failed",
         type: "string / string | null / string[] / string",
         description:
-          "As on `LanguagePicker`: the device's language, and the loading, offline and error states.",
+          "As on `LanguagePicker`: the device's language, and the loading, offline and error states. Turn on Offline to try a list where every language needs a connection. Tab then stops on the list itself.",
       },
       {
         name: "labels / pickerLabels",
