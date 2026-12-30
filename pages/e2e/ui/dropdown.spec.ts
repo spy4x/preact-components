@@ -1151,6 +1151,39 @@ export const specs: readonly Spec[] = [
         await trigger.click()
         await last.click()
         if (await menu.isVisible()) throw new Error("Delete left the menu open")
+        if (width === 390) {
+          await page.setViewportSize({ width, height: 270 })
+          const up = dir === "ltr"
+          await trigger.evaluate((button, up) => {
+            button.closest("table")!.style.top = up ? "120px" : "76px"
+            document.documentElement.style.scrollPaddingBottom = up ? "0px" : "32px"
+          }, up)
+          await trigger.press("Enter")
+          await menu.locator(":focus").waitFor()
+          await axeCleanIn(page, '#demo-Dropdown [role="menu"][aria-label="Row actions"]')
+          await page.keyboard.press("ArrowUp")
+          const short = await last.evaluate((item) => {
+            const panel = item.closest('[role="menu"]')!
+            const box = panel.getBoundingClientRect()
+            const root = panel.parentElement!.getBoundingClientRect()
+            return {
+              top: box.top,
+              bottom: box.bottom,
+              gap: Math.max(root.top - box.bottom, box.top - root.bottom),
+              focused: item.matches(":focus"),
+              scroll: panel.scrollTop,
+              cell: panel.closest("td")!.scrollTop,
+            }
+          })
+          if (
+            !short.focused || !short.scroll || short.cell || Math.abs(short.gap - 8) > 1 ||
+            (up ? short.top !== 0 : short.bottom !== 238)
+          ) throw new Error(`Short menu missed the available space: ${JSON.stringify(short)}`)
+          await expectNotCovered(trigger)
+          await expectNotCovered(last)
+          await last.click()
+          if (await menu.isVisible()) throw new Error("Delete left the short menu open")
+        }
         await trigger.click()
         await menu.locator(":focus").waitFor()
         await trigger.evaluate(async (button) => {

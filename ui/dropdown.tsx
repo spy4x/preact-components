@@ -78,7 +78,8 @@ export interface DropdownBaseProps {
   /**
    * Which way the menu opens. `"auto"`, the default, prefers down: it flips up only when the menu
    * does not fit below the trigger but fits above it; otherwise a menu that runs past the bottom of
-   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}). Both subtract
+   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}). A top-layer menu
+   * in a scrolling cell instead scrolls internally on the roomier side. Both subtract
    * `scroll-padding-bottom` so menus clear fixed bottom bars. An upward panel carries
    * `data-opens-up`, so `panelClasses` that place the panel themselves can follow the flip.
    */
@@ -699,7 +700,20 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     panel.showPopover()
     // Removing the panel from the cell can remove its scrollbar and shift the trigger.
     const anchor = root.getBoundingClientRect()
-    panel.style.top = `${box.top + anchor.top - before.top}px`
+    const top = box.top + anchor.top - before.top
+    const bottom = viewportBottom()
+    // A fixed panel cannot follow a page scroll. When neither side fits, use the roomier
+    // side and let focus scroll the panel itself. Leave custom placements over the root alone.
+    const clipsBelow = box.top >= before.bottom && top + box.height > bottom
+    const clipsAbove = box.bottom <= before.top && top < 0
+    if (vertical === "auto" && clipsBelow && anchor.top > bottom - anchor.bottom) {
+      autoOpensUp.value = true
+    }
+    if (clipsAbove || clipsBelow) {
+      panel.style.maxHeight = `${Math.max(0, clipsAbove ? top + box.height : bottom - top)}px`
+      panel.style.overflowY = "auto"
+    }
+    panel.style.top = `${clipsAbove ? 0 : top}px`
     panel.style.left = `${box.left + anchor.left - before.left}px`
     const dismiss = () => isOpen.value = false
     const dismissIfMoved = () => {
