@@ -126,7 +126,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `multiline?` (each line a textarea that grows as it wraps), `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
 - `LanguageDialog` (`language-picker`): `open`, `onClose`, `languages`, `current`, `onSelect`, `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?`, `pickerLabels?` — a `Modal` holding the list; a choice applies at once and the dialog stays open
-- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
+- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript but need a network connection
 - `LoadingSkeleton` (`loading-skeleton`): `rows`; `fields` draws a form's fields instead, with no card, for inside a card; the pulse stops under reduced motion
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
@@ -2904,11 +2904,12 @@ While the app loads a language, `pending` puts a spinner on its row and a live r
 "Loading …"; once `current` changes, the region says the new language's name in that language.
 `unavailable` disables languages that cannot load now, with "Needs a connection" under each, and
 `failed` names one that could not load under the list. Rows are at least 44 px and wrap.
+If every row is disabled, Tab and dialog autofocus land on the list itself.
 
 `mode="links"` is a `<nav>` of plain `<a href hreflang lang>` links, `href(tag)` giving each
 address, with `aria-current="page"` on the current one and `aria-current="false"` on the others,
 so a framework that marks links to a parent section (`/` is one of `/fr`) leaves them alone: a
-website's footer, working with JavaScript off.
+website's footer, working with JavaScript off. Following a link needs a network connection.
 
 `mode="menu"` is a `Dropdown` of the same links for a website's header. Below `sm` its panel spans
 the nearest positioned ancestor 16 px in from each side, so inside a small `relative` wrapper it

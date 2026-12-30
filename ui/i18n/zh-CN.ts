@@ -380,7 +380,7 @@ export default {
   "Kbd.then": "然后",
   "Kbd.up": "上方向键",
   "LanguageDialog.closeLabel": "关闭",
-  "LanguageDialog.description": "菜单、按钮和提示信息使用的语言。日期和数字的显示遵循“格式”设置。",
+  "LanguageDialog.description": "菜单、按钮和提示信息使用的语言。",
   "LanguageDialog.done": "完成",
   "LanguageDialog.title": "语言",
   "LanguagePicker.automatic": "自动：{language}，与此设备一致",

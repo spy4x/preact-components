@@ -414,8 +414,7 @@ export default {
   "Kbd.then": "luego",
   "Kbd.up": "Flecha arriba",
   "LanguageDialog.closeLabel": "Cerrar",
-  "LanguageDialog.description":
-    "El idioma de los menús, los botones y los mensajes. Las fechas y los números siguen lo que elijas en Formatos.",
+  "LanguageDialog.description": "El idioma de los menús, los botones y los mensajes.",
   "LanguageDialog.done": "Listo",
   "LanguageDialog.title": "Idioma",
   "LanguagePicker.automatic": "Automático: {language}, como en este dispositivo",

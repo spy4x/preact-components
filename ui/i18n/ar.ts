@@ -451,8 +451,7 @@ export default {
   "Kbd.then": "ثم",
   "Kbd.up": "السهم للأعلى",
   "LanguageDialog.closeLabel": "إغلاق",
-  "LanguageDialog.description":
-    "لغة القوائم والأزرار والرسائل. أما التواريخ والأرقام فتتبع إعداد «التنسيقات».",
+  "LanguageDialog.description": "لغة القوائم والأزرار والرسائل.",
   "LanguageDialog.done": "تم",
   "LanguageDialog.title": "اللغة",
   "LanguagePicker.automatic": "تلقائي: {language}، حسب لغة هذا الجهاز",
