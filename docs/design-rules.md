@@ -66,6 +66,7 @@ Storefront, the Component patterns table, Taste.
 - Questions waiting for an answer: newest first, answered in place.
 - Stepping through items one at a time wraps around; pagination stops at the ends.
 - Buttons and tabs show shortcuts in tooltips. Menu and palette rows show keys.
+  An app with hotkeys offers `ShortcutsDialog`, which lists every key.
 - A passing message is a toast; it moves nothing and leaves in 5 s, 10 s with an action.
 
 ## [App shell](./design-language.md#app-shell)

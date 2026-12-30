@@ -250,7 +250,8 @@ product.
   `Pagination`, `PrevNext` and the `j` and `k` row cursor stop at the ends.
 - **Buttons and tabs show shortcuts in tooltips.** Hover or keyboard focus reveals the shortcut
   without widening the control. A menu or `CommandPalette` row shows its keys at the right edge, as does the
-  palette's search trigger.
+  palette's search trigger. An app with hotkeys offers `ShortcutsDialog`, the place where a person
+  sees every key.
 - **Nothing jumps.** A passing message is a toast that lies over the page, so it never moves
   another component. It leaves after about five seconds, or ten when it has an action such as
   Undo.
