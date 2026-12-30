@@ -46,6 +46,13 @@ export interface BrowserPlan {
 const SENSITIVE =
   /(^|[/._-])(auth|login|sign-?in|sign-?up|password|passkey|otp|oauth|session|mailed-code|billing|checkout|payments?|pricing|plan-card|invoice|migrations?)([/._-]|$)/i
 
+// These files cover sign-in alongside other system components.
+const SIGN_IN_PATHS = new Set([
+  "ui-guide/sections/system.tsx",
+  "pages/checks/system.ts",
+  "pages/e2e/system.spec.ts",
+])
+
 /**
  * The parts to run, and the file list passed to the e2e runner, always empty: it keeps every spec.
  * An unknown or empty list of changed files runs every part.
@@ -56,7 +63,9 @@ export function plan(files: readonly string[] | undefined): BrowserPlan {
   if (!files || files.length === 0) {
     return { parts: PARTS, files: [], reason: "all: changed files are unknown or empty" }
   }
-  const sensitive = files.find((file) => !isHarmless(file) && SENSITIVE.test(file))
+  const sensitive = files.find((file) =>
+    !isHarmless(file) && (SENSITIVE.test(file) || SIGN_IN_PATHS.has(file))
+  )
   if (sensitive) {
     return {
       parts: PARTS,
