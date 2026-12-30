@@ -11,7 +11,7 @@ interface When {
 
 interface Workflow {
   when: When[]
-  steps: Record<string, { when?: When | When[]; depends_on?: string[] }>
+  steps: Record<string, { when?: When | When[]; depends_on?: string[]; commands: string[] }>
 }
 
 const read = async (name: string) =>
@@ -84,9 +84,30 @@ Deno.test("the secrets scan runs on both pull request events and can fail the pi
     .toMatchObject({
       when: { event: ["pull_request", "pull_request_metadata"] },
       depends_on: [],
-      commands: [expect.stringContaining("gitleaks git --redact")],
     })
   expect(secrets).not.toHaveProperty("failure")
+})
+
+const scan = full.steps.secrets.commands[0].trim().split("\n")
+
+Deno.test("the secrets scan keeps PR config and ignore files out of Gitleaks", () => {
+  expect(scan.slice(-5, -1), "In woodpecker.yml, scan from a fresh directory outside the PR")
+    .toEqual([
+      'git_dir="$(git rev-parse --absolute-git-dir)"',
+      'scan_dir="$(mktemp -d /tmp/gitleaks.XXXXXXXX)"',
+      "trap 'find \"$${scan_dir:?}\" -delete' EXIT",
+      'cd "$${scan_dir}"',
+    ])
+})
+
+Deno.test("the secrets scan rejects inline allowances and redacts the full PR range", () => {
+  expect(scan, "In woodpecker.yml, scan every commit since the merge base")
+    .toContain('range="$${base}..HEAD"')
+  expect(scan.at(-1), "In woodpecker.yml, ignore inline allowances and redact the PR scan")
+    .toBe(
+      'GIT_DIR="$${git_dir}" gitleaks git --redact --verbose --no-banner ' +
+        '--ignore-gitleaks-allow --log-opts="$${range}" .',
+    )
 })
 
 const schedules = [{ event: "cron", cron: "nightly" }, {
