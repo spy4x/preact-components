@@ -178,6 +178,34 @@ function requiredFieldSpecs(): Spec[] {
 
 export const specs: readonly Spec[] = [
   {
+    name: "Field: the required marker follows the last word of a wrapped label",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 360, height: 800 })
+      const label = page.locator('label[for="guide-email"]')
+      await label.evaluate(async (node) => {
+        const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode()
+        const marker = node.querySelector('[aria-hidden="true"]')
+        if (!text || marker?.textContent !== "*") throw new Error("Missing label or required marker")
+        text.textContent = "Электронная почта для нового приглашения в команду"
+        await document.fonts.ready
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const lines = range.getClientRects()
+        if (lines.length < 2) throw new Error("The label did not wrap")
+        const last = lines[lines.length - 1]
+        const star = marker.getBoundingClientRect()
+        const gap = star.left - last.right
+        if (Math.abs(star.top - last.top) > 1 || gap <= 0 || gap > 6) {
+          throw new Error(
+            `Required marker is ${gap}px after and ${star.top - last.top}px below the last line`,
+          )
+        }
+      })
+      await axeCleanIn(page, "#demo-Field")
+    },
+  },
+  {
     name: "Field: error messages follow --color-danger and reach 4.5:1 in light, dark and ink",
     pageId: "ui",
     run: async (page, operation) => {
