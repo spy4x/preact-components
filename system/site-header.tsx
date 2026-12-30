@@ -141,6 +141,7 @@ function SiteHeaderNavLink(
  * A top bar for a public site: `brand` at the start; `links` in the middle from `lg` up, and in a
  * `<details>`-built disclosure below it; `actions` and the menu button at the end, always in view.
  * Start and end follow the reading direction, so they swap sides on a right-to-left page.
+ * The menu button shows only below `lg`.
  *
  * **`links` is reachable with no JavaScript.** `<details>`/`<summary>` opens and closes on a native
  * click with no script running at all, so every link is reachable before hydration and with scripts

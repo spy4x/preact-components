@@ -168,7 +168,8 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // The standalone table with signals for the billing choice and form state measures 77.0 KB.
   // `Button`'s tooltip hint adds `TooltipCore` and the hint bubble: 79.9 KB (#2704).
   // `EnhancedForm` restoring focus on Back brings main to 80,981 bytes (#2665). The tab shortcut
-  // tooltip makes it 81,036 (#2777) and the dark tooltip edge alone 81,051 (#2782).
+  // tooltip makes it 81,036 (#2777), the dark tooltip edge alone 81,051 (#2782), and both together
+  // 81,106.
   "island-pricing-table.tsx": 83_000,
   // 67.4 KB; 67.6 KB once `CopyButton` joined its classes (#1490). `CopyBlock` merges its own
   // classes through `cn`, so it carries `tailwind-merge` whatever `CopyButton` does.

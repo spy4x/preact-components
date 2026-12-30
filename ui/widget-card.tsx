@@ -266,9 +266,10 @@ export interface WidgetStatProps {
 /**
  * The value's size steps, by its estimated width: the most character units the step takes (a
  * separator such as "," counts half), and the size at each width of the stat's box. A unit is taken
- * as 0.6 em wide, so a step switches up once the box holds `units × 0.6 × size`: "₫1,234,567,890"
- * (12.5 units) draws at `text-base` in a 10 rem card, `text-3xl` from a 14.75 rem box. Class names
- * stay literal so Tailwind's scan finds them.
+ * as about 0.6 em wide, and a step switches up once the box holds that width at the next size, or a
+ * little more (the last step allows 8.5 em): "₫1,234,567,890" (12.5 units) draws at `text-base` in
+ * a 10 rem card, `text-3xl` from a 14.75 rem box. Class names stay literal so Tailwind's scan finds
+ * them.
  */
 const VALUE_SIZES: readonly { units: number; class: string }[] = [
   { units: 4, class: "text-3xl" },
