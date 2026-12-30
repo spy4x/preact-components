@@ -471,6 +471,7 @@ export default {
   "PlanCard.pastDue":
     "前回のお支払いに失敗しました。プランを継続するには、お支払い方法を更新してください。",
   "PlanCard.pending": "少々お待ちください…",
+  "PlanCard.recommendation": "おすすめ",
   "PlanCard.renews": "{date}に更新されます",
   "PlanCard.status.active": "有効",
   "PlanCard.status.canceled": "解約済み",

@@ -541,6 +541,7 @@ export default {
   "PlanCard.manage": "إدارة الفوترة",
   "PlanCard.pastDue": "تعذّرت آخر دفعة. حدّث طريقة الدفع لتحافظ على خطتك.",
   "PlanCard.pending": "لحظة من فضلك…",
+  "PlanCard.recommendation": "موصى بها",
   "PlanCard.renews": "تتجدد في {date}",
   "PlanCard.status.active": "نشطة",
   "PlanCard.status.canceled": "ملغاة",

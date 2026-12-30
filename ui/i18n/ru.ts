@@ -517,6 +517,7 @@ export default {
   "PlanCard.pastDue":
     "Последний платёж не прошёл. Обновите способ оплаты, чтобы не потерять тариф.",
   "PlanCard.pending": "Секунду…",
+  "PlanCard.recommendation": "Рекомендуем",
   "PlanCard.renews": "Продлится {date}",
   "PlanCard.status.active": "Активен",
   "PlanCard.status.canceled": "Отменён",

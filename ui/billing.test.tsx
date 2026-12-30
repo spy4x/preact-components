@@ -867,6 +867,16 @@ describe("UpgradePrompt", () => {
 
 describe("PlanCard under a translator", () => {
   const russian = createTranslator({ language: "ru", catalogs: [{ source: en, translation: ru }] })
+  it("takes the recommendation from the translator's catalog", () => {
+    const html = render(
+      <I18nContext.Provider value={russian}>
+        <PlanCard planName="Pro" highlighted showRecommendation />
+      </I18nContext.Provider>,
+    )
+
+    expect(html).toContain(">Рекомендуем</span>")
+  })
+
   const card = (locale?: string) =>
     render(
       <I18nContext.Provider value={russian}>

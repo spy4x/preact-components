@@ -430,6 +430,7 @@ PlanCard.incomplete	fc2c8ebba3d14e70
 PlanCard.manage	7ea27c63aff1a3a8
 PlanCard.pastDue	a4de46693762d1ea
 PlanCard.pending	7ce83d453683ff27
+PlanCard.recommendation	d70604e843046137
 PlanCard.renews	adf81f65c2727c1a
 PlanCard.status.active	92340695899bd2d8
 PlanCard.status.canceled	d353a99eb4556847

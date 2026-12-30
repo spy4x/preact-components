@@ -464,6 +464,7 @@ export default {
   "PlanCard.manage": "管理账单",
   "PlanCard.pastDue": "你的上一笔付款失败了。请更新付款方式，以继续使用当前套餐。",
   "PlanCard.pending": "请稍候…",
+  "PlanCard.recommendation": "推荐",
   "PlanCard.renews": "将于{date}续费",
   "PlanCard.status.active": "生效中",
   "PlanCard.status.canceled": "已取消",
