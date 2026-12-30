@@ -1,4 +1,5 @@
 import type { Locator, Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { beforeAndAfterHydration, holdTimer } from "./shared.ts"
@@ -962,6 +963,135 @@ function flipUpSpecs(): Spec[] {
 }
 
 export const specs: readonly Spec[] = [
+  ...[390, 1440].flatMap((width) =>
+    ["ltr", "rtl"].map((dir): Spec => ({
+      name:
+        `Combobox in a scrolling cell at ${width}px ${dir} keeps results and messages reachable`,
+      pageId: "ui",
+      colorScheme: dir === "ltr" ? "light" : "dark",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 820 })
+        const field = page.locator("#guide-combobox-fetch")
+        const list = page.locator("#guide-combobox-fetch-listbox")
+        const height = await field.evaluate(async (input, { dir, width }) => {
+          await document.fonts.ready
+          const root = input.parentElement!.parentElement!
+          const table = document.createElement("table")
+          table.dir = dir
+          table.style.cssText = "position:fixed;left:32px;width:290px;table-layout:fixed;z-index:99"
+          table.style.top = width === 390 ? "350px" : "760px"
+          root.before(table)
+          const cell = table.insertRow().insertCell()
+          cell.style.overflow = "auto"
+          cell.append(root)
+          return cell.offsetHeight
+        }, { dir, width })
+        const checkPanel = async (panel: Locator, above = width === 1440) => {
+          const layout = await panel.evaluate((node) => {
+            const cell = node.closest("td")!
+            const input = cell.querySelector("input")!
+            const anchor = input.getBoundingClientRect()
+            const box = node.getBoundingClientRect()
+            return {
+              height: cell.offsetHeight,
+              layered: node.matches(":popover-open"),
+              focused: input.matches(":focus"),
+              aligned: Math.abs(anchor.left - box.left) < 1 &&
+                Math.abs(anchor.right - box.right) < 1,
+              above: box.bottom <= anchor.top && box.top >= 0,
+              below: box.top >= anchor.bottom && box.bottom <= innerHeight,
+            }
+          })
+          if (
+            layout.height !== height || !layout.layered || !layout.focused || !layout.aligned ||
+            !(above ? layout.above : layout.below)
+          ) throw new Error(`Unreachable cell popup: ${JSON.stringify(layout)}`)
+          await expectNotCovered(panel)
+        }
+        await field.press("ArrowDown")
+        await checkPanel(list)
+        await axeCleanIn(page, "#guide-combobox-fetch-listbox")
+        await field.press("Escape")
+        await field.and(page.locator(':focus[aria-expanded="false"]')).waitFor()
+        const finish = await holdTimer(page, 900)
+        await page.keyboard.type("Z")
+        const status = page.locator("#demo-Combobox td [role=status]")
+        await checkPanel(status.getByText("Searching tickers…"))
+        await finish()
+        await checkPanel(status.getByText("No matches"))
+        await field.fill("E")
+        await list.getByRole("option", { name: "ETH" }).waitFor()
+        await checkPanel(list)
+        await field.press("ArrowDown")
+        const active = await field.getAttribute("aria-activedescendant")
+        if (active !== await list.getByRole("option", { name: "EUR" }).getAttribute("id")) {
+          throw new Error("ArrowDown did not highlight EUR")
+        }
+        await field.press("Enter")
+        if (
+          await field.inputValue() !== "EUR" || !await field.evaluate((e) => e.matches(":focus"))
+        ) {
+          throw new Error("Enter did not select EUR and keep input focus")
+        }
+        await field.press("ArrowDown")
+        await field.evaluate(async (input) => {
+          const cell = input.closest("td")!
+          cell.appendChild(document.createElement("div")).style.width = "500px"
+          cell.scrollLeft = getComputedStyle(cell).direction === "rtl" ? -20 : 20
+          if (!cell.scrollLeft) throw new Error("The cell did not scroll")
+          await new Promise(requestAnimationFrame)
+          await new Promise(requestAnimationFrame)
+        })
+        if (
+          await list.evaluate((node) =>
+            !node.hasAttribute("hidden") || node.hasAttribute("popover") || node.style.cssText
+          )
+        ) {
+          throw new Error("Scrolling left a detached panel or its positioning behind")
+        }
+        await page.setViewportSize({ width, height: 340 })
+        const coin = page.locator("#guide-combobox-coin")
+        await coin.evaluate((input) => {
+          const table = document.querySelector("#guide-combobox-fetch")!.closest("table")!
+          table.style.top = "180px"
+          table.querySelector("td")!.replaceChildren(input.parentElement!.parentElement!)
+        })
+        await coin.press("ArrowDown")
+        const popup = page.locator("#guide-combobox-coin-listbox")
+        for (let i = 0; i < 4; i++) await coin.press("ArrowDown")
+        await checkPanel(popup, true)
+        // The panel's rounded corner clips the last option's outermost pixels.
+        const last = popup.getByRole("option", { name: "SOL" })
+        if (
+          !await last.evaluate((option) => {
+            const box = option.getBoundingClientRect()
+            return option.closest("ul")!.scrollTop > 0 &&
+              option.contains(
+                document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+              )
+          })
+        ) throw new Error("ArrowDown did not scroll SOL into reach")
+        await page.setViewportSize({ width, height: 245 })
+        await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame)
+          await new Promise(requestAnimationFrame)
+        })
+        if (await popup.isVisible()) throw new Error("Resize left a detached popup")
+        await coin.press("ArrowDown")
+        await coin.fill("no match")
+        await coin.fill("no match ".repeat(8))
+        await checkPanel(status.getByText(/No coin matches/), true)
+        await coin.fill("")
+        if (
+          await popup.evaluate((node) => {
+            if (!node.matches(":popover-open")) throw new Error("The popup did not reopen")
+            node.closest("tr")!.remove()
+            return node.matches(":popover-open") || node.getClientRects().length
+          })
+        ) throw new Error("Removing the row left its popup open")
+      },
+    }))
+  ),
   ...comboboxAndFormGapSpecs(),
   ...disabledOptionSpecs(),
   ...prehydrationTextSpecs(),

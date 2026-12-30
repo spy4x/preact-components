@@ -1164,14 +1164,51 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       autoOpensUp.value = false
       return
     }
-    const up = dropdownOpensUp(
-      field.getBoundingClientRect(),
-      panel.offsetHeight,
-      viewportBottom(),
-    )
+    const cell = typeof panel.showPopover === "function" && field.closest("td, th")
+    const lift = cell && /auto|scroll/.test(getComputedStyle(cell).overflow)
+    if (lift) {
+      // Keep the list and its live messages in the same DOM tree, outside the cell's clip.
+      panel.style.cssText = `position:fixed;inset:auto;margin:0;color:${
+        getComputedStyle(panel).color
+      }`
+      panel.popover = "manual"
+      panel.showPopover()
+    }
+    const anchor = field.getBoundingClientRect()
+    if (lift) panel.style.width = `${anchor.width}px`
+    const bottom = viewportBottom()
+    const height = panel.offsetHeight
+    const below = bottom - anchor.bottom
+    const gap = 4 // The listbox's mt-1 / mb-1.
+    const up = lift
+      ? height + gap > below && anchor.top > below
+      : dropdownOpensUp(anchor, height, bottom)
     autoOpensUp.value = up
     // Marked now, not by the render this write sets off, so effects read the final placement.
     panel.toggleAttribute("data-opens-up", up)
+    if (!lift) return
+
+    // When neither side fits, scroll the roomier side.
+    const room = Math.max(0, (up ? anchor.top : below) - gap)
+    if (height > room) {
+      panel.style.maxHeight = `${room}px`
+      panel.style.overflowY = "auto"
+    }
+    panel.style.left = `${anchor.left}px`
+    if (up) panel.style.bottom = `${innerHeight - anchor.top + gap}px`
+    else panel.style.top = `${anchor.bottom + gap}px`
+    const dismissIfMoved = () => {
+      const current = field.getBoundingClientRect()
+      if (current.top !== anchor.top || current.left !== anchor.left) close()
+    }
+    globalThis.addEventListener("scroll", dismissIfMoved, true)
+    globalThis.addEventListener("resize", close)
+    return () => {
+      globalThis.removeEventListener("scroll", dismissIfMoved, true)
+      globalThis.removeEventListener("resize", close)
+      panel.removeAttribute("popover")
+      panel.removeAttribute("style")
+    }
   }, [isOpen.value, messageInPanel, answersLoading, answersEmpty, rows.length, creates])
 
   const messageClass = join(
