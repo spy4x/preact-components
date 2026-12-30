@@ -283,7 +283,7 @@ async function toastrTitleCheck(devtools: Devtools): Promise<void> {
     await until(() => region.children.length === 0)
     parked.success.click()
     titled.click()
-    // The toasts fade in over 300ms; "painted" is read once every part of both is fully opaque.
+    // The toasts fade in over 200ms; "painted" is read once every part of both is fully opaque.
     await until(() =>
       region.children.length >= 2 &&
       [...region.children].every((toast) =>

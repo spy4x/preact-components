@@ -198,9 +198,9 @@ const cornerClasses: Record<ToastCorner, string> = {
  */
 const enterClasses: Record<"left" | "right", string> = {
   left:
-    "transition-[translate,opacity] duration-300 motion-safe:starting:-translate-x-8 motion-safe:[&:dir(rtl)]:starting:translate-x-8 motion-safe:starting:opacity-0",
+    "transition-[translate,opacity] duration-200 ease-out motion-safe:starting:-translate-x-8 motion-safe:[&:dir(rtl)]:starting:translate-x-8 motion-safe:starting:opacity-0",
   right:
-    "transition-[translate,opacity] duration-300 motion-safe:starting:translate-x-8 motion-safe:[&:dir(rtl)]:starting:-translate-x-8 motion-safe:starting:opacity-0",
+    "transition-[translate,opacity] duration-200 ease-out motion-safe:starting:translate-x-8 motion-safe:[&:dir(rtl)]:starting:-translate-x-8 motion-safe:starting:opacity-0",
 }
 
 const variantClasses: Record<ToastVariant, string> = {
