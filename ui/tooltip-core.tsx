@@ -106,10 +106,13 @@ export function TooltipCore(
     class: className,
     contentClass,
     anchored,
+    promote,
     visualOnly,
   }: Omit<TooltipProps, "ariaLabel" | "label"> & {
     /** Hide a duplicate hint from the accessibility tree without hiding its control. */
     visualOnly?: boolean
+    /** Lift a public Tooltip out of a clipping container while it is open. */
+    promote?: (surface: HTMLElement, dismiss: () => void) => void | (() => void)
     /**
      * A wrapper with no box, so the control is laid out as if it were not wrapped: for a
      * `focusable={false}` hint. The surface is rendered hidden until first engaged, then placed over
@@ -185,11 +188,11 @@ export function TooltipCore(
     channel.value = true
   }
 
-  // Slide the surface sideways so the bubble fits the viewport, before the browser paints it. The
-  // bubble is measured where its anchor puts it, with no slide, so a hint that fits again after a
-  // resize goes back to centre. A `transform` rather than `translate`: the anchor utilities already
-  // set `translate`, and the two properties add up.
+  // Measure the CSS placement (including the bridge and logical direction) before lifting the
+  // surface into the top layer. Keep the same node for hover and aria-describedby.
   const engagement = engagements.value
+  const active = hovered.value || focused.value
+  const open = !anchored && !dismissed.value && active
   useLayoutEffect(() => {
     const surface = surfaceRef.current
     const bubble = surface?.firstElementChild
@@ -197,15 +200,17 @@ export function TooltipCore(
     surface.style.transform = ""
     const box = bubble.getBoundingClientRect()
     const width = document.documentElement.clientWidth
-    if (!anchored) {
-      const shift = shiftIntoView(box.left, box.right, width)
-      if (shift !== 0) surface.style.transform = `translateX(${shift}px)`
+    if (anchored) {
+      if (inView) anchored.position(surface, box, width, inView)
       return
     }
-    if (inView) anchored.position(surface, box, width, inView)
-  }, [engagement, enabled, inView])
+    if (!open || !surface.isConnected) return
+    const shift = shiftIntoView(box.left, box.right, width)
+    if (shift) surface.style.transform = `translateX(${shift}px)`
+    return promote?.(surface, () => dismissed.value = true)
+  }, [engagement, enabled, inView, open, placement, open && content])
 
-  const engaged = !!anchored && (hovered.value || focused.value)
+  const engaged = !!anchored && active
   const hidden = dismissed.value || (!!anchored && !(engaged && inView))
 
   // An anchored surface does not follow its control by CSS. A scroll of a box around the control
