@@ -467,13 +467,16 @@ instead of taken from the app's translations:
 - a literal `aria-label`, `title`, `placeholder`, `alt` or `label` attribute with a letter in it,
   on an element or a component (`<Field label="Email" />`). `TRANSLATED_ATTRIBUTES` lists them.
 
-Spaces, punctuation, digits and symbols alone are never flagged, and neither is the code inside
+In both places the rule follows both results of a ternary and both sides of `+`, `??` and `||`,
+even when nested. It skips conditions, function arguments, text without letters and code inside
 `<style>` and `<script>`. A literal may stay in two cases only:
 
-- **`translate="no"`** on the element or an ancestor, for text no language changes: a brand, a
-  code, a key name. Browsers' page translators skip it too.
-- **An ignore comment** on the line before: `// deno-lint-ignore ui-text/no-literal`, or inside
-  JSX `{/* deno-lint-ignore ui-text/no-literal */}`, which also works earlier on the same line.
+- **`translate={false}`** on the element or an ancestor, for a brand, code or key name.
+  For example, use `<code translate={false}>src/file.ts</code>` in typed Preact JSX.
+  The rule also accepts `translate="no"` and `translate={"no"}`.
+- **An ignore comment** such as `// deno-lint-ignore ui-text/no-literal` on the line before.
+  In JSX, `{/* deno-lint-ignore ui-text/no-literal */}` covers the rest of its line or,
+  on a line by itself, the next line. The rule reports unused block comments.
 
 An app lists the subpath under `lint.plugins` in its `deno.json`, at the version its import of
 `@spy4x/preact-theme` uses. `deno lint` resolves a plugin by its full specifier and does not read
