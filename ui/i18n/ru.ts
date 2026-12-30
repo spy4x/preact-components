@@ -427,8 +427,7 @@ export default {
   "Kbd.then": "затем",
   "Kbd.up": "Стрелка вверх",
   "LanguageDialog.closeLabel": "Закрыть",
-  "LanguageDialog.description":
-    "Язык меню, кнопок и сообщений. Даты и числа задаются в разделе «Форматы».",
+  "LanguageDialog.description": "Язык меню, кнопок и сообщений.",
   "LanguageDialog.done": "Готово",
   "LanguageDialog.title": "Язык",
   "LanguagePicker.automatic": "Автоматически: {language}, как на устройстве",

@@ -141,9 +141,9 @@ function LanguageDialogDemo() {
         <LanguageDialog
           open={open.value}
           onClose={() => open.value = false}
-          languages={DEMO_LANGUAGES}
-          current={language.current}
-          automatic={language.automatic}
+          languages={language.offline ? language.unavailable : DEMO_LANGUAGES}
+          current={language.offline ? null : language.current}
+          automatic={language.offline ? undefined : language.automatic}
           pending={language.pending}
           unavailable={language.unavailable}
           failed={language.failed}
@@ -2033,7 +2033,7 @@ export const inputDemos = {
   },
   LanguagePicker: {
     summary:
-      "Every language by its own name: a list for an app's settings, or plain links that work without JavaScript, in a row for a website's footer or behind a globe menu for its header.",
+      "Show each language by its own name in a settings list, a website footer or a header menu.",
     wide: false,
     props: [
       {
@@ -2047,7 +2047,7 @@ export const inputDemos = {
         type: `"list" | "links" | "menu"`,
         default: `"list"`,
         description:
-          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
+          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. Links need a network connection but work without JavaScript. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
       },
       {
         name: "onSelect / href",
@@ -2104,7 +2104,7 @@ export const inputDemos = {
   },
   LanguageDialog: {
     summary:
-      "The language list in a dialog: a choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
+      "A choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
     wide: false,
     props: [
       {
@@ -2121,7 +2121,7 @@ export const inputDemos = {
         name: "automatic / pending / unavailable / failed",
         type: "string / string | null / string[] / string",
         description:
-          "As on `LanguagePicker`: the device's language, and the loading, offline and error states.",
+          "As on `LanguagePicker`: the device's language, and the loading, offline and error states. Turn on Offline to try a list where every language needs a connection. Tab then stops on the list itself.",
       },
       {
         name: "labels / pickerLabels",
