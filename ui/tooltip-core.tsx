@@ -191,7 +191,8 @@ export function TooltipCore(
   // Measure the CSS placement (including the bridge and logical direction) before lifting the
   // surface into the top layer. Keep the same node for hover and aria-describedby.
   const engagement = engagements.value
-  const open = !anchored && !dismissed.value && (hovered.value || focused.value)
+  const active = hovered.value || focused.value
+  const open = !anchored && !dismissed.value && active
   useLayoutEffect(() => {
     const surface = surfaceRef.current
     const bubble = surface?.firstElementChild
@@ -209,7 +210,7 @@ export function TooltipCore(
     return promote?.(surface, () => dismissed.value = true)
   }, [engagement, enabled, inView, open, placement, open && content])
 
-  const engaged = !!anchored && (hovered.value || focused.value)
+  const engaged = !!anchored && active
   const hidden = dismissed.value || (!!anchored && !(engaged && inView))
 
   // An anchored surface does not follow its control by CSS. A scroll of a box around the control
