@@ -539,7 +539,11 @@ function passiveHintSpecs(): Spec[] {
         await requireCentreInView(page, `document.querySelector('${selector}')`)
         const button = page.locator(selector)
         if (change === "resize") {
-          await button.evaluate((control) => control.style.marginInlineStart = "10vw")
+          // Isolate horizontal movement from the guide's responsive reflow and scroll anchoring.
+          await button.evaluate((control) => {
+            document.documentElement.style.overflowAnchor = "none"
+            control.style.cssText = "position:fixed;top:300px;left:50vw"
+          })
         }
         await button.focus()
         await page.keyboard.press("Shift+Tab")
@@ -555,8 +559,12 @@ function passiveHintSpecs(): Spec[] {
           }
           return
         }
-        if (change === "resize") await page.setViewportSize({ width: 500, height: 844 })
-        else {
+        if (change === "resize") {
+          const before = (await button.boundingBox())!
+          await page.setViewportSize({ width: 700, height: 844 })
+          const moved = (await button.boundingBox())!.x - before.x
+          if (moved !== 155) throw new Error(`button moved ${moved}px, wanted 155`)
+        } else {
           await button.evaluate((control) => {
             const banner = document.createElement("div")
             banner.style.height = "60px"
@@ -613,6 +621,18 @@ function passiveHintSpecs(): Spec[] {
       await second.and(page.locator(":focus")).waitFor()
       await twoFrames(page)
       await hintOf(second).waitFor({ timeout: 2000 })
+    }),
+    spec("it flips below when the upper label fills the trailing edge", async (page) => {
+      const { first, second, hintOf, tabToFirst } = await hintedModal(page)
+      await first.evaluate((button) => button.style.textAlign = "end")
+      await tabToFirst()
+      await page.keyboard.press("Tab")
+      await second.and(page.locator(":focus-visible")).waitFor()
+      await hintOf(second).waitFor()
+      const button = (await second.boundingBox())!
+      const hint = (await hintOf(second).boundingBox())!
+      const gap = hint.y - button.y - button.height
+      if (Math.abs(gap - 8) > 1) throw new Error(`gap below was ${gap}px, wanted 8`)
     }),
     spec("it never takes the click of the button stacked above", async (page) => {
       const { first, second, last, hintOf } = await hintedModal(page)
