@@ -546,6 +546,8 @@ export function PricingTable(
 
 /** Words {@link PlanCard} shows. Each one has an English default. */
 export interface PlanCardLabels {
+  /** Badge under a highlighted plan's name. Defaults to "Recommended". */
+  recommendation?: string
   /**
    * Each status, in words. Defaults to `"Trial"`, `"Active"`, `"Past due"`, `"Cancelled"`,
    * `"Incomplete"` and `"Paused"`, merged key by key, so a caller may pass some alone. A status with
@@ -579,6 +581,7 @@ export interface PlanCardLabels {
 
 /** The English words {@link PlanCard} uses when a caller passes none. */
 export const defaultPlanCardLabels: PlanCardLabels = {
+  recommendation: "Recommended",
   status: statusWords(ENGLISH),
   per: defaultPricingTableLabels.per,
   trialEnds: (date) => `Trial ends on ${date}`,
@@ -629,6 +632,8 @@ export interface PlanComparison {
   priceNote?: string
   /** Spoken before each struck amount, such as `"standard price"`. */
   label: string
+  /** Show the label before each struck amount instead of only reading it aloud. */
+  showLabel?: boolean
   /** The visible line under the prices saying what the struck amounts are. */
   note: string
 }
@@ -639,6 +644,8 @@ export interface StruckPriceProps {
   amount: string
   /** Spoken before the amount, such as `"regular price"`. */
   label: string
+  /** Show the label before the amount instead of only reading it aloud. */
+  showLabel?: boolean
   /** Extra classes, usually the text size. */
   class?: string
 }
@@ -659,10 +666,12 @@ export interface StruckPriceProps {
  * </p>
  * ```
  */
-export function StruckPrice({ amount, label, class: className }: StruckPriceProps): JSX.Element {
+export function StruckPrice(
+  { amount, label, showLabel, class: className }: StruckPriceProps,
+): JSX.Element {
   return (
     <span class={join("relative font-normal wrap-anywhere text-muted", className)}>
-      <span class="sr-only">{`, ${label} `}</span>
+      {showLabel ? `${label} ` : <span class="sr-only">{`, ${label} `}</span>}
       <s>
         <bdi>{displayPrice(amount)}</bdi>
       </s>
@@ -718,6 +727,8 @@ export interface PlanCardProps {
   notes?: ComponentChildren
   /** Draws the card with a stronger border, to set it apart from the cards beside it. */
   highlighted?: boolean
+  /** Show `labels.recommendation` under the name when the card is highlighted. */
+  showRecommendation?: boolean
   /**
    * Joins the rows of the parent grid, so the headers, bodies and footers of the cards in one row
    * line up, their titles and status pills sit at the top of the header and their actions start at
@@ -831,6 +842,7 @@ export function PlanCard(
     action,
     notes,
     highlighted = false,
+    showRecommendation,
     subgrid = false,
     periodEnd,
     cancelAtPeriodEnd = false,
@@ -891,6 +903,7 @@ export function PlanCard(
             <StruckPrice
               amount={oldPrice}
               label={compare.label}
+              showLabel={compare.showLabel}
               class={status === undefined ? "text-xl" : "text-sm"}
             />
           )}
@@ -912,7 +925,12 @@ export function PlanCard(
             )
             : priceNote}
           {oldPriceNote && compare && (
-            <StruckPrice amount={oldPriceNote} label={compare.label} class="text-sm" />
+            <StruckPrice
+              amount={oldPriceNote}
+              label={compare.label}
+              showLabel={compare.showLabel}
+              class="text-sm"
+            />
           )}
         </p>
       )}
@@ -935,6 +953,9 @@ export function PlanCard(
       <div class={join("pc-card-header gap-2", subgrid && "items-start")}>
         <div class="flex flex-col gap-1">
           <Heading class="text-lg font-semibold">{planName}</Heading>
+          {highlighted && showRecommendation && words.recommendation && (
+            <span class={join(pillClasses, BADGE_FILLED_ACCENT)}>{words.recommendation}</span>
+          )}
           {description && <p class="text-sm text-muted">{description}</p>}
         </div>
         {statusWord && <span class={join(pillClasses, BADGE_OUTLINE_GRAY)}>{statusWord}</span>}
