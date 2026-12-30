@@ -1,8 +1,24 @@
 import { assertEquals } from "@std/assert"
 import type { Browser, ConsoleMessage } from "playwright-core"
-import { abortedResource, runSpec, type Spec } from "./runner.ts"
+import { abortedResource, loadSpecs, runSpec, type Spec } from "./runner.ts"
 import { specs as pricing } from "./ui/pricing-table.spec.ts"
 import { specs as storefront } from "./ui/storefront.spec.ts"
+
+Deno.test("a changed spec file does not exclude other specs from a pull request", async () => {
+  const event = Deno.env.get("CI_PIPELINE_EVENT")
+  const files = Deno.env.get("CI_PIPELINE_FILES")
+  try {
+    Deno.env.set("CI_PIPELINE_EVENT", "pull_request")
+    Deno.env.set("CI_PIPELINE_FILES", '["pages/e2e/ui/pricing-table.spec.ts"]')
+    const specs = await loadSpecs()
+    for (const spec of [...pricing, ...storefront]) assertEquals(specs.includes(spec), true)
+  } finally {
+    if (event === undefined) Deno.env.delete("CI_PIPELINE_EVENT")
+    else Deno.env.set("CI_PIPELINE_EVENT", event)
+    if (files === undefined) Deno.env.delete("CI_PIPELINE_FILES")
+    else Deno.env.set("CI_PIPELINE_FILES", files)
+  }
+})
 
 /** Emit an exception during navigation and console messages during the spec. */
 async function run(
