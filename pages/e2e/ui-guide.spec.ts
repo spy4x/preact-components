@@ -784,10 +784,10 @@ function lazyRetrySpec(): Spec {
  */
 function headerNameSpec(): Spec {
   return {
-    name: "Guide shell: the header shows the full package name at 390, 640, 900, 1000 and 1280 px",
+    name: "Guide shell: the header shows the full package name clear of search from 320 px",
     pageId: "overview",
     run: async (page) => {
-      for (const width of [390, 640, 900, 1000, 1280]) {
+      for (const width of [320, 360, 390, 640, 900, 1000, 1280]) {
         await page.setViewportSize({ width, height: 800 })
         const problem = await page.locator(`[data-e2e="ui-guide-title"]`).evaluate((title) => {
           const name = title.firstElementChild as HTMLElement
@@ -801,9 +801,8 @@ function headerNameSpec(): Spec {
             return "the name ends in an ellipsis"
           }
           const right = Math.max(...lines.map((line) => line.right))
-          if (right > controls.left) {
-            return `the name runs ${right - controls.left}px under the controls`
-          }
+          const gap = controls.left - right
+          if (gap < 4) return `only ${gap}px between the name and the search button`
           const outside = lines.find((line) => line.top < header.top || line.bottom > header.bottom)
           if (outside) return `a line of the name leaves the bar: ${JSON.stringify(outside)}`
           const author = document.querySelector(`[data-e2e="ui-guide-author"]`) as

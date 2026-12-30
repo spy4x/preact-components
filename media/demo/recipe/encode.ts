@@ -234,8 +234,9 @@ export async function encodeDemo(options: EncodeOptions): Promise<EncodeSummary>
     }
     const graph = [
       `${titleCard}[title]`,
-      // setpts before fps: fps then holds each frame of a concat list for its listed duration.
-      `[0:v]trim=start=${trim},setpts=PTS-STARTPTS,fps=${FPS},${fit}[take]`,
+      // Cap the last still at the take's end so it cannot push the end card out of the video.
+      `[0:v]trim=start=${trim},setpts=PTS-STARTPTS,fps=${FPS},` +
+      `trim=duration=${takeSeconds.toFixed(3)},${fit}[take]`,
       `${endCard}[end]`,
       `[title][take][end]concat=n=3:v=1:a=0,${burned.join(`,`)}[v]`,
       `[1:a]${music0},volume=${gain}dB[a]`,
@@ -245,6 +246,7 @@ export async function encodeDemo(options: EncodeOptions): Promise<EncodeSummary>
         `ffmpeg`,
         ...[`-y`, `-hide_banner`, `-loglevel`, `error`, ...input(take), `-i`, music],
         ...[`-filter_complex`, graph, `-map`, `[v]`, `-map`, `[a]`, `-t`, total.toFixed(3)],
+        ...[`-fflags`, `+bitexact`, `-flags:v`, `+bitexact`, `-flags:a`, `+bitexact`],
         ...[`-map_metadata`, `-1`, ...codec, file],
       ])
     const budget = Math.max(1, total / 45) * BUDGET_BYTES_PER_45_SECONDS
@@ -279,20 +281,31 @@ export async function encodeDemo(options: EncodeOptions): Promise<EncodeSummary>
       throw new Error(`the mix is too loud, so both videos were deleted: ${loud.join(`; `)}`)
     }
 
+    for (const file of [`${out}/demo.webm`, `${out}/demo.mp4`]) {
+      const range = await run([
+        ...[`ffprobe`, `-v`, `error`, `-select_streams`, `v:0`],
+        ...[`-show_entries`, `stream=color_range`, `-of`, `csv=p=0`, file],
+      ])
+      if (range.trim() !== `tv`) throw new Error(`${file}: expected TV range, got ${range}`)
+    }
     const still = typeof options.poster === `string`
       ? [`-i`, options.poster]
       : [...input(take), `-ss`, `${trim + (options.poster ?? 0)}`]
-    await run([
-      `ffmpeg`,
-      ...[`-y`, `-hide_banner`, `-loglevel`, `error`, ...still, `-frames:v`, `1`, `-vf`, fit],
-      ...[`-map_metadata`, `-1`, `-c:v`, `libwebp`, `-quality`, `82`, `${out}/poster.webp`],
-    ])
-    await run([
-      `ffmpeg`,
-      ...[`-y`, `-hide_banner`, `-loglevel`, `error`, `-i`, `${out}/poster.webp`],
-      ...[`-vf`, `scale=640:-2:flags=lanczos`, `-c:v`, `libwebp`, `-quality`, `82`],
-      `${out}/poster-640.webp`,
-    ])
+    // Both sizes use the original still. Keep the larger poster near 45 KB on phones.
+    const poster = (name: string, quality: number, filter: string) =>
+      run([
+        `ffmpeg`,
+        ...[`-y`, `-hide_banner`, `-loglevel`, `error`, ...still, `-frames:v`, `1`, `-vf`, filter],
+        ...[`-map_metadata`, `-1`, `-c:v`, `libwebp`, `-quality`, String(quality)],
+        ...[`-compression_level`, `6`, `${out}/${name}.webp`],
+      ])
+    for (const quality of [82, 74, 66, 58, 50]) {
+      await poster(`poster`, quality, fit)
+      if (quality === 50 || await size(`${out}/poster.webp`) <= 45_000) {
+        await poster(`poster-640`, quality, `${fit},scale=640:-2:flags=lanczos`)
+        break
+      }
+    }
 
     const over = bytes.webm > budget || bytes.mp4 > budget ? ` (above the ${budget} B aim)` : ``
     console.log(
