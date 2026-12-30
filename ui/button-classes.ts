@@ -52,17 +52,19 @@ const variantClasses: Record<ButtonVariant, string> = {
 const sizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
   // The minimum height sets each size, a secondary or outline border included, so every variant
-  // is one height: `sm` is 32 px; `md` and `lg` are at least 44 px on a phone, the tap
-  // target of the house design language, and 36 and 40 px from the `sm` breakpoint up. The
-  // padding only spaces text that wraps past that height.
-  sm: "min-h-8 px-2 py-1 text-xs",
+  // is one height: at least 44 px on a phone, the tap target of the house design language, and
+  // 32, 36 and 40 px for `sm`, `md` and `lg` from the `sm` breakpoint up. The padding only spaces
+  // text that wraps past that height.
+  // `sm` sets its phone size with `max-sm:`: callers pass `min-h-9`, which `tailwind-merge`
+  // replaces only at the same breakpoint, so an `sm:min-h-8` here would win over it on a desktop.
+  sm: "min-h-8 max-sm:min-h-11 max-sm:min-w-11 px-2 py-1 text-xs",
   md: "min-h-11 px-3 py-1 text-sm sm:min-h-9",
   lg: "min-h-11 px-4 py-1 text-base sm:min-h-10",
 }
 
 const iconSizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
-  sm: "size-8",
+  sm: "size-8 max-sm:size-11",
   md: "size-11 sm:size-9",
   lg: "size-11 sm:size-10",
 }
@@ -77,9 +79,10 @@ const iconSizeClasses: Record<ButtonSize | "none", string> = {
  *
  * @param variant Visual role, defaults to `"primary"`.
  * @param size Control height, defaults to `"md"`, which is at least 44 px on a phone and 36 px
- *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is 32 px. Every
- *   variant is the same height at a size. The `icon` variant maps it to a square box. `"none"` adds
- *   no padding, gap, text size, minimum height or box size.
+ *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is at least 44 by
+ *   44 px on a phone and 32 px from `sm` up. Every variant is the same height at a size. The `icon`
+ *   variant maps it to a square box. `"none"` adds no padding, gap, text size, minimum height or
+ *   box size.
  * @param className Extra utilities supplied by the caller, appended last.
  * @returns The `class` attribute value.
  */

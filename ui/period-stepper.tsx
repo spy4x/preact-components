@@ -189,7 +189,7 @@ export function PeriodStepper({
       ref={returnRef}
       variant="ghost"
       size="sm"
-      class={isCurrent ? "invisible h-0 min-h-0 py-0" : "my-1"}
+      class={isCurrent ? "invisible h-0 min-h-0 max-sm:min-h-0 py-0" : "my-1"}
       hotkey={singleKeys && !isCurrent ? currentHotkey : undefined}
       onClick={goToCurrent}
     >

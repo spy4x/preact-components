@@ -283,6 +283,38 @@ function coachmarkSpecs(): Spec[] {
         return describeBoxes(surface, target)
       },
     },
+    ...[390, 360].map((width): Spec => ({
+      name: `Coachmark: at ${width} px × is at least 44 by 44 px, level with a one-line title, ` +
+        "in a header no taller than on a desktop, and its focus ring stays inside the surface",
+      pageId: "ui",
+      run: async (page) => {
+        const { surface, toggle, close } = await coachmarkCard(page, width, 800)
+        await toggle.press("Enter")
+        await surface.and(page.locator(":popover-open")).waitFor()
+        const seen = await close.evaluate((button) => {
+          const header = button.parentElement!
+          const surface = button.closest("[data-coachmark-mode]")!.getBoundingClientRect()
+          const title = header.querySelector("h2")!.getBoundingClientRect()
+          const box = button.getBoundingClientRect()
+          return {
+            width: box.width,
+            height: box.height,
+            headerHeight: header.getBoundingClientRect().height,
+            offTitle: Math.abs((box.top + box.bottom - title.top - title.bottom) / 2),
+            room: Math.min(box.top - surface.top, surface.right - box.right),
+          }
+        })
+        const facts = JSON.stringify(seen)
+        if (seen.width < 44 || seen.height < 44) throw new Error(`× is under 44 px: ${facts}`)
+        // On a desktop the header is 32 px and × sits 4 px below the title's middle.
+        if (seen.headerHeight > 32 || seen.offTitle > 4) {
+          throw new Error(`× is off its title or makes the header taller: ${facts}`)
+        }
+        // The ring and its gap take 4 px around the button.
+        if (seen.room < 4) throw new Error(`× has no room for its focus ring: ${facts}`)
+        return facts
+      },
+    })),
     {
       name: "Coachmark: a ref target gets the hint on its right; × closes it and focus goes " +
         "back to its opener",

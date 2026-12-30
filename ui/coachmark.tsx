@@ -512,6 +512,8 @@ export function Coachmark(
           <Button
             variant="icon"
             size="sm"
+            // Gives back what the phone's 44 px target adds, so the cross stays level with the title.
+            class="max-sm:-my-2 max-sm:-me-2"
             aria-label={closeLabel}
             title={closeLabel}
             onClick={() => requestClose("close")}

@@ -21,10 +21,10 @@ const CALLER_CLASSES = [undefined, "mt-2", "px-8", "size-12 text-lg"]
  * SHA-256 of `buttonClasses` for every variant, size and caller class above, one per line, as
  * `ui/button.tsx` composed them before the tables moved to `button-classes.ts` (#1367), recomputed
  * for the 44 px phone height of the md and lg sizes (#757), for one height across variants (#825),
- * for the primary fill tokens (#1797) and for the pressed toggle's look (#1747). Recompute it only
- * for a deliberate change to a button's look.
+ * for the primary fill tokens (#1797), for the pressed toggle's look (#1747) and for the 44 px phone
+ * size of `sm` (#2818). Recompute it only for a deliberate change to a button's look.
  */
-const CLASSES_BEFORE_THE_MOVE = "21604a463ed4e0b6b27b9c6131fdb1ad89e02ba44dc0f810085ba519c08dcb6f"
+const CLASSES_BEFORE_THE_MOVE = "c4200a80de790fd463311553247979cb166c3bfe688134eb3cdd53462cea64c4"
 
 describe("buttonClasses", () => {
   it("composes every variant, size and caller class as it did before the move", async () => {
@@ -82,10 +82,19 @@ describe("buttonClassesJoined", () => {
     )
   })
 
-  it("makes an sm text button 32 px on every screen", () => {
-    const classes = buttonClassesJoined("primary", "sm").split(" ")
-    expect(classes).toContain("min-h-8")
-    expect(buttonClassesJoined("primary", "sm")).not.toMatch(/min-h-11|sm:min-h|size-11|sm:size-9/)
+  it("makes an sm button at least 44 by 44 px on a phone and 32 px from sm up", () => {
+    expect(buttonClassesJoined("primary", "sm").split(" ")).toEqual(
+      expect.arrayContaining(["min-h-8", "max-sm:min-h-11", "max-sm:min-w-11"]),
+    )
+    expect(buttonClassesJoined("icon", "sm").split(" ")).toEqual(
+      expect.arrayContaining(["size-8", "max-sm:size-11"]),
+    )
+  })
+
+  it("keeps a caller's own desktop height on an sm button", () => {
+    const classes = buttonClasses("primary", "sm", "min-h-9").split(" ")
+    expect(classes).toEqual(expect.arrayContaining(["min-h-9", "max-sm:min-h-11"]))
+    expect(classes.filter((name) => /^(sm:)?min-h-/.test(name))).toEqual(["min-h-9"])
   })
 
   it("draws the outline variant's edge in the button border token, 3:1 off the page and a card", () => {
