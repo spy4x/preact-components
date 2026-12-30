@@ -448,9 +448,8 @@ behind an `rtl:` or `ltr:` variant is not reported: it already says which direct
 `registerSpacingTests({ ..., logicalDirection: true })` registers a second test that fails on each
 one; it is off by default, because an app that only ever renders left to right loses nothing.
 
-This repository holds its own packages to it in `infra/scripts/spacing-scale.test.ts`, with a list
-of the UI guide's files that still have physical classes and a list of the exact classes that must
-not flip.
+This repository enforces logical sides in `infra/scripts/spacing-scale.test.ts`. Each exception
+lists the exact classes that must stay fixed and explains why.
 
 Leave test files out: they spell out classes to assert on. Comments are read, because Tailwind's
 own scanner reads them and emits CSS for a class it finds there; a word counts only when it has the

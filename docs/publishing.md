@@ -159,6 +159,9 @@ A new package added later is created on jsr.io the same way before the tag that 
   `gh run rerun <id> --failed --repo spy4x/preact-components`, then restart the Woodpecker tag
   pipeline once that run is green. A real failure is fixed in a pull request, and the tag moves to
   the merge commit as above.
+
+  If you push the same tag again on the same commit, `full-run` can see the earlier failure
+  before GitHub lists the new run. Once the new run succeeds, restart the Woodpecker tag pipeline.
 - **`deno publish` names packages that do not exist:** nothing was published. Create them on
   jsr.io, then restart the pipeline.
 - **`deno publish` fails part-way:** the packages published before the failure are on JSR for good.

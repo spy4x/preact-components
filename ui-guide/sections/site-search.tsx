@@ -13,7 +13,7 @@ import { DemoNote } from "./demo-note.tsx"
 import { SITE_SEARCH_DEMO_SRC } from "./site-search-entries.ts"
 
 /**
- * Two `SiteSearch` triggers over the same pretend site: the field and the icon. The field opens on
+ * Both triggers load the palette on demand for the same pretend site. The field opens on
  * Ctrl+Shift+F (⌘⇧F on a Mac), since the page's header search owns `/` and Ctrl+K; the icon has no
  * hotkey. The button below them calls `openSiteSearch("pricing")`, which opens the first of the
  * two, the field. The note shows how many sessions
