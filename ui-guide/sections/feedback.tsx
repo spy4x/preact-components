@@ -400,9 +400,9 @@ function ToastrDemo() {
         <code>data-e2e="{undoActionHook}"</code>, from its action's{" "}
         <code>dataE2E</code>. Each toast shows the title it was pushed with, or its kind's default.
         Rename puts focus in the name field, and it stays there once the toast closes. Hover the
-        stack to pause every timer. A modal dialog that blocks the stack also pauses the timers.
-        On a toast kept open after Undo, Alt+T skips Details and focuses
-        Undo first, then Dismiss once Undo has run.
+        stack to pause every timer. A modal dialog that blocks the stack also pauses the timers. On
+        a toast kept open after Undo, Alt+T skips Details and focuses Undo first, then Dismiss once
+        Undo has run.
       </DemoNote>
       {toasts.length === 0 ? <DemoNote>Nothing pushed yet.</DemoNote> : null}
       <Toastr
