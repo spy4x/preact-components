@@ -611,7 +611,8 @@ const { filters: f } = useUrlFilters({
 
 A supplementary hint on a trigger, revealed by hover and by keyboard focus, anchored with CSS. When
 it is revealed, a hint that would run past the left or right edge of the screen slides back inside
-it with an 8 px gutter.
+it with an 8 px gutter. If a scrolling cell would clip the hint, it opens in the browser's top
+layer. Scrolling the trigger away from that position or resizing the window dismisses it.
 Two rules go together and the component holds both: **a hint can be dismissed**, and **a hint can be
 pointed at**. Escape hides it and drops `aria-describedby` without moving focus, and it comes back on
 the next hover or focus; the surface takes pointer events and the gap between trigger and hint is the
