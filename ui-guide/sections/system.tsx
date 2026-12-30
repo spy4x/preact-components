@@ -3852,7 +3852,7 @@ useEffect(() => {
                 labels={rtl
                   ? { menu: "القائمة", nav: "التنقل الرئيسي" }
                   : { nav: "Navigation with language links" }}
-                actions={<Button size="sm">{rtl ? "ابدأ" : "Start"}</Button>}
+                actions={<Button class="min-w-11">{rtl ? "ابدأ" : "Start"}</Button>}
                 phoneMenuFooter={
                   <LanguagePicker
                     mode="links"

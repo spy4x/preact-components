@@ -4568,6 +4568,10 @@ export const specs: readonly Spec[] = [
           const header = tab.locator(selector)
           if (await header.count() !== 1) throw new Error(`missing ${dir} phone language demo`)
           await header.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }))
+          const action = await header.locator("button").boundingBox()
+          if (!action || action.width < 44 || action.height < 44) {
+            throw new Error(`${dir} phone header action must be at least 44 × 44 px`)
+          }
           await header.locator("summary").press("Enter")
           const panel = header.locator('[data-e2e="site-header-panel"]')
           if (!await panel.locator("a[hreflang]").count()) {
