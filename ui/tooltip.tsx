@@ -62,10 +62,9 @@ export type TooltipProps =
  * Supplementary hint attached to a trigger, revealed on hover and on keyboard focus.
  *
  * Positioning is CSS first: the wrapper is `relative`, the surface `absolute` plus one of four
- * static anchor utility sets, so the component renders on the server. When the trigger is hovered
- * or focused, the bubble is measured once and the surface slides sideways to stay inside the
- * viewport with an 8 px gutter, the same `shiftIntoView` `ThemeToggle` and `Coachmark` use. There
- * is no scroll listener and no resize listener, so it costs nothing while nobody is on it.
+ * static anchor utility sets, so the component renders on the server. On hover or focus the hint
+ * moves to the browser's top layer, sliding sideways to keep an 8 px viewport gutter. Scrolling
+ * an ancestor or resizing the window dismisses it.
  *
  * The wrapper is the described element: it carries `aria-describedby`, and the tooltip surface
  * carries that id and `role="tooltip"`. The trigger keeps its own name through `ariaLabel`, so the

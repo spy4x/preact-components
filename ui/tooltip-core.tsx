@@ -185,11 +185,10 @@ export function TooltipCore(
     channel.value = true
   }
 
-  // Slide the surface sideways so the bubble fits the viewport, before the browser paints it. The
-  // bubble is measured where its anchor puts it, with no slide, so a hint that fits again after a
-  // resize goes back to centre. A `transform` rather than `translate`: the anchor utilities already
-  // set `translate`, and the two properties add up.
+  // Measure the CSS placement (including the bridge and logical direction) before lifting the
+  // surface into the top layer. Keep the same node for hover and aria-describedby.
   const engagement = engagements.value
+  const open = !anchored && !dismissed.value && (hovered.value || focused.value)
   useLayoutEffect(() => {
     const surface = surfaceRef.current
     const bubble = surface?.firstElementChild
@@ -197,13 +196,29 @@ export function TooltipCore(
     surface.style.transform = ""
     const box = bubble.getBoundingClientRect()
     const width = document.documentElement.clientWidth
-    if (!anchored) {
-      const shift = shiftIntoView(box.left, box.right, width)
-      if (shift !== 0) surface.style.transform = `translateX(${shift}px)`
+    if (anchored) {
+      if (inView) anchored.position(surface, box, width, inView)
       return
     }
-    if (inView) anchored.position(surface, box, width, inView)
-  }, [engagement, enabled, inView])
+    if (!open || !surface.isConnected) return
+    const { left, top } = surface.getBoundingClientRect()
+    const x = left + shiftIntoView(box.left, box.right, width)
+    surface.popover = "manual"
+    surface.style.cssText =
+      `position:fixed;inset:${top}px auto auto ${x}px;translate:none;margin:0;background:transparent;overflow:visible`
+    surface.showPopover()
+    const dismiss = () => dismissed.value = true
+    const stop = capture("scroll", (event) => {
+      if (event.target instanceof Node && event.target.contains(surface)) dismiss()
+    })
+    globalThis.addEventListener("resize", dismiss)
+    return () => {
+      stop()
+      globalThis.removeEventListener("resize", dismiss)
+      surface.removeAttribute("popover")
+      surface.style.cssText = ""
+    }
+  }, [engagement, enabled, inView, open, placement, open && content])
 
   const engaged = !!anchored && (hovered.value || focused.value)
   const hidden = dismissed.value || (!!anchored && !(engaged && inView))
