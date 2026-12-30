@@ -412,7 +412,7 @@ export function Overview(
               copy={copy}
               textLabel={labels.themeInstallText}
               copyLabel={labels.copyThemeInstall}
-              class="bg-canvas max-sm:gap-1 max-sm:py-1 max-sm:pr-1 max-sm:[&_code]:text-xs"
+              class="bg-canvas max-sm:gap-1 max-sm:py-1 max-sm:pe-1 max-sm:[&_code]:text-xs"
             />
           </Step>
           <Step number={2} title={labels.startUse} body={labels.startUseBody}>
@@ -420,7 +420,7 @@ export function Overview(
               class="min-w-0 overflow-hidden rounded-lg bg-scrim-strong text-scrim-foreground"
               data-e2e="ui-guide-usage"
             >
-              <div class="flex items-center justify-between gap-2 border-b border-on-scrim py-1 pr-2 pl-4">
+              <div class="flex items-center justify-between gap-2 border-b border-on-scrim py-1 pe-2 ps-4">
                 <span class="font-mono text-xs text-on-scrim-muted">{USAGE_FILE}</span>
                 <CopyButton
                   textToCopy={USAGE_SNIPPET}

@@ -141,7 +141,7 @@ export function MiniApp(): JSX.Element {
   return (
     <div
       data-e2e="mini-app"
-      class="@container relative isolate overflow-hidden rounded-xl border border-subtle bg-surface text-left shadow-sm"
+      class="@container relative isolate overflow-hidden rounded-xl border border-subtle bg-surface text-start shadow-sm"
     >
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle px-4 py-3">
         <div class="flex items-center gap-2">
@@ -177,7 +177,7 @@ export function MiniApp(): JSX.Element {
           onDismiss={toasts.remove}
           dataE2E="mini-app-toasts"
           // Important: the stack's own `fixed`, offsets and widths stay in its class, and these win.
-          class="absolute! top-auto! right-4! bottom-4! left-4! z-10! ml-auto w-auto! max-w-sm!"
+          class="absolute! top-auto! end-4! bottom-4! start-4! z-10! ms-auto w-auto! max-w-sm!"
         />
       </div>
 
@@ -185,7 +185,7 @@ export function MiniApp(): JSX.Element {
         <div
           role="group"
           aria-label="Filter projects by status"
-          class="flex flex-wrap gap-1 border-b border-subtle p-2 @3xl:w-48 @3xl:shrink-0 @3xl:flex-col @3xl:border-r @3xl:border-b-0 @3xl:p-3"
+          class="flex flex-wrap gap-1 border-b border-subtle p-2 @3xl:w-48 @3xl:shrink-0 @3xl:flex-col @3xl:border-e @3xl:border-b-0 @3xl:p-3"
         >
           {(["all", ...Object.keys(STATUS)] as Filter[]).map((entry) => (
             <Button

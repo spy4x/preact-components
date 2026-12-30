@@ -632,6 +632,87 @@ async function keyboardCard(page: Page) {
 function toastrKeyboardSpecs(): Spec[] {
   return [
     {
+      name: "Toastr: modal dialogs hold a new Undo until the last dialog closes",
+      pageId: "ui",
+      run: async (page) => {
+        const { undo, undoToast, expectFocus } = await keyboardCard(page)
+        const duration = Number(await undo.getAttribute("data-duration"))
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await undo.focus()
+        const outer = await page.evaluateHandle(() => {
+          const dialog = document.createElement("dialog")
+          document.body.append(dialog)
+          dialog.showModal()
+          return dialog
+        })
+        const inner = await outer.evaluateHandle((dialog) => {
+          const child = document.createElement("dialog")
+          dialog.append(child)
+          child.showModal()
+          return child
+        })
+        await undo.dispatchEvent("click")
+        await heldFor(page, undoToast, duration * 2, "behind two modal dialogs")
+        await inner.evaluate((dialog) => dialog.close())
+        await heldFor(page, undoToast, duration * 2, "behind the outer modal dialog")
+        await outer.evaluate((dialog) => dialog.close())
+        await heldFor(page, undoToast, duration * 0.8, "after both dialogs closed")
+        await expectFocus(undo, "the button focused before the dialogs opened")
+        await page.keyboard.press("Alt+t")
+        await expectFocus(undoToast.getByRole("button", { name: "Undo" }), "Undo")
+        await page.clock.resume()
+        await axeCleanIn(page, TOAST_STACK_SELECTOR)
+        await page.keyboard.press("Enter")
+        if (await page.locator('[data-e2e="toast-undo-count"]').textContent() !== "1") {
+          throw new Error("Undo did not run exactly once after the dialogs closed")
+        }
+      },
+    },
+    {
+      name: "Toastr: modal removal resumes the remaining time even with a nonmodal dialog open",
+      pageId: "ui",
+      run: async (page) => {
+        const { undo, undoToast } = await keyboardCard(page)
+        const duration = Number(await undo.getAttribute("data-duration"))
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await undo.dispatchEvent("click")
+        await heldFor(page, undoToast, duration / 2, "before opening a modal dialog")
+        const modal = await page.evaluateHandle(() => {
+          const dialog = document.createElement("dialog")
+          const modeless = document.createElement("dialog")
+          document.body.append(dialog, modeless)
+          modeless.show()
+          dialog.showModal()
+          return dialog
+        })
+        await heldFor(page, undoToast, duration * 2, "while a modal blocked an existing toast")
+        await modal.evaluate((dialog) => dialog.remove())
+        await heldFor(page, undoToast, duration / 4, "just after modal removal")
+        await goneAfter(page, undoToast, duration / 2, "after the remaining time elapsed")
+      },
+    },
+    {
+      name: "Toastr: modal dialogs leave a stack inside the active dialog running",
+      pageId: "ui",
+      run: async (page) => {
+        const { undo, undoToast } = await keyboardCard(page)
+        const duration = Number(await undo.getAttribute("data-duration"))
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await page.locator("#demo-Toastr").evaluate((card) => {
+          const dialog = document.createElement("dialog")
+          card.before(dialog)
+          dialog.append(card)
+          dialog.showModal()
+        })
+        await undo.dispatchEvent("click")
+        await heldFor(page, undoToast, duration / 2, "inside the active dialog")
+        await goneAfter(page, undoToast, duration, "inside the active dialog")
+      },
+    },
+    {
       name: "Toastr: touch and focus reach older actions in an overflowing phone stack",
       pageId: "ui",
       run: async (page) => {
