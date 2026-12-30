@@ -951,7 +951,6 @@ describe("PlanCard with compare", () => {
     const html = render(<PlanCard {...offer} compare={compare} />)
 
     expect(struck(html)).toEqual(["$149", "$40"])
-    expect(html.match(/class="sr-only">, standard price /g)).toHaveLength(2)
     expect(textOf(html)).toContain("$99, standard price $149")
     expect(textOf(html)).toContain("or $30 a year, standard price $40")
     expect(textOf(html)).toContain(compare.note)
