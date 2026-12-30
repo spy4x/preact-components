@@ -1,21 +1,13 @@
 /**
- * Decides which browser parts `.github/workflows/browser.yml` runs: for a pull request, from the
- * files it changes, and for anything else, such as a release tag, all of them. On a pull request it
- * runs on the merge commit, whose first parent is the base.
+ * Decides which browser parts `.github/workflows/browser.yml` runs: all of them for a pull request
+ * that changes sign-in, payment or migration code and none for any other, whose browser checks the
+ * hourly run on `main` covers. Anything else, such as a release tag, runs all of them. On a pull
+ * request it runs on the merge commit, whose first parent is the base.
  *
  * @module
  */
 
-import {
-  affectedFiles,
-  isHarmless,
-  readRepository as defaultReadRepository,
-  type Repository,
-  shardsFor,
-  specFilesFrom,
-} from "./affected-specs.ts"
-import { assertVersionOnly } from "./version-only.ts"
-import { ROOT } from "./workspace.ts"
+import { isHarmless } from "./affected-specs.ts"
 
 /** One part of `pages/verify.ts`, the same as the `woodpecker.yml` step of that name. */
 export interface Part {
@@ -40,16 +32,6 @@ export const PARTS: readonly Part[] = [
   { name: "verify-rest", args: "--except=ui,e2e", devtools: true },
 ]
 
-/** Optional readers injected by tests. */
-export interface PlanOptions {
-  /** Reads a file from the pull request commit. */
-  ours?: (path: string) => Promise<string>
-  /** Reads a file from the base commit (`HEAD^1`). */
-  main?: (path: string) => Promise<string>
-  /** Reads the repository sources and package map. */
-  readRepository?: () => Promise<Repository>
-}
-
 /** The plan returned to `.github/workflows/browser.yml`. */
 export interface BrowserPlan {
   parts: readonly Part[]
@@ -57,75 +39,32 @@ export interface BrowserPlan {
   reason: string
 }
 
-const PACKAGE_CONFIG = /^[^/]+\/deno\.json$/
-
-async function gitShow(path: string): Promise<string> {
-  const { success, stdout, stderr } = await new Deno.Command("git", {
-    args: ["show", `HEAD^1:${path}`],
-  }).output()
-  if (!success) {
-    throw new Error(`git show HEAD^1:${path} failed: ${new TextDecoder().decode(stderr)}`)
-  }
-  return new TextDecoder().decode(stdout)
-}
+/**
+ * Paths of sign-in, payment and migration code: a pull request that changes one runs every browser
+ * part. A word counts only when a `/`, `.`, `_`, `-` or an end of the path bounds it on both sides.
+ */
+const SENSITIVE =
+  /(^|[/._-])(auth|login|sign-?in|sign-?up|password|passkey|otp|oauth|session|mailed-code|billing|checkout|payments?|pricing|plan-card|invoice|migrations?)([/._-]|$)/i
 
 /**
- * The parts to run, and the changed non-harmless files passed to the e2e runner.
- *
- * A part or spec is skipped only when every non-harmless changed file is proven safe, so an
- * unknown, empty, deleted or unclear list runs all ten parts and every spec.
+ * The parts to run, and the file list passed to the e2e runner, always empty: it keeps every spec.
+ * An unknown or empty list of changed files runs every part.
  *
  * @param files Changed paths, or `undefined` when they are unknown.
- * @param options File and repository readers for tests.
  */
-export async function plan(
-  files: readonly string[] | undefined,
-  options: PlanOptions = {},
-): Promise<BrowserPlan> {
+export function plan(files: readonly string[] | undefined): BrowserPlan {
   if (!files || files.length === 0) {
     return { parts: PARTS, files: [], reason: "all: changed files are unknown or empty" }
   }
-  const nonHarmless = files.filter((file) => !isHarmless(file))
-  if (nonHarmless.length === 0) {
-    return { parts: [], files: [], reason: "none: no changed file reaches a browser" }
-  }
-
-  if (nonHarmless.every((file) => PACKAGE_CONFIG.test(file))) {
-    try {
-      await assertVersionOnly(
-        nonHarmless,
-        options.ours ?? ((path) => Deno.readTextFile(new URL(path, ROOT))),
-        options.main ?? gitShow,
-      )
-      return { parts: [], files: [], reason: "none: only package versions differ from base" }
-    } catch (error) {
-      return { parts: PARTS, files: [], reason: `all: ${(error as Error).message}` }
-    }
-  }
-
-  try {
-    const repo = await (options.readRepository ?? defaultReadRepository)()
-    const specFiles = specFilesFrom(repo.sources)
-    if (nonHarmless.every((file) => specFiles.includes(file))) {
-      const count = shardsFor(nonHarmless.length, specFiles.length)
-      return {
-        parts: e2eParts(count),
-        files: [...nonHarmless],
-        reason: `spec-only: ${nonHarmless.length} spec file(s) in ${count} shard(s)`,
-      }
-    }
-    const affected = affectedFiles(nonHarmless, specFiles, repo)
-    // Reserve one file's weight for the smoke set that `pages/e2e/select.ts` adds.
-    const count = shardsFor(affected.files.size + 1, specFiles.length)
+  const sensitive = files.find((file) => !isHarmless(file) && SENSITIVE.test(file))
+  if (sensitive) {
     return {
-      parts: [PARTS[0], ...e2eParts(count), PARTS[PARTS.length - 1]],
-      files: [...nonHarmless],
-      reason:
-        `narrowed: ${affected.files.size} spec file(s) plus smoke in ${count} shard(s) (${affected.reason})`,
+      parts: PARTS,
+      files: [],
+      reason: `all: ${sensitive} is sign-in, payment or migration code`,
     }
-  } catch (error) {
-    return { parts: PARTS, files: [], reason: `all: ${(error as Error).message}` }
   }
+  return { parts: [], files: [], reason: "none: ordinary change, checked hourly on main" }
 }
 
 /** The paths a `git diff --name-only -z` printed, or `undefined` when it failed. */
@@ -144,7 +83,7 @@ export async function changedFiles(
 if (import.meta.main) {
   const output = Deno.env.get("GITHUB_OUTPUT")
   if (!output) throw new Error("GITHUB_OUTPUT is not set")
-  // Only a pull request narrows the run. A release tag, or any other event, runs every part: a
+  // Only a pull request can skip parts. A release tag, or any other event, runs every part: a
   // release commit changes package versions alone, which would otherwise plan no part at all.
   const changed = Deno.env.get("GITHUB_EVENT_NAME") === "pull_request"
     ? await changedFiles(() =>
@@ -155,7 +94,7 @@ if (import.meta.main) {
       }).output()
     )
     : undefined
-  const { parts, files, reason } = await plan(changed)
+  const { parts, files, reason } = plan(changed)
   console.log(`Changed: ${changed ? JSON.stringify(changed) : "unknown"}`)
   console.log(`Plan: ${reason}`)
   console.log(`Parts: ${parts.map((part) => part.name).join(", ") || "none"}`)
