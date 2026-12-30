@@ -1,8 +1,9 @@
 name: Pages
 
 # Deploys a tested commit of `main` to GitHub Pages: the checks live in Woodpecker
-# (`.woodpecker/woodpecker.yml`) and, for a pull request's browser checks, in `browser.yml`. GitHub
-# Pages can only be deployed by a GitHub workflow, which is why this file exists at all.
+# (`.woodpecker/woodpecker.yml`) and, for the browser checks of a release tag or of a pull request
+# that needs them, in `browser.yml`. GitHub Pages can only be deployed by a GitHub workflow, which
+# is why this file exists at all.
 #
 # Once a day, after the nightly run, or by hand. `infra/scripts/pages-source.ts` picks the newest
 # commit whose full run passed in Woodpecker and never goes back without `rollback`. The live commit
