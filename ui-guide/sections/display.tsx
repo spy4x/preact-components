@@ -3075,8 +3075,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     render: () => <PaginationDemo />,
   },
   Tooltip: {
-    summary:
-      "Hover, tap or press Tab to see a hint above a scrolling cell. Press Escape or scroll the cell to hide it.",
+    summary: "Hover, tap or press Tab to show a hint, then press Escape to hide it.",
     wide: true,
     props: [
       { name: "content", type: "ComponentChildren", description: "The hint." },

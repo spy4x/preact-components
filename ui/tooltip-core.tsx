@@ -106,10 +106,13 @@ export function TooltipCore(
     class: className,
     contentClass,
     anchored,
+    promote,
     visualOnly,
   }: Omit<TooltipProps, "ariaLabel" | "label"> & {
     /** Hide a duplicate hint from the accessibility tree without hiding its control. */
     visualOnly?: boolean
+    /** Lift a public Tooltip out of a clipping container while it is open. */
+    promote?: (surface: HTMLElement, dismiss: () => void) => void | (() => void)
     /**
      * A wrapper with no box, so the control is laid out as if it were not wrapped: for a
      * `focusable={false}` hint. The surface is rendered hidden until first engaged, then placed over
@@ -201,23 +204,9 @@ export function TooltipCore(
       return
     }
     if (!open || !surface.isConnected) return
-    const { left, top } = surface.getBoundingClientRect()
-    const x = left + shiftIntoView(box.left, box.right, width)
-    surface.popover = "manual"
-    surface.style.cssText =
-      `position:fixed;inset:${top}px auto auto ${x}px;translate:none;margin:0;background:transparent;overflow:visible`
-    surface.showPopover()
-    const dismiss = () => dismissed.value = true
-    const stop = capture("scroll", (event) => {
-      if (event.target instanceof Node && event.target.contains(surface)) dismiss()
-    })
-    globalThis.addEventListener("resize", dismiss)
-    return () => {
-      stop()
-      globalThis.removeEventListener("resize", dismiss)
-      surface.removeAttribute("popover")
-      surface.style.cssText = ""
-    }
+    const shift = shiftIntoView(box.left, box.right, width)
+    if (shift) surface.style.transform = `translateX(${shift}px)`
+    return promote?.(surface, () => dismissed.value = true)
   }, [engagement, enabled, inView, open, placement, open && content])
 
   const engaged = !!anchored && (hovered.value || focused.value)
