@@ -14,7 +14,7 @@ function tabLabels(html: string): string[] {
   const start = html.indexOf('data-e2e="rail-shell-tabbar"')
   if (start < 0) return []
   const bar = html.slice(start, html.indexOf("</nav>", start))
-  return [...bar.matchAll(/<span class="[^"]*">([^<]+)<\/span>/g)].map((m) => m[1])
+  return [...bar.matchAll(/<span class="[^"]*" dir="auto">([^<]+)<\/span>/g)].map((m) => m[1])
 }
 
 describe("RailShell", () => {
