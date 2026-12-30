@@ -186,7 +186,9 @@ export const specs: readonly Spec[] = [
       await label.evaluate(async (node) => {
         const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode()
         const marker = node.querySelector('[aria-hidden="true"]')
-        if (!text || marker?.textContent !== "*") throw new Error("Missing label or required marker")
+        if (!text || marker?.textContent !== "*") {
+          throw new Error("Missing label or required marker")
+        }
         text.textContent = "Электронная почта для нового приглашения в команду"
         await document.fonts.ready
         const range = document.createRange()
