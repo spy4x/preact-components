@@ -7,14 +7,10 @@
  * @module
  */
 
-import { isHarmless } from "./affected-specs.ts"
-
 /** One part of `pages/verify.ts`, the same as the `woodpecker.yml` step of that name. */
 export interface Part {
   name: string
   args: string
-  /** A DevTools part, which a change to Playwright specs alone cannot affect. */
-  devtools?: true
 }
 
 /** `count` e2e shard parts numbered `1/count` through `count/count`. */
@@ -27,15 +23,14 @@ function e2eParts(count: number): Part[] {
 
 /** The ten parts. `browser-plan.test.ts` holds them equal to the nightly's steps. */
 export const PARTS: readonly Part[] = [
-  { name: "verify-ui", args: "--only=ui", devtools: true },
+  { name: "verify-ui", args: "--only=ui" },
   ...e2eParts(8),
-  { name: "verify-rest", args: "--except=ui,e2e", devtools: true },
+  { name: "verify-rest", args: "--except=ui,e2e" },
 ]
 
 /** The plan returned to `.github/workflows/browser.yml`. */
 export interface BrowserPlan {
   parts: readonly Part[]
-  files: string[]
   reason: string
 }
 
@@ -46,6 +41,11 @@ export interface BrowserPlan {
 const SENSITIVE =
   /(^|[/._-])(auth|login|sign-?in|sign-?up|password|passkey|otp|oauth|session|mailed-code|billing|checkout|payments?|pricing|plan-card|invoice|migrations?)([/._-]|$)/i
 
+function isHarmless(path: string): boolean {
+  return path.endsWith(".md") || /^server\/[^/]*\.ts$/.test(path) ||
+    /^llms\/[^/]+\.txt$/.test(path) || /\.test\.tsx?$/.test(path)
+}
+
 // These files cover sign-in alongside other system components.
 const SIGN_IN_PATHS = new Set([
   "ui-guide/sections/system.tsx",
@@ -54,14 +54,13 @@ const SIGN_IN_PATHS = new Set([
 ])
 
 /**
- * The parts to run, and the file list passed to the e2e runner, always empty: it keeps every spec.
  * An unknown or empty list of changed files runs every part.
  *
  * @param files Changed paths, or `undefined` when they are unknown.
  */
 export function plan(files: readonly string[] | undefined): BrowserPlan {
   if (!files || files.length === 0) {
-    return { parts: PARTS, files: [], reason: "all: changed files are unknown or empty" }
+    return { parts: PARTS, reason: "all: changed files are unknown or empty" }
   }
   const sensitive = files.find((file) =>
     !isHarmless(file) && (SENSITIVE.test(file) || SIGN_IN_PATHS.has(file))
@@ -69,11 +68,10 @@ export function plan(files: readonly string[] | undefined): BrowserPlan {
   if (sensitive) {
     return {
       parts: PARTS,
-      files: [],
       reason: `all: ${sensitive} is sign-in, payment or migration code`,
     }
   }
-  return { parts: [], files: [], reason: "none: ordinary change, checked hourly on main" }
+  return { parts: [], reason: "none: ordinary change, checked hourly on main" }
 }
 
 /** The paths a `git diff --name-only -z` printed, or `undefined` when it failed. */
@@ -103,13 +101,9 @@ if (import.meta.main) {
       }).output()
     )
     : undefined
-  const { parts, files, reason } = plan(changed)
+  const { parts, reason } = plan(changed)
   console.log(`Changed: ${changed ? JSON.stringify(changed) : "unknown"}`)
   console.log(`Plan: ${reason}`)
   console.log(`Parts: ${parts.map((part) => part.name).join(", ") || "none"}`)
-  await Deno.writeTextFile(
-    output,
-    `parts=${JSON.stringify(parts)}\nfiles=${JSON.stringify(files)}\n`,
-    { append: true },
-  )
+  await Deno.writeTextFile(output, `parts=${JSON.stringify(parts)}\n`, { append: true })
 }

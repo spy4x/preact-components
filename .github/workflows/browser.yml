@@ -29,7 +29,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
-      files: ${{ steps.plan.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,10 +76,6 @@ jobs:
       - run: deno task --cwd pages build
       - env:
           ARGS: ${{ matrix.part.args }}
-          # The plan passes an empty file list, so the e2e runner keeps every spec
-          # (`pages/e2e/select.ts`).
-          CI_PIPELINE_EVENT: pull_request
-          CI_PIPELINE_FILES: ${{ needs.changes.outputs.files }}
         run: |
           export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
           deno task --cwd pages verify $ARGS
