@@ -207,8 +207,8 @@ describe("AppShell", () => {
   })
 
   it("gives the connection cell's word its own direction, so a long one is cut at its end", () => {
-    const cell = region(shell({ connection: "reconnecting" }), "app-shell-connection", "li")
-    expect(cell).toMatch(/<span class="[^"]*" dir="auto">[^<]+<\/span>/)
+    expect(shell({ connection: "reconnecting" }))
+      .toMatch(/<span class="[^"]*" dir="auto">Reconnecting…<\/span>/)
   })
 
   it("orders the bottom zone: connection, bell, account", () => {
