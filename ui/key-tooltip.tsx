@@ -8,13 +8,14 @@ import { capture, lift, TooltipCore } from "./tooltip-core.tsx"
 /** Follow only while engaged. A sibling can move the control without resizing or scrolling it. */
 function anchor(surface: HTMLElement) {
   const control = surface.previousElementSibling!
+  const doc = surface.ownerDocument
   const { min, max } = Math
   const rect = (element: Element | Range) => element.getBoundingClientRect()
   lift(surface)
   let frame: number
   const place = () => {
     let { left, top, right, bottom } = rect(control)
-    const width = document.documentElement.clientWidth
+    const width = doc.documentElement.clientWidth
     left = max(left, 0)
     right = min(right, width)
     top = max(top, 0)
@@ -22,34 +23,40 @@ function anchor(surface: HTMLElement) {
     for (let parent = control.parentElement; parent?.parentElement; parent = parent.parentElement) {
       const { overflowX, overflowY } = getComputedStyle(parent)
       if (overflowX !== "visible") {
-        left = max(left, rect(parent).left)
-        right = min(right, rect(parent).right)
+        const x = rect(parent).x + parent.clientLeft
+        left = max(left, x)
+        right = min(right, x + parent.clientWidth)
       }
       if (overflowY !== "visible") {
-        top = max(top, rect(parent).top)
-        bottom = min(bottom, rect(parent).bottom)
+        const y = rect(parent).y + parent.clientTop
+        top = max(top, y)
+        bottom = min(bottom, y + parent.clientHeight)
       }
     }
     const hidden = left >= right || top >= bottom
     if (surface.hidden !== hidden) surface.hidden = hidden
     if (hidden) return
     const { width: w, height: h } = rect(surface)
-    let x = (left + right - w) / 2
+    let x
     let y = top < h ? bottom : top - h
-    const above = document.elementFromPoint(x + w / 2, y + h / 2)?.closest("button,a")
-    if (above) {
+    // After a flip, check for another button under the new position.
+    position: while (true) {
+      x = (left + right - w) / 2
+      const neighbor = doc.elementFromPoint(x + w / 2, y + h / 2)?.closest("button,a")
+      if (!neighbor) break
       x = control.matches(":dir(rtl)") ? left : right - w
-      const nodes = document.createTreeWalker(above, NodeFilter.SHOW_TEXT)
-      const range = document.createRange()
-      while (y < top && bottom + h <= innerHeight && nodes.nextNode()) {
+      if (y === bottom || bottom + h > innerHeight) break
+      const nodes = doc.createTreeWalker(neighbor, NodeFilter.SHOW_TEXT)
+      const range = doc.createRange()
+      while (nodes.nextNode()) {
         range.selectNodeContents(nodes.currentNode)
         const r = rect(range)
         if (r.top < y + h - 8 && r.bottom > y + 8 && r.left < x + w && r.right > x) {
           y = bottom
-          x = (left + right - w) / 2
-          break
+          continue position
         }
       }
+      break
     }
     surface.style.inset = `${y}px auto auto ${x + shiftIntoView(x, x + w, width)}px`
   }

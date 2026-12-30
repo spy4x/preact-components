@@ -149,6 +149,7 @@ export function TooltipCore(
   const wrapperRef = useRef<HTMLElement>(null)
   const surfaceRef = useRef<HTMLSpanElement>(null)
   const enabled = !anchored || !!content
+  const engaged = () => hovered.value || focused.value
 
   // A press outside the wrapper never bubbles through it. Do not retain its target.
   const hidingPresses = useMemo(() => new WeakSet<KeyboardEvent>(), [])
@@ -160,7 +161,7 @@ export function TooltipCore(
   // See `Tooltip`'s "Dismissible" bullet.
   useEffect(() => {
     const dismiss = (event: KeyboardEvent) => {
-      const visible = !!surfaceRef.current && (hovered.value || focused.value) && !dismissed.value
+      const visible = !!surfaceRef.current && engaged() && !dismissed.value
       if (!hidesHint(event, visible)) return
       dismissed.value = true
       if (!anchored) hidingPresses.add(event)
@@ -178,7 +179,7 @@ export function TooltipCore(
    * @param channel The signal for the channel that just engaged.
    */
   const engage = (channel: Signal<boolean>) => {
-    if (!hovered.value && !focused.value) {
+    if (!engaged()) {
       dismissed.value = false
     }
     channel.value = true
@@ -186,7 +187,7 @@ export function TooltipCore(
 
   // Measure the CSS placement (including the bridge and logical direction) before lifting the
   // surface into the top layer. Keep the same node for hover and aria-describedby.
-  const open = enabled && !dismissed.value && (hovered.value || focused.value)
+  const open = enabled && !dismissed.value && engaged()
   useLayoutEffect(() => {
     const surface = surfaceRef.current
     const bubble = surface?.firstElementChild
@@ -208,11 +209,12 @@ export function TooltipCore(
     if (focusable || hidden || name === undefined) return
     const control = wrapperRef.current?.querySelector(controlSelector)
     if (!control) return
-    const own = control.getAttribute("aria-describedby")
-    control.setAttribute("aria-describedby", own ? `${own} ${tooltipId}` : tooltipId)
+    const attribute = "aria-describedby"
+    const own = control.getAttribute(attribute)
+    control.setAttribute(attribute, own ? `${own} ${tooltipId}` : tooltipId)
     return () => {
-      if (own === null) control.removeAttribute("aria-describedby")
-      else control.setAttribute("aria-describedby", own)
+      if (own === null) control.removeAttribute(attribute)
+      else control.setAttribute(attribute, own)
     }
   }, [focusable, hidden, name, tooltipId])
 

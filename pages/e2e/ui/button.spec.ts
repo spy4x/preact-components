@@ -483,6 +483,27 @@ async function watchHint(page: Page, button: Locator) {
   }
 }
 
+/** Check actual text bounds, since the passive bubble allows clicks through it. */
+async function expectLabelClear(
+  button: Locator,
+  bubble: NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>,
+) {
+  const covered = await button.evaluate((button, bubble) => {
+    const text = document.createRange()
+    const nodes = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
+    while (nodes.nextNode()) {
+      text.selectNodeContents(nodes.currentNode)
+      for (const rect of text.getClientRects()) {
+        if (
+          rect.left < bubble.x + bubble.width && rect.right > bubble.x &&
+          rect.top < bubble.y + bubble.height && rect.bottom > bubble.y
+        ) return nodes.currentNode.textContent
+      }
+    }
+  }, bubble)
+  if (covered) throw new Error(`key covers ${covered}`)
+}
+
 /** A key hint never takes a key press, a click or attention from what the person is doing. */
 function passiveHintSpecs(): Spec[] {
   const spec = (name: string, run: (page: Page) => Promise<void>): Spec => ({
@@ -622,6 +643,49 @@ function passiveHintSpecs(): Spec[] {
       await twoFrames(page)
       await hintOf(second).waitFor({ timeout: 2000 })
     }),
+    spec("a flipped hint leaves the lower title readable", async (page) => {
+      const { first, second, dialog, hintOf } = await hintedModal(page)
+      await first.evaluate((button) => button.style.textAlign = "end")
+      const third = dialog.getByRole("button", { name: /^Drop the fix/ })
+      await third.getByText("Drop the fix").evaluate((title) => {
+        title.textContent = "Postpone until the next release"
+      })
+      await second.hover()
+      await hintOf(second).waitFor()
+      await expectLabelClear(
+        dialog.getByRole("button", { name: /^Postpone/ }),
+        (await hintOf(second).boundingBox())!,
+      )
+    }),
+    spec("a focused button behind a scroll border hides its hint", async (page) => {
+      const selector = '#demo-Button [data-e2e="shown-key-save"]'
+      await page.setViewportSize({ width: 390, height: 844 })
+      await requireCentreInView(page, `document.querySelector('${selector}')`)
+      const button = page.locator(selector)
+      await button.evaluate((control) => {
+        const box = control.parentElement!.parentElement!
+        box.style.cssText =
+          "border:2px solid blue;overflow:auto;height:80px;display:block;padding:0"
+        const spacer = document.createElement("div")
+        spacer.style.height = "300px"
+        box.append(spacer)
+      })
+      await button.focus()
+      const hint = button.locator("xpath=following-sibling::span/span")
+      await hint.waitFor()
+      await button.evaluate((control) => {
+        const box = control.parentElement!.parentElement!
+        const top = box.getBoundingClientRect().top
+        box.scrollTop += control.getBoundingClientRect().bottom - top - 1
+        const bottom = control.getBoundingClientRect().bottom
+        if (bottom <= top || bottom >= top + box.clientTop) {
+          throw new Error("button did not stop behind the border")
+        }
+      })
+      await twoFrames(page)
+      await button.and(page.locator(":focus")).waitFor()
+      if (await hint.isVisible()) throw new Error("key visible behind scroll border")
+    }),
     spec("it flips below when the upper label fills the trailing edge", async (page) => {
       const { first, second, hintOf, tabToFirst } = await hintedModal(page)
       await first.evaluate((button) => button.style.textAlign = "end")
@@ -641,20 +705,7 @@ function passiveHintSpecs(): Spec[] {
       await hintOf(second).waitFor()
       const above = (await first.boundingBox())!
       const bubble = (await hintOf(second).boundingBox())!
-      const covered = await first.evaluate((button, bubble) => {
-        const text = document.createRange()
-        const nodes = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
-        while (nodes.nextNode()) {
-          text.selectNodeContents(nodes.currentNode)
-          for (const rect of text.getClientRects()) {
-            if (
-              rect.left < bubble.x + bubble.width && rect.right > bubble.x &&
-              rect.top < bubble.y + bubble.height && rect.bottom > bubble.y
-            ) return nodes.currentNode.textContent
-          }
-        }
-      }, bubble)
-      if (covered) throw new Error(`key covers ${covered}`)
+      await expectLabelClear(first, bubble)
       await expectNotCovered(first)
       await expectNotCovered(second)
       const x = bubble.x + bubble.width / 2
