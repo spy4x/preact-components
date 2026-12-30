@@ -35,7 +35,7 @@ Extracted from earlier source applications.
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
 | `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
 | `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`                                                                                                                                                       |
-| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                                      |
+| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `phoneMenuFooter?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                  |
 | `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)                                                                                                                   |
 | `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
 | `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                                                      |
@@ -684,6 +684,11 @@ it — so `actions` stays exactly where it is at every width, next to the menu b
 such limit: both the desktop row and the panel call the same internal renderer over the array, so
 each gets its own markup built from data rather than the same element mounted twice.
 
+**`phoneMenuFooter` follows the phone navigation.** With links, the menu renders this slot once
+after the page links' `<nav>`. A `LanguagePicker` in `mode="links"` keeps its own landmark and
+works without scripts. Both groups scroll together when they exceed the space below the bar.
+The caller supplies any divider, spacing and link handlers. Without links the slot is ignored.
+
 **The active link is decided by exact string equality**, `href === currentPath`, and marked with
 `aria-current="page"`. A prefix match would be right for some route trees and wrong for others —
 `/docs` current while `/docs/intro` is on screen — and this component has no way to know which, so a
@@ -698,7 +703,7 @@ assistive tech on its own**, through the accessibility tree's `expanded` propert
 whatever `aria-expanded` this component also writes — proved by reading that property directly off
 `Accessibility.getPartialAXTree` rather than off the attribute this file controls. `useMobilePanel`
 (`mobile-panel.ts`) layers three things on top of the platform's own behaviour: Escape closes the
-panel and returns focus to the button, a client-side navigation on a link inside the panel closes it
+panel and returns focus to the button, a client-side navigation on a link from `links` closes it
 too, and `aria-expanded` is kept in step with the disclosure's own state as an explicit, redundant
 signal. None of the three is needed to open the panel or reach a link inside it.
 
