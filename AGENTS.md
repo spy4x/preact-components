@@ -16,7 +16,7 @@ deno task check   # check:all (fmt:check, lint, ts:check, test:run) in a heavy.s
 deno task guards  # the repo-wide guards (sleeps, generated files, issue numbers), ~10 s; before review
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
-deno task llms    # rewrite llms/<package>.txt after an export, JSDoc or README change
+deno task llms:check   # every export has a usable summary; also in `check` and `guards`
 deno task --cwd pages build && deno task --cwd pages verify --only=ui   # one package's browser checks
 deno task --cwd pages verify --component=<name>   # one ui component's browser checks and specs
 ```
@@ -82,10 +82,11 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 
 ## Checks
 
-- `llms/<package>.txt` is generated from exports, first JSDoc sentences and README tables; never
-  hand-edit it. Every export needs a JSDoc summary sentence. A test fails when a file is stale,
-  missing or extra. The site build joins them, with the READMEs, into `llms.txt` and
-  `llms-full.txt` (`docs/maintaining.md`, "Generated llms files").
+- Only `deno task release:bump` writes `llms/<package>.txt`, so parallel PRs never conflict on it.
+  Any other PR leaves `llms/` alone, a new or removed package included; a branch that changed it
+  restores it with `git checkout origin/main -- llms/`. Every export needs a JSDoc summary
+  sentence: a test builds the files in memory and fails without one (`docs/maintaining.md`,
+  "Generated llms files").
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has

@@ -484,8 +484,8 @@ async function main(): Promise<void> {
   )
 
   // The plain-text maps of the library, served at the site root: the committed per-package
-  // `llms/<package>.txt` (`deno task llms`) joined with the package READMEs. A missing package file
-  // throws here rather than shipping a site whose `llms.txt` lacks that package.
+  // `llms/<package>.txt` of the last release (`deno task release:bump`) joined with the package
+  // READMEs. A package added since then has no file yet, so only its README is served.
   const llms = await readLlms(pathToFileURL(`${REPO_ROOT}/`))
   await Deno.writeTextFile(join(DIST_DIRECTORY, "llms.txt"), llms.llms)
   await Deno.writeTextFile(join(DIST_DIRECTORY, "llms-full.txt"), llms.full)

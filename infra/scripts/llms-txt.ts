@@ -1,22 +1,24 @@
 /**
- * Writes `llms/<package>.txt`, one committed file per published package: the export lines of a
+ * Builds `llms/<package>.txt`, one committed file per published package: the export lines of a
  * plain-text map of the library for a language model (or a person in a hurry) that has to choose
- * and import a component without opening the source. It deletes a `llms/*.txt` whose package is no
- * longer published.
+ * and import a component without opening the source.
+ *
+ * Only `deno task release:bump` (`release-bump.ts`) writes the files, so they list the exports of
+ * the last release and no other PR touches them or conflicts on them. Run as a script, this module
+ * builds them in memory, writes nothing, and fails when a summary is unusable
+ * ({@linkcode assertSummaries}) or a search in {@linkcode RECALL_SEARCHES} finds nothing.
+ * `llms-txt.test.ts` makes the same two checks in `deno task check`. `--dropped` lists the types
+ * left out:
  *
  * ```bash
- * deno task llms
+ * deno task llms:check --dropped
  * ```
  *
- * It runs `deno doc`, so it needs `--allow-run` on top of read and write; the task and the test
- * task grant it.
+ * It runs `deno doc`, so it needs `--allow-run` on top of read; the tasks grant it.
  *
- * The files are generated. Never edit them by hand: `infra/scripts/llms-txt.test.ts` fails, and
- * names the stale, missing or extra file and that command, when `llms/` differs from what this
- * script writes. One file per package keeps two PRs in different packages from conflicting. The
- * build of the demo site joins them with the package READMEs (`readLlms` in `llms-join.ts`) and
- * serves the result at `<site>/llms.txt` and `<site>/llms-full.txt`; neither joined file is
- * committed.
+ * The build of the demo site joins the committed files with the package READMEs (`readLlms` in
+ * `llms-join.ts`) and serves the result at `<site>/llms.txt` and `<site>/llms-full.txt`; neither
+ * joined file is committed.
  *
  * **Shape.** The joined `llms.txt` has the line format of `spy4x/ts-libs`' `llms.txt`
  * (https://github.com/spy4x/ts-libs/pull/628), so one search works on both files:
@@ -50,7 +52,7 @@
  *   ("What it is", "Summary"): a props or migration table would give a wrong one. A `FooProps` type
  *   with neither is described as "Props of `Foo`." If a listed export still ends up with an empty
  *   summary, one that only repeats its name, or one ending in `e.g.` or `i.e.`,
- *   {@linkcode assertSummaries} makes `deno task llms` throw. An export whose own JSDoc has
+ *   {@linkcode assertSummaries} throws. An export whose own JSDoc has
  *   `@deprecated` gets `Deprecated: …` in front ({@linkcode deprecatedSummary}).
  * - The import specifier is the package root when the barrel exports the name, else the first
  *   subpath that does.
@@ -62,13 +64,7 @@
  */
 
 import { type PackageSurface, readPackages } from "./export-lists.ts"
-import {
-  commonVersion,
-  joinLlms,
-  LLMS_DIRECTORY,
-  type LlmsPart,
-  PARAMETER_SUFFIXES,
-} from "./llms-join.ts"
+import { commonVersion, joinLlms, type LlmsPart, PARAMETER_SUFFIXES } from "./llms-join.ts"
 import { type EntryPoint, entryPoints, memberConfig, readConfig, ROOT } from "./workspace.ts"
 
 /** One listed export. */
@@ -527,59 +523,16 @@ export async function generate(): Promise<Generated> {
   }
 }
 
-/**
- * How `llms/` differs from what {@linkcode generate} writes, by file name.
- *
- * @param expected The text each file should have ({@linkcode Generated.files}).
- * @param onDisk The text of every `*.txt` now in `llms/`, keyed by file name.
- * @returns A file whose text differs (`stale`), one that is not there (`missing`), and one no
- *   published package writes (`extra`), each sorted.
- */
-export function llmsDifferences(
-  expected: Record<string, string>,
-  onDisk: Record<string, string>,
-): { stale: string[]; missing: string[]; extra: string[] } {
-  const names = Object.keys(expected).sort()
-  return {
-    stale: names.filter((name) => name in onDisk && onDisk[name] !== expected[name]),
-    missing: names.filter((name) => !(name in onDisk)),
-    extra: Object.keys(onDisk).filter((name) => !(name in expected)).sort(),
-  }
-}
-
-/**
- * Reads every `*.txt` in `llms/`.
- *
- * @param root The repository root.
- * @returns Each file's text keyed by its file name; empty when the directory does not exist.
- */
-export async function readLlmsDirectory(root: URL = ROOT): Promise<Record<string, string>> {
-  const directory = new URL(`${LLMS_DIRECTORY}/`, root)
-  const files: Record<string, string> = {}
-  try {
-    for await (const entry of Deno.readDir(directory)) {
-      if (!entry.isFile || !entry.name.endsWith(`.txt`)) continue
-      files[entry.name] = await Deno.readTextFile(new URL(entry.name, directory))
-    }
-  } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error
-  }
-  return files
-}
-
 if (import.meta.main) {
-  const { files, dropped } = await generate()
-  const directory = new URL(`${LLMS_DIRECTORY}/`, ROOT)
-  await Deno.mkdir(directory, { recursive: true })
-  for (const [name, text] of Object.entries(files)) {
-    await Deno.writeTextFile(new URL(name, directory), text)
+  const { files, llms, dropped } = await generate()
+  const missed = missedSearches(llms)
+  if (missed.length > 0) {
+    for (const [query, name] of missed) {
+      console.error(`"${query}" does not find ${name}: put those words in its JSDoc summary`)
+    }
+    Deno.exit(1)
   }
-  // A package that is no longer published leaves its file behind; the join would skip it, and the
-  // test would fail on it.
-  const { extra } = llmsDifferences(files, await readLlmsDirectory())
-  for (const name of extra) await Deno.remove(new URL(name, directory))
-  console.log(`wrote ${Object.keys(files).length} file(s) in ${LLMS_DIRECTORY}/`)
-  for (const name of extra) console.log(`  removed ${LLMS_DIRECTORY}/${name}`)
+  console.log(`${Object.keys(files).length} package(s) checked`)
   console.log(`${dropped.length} type(s) named after a function or class left out`)
   if (Deno.args.includes(`--dropped`)) { for (const name of dropped) console.log(`  ${name}`) }
 }

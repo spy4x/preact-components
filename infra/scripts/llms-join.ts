@@ -1,7 +1,7 @@
 /**
  * Joins the committed per-package export lists, `llms/<package>.txt`, into the `llms.txt` and
- * `llms-full.txt` the demo site serves at its root. `infra/scripts/llms-txt.ts` writes the
- * per-package files (`deno task llms`); `pages/build.ts` calls {@linkcode readLlms} to write the
+ * `llms-full.txt` the demo site serves at its root. `deno task release:bump` writes the
+ * per-package files; `pages/build.ts` calls {@linkcode readLlms} to write the
  * joined files into `dist/`. Neither joined file is committed: every merge to main would rewrite
  * it, and every other open PR would then conflict on it.
  *
@@ -146,18 +146,24 @@ export async function publishedPackages(
 
 /**
  * Reads every published package's `llms/<id>.txt` and README and joins them ({@linkcode joinLlms}).
+ * A package added since the last release has no `llms/<id>.txt` until the next one: it adds its
+ * README and no export line.
  *
  * @param root The repository root.
  * @returns The text of `llms.txt` and of `llms-full.txt`.
- * @throws When a package has no `llms/<id>.txt`, no `version`, or packages disagree on version, so
- *   a build never ships a site without a complete, pinned map.
+ * @throws When a package has no `version`, packages disagree on version, or a file cannot be read.
  */
 export async function readLlms(root: URL = ROOT): Promise<{ llms: string; full: string }> {
   const packages = await publishedPackages(root)
   const version = commonVersion(packages)
   const parts: LlmsPart[] = []
   for (const { id, name } of packages) {
-    const exports = await Deno.readTextFile(new URL(`${LLMS_DIRECTORY}/${id}.txt`, root))
+    const exports = await Deno.readTextFile(new URL(`${LLMS_DIRECTORY}/${id}.txt`, root)).catch(
+      (error) => {
+        if (error instanceof Deno.errors.NotFound) return ""
+        throw error
+      },
+    )
     const readme = await Deno.readTextFile(new URL(`${id}/README.md`, root)).catch(() => "")
     parts.push({ id, name, exports, readme })
   }
