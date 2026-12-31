@@ -142,7 +142,7 @@ export const specs: readonly Spec[] = [
       }),
   },
   {
-    name: "FaqList: every question starts closed and plain with no fragment or an unknown one",
+    name: "FaqList: every question starts closed with no fragment or an unknown one",
     pageId: "ui",
     run: async (page) => {
       for (const fragment of ["", "#unknown"]) {
@@ -158,7 +158,7 @@ export const specs: readonly Spec[] = [
     },
   },
   ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
-    name: `FaqList: axe finds no violation in the open, highlighted question, ${palette}`,
+    name: `FaqList: axe finds no violation in the question a link opened, ${palette}`,
     pageId: "ui",
     colorScheme: palette === "light" ? "light" : "dark",
     run: async (page) => {
