@@ -307,6 +307,19 @@ export interface CommandPaletteBaseProps<T extends CommandPaletteOption> {
   /** Called with `true` when the palette opens and with `false` when it closes. */
   onOpenChange?: (open: boolean) => void
   /**
+   * Reports the trimmed, nonempty top-level query once per opening, on the first pick or dismissal.
+   * Counts listed results for this query, zero while waiting for its first answer. A pick includes
+   * the top-level option and its one-based position. Submenu and text-mode input stays private.
+   * `correction` describes the correction shown above the results.
+   */
+  onSearched?: (search: {
+    query: string
+    results: number
+    selected?: T
+    chosenPosition?: number
+    correction?: "layout" | "typo"
+  }) => void
+  /**
    * The combinations that open the palette, written the way `useHotkeys` takes them. Defaults to
    * `["/", "mod+k"]`: `/`, and ⌘K on Apple platforms or Ctrl+K elsewhere. `[]` turns them off.
    * Each one opens the palette itself, with a custom trigger, with none, and while the trigger is
@@ -584,6 +597,7 @@ export function groupOptions<T extends CommandPaletteOption>(
 interface Level<T> {
   option: T
   query: string
+  rows: readonly T[]
 }
 
 /** Where a `search` call stands. */
@@ -727,8 +741,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
   const level = levels.at(-1)
   const textMode = level?.takesText === true
   const remoteMode = props.search !== undefined
-  const busy = remoteMode && level === undefined &&
+  const pending = remoteMode &&
     (remote.value.status === Status.LOADING || remote.value.status === Status.SLOW)
+  const busy = pending && level === undefined
   // While an input method composes, the results stay those of the text from before it began.
   const composedQuery = useComposedQuery(input, query.value, (text) => onTyped(text))
 
@@ -804,6 +819,35 @@ export function CommandPalette<T extends CommandPaletteOption>(
   }
   const [, total, groups, flat, firstMatch] = hit
   const corrected = firstMatch?.corrected
+  const reported = useRef(false)
+
+  /** The top-level rows the latest answer lists in display order. */
+  const rootRows = (text: string) => groupsFor(undefined, text).flatMap((group) => group.options)
+
+  /** A waiting Enter can pick from a fresh answer before the next render lists it. */
+  const report = (picked?: T, listed = flat) => {
+    const send = latest.current.onSearched
+    if (!send || reported.current) return
+    const root = path.value[0]
+    const text = (root?.query ?? query.value).trim()
+    if (!text) return
+    reported.current = true
+    // Picks keep the rows seen on entry. A dismissal follows the answer, even inside a submenu.
+    let rows = root?.rows ?? listed
+    if (!picked && pending && !remote.value.early) rows = []
+    else if (!picked && root && remoteMode) rows = rootRows(root.query)
+    const selected = picked && (root?.option ?? picked)
+    const first = rows === flat
+      ? firstMatch
+      : rows[0] && optionMatch(needleFor(undefined, text), rows[0])
+    send({
+      query: text,
+      results: rows.length,
+      ...(selected && { selected, chosenPosition: rows.indexOf(selected) + 1 }),
+      ...(first?.corrected && (first.how === "layout" || first.how === "typo") &&
+        { correction: first.how }),
+    })
+  }
 
   /**
    * Drops a waiting or running `search` call, and an Enter waiting for it; its answer, if it still
@@ -842,8 +886,6 @@ export function CommandPalette<T extends CommandPaletteOption>(
       timer.current = undefined
       const controller = new AbortController()
       call.current = controller
-      /** The top-level rows `text` lists now, as the reader sees them. */
-      const rows = () => groupsFor(undefined, text).flatMap((group) => group.options)
       /**
        * Lists `next`. A second answer for this query keeps the highlighted option by its id, and
        * the first starts on the first row; a submenu entered meanwhile keeps its own highlight.
@@ -851,23 +893,24 @@ export function CommandPalette<T extends CommandPaletteOption>(
       const list = (next: Remote<T>) => {
         // A native dismissal can close the dialog a frame before its close event.
         if (!dialog.current?.open) return
-        const before = rows()
+        const before = rootRows(text)
         const kept = remote.value.early
           ? before[Math.min(activeIndex.value, before.length - 1)]
           : undefined
         remote.value = next
+        const listed = rootRows(text)
         if (path.value.length === 0) {
           activeIndex.value = kept === undefined
             ? 0
-            : Math.max(0, rows().findIndex((option) => option.id === kept.id))
+            : Math.max(0, listed.findIndex((option) => option.id === kept.id))
         }
         // An Enter that waited picks the first row the reader sees, the Best match one included.
         // An early answer with no rows leaves it waiting for the next.
-        const first = rows()[0]
+        const first = listed[0]
         const waiting = pickWhenAnswered.current
         if (waiting && first !== undefined) {
           pickWhenAnswered.current = null
-          choose(first, waiting.alternative)
+          choose(first, waiting.alternative, listed)
         }
       }
       const settle = (next: Remote<T>) => {
@@ -911,6 +954,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
       const now = document.activeElement
       return now !== null && now !== document.body && !dialog.current?.contains(now)
     })
+    report()
     latest.current.onOpenChange?.(false)
   }
 
@@ -939,6 +983,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     settleClose()
     if (dialog.current?.open) return
     const text = typed ?? latest.current.defaultQuery ?? ""
+    reported.current = false
     query.value = text
     activeIndex.value = 0
     notice.value = ""
@@ -978,9 +1023,12 @@ export function CommandPalette<T extends CommandPaletteOption>(
     dialog.current?.close()
   }
 
+  const opensLevel = (option: T) =>
+    option !== level && (option.children !== undefined || option.takesText)
+
   /** Opens `option`'s submenu or text mode, with the field emptied. */
-  const enter = (option: T) => {
-    path.value = [...path.value, { option, query: query.value }]
+  const enter = (option: T, rows: readonly T[]) => {
+    path.value = [...path.value, { option, query: query.value, rows }]
     query.value = ""
     activeIndex.value = 0
     notice.value = ""
@@ -1004,14 +1052,14 @@ export function CommandPalette<T extends CommandPaletteOption>(
    * kept-open command runs with the palette still open, and any other closes the palette, then runs
    * its `run` or hands it to `onSelect`.
    */
-  const choose = (option: T | undefined, alternative = false) => {
+  const choose = (option: T | undefined, alternative = false, rows = flat) => {
     if (!option) return
     if (option.disabledReason !== undefined) {
       notice.value = option.disabledReason
       return
     }
-    if (option !== level && (option.children !== undefined || option.takesText)) {
-      return enter(option)
+    if (opensLevel(option)) {
+      return enter(option, rows)
     }
     const text = query.value.trim()
     if (option.takesText && text === "") {
@@ -1042,6 +1090,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
       const { storageKey, storage } = kept
       writeRecent(storageKey, addRecent(readRecent(storageKey, storage), option.id), storage)
     }
+    report(option, rows)
     if (option.run !== undefined && option.keepOpen) {
       notice.value = ""
       ranKeptOpen.current = { id: option.id, state: option.state }
@@ -1082,7 +1131,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const highlighted = flat[active]
     if (
       event.key === "Tab" && !event.shiftKey && !modified && highlighted !== undefined &&
-      highlighted !== level && (highlighted.children !== undefined || highlighted.takesText)
+      opensLevel(highlighted)
     ) {
       event.preventDefault()
       return choose(highlighted)
@@ -1227,7 +1276,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const label = textMode && query.value.trim() !== ""
       ? labels.withText(option.label, query.value.trim())
       : option.label
-    const opens = option !== level && (option.children !== undefined || option.takesText)
+    const opens = opensLevel(option)
     return (
       <li
         key={option.id}
