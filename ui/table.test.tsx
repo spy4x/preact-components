@@ -167,7 +167,14 @@ describe("Table", () => {
       bodyKeys: ["grace", 7],
     })
 
-    expect(keys).toEqual(["grace", 7])
+    const reordered = bodyRowKeys({
+      headerSlot: header,
+      bodySlots: cells("Ada", "Grace"),
+      bodyKeys: [7, "grace"],
+    })
+
+    expect(keys[0]).not.toEqual(keys[1])
+    expect(reordered).toEqual([keys[1], keys[0]])
   })
 
   it("keys body rows by position when no bodyKeys are given, as it always did", () => {
@@ -272,6 +279,26 @@ describe("Table stacked", () => {
     expect(html).toMatch(/<div[^>]* class="[^"]*max-sm:bg-transparent max-sm:ring-0/)
     // Dark mode gives every `<table>` the surface colour; the cards must sit on the page instead.
     expect(html).toMatch(/<table role="table" class="[^"]*max-sm:bg-transparent/)
+  })
+
+  it('keeps the cards and their labels up to lg with stacked="lg", and nothing changes at sm', () => {
+    const slots = [
+      <td key="ada">
+        <TableCellLabel>Name</TableCellLabel>Ada
+      </td>,
+    ]
+    const phone = render(
+      <Table headerSlot={header} bodySlots={slots} footerSlot={footer} stacked />,
+    )
+    const tablet = render(
+      <Table headerSlot={header} bodySlots={slots} footerSlot={footer} stacked="lg" />,
+    )
+
+    expect(phone).toContain("max-sm:pc-card")
+    expect(tablet).toBe(
+      phone.replaceAll("max-sm:", "max-lg:").replaceAll(" sm:hidden", " lg:hidden"),
+    )
+    expect(tablet).not.toContain("sm:")
   })
 
   it("keeps the rows' roles when rowProps is spread on them", () => {
