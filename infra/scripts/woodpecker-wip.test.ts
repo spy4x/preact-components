@@ -140,6 +140,12 @@ Deno.test("publish waits for main ancestry and the tagged commit's full browser 
       },
       publish: { depends_on: ["on-main", "full-run"] },
     })
+  for (const step of ["check", "publish-dry", "on-main", "full-run"]) {
+    expect(
+      full.steps[step],
+      `In woodpecker.yml, remove "failure" from ${step} so a failed step blocks publish`,
+    ).not.toHaveProperty("failure")
+  }
 })
 
 Deno.test("nightly browser steps run one at a time in sequence", () => {

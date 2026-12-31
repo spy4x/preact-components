@@ -2293,7 +2293,7 @@ export const inputDemos = {
   },
   Dropdown: {
     summary:
-      "A button that opens a menu of actions, which the arrow keys, Home, End and Escape work through, and which opens as a plain disclosure without JavaScript.",
+      "An action menu that opens above scrolling table cells, supports keyboard navigation and falls back to a disclosure without JavaScript.",
     wide: true,
     props: [
       { name: "trigger", type: "ComponentChildren", description: "What the button shows." },
@@ -2457,7 +2457,7 @@ export const inputDemos = {
   },
   Combobox: {
     summary:
-      "A text field that filters a list as you type and picks one item from it, by keyboard or pointer.",
+      "Type to filter the options and pick one from a popup that can extend beyond a scrolling table cell.",
     wide: true,
     props: [
       { name: "items", type: "readonly T[]", description: "Everything that can be picked." },

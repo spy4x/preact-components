@@ -13,7 +13,8 @@ import { useLabels } from "./i18n.tsx"
 import type { KbdLabels } from "./kbd-keys.tsx"
 import { PALETTE_PLACEHOLDER, PaletteTrigger, pendingKey, typedKey } from "./palette-trigger.tsx"
 import type { SiteSearchPalette } from "./site-search-palette.tsx"
-import { defaultSearchPageLabels, SITE_SEARCH_PAGE } from "./site-search-page.tsx"
+import { emptySearchMessage, SITE_SEARCH_PAGE } from "./site-search-page.tsx"
+import { capture } from "./tooltip-core.tsx"
 
 export {
   defaultSearchPageLabels,
@@ -46,7 +47,7 @@ export interface SiteSearchLabels extends Omit<CommandPaletteLabels, "empty"> {
 
 /** English defaults for the {@link SiteSearchLabels} a website's search words its own way. */
 export const defaultSiteSearchLabels: Readonly<Pick<SiteSearchLabels, "empty" | "error">> = {
-  empty: defaultSearchPageLabels.empty,
+  empty: emptySearchMessage,
   error: "Search couldn't load. Check your connection and type again.",
 }
 
@@ -203,7 +204,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
    */
   const keepKeys = () => {
     if (stopKeeping.current !== null) return
-    const keep = (event: KeyboardEvent) => {
+    stopKeeping.current = capture("keydown", (event) => {
       const next = pendingKey(pending.current?.query, event, hotkeys)
       if (next.kind === "ignore") return
       event.preventDefault()
@@ -214,9 +215,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
         clearPending()
         bound.current.api.open(next.query)
       }
-    }
-    document.addEventListener("keydown", keep, true)
-    stopKeeping.current = () => document.removeEventListener("keydown", keep, true)
+    })
   }
 
   // A trigger that leaves the page while an opening waits leaves no listener behind.

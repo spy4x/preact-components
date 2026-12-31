@@ -46,29 +46,13 @@ const UNIT_MS: Record<TimeUnit, number> = {
  * times the one before it, so the first step that fits the target still leaves at least a third
  * of it: 45 days get fortnights, not a single month label.
  */
-const STEPS: readonly TimeStep[] = [
-  { unit: "minute", count: 1 },
-  { unit: "minute", count: 2 },
-  { unit: "minute", count: 5 },
-  { unit: "minute", count: 10 },
-  { unit: "minute", count: 15 },
-  { unit: "minute", count: 30 },
-  { unit: "hour", count: 1 },
-  { unit: "hour", count: 2 },
-  { unit: "hour", count: 3 },
-  { unit: "hour", count: 6 },
-  { unit: "hour", count: 12 },
-  { unit: "day", count: 1 },
-  { unit: "day", count: 2 },
-  { unit: "day", count: 3 },
-  { unit: "day", count: 7 },
-  { unit: "day", count: 14 },
-  { unit: "month", count: 1 },
-  { unit: "month", count: 2 },
-  { unit: "month", count: 3 },
-  { unit: "month", count: 6 },
-  { unit: "year", count: 1 },
-]
+const STEPS: readonly TimeStep[] = ([
+  ["minute", [1, 2, 5, 10, 15, 30]],
+  ["hour", [1, 2, 3, 6, 12]],
+  ["day", [1, 2, 3, 7, 14]],
+  ["month", [1, 2, 3, 6]],
+  ["year", [1]],
+] as const).flatMap(([unit, counts]) => counts.map((count) => ({ unit, count })))
 
 /** What {@link timeTicks} takes besides the span. */
 export interface TimeTickOptions {

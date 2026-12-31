@@ -335,7 +335,7 @@ export function CatalogInstructions() {
             class="border-t border-subtle pt-4"
           >
             <p class="font-medium text-foreground">Removed, and not coming back</p>
-            <ul class="list-disc pl-6">
+            <ul class="list-disc ps-6">
               {Object.entries(removedClasses).map(([name, replacement]) => (
                 <li key={name}>
                   <ClassChip name={name} /> — <MarkdownText inline text={replacement} />

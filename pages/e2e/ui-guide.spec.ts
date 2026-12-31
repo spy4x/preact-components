@@ -14,6 +14,7 @@ import type { Page } from "playwright-core"
 import ar from "@spy4x/preact-ui/i18n/ar"
 import en from "@spy4x/preact-ui/i18n/en"
 import { type GuidePageId, guidePageIds } from "@spy4x/preact-ui-guide/registry"
+import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import {
   type KnownCount,
   knownIn,
@@ -511,6 +512,53 @@ function hoverSpec(pageId: GuidePageId, palette: "light" | "dark" | "ink"): Spec
 }
 
 export const specs: readonly Spec[] = [
+  ...[375, 1024].map((width): Spec => ({
+    name:
+      `every props summary fits its card at ${width}px, with narrow sentences full width and long names leaving 40% for types`,
+    pageId: "overview",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 812 })
+      let measured = 0
+      let stacked = 0
+      for (const id of guidePageIds) {
+        await page.goto(new URL(pageHref(id), page.url()).href)
+        const found = await page.locator(`html[data-shown-page="${id}"]`).evaluate(measureSummaries)
+        if (found.wide.length) throw new Error(`${id}: ${found.wide.join(", ")}`)
+        measured += found.count
+        stacked += found.stacked
+      }
+      if (!measured || !stacked) {
+        throw new Error(`Measured ${measured} summaries, ${stacked} narrow`)
+      }
+      return `${measured} summaries across ${guidePageIds.length} pages, ${stacked} narrow`
+    },
+  })),
+  {
+    name:
+      "props summary measurement ignores an overflowing captioned demo and catches real overflow",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Kbd")
+      await card.locator('[data-card-part="demo"]').evaluate((demo) => {
+        demo.innerHTML =
+          '<div class="@container" style="width:100px"><table style="width:600px"><caption>Example</caption><tbody><tr><td>Demo</td></tr></tbody></table></div>'
+      })
+      const found = await card.evaluate(measureSummaries)
+      if (found.count !== 1 || found.wide.length) {
+        throw new Error(`Expected one fitting summary, got ${JSON.stringify(found)}`)
+      }
+      const summary = '#demo-Kbd [data-card-part="props-summary"]'
+      const axe = await axeCleanIn(page, summary)
+      await page.locator(summary).evaluate((box) => {
+        box.querySelector("table")!.style.minWidth = "200%"
+      })
+      const overflow = await card.evaluate(measureSummaries)
+      if (!overflow.wide.some((fault) => fault.startsWith("demo-Kbd scrolls by "))) {
+        throw new Error("Missed a props summary twice as wide as its card")
+      }
+      return axe
+    },
+  },
   ...(["light", "dark"] as const).flatMap((palette) =>
     guidePageIds.flatMap((pageId) =>
       ruleShares(pageId).map((share) => axeSpec(pageId, palette, share))
@@ -736,10 +784,10 @@ function lazyRetrySpec(): Spec {
  */
 function headerNameSpec(): Spec {
   return {
-    name: "Guide shell: the header shows the full package name at 390, 640, 900, 1000 and 1280 px",
+    name: "Guide shell: the header shows the full package name clear of search from 320 px",
     pageId: "overview",
     run: async (page) => {
-      for (const width of [390, 640, 900, 1000, 1280]) {
+      for (const width of [320, 360, 390, 640, 900, 1000, 1280]) {
         await page.setViewportSize({ width, height: 800 })
         const problem = await page.locator(`[data-e2e="ui-guide-title"]`).evaluate((title) => {
           const name = title.firstElementChild as HTMLElement
@@ -753,9 +801,8 @@ function headerNameSpec(): Spec {
             return "the name ends in an ellipsis"
           }
           const right = Math.max(...lines.map((line) => line.right))
-          if (right > controls.left) {
-            return `the name runs ${right - controls.left}px under the controls`
-          }
+          const gap = controls.left - right
+          if (gap < 4) return `only ${gap}px between the name and the search button`
           const outside = lines.find((line) => line.top < header.top || line.bottom > header.bottom)
           if (outside) return `a line of the name leaves the bar: ${JSON.stringify(outside)}`
           const author = document.querySelector(`[data-e2e="ui-guide-author"]`) as
@@ -1184,6 +1231,40 @@ function cardRowHeightsSpec(): Spec {
       return `${shared.length} rows of two cards, each drawn at one height`
     },
   }
+}
+
+/** Measure the scrolling box itself, since the page can fit while the summary overflows. */
+function measureSummaries(root: Element) {
+  const boxes = root.querySelectorAll('[data-card-part="props-summary"]')
+  const wide: string[] = []
+  let stacked = 0
+  const md = 28 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+  for (const box of boxes) {
+    const card = box.closest("article")!.id
+    if (box.scrollWidth > box.clientWidth + 1) {
+      wide.push(`${card} scrolls by ${box.scrollWidth - box.clientWidth}px`)
+    }
+    const table = box.querySelector("table")!.getBoundingClientRect().width
+    if (table >= md) continue
+    stacked++
+    for (const cell of box.querySelectorAll("tbody td:last-child")) {
+      const share = cell.getBoundingClientRect().width / table
+      if (share < 0.9) wide.push(`${card} squeezes a sentence to ${Math.round(share * 100)}%`)
+    }
+    // Borrow a row to check how much space a long name leaves its type.
+    const body = box.querySelector("tbody")!
+    const row = body.rows[0].cloneNode(true) as HTMLTableRowElement
+    row.cells[0].textContent = "onSelectionChangeWithModifiersAndAVeryLongNameIndeed"
+    row.cells[1].textContent = "(event: SelectionChangeEvent<RowModel>) => void"
+    body.append(row)
+    const typeShare = row.cells[1].getBoundingClientRect().width / table
+    const scrolls = box.scrollWidth > box.clientWidth + 1
+    row.remove()
+    if (typeShare < 0.4 || scrolls) {
+      wide.push(`${card} gives a long name's type ${Math.round(typeShare * 100)}%`)
+    }
+  }
+  return { count: boxes.length, stacked, wide }
 }
 
 /**

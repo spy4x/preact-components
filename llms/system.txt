@@ -87,7 +87,7 @@ ShellUserMenuItem	type	@spy4x/preact-system	One entry of `AccountMenuProps.items
 SiteFooter	component	@spy4x/preact-system	A footer for a public site: `brand` on top, then `groups` as named `<nav>` columns with `aside` beside them, then `bottom` under a border.
 SiteFooterGroup	type	@spy4x/preact-system	One `SiteFooter` column: heading `title` (also the `<nav>` label) and `links` array.
 SiteFooterLink	type	@spy4x/preact-system	One link in a `SiteFooterGroup`: `label`, `href`, optional `external`, `externalHint`, and `data-*` attributes.
-SiteHeader	component	@spy4x/preact-system	A top bar for a public site: `brand` at the start; `links` in the middle from `lg` up, and in a `<details>`-built disclosure below it; `actions` and the menu button at the end, always in view.
+SiteHeader	component	@spy4x/preact-system	A public site's top bar keeps `brand` at the start and `actions` at the end at every width, with `links` inline in the middle from `lg` up and behind a `<details>` menu button that appears only below `lg` when there are links.
 SiteHeaderLabels	type	@spy4x/preact-system	Optional `SiteHeader` copy overrides: mobile `menu` button label and `<nav>` accessible `nav` label.
 SiteHeaderLink	type	@spy4x/preact-system	One link in `SiteHeaderProps.links`: `label`, `href`, optional `Icon`, `external`, `externalHint`, and `data-*` attributes.
 StateInit	component	@spy4x/preact-system	Write `data` into the page as JSON, for `readStateInit` to read back on the client.
