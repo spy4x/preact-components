@@ -309,8 +309,8 @@ function liftPanel(
   const { style } = panel
   const viewportWidth = document.documentElement.clientWidth
   const width = Math.min(box.width, viewportWidth - 16)
-  style.cssText = `position:fixed;inset:auto auto 0;margin:0;overflow-y:auto;width:${width}px;` +
-    `color:${getComputedStyle(panel).color}`
+  style.cssText = `position:fixed;inset:auto auto 0;margin:0;width:${width}px;` +
+    `overflow-y:auto;overscroll-behavior:contain;color:${getComputedStyle(panel).color}`
   panel.popover = "manual"
   panel.showPopover()
   // Lifting the panel can remove the cell's scrollbar, which moves the trigger.

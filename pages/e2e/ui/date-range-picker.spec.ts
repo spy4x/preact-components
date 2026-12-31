@@ -428,6 +428,17 @@ function dateRangePickerCellSpecs(): Spec[] {
           if (node.scrollTop === 0) throw new Error("the panel does not scroll")
           if (!node.matches(":popover-open")) throw new Error("scrolling the panel closed it")
         })
+        // Past its end the panel keeps the wheel: a page scroll would close it and lose the draft.
+        await panel.hover()
+        const before = await page.evaluate(() => scrollY)
+        await page.mouse.wheel(0, 200)
+        const after = await page.evaluate(async () => {
+          for (let frame = 0; frame < 20; frame++) {
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+          }
+          return scrollY
+        })
+        if (after !== before) throw new Error(`the wheel moved the page ${after - before}px`)
         for (const name of ["From", "To"]) {
           const field = panel.getByLabel(name)
           await field.scrollIntoViewIfNeeded()
