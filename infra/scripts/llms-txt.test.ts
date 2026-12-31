@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
 import {
   assertSummaries,
   buildEntries,
@@ -13,36 +14,23 @@ import {
   firstSentence,
   generate,
   kindOf,
-  llmsDifferences,
   missedSearches,
-  readLlmsDirectory,
   readmeSummary,
   RECALL_SEARCHES,
   summaryProblem,
 } from "./llms-txt.ts"
-import { commonVersion, header, joinLlms, publishedPackages, readLlms, SITE } from "./llms-join.ts"
+import {
+  commonVersion,
+  header,
+  joinLlms,
+  LLMS_DIRECTORY,
+  publishedPackages,
+  readLlms,
+  SITE,
+} from "./llms-join.ts"
+import { ROOT } from "./workspace.ts"
 
-const COMMAND = "deno task llms"
-
-describe("llms/<package>.txt, and the llms.txt and llms-full.txt joined from them", () => {
-  it("match what the generator writes, file by file", async () => {
-    const { files } = await generate()
-    const { stale, missing, extra } = llmsDifferences(files, await readLlmsDirectory())
-    const problems = [
-      ...stale.map((name) => `llms/${name} is out of date`),
-      ...missing.map((name) => `llms/${name} is missing`),
-      ...extra.map((name) => `llms/${name} belongs to no published package`),
-    ]
-    expect(problems, `run \`${COMMAND}\``).toEqual([])
-  })
-
-  it("join the committed files into what the generator joins", async () => {
-    const generated = await generate()
-    const read = await readLlms()
-    expect(read.llms === generated.llms, `llms.txt differs: run \`${COMMAND}\``).toBe(true)
-    expect(read.full === generated.full, `llms-full.txt differs: run \`${COMMAND}\``).toBe(true)
-  })
-
+describe("llms.txt and llms-full.txt, built in memory from the packages as they are now", () => {
   it("list an export as four tab-separated fields and keep the READMEs in the full file", async () => {
     const { llms, full } = await generate()
     expect(llms).toMatch(/^Badge\tcomponent\t@spy4x\/preact-ui\t\S.+$/m)
@@ -69,11 +57,9 @@ describe("llms/<package>.txt, and the llms.txt and llms-full.txt joined from the
     expect(exports.filter((line) => line.split("\t").length !== 4)).toEqual([])
   })
 
-  it("matches representative recall searches against the generated and joined llms.txt", async () => {
+  it("matches representative recall searches against the generated llms.txt", async () => {
     const { llms } = await generate()
-    const read = await readLlms()
     expect(missedSearches(llms, RECALL_SEARCHES)).toEqual([])
-    expect(missedSearches(read.llms, RECALL_SEARCHES)).toEqual([])
   })
 
   it("leave out the props of a listed component and keep the component", async () => {
@@ -436,16 +422,51 @@ describe("buildEntries", () => {
   })
 })
 
-describe("llmsDifferences", () => {
-  it("names a file whose text differs, one that is not there and one no package writes", () => {
-    const expected = { "a.txt": "A\n", "b.txt": "B\n", "c.txt": "C\n" }
-    expect(llmsDifferences(expected, { "a.txt": "A\n", "b.txt": "old\n", "gone.txt": "G\n" }))
-      .toEqual({ stale: ["b.txt"], missing: ["c.txt"], extra: ["gone.txt"] })
+describe("the committed llms/<package>.txt files", () => {
+  it("hold only lines of four tab-separated fields", async () => {
+    const directory = new URL(`${LLMS_DIRECTORY}/`, ROOT)
+    const problems: string[] = []
+    for await (const { name } of Deno.readDir(directory)) {
+      const lines = (await Deno.readTextFile(new URL(name, directory))).trimEnd().split("\n")
+      lines.forEach((line, index) => {
+        if (line.split("\t").length !== 4) problems.push(`llms/${name}:${index + 1}: ${line}`)
+      })
+    }
+    expect(
+      problems,
+      "only `deno task release:bump` writes llms/: run `git checkout origin/main -- llms/`",
+    ).toEqual([])
+  })
+})
+
+describe("readLlms", () => {
+  /** Runs {@linkcode readLlms} on this repository with `llms/cn.txt` failing to read. */
+  const readWithout = async (error: Error) => {
+    const read = Deno.readTextFile
+    using _ = stub(
+      Deno,
+      "readTextFile",
+      (path, options) =>
+        String(path).endsWith("/llms/cn.txt") ? Promise.reject(error) : read(path, options),
+    )
+    return await readLlms()
+  }
+
+  it("joins the other packages when one has no file yet, and keeps that package's README", async () => {
+    const all = await readLlms()
+    const { llms, full } = await readWithout(new Deno.errors.NotFound())
+    const withoutCn = all.llms.split("\n").filter((line) =>
+      line.split("\t")[2] !== "@spy4x/preact-cn"
+    )
+    expect(withoutCn.length).toBeLessThan(all.llms.split("\n").length)
+    expect(llms.split("\n")).toEqual(withoutCn)
+    expect(full).toBe(all.full)
   })
 
-  it("finds nothing when the directory matches", () => {
-    expect(llmsDifferences({ "a.txt": "A\n" }, { "a.txt": "A\n" }))
-      .toEqual({ stale: [], missing: [], extra: [] })
+  it("throws when a file is there and cannot be read", async () => {
+    await expect(readWithout(new Deno.errors.PermissionDenied("no access"))).rejects.toThrow(
+      "no access",
+    )
   })
 })
 

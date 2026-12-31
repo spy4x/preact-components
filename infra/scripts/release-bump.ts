@@ -1,7 +1,9 @@
 /**
  * Sets one new version in every published package's `deno.json`, and on a major release in every
- * doc version example that names an older major, the first step of a release
- * (`docs/publishing.md`). The background lead runs it from `.ringmaster/release.json`.
+ * doc version example that names an older major, and rewrites `llms/<package>.txt`
+ * (`llms-txt.ts`), the first step of a release (`docs/publishing.md`). It writes nothing when a
+ * config refuses the version or the llms files cannot be built. The background lead runs it from
+ * `.ringmaster/release.json`.
  *
  * ```bash
  * deno task release:bump 16.7.0
@@ -11,6 +13,8 @@
  */
 import { greaterThan, parse } from "@std/semver"
 import { readDocs, rewriteStaleVersions } from "./docs-claims.ts"
+import { LLMS_DIRECTORY } from "./llms-join.ts"
+import { generate } from "./llms-txt.ts"
 import { PUBLISHED_PACKAGES } from "./private-names.ts"
 import { checkReleaseTag } from "./release-tag.ts"
 import { memberConfig, readConfig, ROOT } from "./workspace.ts"
@@ -89,6 +93,26 @@ export async function plannedDocBumps(version: string): Promise<Map<URL, string>
   return planned
 }
 
+/**
+ * The new text of every `llms/<package>.txt`, without writing anything.
+ *
+ * @returns Each file's URL with its new text, and the files there whose package is no longer
+ *   published.
+ * @throws When the files cannot be built (see {@link generate}).
+ */
+async function plannedLlms(): Promise<{ files: Map<URL, string>; extra: URL[] }> {
+  const { files } = await generate()
+  const directory = new URL(`${LLMS_DIRECTORY}/`, ROOT)
+  const extra: URL[] = []
+  for await (const { name } of Deno.readDir(directory)) {
+    if (name.endsWith(".txt") && !(name in files)) extra.push(new URL(name, directory))
+  }
+  const planned = Object.entries(files).map(([name, text]) =>
+    [new URL(name, directory), text] as const
+  )
+  return { files: new Map(planned), extra }
+}
+
 if (import.meta.main) {
   if (Deno.args.length !== 1) {
     console.error(`Usage: deno task release:bump <X.Y.Z>`)
@@ -96,13 +120,16 @@ if (import.meta.main) {
   }
   const version = Deno.args[0]
   let planned: Map<URL, string>
+  let llms: Awaited<ReturnType<typeof plannedLlms>>
   try {
     planned = new Map([...await plannedBumps(version), ...await plannedDocBumps(version)])
+    llms = await plannedLlms()
   } catch (error) {
     console.error(`Version bump refused: ${(error as Error).message}`)
     Deno.exit(1)
   }
-  for (const [url, text] of planned) await Deno.writeTextFile(url, text)
+  for (const [url, text] of [...planned, ...llms.files]) await Deno.writeTextFile(url, text)
+  for (const url of llms.extra) await Deno.remove(url)
   const versions: Record<string, string | undefined> = {}
   for (const pkg of PUBLISHED_PACKAGES) {
     versions[pkg] = (await readConfig(await memberConfig(pkg))).version
@@ -112,5 +139,7 @@ if (import.meta.main) {
     console.error(`Version bump incomplete:\n${problems.map((p) => `  ${p}`).join("\n")}`)
     Deno.exit(1)
   }
-  console.log(`Set ${version} in all ${PUBLISHED_PACKAGES.length} packages.`)
+  console.log(
+    `Set ${version} in all ${PUBLISHED_PACKAGES.length} packages and rewrote ${LLMS_DIRECTORY}/.`,
+  )
 }

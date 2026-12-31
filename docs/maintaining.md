@@ -73,13 +73,22 @@ Decisions already taken with the test in `AGENTS.md` ("What belongs in this libr
 
 ## Generated llms files
 
-`deno task llms` (`infra/scripts/llms-txt.ts`) writes one committed file per published package,
-`llms/<package>.txt`: one tab-separated line per export (name, kind, import specifier, summary).
-One file per package lets two PRs in different packages merge without a conflict. The site build
+`llms/<package>.txt`, one committed file per published package, holds one tab-separated line per
+export (name, kind, import specifier, summary), read from the exports, their first JSDoc sentences
+and the README tables. Only `deno task release:bump` writes these files, and it deletes the file of
+a package no longer published. They therefore list the exports of the last release, the ones an app
+can install, and no other PR edits them or conflicts on them.
+
+`infra/scripts/llms-txt.test.ts`, part of `check` and `guards`, builds the files in memory. It fails
+on an export with no usable summary, on a search in `RECALL_SEARCHES` (`infra/scripts/llms-txt.ts`)
+that finds nothing, and on a committed line without four fields. `deno task llms:check` runs the
+first two alone.
+
+The site build
 (`pages/build.ts`) joins them with `readLlms` in `infra/scripts/llms-join.ts`: a header and every
 package's lines become `<site>/llms.txt`, a header and every package README become
-`<site>/llms-full.txt`. Neither joined file is committed. `infra/scripts/llms-txt.test.ts` fails
-on a stale, missing or extra file in `llms/`.
+`<site>/llms-full.txt`. Neither joined file is committed. A package added since the last release has
+no file in `llms/` yet, so the site serves its README and none of its exports until the next one.
 
 ## Relationship to other repos
 
