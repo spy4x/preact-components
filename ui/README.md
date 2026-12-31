@@ -101,7 +101,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ErrorSummary` (`error-summary`): `title` (names the region), `children?` (one line under it), `items` (`{ key, label, message }`: a button and its message per row), `onSelect(item, index)`, `countMessage?` (`"2 problems"`), `noneMessage?` (`"No problems left."`), `id?`, `data-*` — a warning panel listing problems, drawn while `items` is not empty, with a polite status line on the count
 - `Explorable` (`explorable`): `title`, `children` (the result), `lead?`, `controls?` (in a `<fieldset>` disabled until live), `caption?` (`<figcaption>`), `live?` (default: on once hydrated), `noScriptNote?`, `interactiveLabel?`, `id?`, `class?` — a `<figure>` for an interactive figure
 - `FactList` (`fact-list`): `facts` (`{ label, value, hint?, id? }[]`), `class?` — a `<dl>` of label and value rows; a long value drops under its label; no JavaScript
-- `FaqList` (`faq-list`): `items` of `{ question, answer, id? }`, `headingLevel?` (`2`–`4`, `3` default), `name?` (exclusive open where supported), `class?` — native `<details>`, no JavaScript
+- `FaqList` (`faq-list`): `items` of `{ question, answer, id? }` (a link to `#id` opens that question), `headingLevel?` (`2`–`4`, `3` default), `name?` (exclusive open where supported), `class?` — native `<details>`, no JavaScript
 - `FeatureCard` (`feature-card`): `id` (heading id), `title`, `children`, `Icon?`, `href?`, `linkLabel?` ("Learn more", described by the heading), `linkAttributes?` (the link's `data-*`), `target?`, `rel?` (no default), `media?` (a picture to the edges), `wide?` (two columns from `lg`), `headingLevel?` (`2`, `3`), `class?`, `data-*?` (on the root; its own `data-e2e` wins) — a feature on a public site, no JavaScript
 - `Field` (`field`): `id`, `label?`, `children`, `hint?`, `error?`, `required?` (hands `required` to the control, which enforces it; the `*` also shows for a control that is `required` itself), `suffix?`, `labelFor?`
 - `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?` (zone only), `onFiles?`, `onReject?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`; inside `Field` (its own `hint?` and `error?` are deprecated; `label?` is the button's text)
@@ -152,7 +152,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `previousName?`, `nextName?` (the two buttons' accessible names, `"Previous page"` / `"Next page"`), `pageLabel`
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, named "Show password" or "Hide password" for what a press does, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?`, `align?` (`"start"` or `"end"`, the side it is aligned to) — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
-- `PlanCard` (`billing`): `planName`, `highlighted?`, `showRecommendation?`, `status?` (`SubscriptionStatusValue`), `price?`, `secondPrice?` (`{ price, notes? }`, a second way to pay for the same plan), `compare?` (`PlanComparison`: `{ price?, priceNote?, label, showLabel?, note }`, amounts struck out after the two price lines), `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
+- `PlanCard` (`billing`): `planName`, `highlighted?`, `showRecommendation?`, `status?` (`SubscriptionStatusValue`), `price?`, `secondPrice?` (`{ price, notes? }`, a second way to pay for the same plan), `compare?` (`PlanComparison`: `{ price?, priceNote?, label, showLabel?, note }`, amounts struck out after the two price lines), `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction?` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
 - `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text in a narrow list and 224 px wide beside it once the list itself is at least 576 px (36 rem) wide), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`, `chooseAttributes?` for that plan's "Choose" button's `data-*`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?`, `data-*?` (on the root) — one posting form per plan
@@ -198,7 +198,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
-- `MenuEscape` (`menu-escape`): renders nothing; Escape closes the open server-rendered menu that holds focus, as a tiny island under a strict CSP
+- `MenuEscape` (`menu-escape`): renders nothing; Escape closes the open server-rendered menu that holds focus, and so does focus leaving it, as a tiny island under a strict CSP
 - `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `action?`, `error?`, `label?`, `loadError?`, `failedMessage?`, `expiredMessage?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`, `name?` (handed to the switch)
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`, `name?` (posts `name=on` through a hidden input while on and enabled, nothing otherwise, like a checkbox); no `required`: a switch is never empty
@@ -476,7 +476,8 @@ before then. Hydration puts the roles and the name back and takes the items out 
 An item a caller renders by hand keeps whatever role and `tabindex` it sets. For an item that
 posts, wrap a `DropdownItem` with `type="submit"` in a `<form role="none">`, as `Shell`'s form-post
 item does: it follows the same rule and posts with or without JavaScript. A page that never hydrates
-its menus gets Escape by rendering `MenuEscape` once (its section is below).
+its menus gets Escape, and menus that close when focus leaves them, by rendering `MenuEscape` once
+(its section is below).
 
 One menu is open at a time. The fallback `<details>` carries `name="pc-menu"`, `MENU_GROUP`, the
 exclusive group `SiteHeader`'s mobile menu joins too, so the browser closes the others as one
@@ -486,6 +487,9 @@ fallback joins no group. Once hydrated, a `Dropdown` also leaves open any member
 that mobile menu; its fallback there still closes that member. Pass `scrimClasses` when the panel acts as a sheet (such as a phone sheet
 below `sm`) to draw a backdrop element behind the open panel whose tap closes the menu without
 reaching the page underneath; left out, an outside press still reaches its target. `MENU_GROUP` is exported for any other `<details>` menu that should join.
+`focusLeavesMenu(menu, next)` tells such a menu, from a `focusout` event's `relatedTarget`, whether
+focus moved out of it and it should close. It is `false` when focus goes to no element (another
+window), to an element around the menu, or into a modal dialog above the menu.
 
 `vertical` defaults to `"auto"`, which prefers down. The menu flips up only when it does not fit
 below its trigger but fits above it, as for the last row of a long table. When it fits neither
@@ -858,8 +862,13 @@ was pressed: focus can fall to the page itself with the panel still open — a s
 focused control that vanished — and pulling it onto the trigger from there would move the person
 somewhere they did not go.
 
-All eight of those close paths are driven in a real browser in `pages/checks/ui.ts` — the five that
-return focus and the three that must not — and so is the move that opens the panel.
+In a table cell that scrolls, the panel opens in the browser's top layer, so the cell cannot clip it.
+Scrolling the trigger away or resizing the window then closes the panel, and focus that was inside
+goes back to the trigger.
+
+All ten of those close paths are driven in a real browser: the five that return focus and the three
+that must not in `pages/checks/ui.ts`, with the move that opens the panel, and the scroll and the
+resize in `pages/e2e/ui/date-range-picker.spec.ts`.
 
 `Custom…` is marked pressed while the custom fields are the live choice — the button was activated,
 either field was typed into, or the caller's `selectedPreset` is `"custom"` — and stops being
@@ -3715,10 +3724,14 @@ and will be removed in the next major release.
 ### MenuEscape (`./menu-escape`)
 
 A page that renders `Dropdown`, `LanguagePicker` with `mode="menu"` or `SiteHeader` on the server and
-never hydrates them has menus Escape does not close. Re-export `MenuEscape` from a file in `islands/`
+never hydrates them has menus that Escape does not close and that stay open, over the page, when Tab
+moves past their last item. Re-export `MenuEscape` from a file in `islands/`
 and render it once per page: Escape then closes the open menu that holds focus and moves focus to its
-summary. It does nothing while focus is outside the menu, and a dialog opened over a menu closes
-alone. A hydrated menu keeps its own Escape. It adds no arrow keys and no close on an outside press.
+summary. Escape does nothing while focus is outside the menu, and a dialog opened over a menu closes
+alone. The menu also closes when focus moves out of it, by Tab, Shift+Tab or a click on another
+control, and focus stays where it went. It stays open when the person switches to another window and
+while a dialog above it has focus. A hydrated menu closes on Escape and when focus leaves it by
+itself. `MenuEscape` adds no arrow keys and no close on an outside press.
 
 ### Checklist (`./checklist`)
 

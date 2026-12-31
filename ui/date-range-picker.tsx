@@ -289,6 +289,61 @@ function rangeText<R extends { from: string; to: string }>(
 }
 
 /**
+ * Lifts the open panel out of a scrolling table cell, which would clip it, into the browser's top
+ * layer. The panel keeps its place in the DOM, so dismissal and key handling still work.
+ *
+ * @param trigger The button the panel hangs from.
+ * @param panel The open panel, still laid out inside the cell.
+ * @param callerSide The side the caller's `panelClass` put the panel on, kept with its own gap.
+ * @param close Runs when the trigger moves away from the panel: a scroll or a window resize.
+ * @returns Whether the panel opens up, and the function that puts it back.
+ */
+function liftPanel(
+  trigger: HTMLElement,
+  panel: HTMLElement,
+  callerSide: "up" | "down" | undefined,
+  close: () => void,
+): { up: boolean; lower: () => void } {
+  const before = trigger.getBoundingClientRect()
+  const box = panel.getBoundingClientRect()
+  const { style } = panel
+  const viewportWidth = document.documentElement.clientWidth
+  const width = Math.min(box.width, viewportWidth - 16)
+  style.cssText = `position:fixed;inset:auto auto 0;margin:0;width:${width}px;` +
+    `overflow-y:auto;overscroll-behavior:contain;color:${getComputedStyle(panel).color}`
+  panel.popover = "manual"
+  panel.showPopover()
+  // Lifting the panel can remove the cell's scrollbar, which moves the trigger.
+  const anchor = trigger.getBoundingClientRect()
+  const { height, bottom: edge } = panel.getBoundingClientRect()
+  const below = viewportBottom() - anchor.bottom
+  const up = callerSide ? callerSide === "up" : height + 8 > below && anchor.top > below
+  const gap = !callerSide ? 8 : up ? before.top - box.bottom : box.top - before.bottom
+  // Always capped: a `withTime` note can make the panel grow after it opens.
+  style.maxHeight = `${Math.max(0, (up ? anchor.top : below) - gap)}px`
+  if (up) style.bottom = `${edge - anchor.top + gap}px`
+  else style.inset = `${anchor.bottom + gap}px auto auto`
+  const left = box.left + anchor.left - before.left
+  style.left = `${Math.max(8, Math.min(left, viewportWidth - 8 - width))}px`
+
+  const closeIfMoved = () => {
+    const current = trigger.getBoundingClientRect()
+    if (current.top !== anchor.top || current.left !== anchor.left) close()
+  }
+  addEventListener("scroll", closeIfMoved, true)
+  addEventListener("resize", close)
+  return {
+    up,
+    lower: () => {
+      removeEventListener("scroll", closeIfMoved, true)
+      removeEventListener("resize", close)
+      panel.popover = null
+      panel.removeAttribute("style")
+    },
+  }
+}
+
+/**
  * Date range picker (a date picker for a from/to span): a button that opens a menu of preset
  * ranges, such as last 7 days or this month, and a custom from/to panel, with times of day when
  * `withTime` is set. The presets resolve through {@link rangeForPreset}.
@@ -317,6 +372,10 @@ function rangeText<R extends { from: string; to: string }>(
  * And an Escape press is only a return when focus was still inside the component: with focus on the
  * page itself the panel is still open, and pulling focus onto the trigger from there would move the
  * person somewhere they did not go.
+ *
+ * In a table cell that scrolls, the panel opens in the browser's top layer so the cell cannot clip
+ * it. Scrolling the trigger away or resizing the window then closes it, and focus that was inside
+ * goes back to the trigger.
  *
  * `withTime` changes what From and To accept and what the custom fields hand back — `datetime-local`
  * inputs and a {@link DateTimeRange} — and adds the two presets that only make sense with a time of
@@ -448,7 +507,8 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     const target = pressed ?? panel.querySelector<HTMLElement>("button, input") ?? panel
     // `useLayoutEffect` marks `data-opens-up` before the re-render applies `bottom-full`; without
     // `preventScroll`, Chromium scrolls the page to the stale downward panel before it flips up.
-    target.focus({ preventScroll: panel.hasAttribute("data-opens-up") })
+    // A lifted panel is already in place, and focus may need to scroll inside it.
+    target.focus({ preventScroll: panel.hasAttribute("data-opens-up") && !panel.popover })
   }
 
   // Measured before paint and before focus moves into the panel, so an upward panel is never
@@ -475,7 +535,19 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
       panel.removeAttribute("data-opens-up")
       return
     }
-    if (top !== "auto" || bottom !== "auto") {
+    const callerSide = top !== "auto" ? "down" : bottom !== "auto" ? "up" : undefined
+    const cell = "showPopover" in panel && trigger.closest("td, th")
+    if (cell && /auto|scroll/.test(getComputedStyle(cell).overflow)) {
+      const { up, lower } = liftPanel(trigger, panel, callerSide, () => {
+        // `preventScroll`: focus must not pull back the row the person is scrolling away.
+        if (panel.contains(document.activeElement)) trigger.focus({ preventScroll: true })
+        closePanel(false)
+      })
+      panelPlacement.value = callerSide ? "caller" : up ? "up" : "down"
+      panel.toggleAttribute("data-opens-up", up && !callerSide)
+      return lower
+    }
+    if (callerSide) {
       panelPlacement.value = "caller"
       panel.removeAttribute("data-opens-up")
       return

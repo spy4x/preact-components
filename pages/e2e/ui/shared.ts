@@ -1,5 +1,6 @@
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Locator, Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 
 /** The parts of the `UnsavedGuard` card a spec drives, with a change already typed in its field. */
@@ -489,5 +490,54 @@ export async function checkStrictCspParity<T>(
     return JSON.stringify(actual)
   } finally {
     await strict.context.close()
+  }
+}
+
+/**
+ * Walks an open phone menu by keyboard at 320 and 390 px, and fails unless it closes when focus
+ * leaves it at either end and stays open until then. Focus must stay where Tab put it.
+ *
+ * @param menu The closed `<details>`.
+ * @param before The control Shift+Tab reaches from the menu button.
+ * @param after The control Tab reaches from the menu's last link; the open menu must cover it.
+ */
+export async function expectClosesWhenFocusLeaves(
+  page: Page,
+  { menu, before, after }: { menu: Locator; before: Locator; after: Locator },
+): Promise<void> {
+  const button = menu.locator(":scope > summary")
+  const links = menu.locator("a")
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const expectMenu = async (open: boolean, focused: Locator, when: string) => {
+      const where = `at ${width} px, after ${when}`
+      if (await menu.evaluate((node) => (node as HTMLDetailsElement).open) !== open) {
+        throw new Error(`${where}: expected the menu ${open ? "open" : "closed"}`)
+      }
+      if (!await focused.evaluate((node) => node === document.activeElement)) {
+        throw new Error(`${where}: focus is not on ${focused}`)
+      }
+    }
+
+    await button.press("Enter")
+    await page.keyboard.press("Tab")
+    await expectMenu(true, links.first(), "Tab from the button to the first link")
+    await page.keyboard.press("Shift+Tab")
+    await expectMenu(true, button, "Shift+Tab from the first link to the button")
+    await page.keyboard.press("Shift+Tab")
+    await expectMenu(false, before, "Shift+Tab from the button")
+
+    await button.press("Enter")
+    if (await expectNotCovered(after).then(() => true, () => false)) {
+      throw new Error(`at ${width} px the open menu does not cover ${after}`)
+    }
+    await links.last().focus()
+    // The same event as when the window loses focus: it names no element that focus moves to.
+    await links.last().evaluate((link) => link.blur())
+    await expectMenu(true, page.locator("body"), "the last link lost focus to nothing")
+    await links.last().focus()
+    await page.keyboard.press("Tab")
+    await expectMenu(false, after, "Tab from the last link")
+    await expectNotCovered(after)
   }
 }

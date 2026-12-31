@@ -612,7 +612,8 @@ export const marketingBlockDemos: DemoFragment = {
       {
         name: "items",
         type: "{ question, answer, id? }[]",
-        description: "The questions; an `id` lets a link open the page at that question.",
+        description:
+          "The questions; a link to an `id` opens that question, scrolls to it and highlights it.",
       },
       {
         name: "headingLevel",

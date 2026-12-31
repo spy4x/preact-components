@@ -1002,7 +1002,11 @@ export const PACKAGE: LibraryPackage = {
     },
     "ui/command-palette-internals.ts": {
       "classes": [],
-      "imports": [],
+      "imports": [
+        "ui/combobox-internals.ts",
+        "ui/combobox.tsx",
+        "ui/ime.ts",
+      ],
     },
     "ui/command-palette.tsx": {
       "classes": [
@@ -1129,14 +1133,12 @@ export const PACKAGE: LibraryPackage = {
         "icons/+index.tsx",
         "ui/backdrop-press.ts",
         "ui/bdi.tsx",
-        "ui/combobox-internals.ts",
         "ui/combobox.tsx",
         "ui/command-palette-internals.ts",
         "ui/composed-query.ts",
         "ui/hotkey-hint.tsx",
         "ui/hotkeys.ts",
         "ui/i18n.tsx",
-        "ui/ime.ts",
         "ui/palette-focus.ts",
         "ui/palette-pins.ts",
         "ui/palette-trigger.tsx",
@@ -1399,6 +1401,7 @@ export const PACKAGE: LibraryPackage = {
         "px-2",
         "py-1",
         "relative",
+        "resize",
         "ring-1",
         "ring-subtle",
         "rounded-md",
@@ -2000,6 +2003,7 @@ export const PACKAGE: LibraryPackage = {
     "ui/faq-list.tsx": {
       "classes": [
         "[&::-webkit-details-marker]:hidden",
+        "absolute",
         "border-subtle",
         "border-y",
         "cursor-pointer",
@@ -2014,6 +2018,7 @@ export const PACKAGE: LibraryPackage = {
         "font-medium",
         "gap-4",
         "group-open/faq:rotate-180",
+        "has-[:target]:bg-selected-soft",
         "items-center",
         "justify-between",
         "list-none",
@@ -2021,14 +2026,15 @@ export const PACKAGE: LibraryPackage = {
         "motion-safe:transition-transform",
         "pb-4",
         "py-4",
+        "relative",
         "rounded-md",
         "scroll-mt-16",
         "size-5",
-        "target:bg-selected-soft",
         "text-base",
         "text-foreground",
         "text-muted",
         "text-sm",
+        "top-0",
       ],
       "imports": [
         "cn/cn.ts",
