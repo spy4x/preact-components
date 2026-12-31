@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-server",
-  "version": "20.10.4",
+  "version": "20.10.5",
   "exports": {
     // The server: the app, routes, page rendering and static files.
     ".": "./+index.ts",
