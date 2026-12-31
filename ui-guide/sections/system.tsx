@@ -3768,7 +3768,7 @@ useEffect(() => {
   },
   SiteHeader: {
     summary:
-      "The top bar of a public site: the brand, its links, and a menu that holds the links on a narrow screen and works without JavaScript.",
+      "The top bar of a public site: the brand, its links, and a menu that holds the links on a narrow screen, works without JavaScript and, with it, closes when focus leaves it.",
     wide: true,
     props: [
       {

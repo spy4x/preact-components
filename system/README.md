@@ -705,9 +705,10 @@ whatever `aria-expanded` this component also writes — proved by reading that p
 (`mobile-panel.ts`) layers three things on top of the platform's own behaviour: Escape closes the
 panel and returns focus to the button, a client-side navigation on a link from `links` closes it
 too, and `aria-expanded` is kept in step with the disclosure's own state as an explicit, redundant
-signal. None of the three is needed to open the panel or reach a link inside it. On a page that never
-hydrates `SiteHeader`, `MenuEscape` from `@spy4x/preact-ui/menu-escape` closes the menu that holds
-focus on Escape.
+signal. `SiteHeader` adds a fourth: the panel closes when focus moves out of it. None of the four is
+needed to open the panel or reach a link inside it. On a page that never hydrates `SiteHeader`,
+`MenuEscape` from `@spy4x/preact-ui/menu-escape` closes the menu that holds focus on Escape, and
+closes it when focus moves out.
 
 **The menu and its links are touch targets.** The menu button is 44 px square on a phone and 36 px
 from `sm` up, and draws `Button`'s focus ring on keyboard focus. Each link in the panel is at least
@@ -723,6 +724,11 @@ panel is the visitor asking to go somewhere else — under a client-side router,
 leaves the page, but `close(false)` still runs, and it does not pull focus back to a button the
 visitor has already moved past. `mobile-panel.ts`'s own doc names this as the reason `close` takes a
 `returnFocus` argument instead of always returning it.
+
+**The menu closes when focus leaves it.** Tab past its last link, or Shift+Tab from the menu button,
+closes the panel, so it never hides the control that focus reached. Focus stays on that control. The
+panel stays open while focus moves between the button and the links, when the person switches to
+another window, and while a modal dialog opened from the panel has focus.
 
 **Escape closes the menu only while focus is inside it.** The listener lives on `document` so it
 can hear a press from anywhere in the panel, but it acts only when the key event's own target sits

@@ -18,7 +18,7 @@ import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { useId } from "preact/hooks"
 import { barFocusOffset, useMobilePanel } from "./mobile-panel.ts"
 import { dataAttributes } from "@spy4x/preact-ui/data-attributes"
-import { MENU_GROUP } from "@spy4x/preact-ui/dropdown"
+import { focusLeavesMenu, MENU_GROUP } from "@spy4x/preact-ui/dropdown"
 import { isPlainClick } from "@spy4x/preact-ui/link"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
@@ -150,8 +150,10 @@ function SiteHeaderNavLink(
  * What JavaScript adds, through `useMobilePanel`, is Escape closing the panel and returning focus to
  * the button, the panel closing itself on a plain click on a link from `links` (a click with Ctrl,
  * Cmd, Shift or Alt leaves it open), and an `aria-expanded` kept
- * in step with the disclosure's own state; none of that is needed to open the panel or reach a link
- * inside it, and Chromium already exposes the disclosure's open/closed state natively regardless.
+ * in step with the disclosure's own state. This component adds one more: the panel closes when focus
+ * moves out of it, as when Tab passes its last link, so it never hides the focused control. None of
+ * that is needed to open the panel or reach a link inside it, and Chromium already exposes the
+ * disclosure's open/closed state natively regardless.
  *
  * **The panel overlays the page instead of pushing it down.** Its content is positioned
  * `absolute` against the `<header>` (`position: relative`), spanning the header's full width, so
@@ -225,6 +227,11 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
               class="group lg:hidden"
               name={MENU_GROUP}
               onToggle={handleToggle}
+              onFocusOut={({ currentTarget, relatedTarget }) => {
+                if (currentTarget.open && focusLeavesMenu(currentTarget, relatedTarget)) {
+                  close(false)
+                }
+              }}
             >
               <summary
                 ref={triggerRef}
