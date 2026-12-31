@@ -3957,6 +3957,7 @@ The `Button` card's "Save" demo uses it.
   rows (a `<ul>`, a `<tbody>`), `ids` their ids in the order drawn, and `removingId` the id whose
   removal is running, else `null`. When that id leaves `ids`, focus moves to the row that took its
   place, else the nearest later row, else the nearest earlier one, else `options.fallback()`.
+  If the original position was unknown, the search starts at the first row.
   `options.earlier: false` skips the earlier rows for the fallback. `options.target(row)` picks the
   control of a row; by default it is the row's first enabled button, link or field. A row whose
   control does not take focus, such as a button that is not shown, is passed over. A row that
