@@ -320,25 +320,24 @@ ${imports}import type { LibraryModule } from "./library-modules.ts"
 const packages = [
 ${ids.map((id) => `  ${identifier(id)},\n`).join("")}]
 
+// Each value is a call marked pure, so a bundler drops it and the data behind it when an app
+// imports only a stylesheet's text from this package.
+
 /** The module behind each specifier the packages publish. */
-export const EXPORTS: Readonly<Record<string, string>> = Object.assign(
-  {},
-  ...packages.map((library) => library.exports),
-)
+export const EXPORTS: Readonly<Record<string, string>> =
+  /* @__PURE__ */ (() => Object.assign({}, ...packages.map((library) => library.exports)))()
 
 /** Every module the packages publish, by its path in the repository. */
-export const MODULES: Readonly<Record<string, LibraryModule>> = Object.assign(
-  {},
-  ...packages.map((library) => library.modules),
-)
+export const MODULES: Readonly<Record<string, LibraryModule>> =
+  /* @__PURE__ */ (() => Object.assign({}, ...packages.map((library) => library.modules)))()
 
 /**
  * Every Tailwind class the published \`@spy4x/preact-*\` components can render, separated by
  * spaces, for an app's \`@source inline("…")\`. See README.md → "Install".
  */
-export const COMPONENT_CLASSES: string = [
-  ...new Set(Object.values(MODULES).flatMap((module) => module.classes)),
-].sort().join(" ")
+export const COMPONENT_CLASSES: string =
+  /* @__PURE__ */ (() =>
+    [...new Set(Object.values(MODULES).flatMap((module) => module.classes))].sort().join(" "))()
 `
 }
 
