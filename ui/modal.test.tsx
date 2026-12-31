@@ -22,12 +22,14 @@ import {
   isDismissKey,
   isTabWrapEvent,
   modalBodyScrollAttrs,
+  modalTabStops,
   platformCloseHandler,
   type RadioStop,
   restoreFocus,
   shouldRetargetFocus,
   shouldRetryFocusReturn,
   supportsClosedBy,
+  TABBABLE,
 } from "./modal-internals.ts"
 import { applyScrollLock, clientWidthWithoutScrollbar, scrollLockPadding } from "./scroll-lock.ts"
 
@@ -1101,6 +1103,118 @@ describe("isTabWrapEvent", () => {
     for (const key of ["Escape", "Enter", "tab", " "]) {
       expect(isTabWrapEvent({ key }, true, true), key).toBe(false)
     }
+  })
+})
+
+describe("modalTabStops", () => {
+  interface Candidate {
+    control?: boolean
+    editable?: boolean
+    guard?: boolean
+    hidden?: boolean
+    nested?: boolean
+    inert?: boolean
+    negative?: boolean
+    parent?: HTMLElement
+    width?: number
+    height?: number
+    overflowX?: string
+    overflowY?: string
+  }
+
+  /** Supply the browser's selector, visibility and layout results for one dialog. */
+  function dialog() {
+    const nodes: HTMLElement[] = []
+    const container = { querySelectorAll: () => nodes } as unknown as Element
+    function add(id: string, props: Candidate = {}) {
+      const node = {
+        id,
+        parentElement: props.parent ?? container,
+        hasAttribute: (name: string) =>
+          name === "data-tab-guard" ? props.guard : name === "contenteditable" &&
+            props.editable !== undefined,
+        isContentEditable: props.editable,
+        matches: (selector: string) => {
+          if (selector === '[tabindex^="-"]') return props.negative
+          if (selector === TABBABLE) return props.control || props.editable !== undefined
+          return props.control
+        },
+        checkVisibility: (options: CheckVisibilityOptions) =>
+          !(props.hidden && options.visibilityProperty),
+        closest: (selector: string) =>
+          selector === "dialog" ? (props.nested ? {} : container) : props.inert ? container : null,
+        clientHeight: 10,
+        clientWidth: 10,
+        scrollHeight: props.height ?? 10,
+        scrollWidth: props.width ?? 10,
+        style: { overflowX: props.overflowX, overflowY: props.overflowY },
+      } as HTMLElement
+      nodes.push(node)
+      return node
+    }
+    function stops() {
+      const previous = globalThis.getComputedStyle
+      globalThis.getComputedStyle = (el) => (el as HTMLElement).style
+      try {
+        return modalTabStops(container, null, false).map((node) => node.id)
+      } finally {
+        if (previous === undefined) Reflect.deleteProperty(globalThis, "getComputedStyle")
+        else globalThis.getComputedStyle = previous
+      }
+    }
+    return { add, stops }
+  }
+
+  it("skips guards and plain elements and keeps controls in order", () => {
+    const { add, stops } = dialog()
+    add("guard", { control: true, guard: true })
+    add("text")
+    expect(stops()).toEqual([])
+    add("save", { control: true })
+    add("cancel", { control: true })
+    expect(stops()).toEqual(["save", "cancel"])
+  })
+
+  it("accepts editable hosts and keeps controls with invalid contenteditable", () => {
+    const { add, stops } = dialog()
+    add("editor", { editable: true })
+    add("invalid", { editable: false })
+    add("button", { control: true, editable: false })
+    expect(stops()).toEqual(["editor", "button"])
+  })
+
+  it("excludes hidden, nested-dialog and inert controls", () => {
+    const { add, stops } = dialog()
+    add("hidden", { control: true, hidden: true })
+    add("inner", { control: true, nested: true })
+    add("inert", { control: true, inert: true })
+    expect(stops()).toEqual([])
+  })
+
+  it("requires overflow and scrolling CSS on the same axis and honors negative tabindex", () => {
+    const { add, stops } = dialog()
+    add("fits", { overflowY: "auto", overflowX: "scroll" })
+    add("vertical", { height: 11, overflowY: "auto" })
+    add("horizontal", { width: 11, overflowX: "scroll" })
+    add("clipped", { height: 11, overflowY: "hidden", overflowX: "auto" })
+    add("visible", { width: 11, overflowX: "visible", overflowY: "scroll" })
+    add("negative", { width: 11, overflowX: "auto", negative: true })
+    expect(stops()).toEqual(["vertical", "horizontal"])
+  })
+
+  it("drops implicit scroll ancestors as descendants appear and keeps siblings in order", () => {
+    const { add, stops } = dialog()
+    const scroll = { height: 11, overflowY: "scroll" }
+    const outer = add("outer", scroll)
+    const wrapper = add("wrapper", { parent: outer })
+    expect(stops()).toEqual(["outer"])
+    const inner = add("inner", { ...scroll, parent: wrapper })
+    expect(stops()).toEqual(["inner"])
+    const parent = add("explicit", { ...scroll, control: true, parent: inner })
+    add("first", { parent, control: true })
+    add("second", { parent, control: true })
+    add("last", scroll)
+    expect(stops()).toEqual(["explicit", "first", "second", "last"])
   })
 })
 

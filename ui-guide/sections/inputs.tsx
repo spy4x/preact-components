@@ -1659,7 +1659,10 @@ function PeriodStepperExample(
     <div class="space-y-2" data-e2e={e2e}>
       {title
         ? (
-          <div class="flex flex-wrap items-center justify-end gap-3" data-e2e={`${e2e}-row`}>
+          <div
+            class="flex flex-wrap items-center justify-end gap-3 max-sm:me-1"
+            data-e2e={`${e2e}-row`}
+          >
             {/* It grows into the room the stepper leaves, as `PageHeader`'s title column does. */}
             <span
               class="min-w-0 grow truncate text-xl font-semibold text-foreground"

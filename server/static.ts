@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { parseRange } from "@spy4x/server/http/range"
+import { parseRange, windowStream } from "@spy4x/server/http/range"
 import { HttpError, type Middleware } from "./app.ts"
 import { BUILD_ID_KEY, buildId } from "./render.tsx"
 
@@ -173,55 +173,4 @@ export function staticFiles<S>(
     }
     return new Response(windowStream(source, skip, length), { status: 206, headers })
   }
-}
-
-/**
- * Emits `length` bytes after skipping `skip` bytes from `handle.body`, closing `handle` once on
- * completion, cancel, or read error.
- */
-function windowStream(
-  handle: StaticFileHandle,
-  skip: number,
-  length: number,
-): ReadableStream<Uint8Array> {
-  const reader = handle.body.getReader()
-  let toSkip = skip
-  let left = length
-  let closed = false
-  const closeOnce = () => {
-    if (closed) return
-    closed = true
-    handle.close()
-  }
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        while (left > 0) {
-          const { done, value } = await reader.read()
-          if (done) break
-          let chunk = value
-          if (toSkip > 0) {
-            const dropped = Math.min(toSkip, chunk.byteLength)
-            toSkip -= dropped
-            chunk = chunk.subarray(dropped)
-          }
-          if (chunk.byteLength === 0) continue
-          if (chunk.byteLength > left) chunk = chunk.subarray(0, left)
-          left -= chunk.byteLength
-          controller.enqueue(chunk)
-          if (left > 0) return
-        }
-        closeOnce()
-        controller.close()
-        await reader.cancel().catch(() => {})
-      } catch (error) {
-        closeOnce()
-        controller.error(error)
-      }
-    },
-    cancel(reason) {
-      closeOnce()
-      return reader.cancel(reason)
-    },
-  })
 }

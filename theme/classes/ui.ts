@@ -666,6 +666,7 @@ export const CLASSES: readonly string[] = [
   "max-sm:pc-card",
   "max-sm:pc-scrollbar",
   "max-sm:px-1",
+  "max-sm:py-px",
   "max-sm:ring-0",
   "max-sm:rounded-b-none",
   "max-sm:rounded-none",

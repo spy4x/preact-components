@@ -301,6 +301,17 @@ export function tabBarSlots(
   return { tabs, more }
 }
 
+/** Partition the caller's items without losing their order or repeated references in the sheet. */
+function railLayout({ items, primary, top, bottom }: RailProps) {
+  const hasSlots = top !== undefined || bottom !== undefined
+  const columnItems = items.filter((item) => !item.sheetOnly)
+  const hasSheetOnly = columnItems.length < items.length
+  const { tabs, more } = tabBarSlots(columnItems, primary, hasSlots || hasSheetOnly)
+  const overflow = new Set(more)
+  const sheetItems = items.filter((item) => item.sheetOnly || overflow.has(item))
+  return { columnItems, tabs, sheetItems, hasSheet: sheetItems.length > 0 || hasSlots }
+}
+
 /** {@link RailEntry}'s props. */
 export interface RailEntryProps {
   /** The destination: its label, `href` or key, `Icon` and `counter`, as in {@link RailProps.items}. */
@@ -463,13 +474,7 @@ export function Rail(props: RailProps): JSX.Element {
     return () => document.removeEventListener("keydown", onKeyDown)
   }, [])
 
-  const hasSlots = top !== undefined || bottom !== undefined
-  const columnItems = items.filter((item) => !item.sheetOnly)
-  const hasSheetOnly = columnItems.length < items.length
-  const { tabs, more } = tabBarSlots(columnItems, primary, hasSlots || hasSheetOnly)
-  // The sheet's rows keep the caller's order: the items that did not fit and the sheet-only ones.
-  const sheetItems = items.filter((item) => item.sheetOnly || more.includes(item))
-  const hasSheet = sheetItems.length > 0 || hasSlots
+  const { columnItems, tabs, sheetItems, hasSheet } = railLayout(props)
   const states = currentStates(primary ? [primary, ...items] : items, currentKey, currentPath)
   const moreHoldsCurrent = sheetItems.some((item) => states.has(item))
   const selected = primary && states.has(primary)

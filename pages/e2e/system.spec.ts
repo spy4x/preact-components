@@ -3961,6 +3961,37 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Calendar: PageDown then ArrowRight before redraw leaves April 12 focused and tabbable",
+    pageId: "system",
+    run: async (page) => {
+      const card = `#demo-Calendar [data-e2e="calendar-interactive"]`
+      const grid = page.locator(`${card} [role="grid"]`)
+      await grid.locator('[data-calendar-date="2026-03-11"]').focus()
+      // Dispatch both keys before Preact can redraw, following focus as it moves to the grid.
+      await page.evaluate(() => {
+        for (const key of ["PageDown", "ArrowRight"]) {
+          document.activeElement!.dispatchEvent(
+            new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+          )
+        }
+      })
+      await grid.locator('[data-calendar-date="2026-04-01"]').waitFor()
+      const { focused, stops } = await grid.evaluate((grid) => ({
+        focused: document.activeElement?.getAttribute("data-calendar-date"),
+        stops: Array.from(
+          grid.querySelectorAll('[tabindex="0"]'),
+          (day) => day.getAttribute("data-calendar-date"),
+        ),
+      }))
+      if (focused !== "2026-04-12" || stops.length !== 1 || stops[0] !== focused) {
+        throw new Error(
+          `expected April 12 focused and sole Tab stop, got ${focused} and [${stops}]`,
+        )
+      }
+      return await axeCleanIn(page, card)
+    },
+  },
+  {
     name: "Calendar right to left: ArrowLeft moves to the next day and ArrowRight to the day " +
       "before, as the grid's columns run",
     pageId: "system",

@@ -302,6 +302,7 @@ export const CLASSES: readonly string[] = [
   "max-sm:gap-1",
   "max-sm:hidden",
   "max-sm:inset-x-0",
+  "max-sm:me-1",
   "max-sm:min-h-11",
   "max-sm:min-w-11",
   "max-sm:pe-1",
