@@ -1183,14 +1183,14 @@ function TableDemo() {
 /**
  * The same transactions with `stacked`: below `sm` each row is a card, and `TableCellLabel` names
  * each value there, since the header is read by screen readers only. From `sm` up it is the table
- * above, net row included.
+ * above, net row included. With `below="lg"` a tablet gets the cards too.
  */
-function StackedTableDemo() {
+function StackedTableDemo({ below }: { below?: "lg" }) {
   return (
     <Table
-      stacked
-      rowDataE2E="ui-guide-stacked-row"
-      caption="February transactions, one card per row on a phone"
+      stacked={below ?? true}
+      rowDataE2E={below ? "ui-guide-stacked-lg-row" : "ui-guide-stacked-row"}
+      caption={`February transactions, one card per row on a phone${below ? " or a tablet" : ""}`}
       captionClass="sr-only"
       headerSlot={
         <>
@@ -2636,9 +2636,9 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       },
       {
         name: "stacked",
-        type: "boolean",
+        type: 'boolean | "lg"',
         description:
-          "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
+          'On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. "lg" keeps the cards up to `lg`. Off by default.',
       },
       {
         name: "rowProps",
@@ -2673,6 +2673,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       <Stack gap="lg">
         <TableDemo />
         <StackedTableDemo />
+        <StackedTableDemo below="lg" />
       </Stack>
     ),
   },
