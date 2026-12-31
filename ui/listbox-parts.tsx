@@ -47,14 +47,13 @@ export function placeListbox(
     const current = field.getBoundingClientRect()
     if (current.top !== anchor.top || current.left !== anchor.left) close()
   }
-  const viewport = globalThis
-  viewport.addEventListener("scroll", dismissIfMoved, true)
-  viewport.addEventListener("resize", close)
+  addEventListener("scroll", dismissIfMoved, true)
+  addEventListener("resize", close)
   return () => {
-    viewport.removeEventListener("scroll", dismissIfMoved, true)
-    viewport.removeEventListener("resize", close)
-    panel.removeAttribute("popover")
-    panel.removeAttribute("style")
+    removeEventListener("scroll", dismissIfMoved, true)
+    removeEventListener("resize", close)
+    panel.popover = null
+    style.cssText = ""
   }
 }
 
