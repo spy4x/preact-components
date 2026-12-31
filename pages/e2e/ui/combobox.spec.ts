@@ -1087,6 +1087,14 @@ export const specs: readonly Spec[] = [
           throw new Error("Tab did not reach the overflowing message")
         }
         await axeCleanIn(page, "#guide-combobox-coin-status p")
+        const ring = await message.evaluate((node) => {
+          const { outlineWidth, outlineOffset } = getComputedStyle(node)
+          return [outlineWidth, outlineOffset].join(" ")
+        })
+        if (ring !== "2px -4px") throw new Error(`Message focus outline: ${ring}`)
+        await page.keyboard.press("Shift+Tab")
+        await checkPanel(message, true)
+        await coin.press("Tab")
         await page.keyboard.press("PageDown")
         await page.waitForFunction(() =>
           document.querySelector("#guide-combobox-coin-status p:focus")!.scrollTop > 0

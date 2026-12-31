@@ -1229,7 +1229,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   })
 
   const messageClass = join(
-    "px-3 py-2 text-center text-sm text-muted",
+    "px-3 py-2 text-center text-sm text-muted focus:outline-2 focus:-outline-offset-4",
     messageInPanel && listboxPanelClass(autoOpensUp.value),
   )
 
