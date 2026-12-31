@@ -113,3 +113,21 @@ for (
     expect(focus({ ...code, problem: true }, elements)).toBe("code")
   })
 }
+
+Deno.test("credentials mount with an existing error leaves focus alone", () => {
+  expect(sequence()(error)).toBeNull()
+})
+
+Deno.test("a late error leaves focus on another control", () => {
+  const focus = sequence()
+  focus(waiting)
+  expect(focus(credentials)).toBe("submit")
+  expect(focus(error, { ...form, active: "other" })).toBeNull()
+})
+
+Deno.test("a late error wins over a simultaneous step change when focus is lost", () => {
+  const focus = sequence()
+  focus(waiting)
+  expect(focus(credentials)).toBe("submit")
+  expect(focus({ ...code, problem: true }, { ...form, active: null })).toBe("message")
+})
