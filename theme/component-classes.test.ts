@@ -105,7 +105,7 @@ describe("COMPONENT_CLASSES", () => {
 })
 
 describe("the theme after an app's minifier", () => {
-  it("keeps the pinned column of a wide prose table when it drops an unknown query", async () => {
+  it("keeps the prose styles and the pinned table column when it drops an unknown query", async () => {
     const { code } = transform({
       filename: "app.css",
       code: new TextEncoder().encode(await build(APP_ENTRY, ["pc-prose"])),
@@ -114,6 +114,11 @@ describe("the theme after an app's minifier", () => {
     })
     const css = new TextDecoder().decode(code)
     expect(css).toMatch(/:first-child:not\(:only-child\)\)\{[^}]*position:sticky/)
+    for (
+      const own of ["max-width", "font-size", "line-height", "text-wrap", "overflow-wrap", "color"]
+    ) {
+      expect(css).toMatch(new RegExp(`\\.pc-prose\\{[^{}]*(?<![\\w-])${own}:`))
+    }
   })
 })
 
