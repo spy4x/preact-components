@@ -144,8 +144,9 @@ async function readFiles(
  * the worker as `__BUILD_ID__` (see `buildIdName`); the worker uses it in its cache name. The work
  * runs in a `writeBundle` hook with `order: "post"`, after every plain `writeBundle` (such as
  * `webManifest`'s) whatever the plugin order, and after every other `post` one listed before it, so
- * their files are in the hash. A plugin listed after this one whose `writeBundle` is also `post`
- * writes after the hash: list it before this one. A failed app build never reaches `writeBundle`,
+ * their files are in the hash. A plugin that Vite orders after this one (listed later, or with
+ * `enforce: "post"`) and whose `writeBundle` is also `post` writes after the hash: list it before
+ * this one, without `enforce: "post"`. A failed app build never reaches `writeBundle`,
  * so it builds no worker and the app build's own error is the one reported. With several
  * environments, the worker goes into the output folder of the environment whose bundle was written
  * (Vite 6+). A build with `build.write: false` writes nothing, so it calls no `writeBundle`; the
