@@ -1,3 +1,4 @@
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import type { Locator, Page } from "playwright-core"
 import { hold, requireCentreInView } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -482,6 +483,27 @@ async function watchHint(page: Page, button: Locator) {
   }
 }
 
+/** Check actual text bounds, since the passive bubble allows clicks through it. */
+async function expectLabelClear(
+  button: Locator,
+  bubble: NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>,
+) {
+  const covered = await button.evaluate((button, bubble) => {
+    const text = document.createRange()
+    const nodes = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
+    while (nodes.nextNode()) {
+      text.selectNodeContents(nodes.currentNode)
+      for (const rect of text.getClientRects()) {
+        if (
+          rect.left < bubble.x + bubble.width && rect.right > bubble.x &&
+          rect.top < bubble.y + bubble.height && rect.bottom > bubble.y
+        ) return nodes.currentNode.textContent
+      }
+    }
+  }, bubble)
+  if (covered) throw new Error(`key covers ${covered}`)
+}
+
 /** A key hint never takes a key press, a click or attention from what the person is doing. */
 function passiveHintSpecs(): Spec[] {
   const spec = (name: string, run: (page: Page) => Promise<void>): Spec => ({
@@ -493,6 +515,98 @@ function passiveHintSpecs(): Spec[] {
     },
   })
   return [
+    spec("hover lifts the shortcut above a clipped card at 390px", async (page) => {
+      const selector = '#demo-Button [data-e2e="shown-key-save"]'
+      await page.setViewportSize({ width: 390, height: 844 })
+      await requireCentreInView(page, `document.querySelector('${selector}')`)
+      await page.locator(selector).evaluate((button) => {
+        button.parentElement!.parentElement!.style.cssText =
+          "overflow:hidden;transform:translateY(12px)"
+      })
+      let button = page.locator(selector)
+      await expectFitsInLanguages(page, {
+        languages: ["en", "ar"],
+        open: async (language) => {
+          button = page.locator(
+            language === "en" ? selector : '#demo-Button [data-e2e="shown-key-save-ar"]',
+          )
+          await button.hover()
+          await twoFrames(page)
+          const gap = await button.evaluate((control) =>
+            control.getBoundingClientRect().top -
+            control.nextElementSibling!.firstElementChild!.getBoundingClientRect().bottom
+          )
+          if (Math.abs(gap - 8) > 1) throw new Error(`clipped card gap ${gap}px, wanted 8`)
+          await expectNotCovered(button)
+          const ratio = await button.evaluate((control) =>
+            new Promise<number>((resolve) => {
+              const observer = new IntersectionObserver(([entry]) => {
+                observer.disconnect()
+                resolve(entry.intersectionRatio)
+              })
+              observer.observe(control.nextElementSibling!.firstElementChild!)
+            })
+          )
+          if (ratio < 0.99) throw new Error(`only ${ratio} of the key is visible`)
+          await axeCleanIn(page, [selector, '#demo-Button [data-e2e="shown-key-save-ar"]'])
+        },
+        target: () => button.locator("xpath=following-sibling::span/span"),
+      })
+    }),
+    ...["banner", "resize", "wheel steps"].map((change) =>
+      spec(`keyboard hint follows ${change}`, async (page) => {
+        const selector = '#demo-Button [data-e2e="shown-key-save"]'
+        await page.setViewportSize({ width: 390, height: 844 })
+        await requireCentreInView(page, `document.querySelector('${selector}')`)
+        const button = page.locator(selector)
+        if (change === "resize") {
+          // Isolate horizontal movement from the guide's responsive reflow and scroll anchoring.
+          await button.evaluate((control) => {
+            document.documentElement.style.overflowAnchor = "none"
+            control.style.cssText = "position:fixed;top:300px;left:50vw"
+          })
+        }
+        await button.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await button.and(page.locator(":focus-visible")).waitFor()
+        await twoFrames(page)
+        if (change === "wheel steps") {
+          const rests = await watchHint(page, button)
+          for (const step of [12, 16]) {
+            await throughScroll(page, () => page.mouse.wheel(0, step))
+            const states = await rests("beside")
+            if (states !== "beside") throw new Error(`wheel hint was ${states}`)
+          }
+          return
+        }
+        if (change === "resize") {
+          const before = (await button.boundingBox())!
+          await page.setViewportSize({ width: 700, height: 844 })
+          const moved = (await button.boundingBox())!.x - before.x
+          if (moved !== 155) throw new Error(`button moved ${moved}px, wanted 155`)
+        } else {
+          await button.evaluate((control) => {
+            const banner = document.createElement("div")
+            banner.style.height = "60px"
+            document.documentElement.style.overflowAnchor = "none"
+            control.parentElement!.parentElement!.before(banner)
+          })
+        }
+        await twoFrames(page)
+        const { gap, offset } = await button.evaluate((control) => {
+          const hint = control.nextElementSibling!.firstElementChild!.getBoundingClientRect()
+          const box = control.getBoundingClientRect()
+          return {
+            gap: box.top - hint.bottom,
+            offset: box.x + box.width / 2 - hint.x - hint.width / 2,
+          }
+        })
+        if (Math.abs(gap - 8) > 1 || Math.abs(offset) > 1) {
+          throw new Error(`${change} left gap ${gap}, offset ${offset}`)
+        }
+      })
+    ),
     spec("a mouse click leaves no hint once the pointer moves away", async (page) => {
       const button = page.locator('#demo-Button [data-e2e="shown-key-save"]')
       const bubble = button.locator("xpath=following-sibling::span[@role='tooltip']")
@@ -529,12 +643,71 @@ function passiveHintSpecs(): Spec[] {
       await twoFrames(page)
       await hintOf(second).waitFor({ timeout: 2000 })
     }),
+    spec("a flipped hint leaves the lower title readable", async (page) => {
+      const { first, second, dialog, hintOf } = await hintedModal(page)
+      await first.evaluate((button) => button.style.textAlign = "end")
+      const third = dialog.getByRole("button", { name: /^Drop the fix/ })
+      await third.getByText("Drop the fix").evaluate((title) => {
+        title.textContent = "Postpone until the next release"
+      })
+      await second.hover()
+      await hintOf(second).waitFor()
+      await expectLabelClear(
+        dialog.getByRole("button", { name: /^Postpone/ }),
+        (await hintOf(second).boundingBox())!,
+      )
+    }),
+    spec("a focused button behind a scroll border hides its hint", async (page) => {
+      const selector = '#demo-Button [data-e2e="shown-key-save"]'
+      await page.setViewportSize({ width: 390, height: 844 })
+      await requireCentreInView(page, `document.querySelector('${selector}')`)
+      const button = page.locator(selector)
+      await button.evaluate((control) => {
+        const box = control.parentElement!.parentElement!
+        box.style.cssText =
+          "border:2px solid blue;overflow:auto;height:80px;display:block;padding:0"
+        const spacer = document.createElement("div")
+        spacer.style.height = "300px"
+        box.append(spacer)
+      })
+      await button.focus()
+      const hint = button.locator("xpath=following-sibling::span/span")
+      await hint.waitFor()
+      await button.evaluate((control) => {
+        const box = control.parentElement!.parentElement!
+        const top = box.getBoundingClientRect().top
+        box.scrollTop += control.getBoundingClientRect().bottom - top - 1
+        const bottom = control.getBoundingClientRect().bottom
+        if (bottom <= top || bottom >= top + box.clientTop) {
+          throw new Error("button did not stop behind the border")
+        }
+      })
+      await twoFrames(page)
+      await button.and(page.locator(":focus")).waitFor()
+      if (await hint.isVisible()) throw new Error("key visible behind scroll border")
+    }),
+    spec("it flips below when the upper label fills the trailing edge", async (page) => {
+      const { first, second, hintOf, tabToFirst } = await hintedModal(page)
+      await first.evaluate((button) => button.style.textAlign = "end")
+      await tabToFirst()
+      await page.keyboard.press("Tab")
+      await second.and(page.locator(":focus-visible")).waitFor()
+      await hintOf(second).waitFor()
+      const button = (await second.boundingBox())!
+      const hint = (await hintOf(second).boundingBox())!
+      const gap = hint.y - button.y - button.height
+      if (Math.abs(gap - 8) > 1) throw new Error(`gap below was ${gap}px, wanted 8`)
+    }),
     spec("it never takes the click of the button stacked above", async (page) => {
       const { first, second, last, hintOf } = await hintedModal(page)
+      await first.evaluate((button) => button.style.textAlign = "center")
       await second.hover()
       await hintOf(second).waitFor()
       const above = (await first.boundingBox())!
       const bubble = (await hintOf(second).boundingBox())!
+      await expectLabelClear(first, bubble)
+      await expectNotCovered(first)
+      await expectNotCovered(second)
       const x = bubble.x + bubble.width / 2
       const y = bubble.y + bubble.height / 2
       if (y <= above.y || y >= above.y + above.height) {
@@ -569,7 +742,17 @@ function passiveHintSpecs(): Spec[] {
             })
             if (start !== "smooth, out of view") throw new Error(`the button starts ${start}`)
             const hintRests = await watchHint(page, button)
-            await throughScroll(page, () => page.keyboard.press(key))
+            // The browser still tells the test when scrolling ends, but the component never hears it.
+            const end = await page.evaluateHandle(() => ({
+              done: new Promise<void>((resolve) => {
+                globalThis.addEventListener("scrollend", (event) => {
+                  event.stopPropagation()
+                  resolve()
+                }, { capture: true, once: true })
+              }),
+            }))
+            await page.keyboard.press(key)
+            await end.evaluate(({ done }) => done)
             await button.and(page.locator(":focus-visible")).waitFor()
             await hintRests("beside")
           },

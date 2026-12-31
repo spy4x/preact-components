@@ -219,6 +219,40 @@ function dialogSpecs(): Spec[] {
  * palettes, on a phone and on a desktop.
  */
 function currencySpecs(): Spec[] {
+  const rewards = (width: number, colorScheme: "light" | "dark"): Spec => ({
+    name: `CurrencyField rewards at ${width} px: the long code fits and clearing requires a choice`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 844 })
+      const card = page.locator("#demo-CurrencyField")
+      const field = card.getByRole("combobox", { name: "Rewards currency" })
+      const selected = "Reward points (REWARDPTS)"
+      const missing = [
+        !await field.and(page.locator(`[aria-required="true"]`)).count() && "required field",
+        !await field.isVisible() || await field.inputValue() !== selected ? selected : null,
+      ].filter(Boolean)
+      if (missing.length) throw new Error(`Missing ${missing.join(", ")}`)
+      if (await field.evaluate((input) => input.scrollWidth > input.clientWidth)) {
+        throw new Error(`The closed field clips ${selected}`)
+      }
+      await card.getByRole("button", { name: "Clear currency" }).click()
+      await field.and(page.locator(":invalid")).waitFor()
+      await field.press("ArrowDown")
+      const first = card.getByRole("option").first()
+      await first.waitFor()
+      const code = await first.getByText("REWARDPTS", { exact: true }).boundingBox()
+      const name = await first.getByText("Reward points", { exact: true }).boundingBox()
+      if (!code || !name || code.x + code.width > name.x || name.x + name.width > width) {
+        throw new Error("Reward points and its code must fit side by side")
+      }
+      await field.press("Enter")
+      await field.and(page.locator(":valid")).waitFor()
+      if (await field.inputValue() !== selected) throw new Error("Enter did not select points")
+      await card.getByText("code: (none)", { exact: true }).waitFor()
+      return await axeCleanIn(page, "#demo-CurrencyField")
+    },
+  })
   const pick = (query: string, name = "Euro", code = "EUR"): Spec => ({
     name: `CurrencyField: typing "${query}" finds ${name} and Enter picks it`,
     pageId: "ui",
@@ -280,6 +314,8 @@ function currencySpecs(): Spec[] {
         return painted.join(", ")
       },
     },
+    rewards(390, "light"),
+    rewards(1440, "dark"),
     pick("euro"),
     pick("eur"),
     pick("€"),
@@ -456,7 +492,7 @@ function currencySpecs(): Spec[] {
         const card = page.locator("#demo-CurrencyField")
         const field = card.getByRole("combobox", { name: "Account currency" })
         await card.locator(`[data-e2e="currency-value"]`).click()
-        await card.locator(`[data-e2e="currency-dialog-open"]`).focus()
+        await card.getByRole("combobox", { name: "Rewards currency" }).focus()
         await page.keyboard.press("Shift+Tab")
         await field.and(page.locator(":focus")).waitFor()
         await staysClosed(page, field)

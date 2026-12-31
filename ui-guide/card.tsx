@@ -245,7 +245,10 @@ function PropsSummary(
   { props, labels }: { props: readonly DemoProp[]; labels: Required<DemoCardLabels> },
 ): JSX.Element {
   return (
-    <div class="@container overflow-x-auto border-b border-subtle px-4 py-4 sm:px-6">
+    <div
+      class="@container overflow-x-auto border-b border-subtle px-4 py-4 sm:px-6"
+      data-card-part="props-summary"
+    >
       {
         /* Below 28rem of card width (a phone, or a half-width card at 1024 px) a row turns into a
         two-column grid: name and type on the first line, the sentence under them at full width, so
