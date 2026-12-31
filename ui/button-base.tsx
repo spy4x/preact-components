@@ -108,31 +108,17 @@ function renderButton(
   shortcuts: string | undefined,
   compose: ButtonClassComposer,
 ): VNode {
-  if (!busy) {
-    return (
-      <button
-        aria-keyshortcuts={shortcuts}
-        {...rest}
-        ref={ref}
-        type={type}
-        class={compose(variant, size, className)}
-      >
-        {children}
-      </button>
-    )
+  const attrs = {
+    "aria-keyshortcuts": shortcuts,
+    ...rest,
+    ref,
+    type,
+    class: compose(variant, size, className),
   }
+  if (!busy) return <button {...attrs}>{children}</button>
 
   return (
-    <button
-      aria-keyshortcuts={shortcuts}
-      {...rest}
-      ref={ref}
-      type={type}
-      class={compose(variant, size, className)}
-      aria-busy="true"
-      aria-disabled="true"
-      onClick={ignorePress}
-    >
+    <button {...attrs} aria-busy="true" aria-disabled="true" onClick={ignorePress}>
       <IconSpinner class="size-4" />
       {variant === "icon" ? null : busyLabel ?? children}
     </button>
