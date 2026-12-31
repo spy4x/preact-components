@@ -131,6 +131,8 @@ describe("focusRow", () => {
     let calls = 0
     focusRow([], 0, () => null, true, () => ({ focus: () => calls++ }))
     focusRow([], 0, () => null, true)
+    focusRow([], 0, () => null, true, () => null)
+    focusRow([], 0, () => null, true, () => undefined)
     expect(calls).toBe(1)
   })
 })
