@@ -2,7 +2,26 @@
 // hand. Run `deno task --cwd theme generate` after changing a class; see
 // component-classes.test.ts.
 
-/** Every Tailwind class the `cn` package's published sources render, sorted. */
-export const CLASSES: readonly string[] = [
-  "shadow",
-]
+import type { LibraryPackage } from "../library-modules.ts"
+
+/** The `cn` package's exports, and each published module's own classes and imports. */
+export const PACKAGE: LibraryPackage = {
+  "exports": {
+    "@spy4x/preact-cn": "cn/cn.ts",
+    "@spy4x/preact-cn/join": "cn/join.ts",
+  },
+  "modules": {
+    "cn/cn.ts": {
+      "classes": [
+        "shadow",
+      ],
+      "imports": [
+        "cn/join.ts",
+      ],
+    },
+    "cn/join.ts": {
+      "classes": [],
+      "imports": [],
+    },
+  },
+}

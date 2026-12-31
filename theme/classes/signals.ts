@@ -2,8 +2,177 @@
 // hand. Run `deno task --cwd theme generate` after changing a class; see
 // component-classes.test.ts.
 
-/** Every Tailwind class the `signals` package's published sources render, sorted. */
-export const CLASSES: readonly string[] = [
-  "filter",
-  "visible",
-]
+import type { LibraryPackage } from "../library-modules.ts"
+
+/** The `signals` package's exports, and each published module's own classes and imports. */
+export const PACKAGE: LibraryPackage = {
+  "exports": {
+    "@spy4x/preact-signals": "signals/+index.ts",
+    "@spy4x/preact-signals/build-model-store": "signals/build-model-store.ts",
+    "@spy4x/preact-signals/guarded-read": "signals/guarded-read.ts",
+    "@spy4x/preact-signals/install-prompt": "signals/install-prompt.ts",
+    "@spy4x/preact-signals/map-entry": "signals/map-entry.ts",
+    "@spy4x/preact-signals/now": "signals/now.ts",
+    "@spy4x/preact-signals/onboarding": "signals/onboarding.ts",
+    "@spy4x/preact-signals/online": "signals/online.ts",
+    "@spy4x/preact-signals/patch-signal": "signals/patch-signal.ts",
+    "@spy4x/preact-signals/push-subscription": "signals/push-subscription.ts",
+    "@spy4x/preact-signals/settings": "signals/settings.ts",
+    "@spy4x/preact-signals/theme": "signals/theme.ts",
+    "@spy4x/preact-signals/toast": "signals/toast.ts",
+    "@spy4x/preact-signals/types": "signals/types.ts",
+    "@spy4x/preact-signals/use-url-filters": "signals/use-url-filters.ts",
+    "@spy4x/preact-signals/i18n/ar": "signals/i18n/ar.ts",
+    "@spy4x/preact-signals/i18n/de": "signals/i18n/de.ts",
+    "@spy4x/preact-signals/i18n/en": "signals/i18n/en.ts",
+    "@spy4x/preact-signals/i18n/es": "signals/i18n/es.ts",
+    "@spy4x/preact-signals/i18n/fr": "signals/i18n/fr.ts",
+    "@spy4x/preact-signals/i18n/ja": "signals/i18n/ja.ts",
+    "@spy4x/preact-signals/i18n/pt-BR": "signals/i18n/pt-BR.ts",
+    "@spy4x/preact-signals/i18n/ru": "signals/i18n/ru.ts",
+    "@spy4x/preact-signals/i18n/zh-CN": "signals/i18n/zh-CN.ts",
+  },
+  "modules": {
+    "signals/+index.ts": {
+      "classes": [],
+      "imports": [
+        "signals/build-model-store.ts",
+        "signals/guarded-read.ts",
+        "signals/install-prompt.ts",
+        "signals/map-entry.ts",
+        "signals/now.ts",
+        "signals/onboarding.ts",
+        "signals/online.ts",
+        "signals/patch-signal.ts",
+        "signals/push-subscription.ts",
+        "signals/settings.ts",
+        "signals/theme.ts",
+        "signals/toast.ts",
+        "signals/types.ts",
+        "signals/use-url-filters.ts",
+      ],
+    },
+    "signals/build-model-store.ts": {
+      "classes": [],
+      "imports": [
+        "signals/catalog-text.ts",
+        "signals/map-entry.ts",
+        "signals/types.ts",
+      ],
+    },
+    "signals/catalog-text.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/guarded-read.ts": {
+      "classes": [
+        "filter",
+      ],
+      "imports": [],
+    },
+    "signals/i18n/ar.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/i18n/de.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/i18n/en.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/i18n/es.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/i18n/fr.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/i18n/ja.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/i18n/pt-BR.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/i18n/ru.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/i18n/zh-CN.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/install-prompt.ts": {
+      "classes": [
+        "visible",
+      ],
+      "imports": [],
+    },
+    "signals/map-entry.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/now.ts": {
+      "classes": [
+        "visible",
+      ],
+      "imports": [],
+    },
+    "signals/onboarding.ts": {
+      "classes": [
+        "visible",
+      ],
+      "imports": [],
+    },
+    "signals/online.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/patch-signal.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/push-subscription.ts": {
+      "classes": [
+        "visible",
+      ],
+      "imports": [
+        "signals/install-prompt.ts",
+      ],
+    },
+    "signals/settings.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/theme.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/toast.ts": {
+      "classes": [],
+      "imports": [
+        "signals/catalog-text.ts",
+      ],
+    },
+    "signals/types.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "signals/use-url-filters-internals.ts": {
+      "classes": [],
+      "imports": [
+        "signals/use-url-filters.ts",
+      ],
+    },
+    "signals/use-url-filters.ts": {
+      "classes": [],
+      "imports": [
+        "signals/use-url-filters-internals.ts",
+      ],
+    },
+  },
+}
