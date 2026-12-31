@@ -1,6 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { expectClosesWhenFocusLeaves } from "./shared.ts"
 
 /** The card's header, hydrated, with `MenuEscape` mounted beside it. */
 const CARD = `#demo-MenuEscape [data-e2e="menu-escape"]`
@@ -78,13 +79,42 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "MenuEscape at 320 and 390 px: a server-rendered phone menu closes when Tab or " +
+      "Shift+Tab leaves it, and a language menu when Tab does",
+    pageId: "ui",
+    run: async (page) => {
+      const header = await serverHeader(page)
+      await header.evaluate((element) => {
+        const next = document.createElement("button")
+        next.textContent = "After the header"
+        element.append(next)
+      })
+      const language = header.locator(`summary${TRIGGERS.language}`)
+      const phone = header.locator(`summary${TRIGGERS.phone}`)
+      await expectClosesWhenFocusLeaves(page, {
+        menu: phone.locator(".."),
+        before: language,
+        after: header.getByRole("button", { name: "After the header", exact: true }),
+      })
+
+      const { details } = await openMenu(header, "language")
+      await details.locator("a").last().focus()
+      await page.keyboard.press("Tab")
+      await expectOpen(details, false, "the language menu after Tab from its last item")
+      await expectFocused(phone, "the control after the language menu")
+      return "both menus closed as focus left"
+    },
+  },
+  {
     name: "MenuEscape: Escape with focus outside the open server-rendered menu leaves it open",
     pageId: "ui",
     run: async (page) => {
       const header = await serverHeader(page)
-      const { details } = await openMenu(header, "language")
+      const details = header.locator(`summary${TRIGGERS.language}`).locator("..")
       const outside = header.locator(`summary${TRIGGERS.phone}`)
       await outside.focus()
+      // Opened by script: focus leaving an open menu would close it.
+      await details.evaluate((menu) => (menu as HTMLDetailsElement).open = true)
       await page.keyboard.press("Escape")
       await expectOpen(details, true, "the language menu")
       await expectFocused(outside, "the control outside the menu")
@@ -145,6 +175,8 @@ export const specs: readonly Spec[] = [
       const nested = page.locator(`details[data-e2e="nested"]`)
       const unrelated = page.locator(`details[data-e2e="unrelated"]`)
       await unrelated.locator("summary").focus()
+      // Focus leaving the menu closed it, so a script opens it again.
+      await details.evaluate((menu) => (menu as HTMLDetailsElement).open = true)
       await page.keyboard.press("Escape")
       await expectOpen(unrelated, true, "the disclosure outside the group")
       await expectOpen(details, true, "the menu after Escape in another disclosure")
@@ -152,6 +184,7 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press("Escape")
       await expectOpen(details, false, "the menu after Escape in its disclosure")
       await expectOpen(nested, true, "the disclosure inside the menu")
+      await expectOpen(unrelated, true, "the disclosure outside the group after focus left it")
       await expectFocused(summary, "the menu's own summary")
       return "only the menu closed"
     },
