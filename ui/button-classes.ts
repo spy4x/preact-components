@@ -1,4 +1,11 @@
 import { join } from "@spy4x/preact-cn/join"
+import {
+  BUTTON_ICON,
+  BUTTON_ICON_MD,
+  BUTTON_LAYOUT,
+  BUTTON_LOOK,
+  BUTTON_SPACED_LAYOUT,
+} from "./plain-classes.ts"
 
 /**
  * Visual role of a `Button`. `"danger-ghost"` is the quiet destructive action: transparent
@@ -16,10 +23,6 @@ export type ButtonVariant =
 
 /** Control height and text scale of a `Button`. */
 export type ButtonSize = "sm" | "md" | "lg"
-
-const baseLayout = "inline-flex items-center justify-center"
-const baseLook =
-  "rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
 
 const edge = "border border-button"
 const neutral = "text-foreground hover:bg-hover"
@@ -44,7 +47,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   outline:
     `${edge} bg-surface ${neutral} aria-pressed:bg-selected-soft aria-pressed:border-selected`,
   ghost: `bg-transparent ${neutral}`,
-  icon: "bg-transparent text-muted hover:bg-hover hover:text-foreground",
+  icon: BUTTON_ICON,
   danger: "bg-danger-fill text-danger-fill-foreground hover:bg-danger-fill-hover",
   "danger-ghost": "bg-transparent text-danger hover:bg-danger-soft",
 }
@@ -63,7 +66,7 @@ const sizeClasses: Record<ButtonSize | "none", string> = {
 const iconSizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
   sm: "size-8",
-  md: "size-11 sm:size-9",
+  md: BUTTON_ICON_MD,
   lg: "size-11 sm:size-10",
 }
 
@@ -89,10 +92,8 @@ export function buttonClassesJoined(
   className?: string,
 ): string {
   return join(
-    baseLayout,
-    // Every size has the same gap; `"none"` adds none.
-    size !== "none" && "gap-2",
-    baseLook,
+    size === "none" ? BUTTON_LAYOUT : BUTTON_SPACED_LAYOUT,
+    BUTTON_LOOK,
     variantClasses[variant],
     variant === "icon" ? iconSizeClasses[size] : sizeClasses[size],
     className,

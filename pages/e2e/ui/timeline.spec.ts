@@ -243,8 +243,10 @@ function liveAxe(colorScheme: "light" | "dark"): Spec {
       colorScheme,
     pageId: "ui",
     colorScheme,
-    run: async (page) => {
+    run: async (page, operation) => {
+      operation("starting and filling the live timeline")
       const tl = await livePage(page)
+      operation("waiting for the new event button")
       await tl.scrollBox("top")
       await tl.step()
       await tl.jump.filter({ hasText: "1 new event" }).waitFor()
@@ -252,11 +254,23 @@ function liveAxe(colorScheme: "light" | "dark"): Spec {
       // place, then dismiss it and unclip the box. axe waits on timers of its own, so the clock
       // runs again first.
       await page.clock.resume()
+      operation("scanning the live toolbar")
+      // axe builds a tree of the whole document for each scan. Empty unrelated cards while
+      // keeping their heights so the live demo stays in place.
+      await page.locator("article[id^=demo-]:not(#demo-Timeline)").evaluateAll((cards) => {
+        const heights = cards.map((card) => card.getBoundingClientRect().height)
+        cards.forEach((card, index) => {
+          card.style.height = `${heights[index]}px`
+          card.replaceChildren()
+        })
+      })
       const toolbar = await axeCleanIn(
         page,
         `#demo-Timeline [data-e2e="timeline-live"] > div:first-child`,
       )
+      operation("scanning the new event button")
       const jump = await axeCleanIn(page, "#demo-Timeline [data-timeline-jump]")
+      operation("dismissing the new event button and scanning the expanded list")
       // Dismiss the floating jump button and unclip the fixed-height scroll box so axe can
       // measure every entry's contrast along with the rest of the box rules.
       await tl.jump.click()
