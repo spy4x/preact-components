@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-crud",
-  "version": "20.11.2",
+  "version": "20.11.3",
   "exports": {
     ".": "./+index.ts",
     "./association-editor": "./association-editor.tsx",
