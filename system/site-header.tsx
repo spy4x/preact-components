@@ -138,8 +138,9 @@ function SiteHeaderNavLink(
 }
 
 /**
- * A top bar for a public site: `brand` at the start; `links` in the middle from `lg` up, and in a
- * `<details>`-built disclosure below it; `actions` and the menu button at the end, always in view.
+ * A public site's top bar keeps `brand` at the start and `actions` at the end at every width,
+ * with `links` inline in the middle from `lg` up and behind a `<details>` menu button that appears
+ * only below `lg` when there are links.
  * Start and end follow the reading direction, so they swap sides on a right-to-left page.
  *
  * **`links` is reachable with no JavaScript.** `<details>`/`<summary>` opens and closes on a native
