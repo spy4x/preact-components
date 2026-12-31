@@ -10,9 +10,14 @@ import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { useSignal } from "@preact/signals"
 import { useCallback, useEffect, useId, useRef } from "preact/hooks"
 import { type EntryMatch, matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
-import { comboboxKeyAction, fold } from "./combobox.tsx"
-import { comboboxKey } from "./combobox-internals.ts"
-import { commandPaletteLeavesSubmenu } from "./command-palette-internals.ts"
+import { fold } from "./combobox.tsx"
+import {
+  paletteChoice,
+  paletteClick,
+  paletteKey,
+  paletteRowText,
+  restoreTextPrompt,
+} from "./command-palette-internals.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
 import { useLabels } from "./i18n.tsx"
@@ -20,7 +25,6 @@ import { Isolated } from "./bdi.tsx"
 import { focusBefore, focusOnClose } from "./palette-focus.ts"
 import { ariaKeyShortcuts, hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
-import { isImeKeyPress } from "./ime.ts"
 import type { KbdLabels } from "./kbd-keys.tsx"
 import { BADGE_BASE, BADGE_FILLED_GRAY } from "./plain-classes.ts"
 import { acquireScrollLock, type ScrollLock } from "./scroll-lock.ts"
@@ -250,9 +254,6 @@ const SIDE_LABEL =
 
 const FIELD_BUTTON =
   "flex size-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground sm:size-9"
-
-/** The keys that move the highlight, which do nothing while an Enter waits for an answer. */
-const MOVEMENT_KEY = /^(Arrow(Up|Down)|Home|End|Page(Up|Down))$/
 
 /** Where a {@link CommandPalette} keeps its recent picks: its `recent` prop. */
 export interface CommandPaletteRecent {
@@ -1005,36 +1006,41 @@ export function CommandPalette<T extends CommandPaletteOption>(
    * its `run` or hands it to `onSelect`.
    */
   const choose = (option: T | undefined, alternative = false) => {
-    if (!option) return
-    if (option.disabledReason !== undefined) {
-      notice.value = option.disabledReason
-      return
-    }
-    if (option !== level && (option.children !== undefined || option.takesText)) {
-      return enter(option)
-    }
-    const text = query.value.trim()
-    if (option.takesText && text === "") {
+    const choice = paletteChoice(
+      option,
+      level,
+      query.value,
+      notice.value === labels.textNeeded,
+      alternative,
+    )
+    if (!option || !choice) return
+    if (choice === "enter") return enter(option)
+    if (choice.repeat !== undefined) {
       // A second Enter empties the line for a moment first, so the live region changes and is read
       // again. It stays empty for 100 ms and then two frames, so a busy page that drew no frame in
       // those 100 ms still lays out, and tells a screen reader, the empty line. The line stays
       // drawn meanwhile, so the row below it does not jump.
-      const again = notice.value === labels.textNeeded
+      const again = choice.repeat
       notice.value = again ? "" : labels.textNeeded
       if (again) {
         repeating.value = true
         const restore = () => {
           repeating.value = false
-          const still = dialog.current?.open && path.value.at(-1)?.option === option
-          if (still && query.value.trim() === "") notice.value = labels.textNeeded
+          if (
+            restoreTextPrompt(dialog.current?.open, path.value.at(-1)?.option, option, query.value)
+          ) {
+            notice.value = labels.textNeeded
+          }
         }
         setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(restore)), 100)
       }
       return
     }
-    const details: CommandPaletteSelectDetails = option.takesText
-      ? { alternative, text }
-      : { alternative }
+    if (choice.notice !== undefined) {
+      notice.value = choice.notice
+      return
+    }
+    const { action, details } = choice
     // A top-level pick, a text row's included, joins the recent ones. The list on screen keeps its
     // order until the next opening, so a kept-open command stays where it is.
     const kept = latest.current.recent
@@ -1042,14 +1048,14 @@ export function CommandPalette<T extends CommandPaletteOption>(
       const { storageKey, storage } = kept
       writeRecent(storageKey, addRecent(readRecent(storageKey, storage), option.id), storage)
     }
-    if (option.run !== undefined && option.keepOpen) {
+    if (action === "keep") {
       notice.value = ""
       ranKeptOpen.current = { id: option.id, state: option.state }
-      option.run(details)
+      option.run!(details)
       return
     }
     close()
-    if (option.run !== undefined) option.run(details)
+    if (action === "run") option.run!(details)
     // The latest `onSelect`: a pick that waited for a search runs after later renders.
     else latest.current.onSelect(option, details)
   }
@@ -1072,66 +1078,25 @@ export function CommandPalette<T extends CommandPaletteOption>(
   }
 
   const onKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
-    // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
-    if (isImeKeyPress(event)) return
-    const modified = event.ctrlKey || event.metaKey || event.altKey
-    if (commandPaletteLeavesSubmenu(event, event.currentTarget.value, level !== undefined)) {
-      event.preventDefault()
-      return back()
-    }
-    const highlighted = flat[active]
-    if (
-      event.key === "Tab" && !event.shiftKey && !modified && highlighted !== undefined &&
-      highlighted !== level && (highlighted.children !== undefined || highlighted.takesText)
-    ) {
-      event.preventDefault()
-      return choose(highlighted)
-    }
-    if (pickWhenAnswered.current !== null && MOVEMENT_KEY.test(event.key)) {
-      // An Enter waits for this query's answer and picks its first row; the rows listed meanwhile
-      // are the previous query's, so a highlight moved over them would not be the row picked.
-      event.preventDefault()
-      return
-    }
-    if ((event.key === "PageUp" || event.key === "PageDown") && !modified) {
-      // The first row of the previous or next group, the unheaded rows counting as one; the ends
-      // stop at the first and the last group.
-      event.preventDefault()
-      const starts: number[] = []
-      let count = 0
-      for (const group of groups) {
-        starts.push(count)
-        count += group.options.length
-      }
-      const current = starts.filter((start) => start <= active).length - 1
-      const next = current + (event.key === "PageDown" ? 1 : -1)
-      if (starts.length > 0) {
-        activeIndex.value = starts[Math.min(Math.max(next, 0), starts.length - 1)]
-      }
-      return
-    }
-    const key = comboboxKey(event)
-    if (key === undefined) return
-    if (key === "Escape") {
-      event.preventDefault()
-      close()
-      return
-    }
-    if (key === "Enter" && busy && !remote.value.early) {
-      // The highlighted row belongs to the previous query: wait for this one's answer instead. An
-      // early answer is this query's, so Enter picks from it at once.
-      event.preventDefault()
-      pickWhenAnswered.current = { alternative: event.ctrlKey || event.metaKey }
-      return
-    }
-    const action = comboboxKeyAction(
-      key,
-      { activeIndex: activeIndex.value, isOpen: true },
-      flat.length,
-    )
-    if (action.preventDefault) event.preventDefault()
-    if (action.select >= 0) return choose(flat[action.select], event.ctrlKey || event.metaKey)
-    activeIndex.value = action.state.activeIndex
+    const action = paletteKey(event, {
+      flat,
+      groups,
+      active,
+      activeIndex: activeIndex.value,
+      level,
+      value: event.currentTarget.value,
+      waiting: pickWhenAnswered.current !== null,
+      busy,
+      early: remote.value.early,
+    })
+    if (action === undefined) return
+    event.preventDefault()
+    if (action === "back") return back()
+    if (action === "close") return close()
+    if (action === "hold") return
+    if (typeof action === "number") activeIndex.value = action
+    else if (action.select === undefined) pickWhenAnswered.current = action
+    else choose(flat[action.select], action.alternative)
   }
 
   const listbox = `${id}-results`
@@ -1224,10 +1189,15 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const kbd = disabled ? undefined : option.kbd
     const Icon = option.icon
     // A text mode's row says what it will do with the text typed so far.
-    const label = textMode && query.value.trim() !== ""
-      ? labels.withText(option.label, query.value.trim())
-      : option.label
-    const opens = option !== level && (option.children !== undefined || option.takesText)
+    const text = paletteRowText(textMode, query.value)
+    const label = text ? labels.withText(option.label, text) : option.label
+    const opens = option !== level && option.children !== undefined
+    const pick = (event: MouseEvent) => {
+      const alternative = paletteClick(event)
+      if (alternative === undefined) return
+      if (event.type === "auxclick") event.preventDefault()
+      choose(option, alternative)
+    }
     return (
       <li
         key={option.id}
@@ -1240,18 +1210,13 @@ export function CommandPalette<T extends CommandPaletteOption>(
         aria-keyshortcuts={kbd === undefined ? undefined : ariaKeyShortcuts(kbd, apple)}
         // The chevron's meaning for a screen reader, as a description: in the row's content it
         // would change the row's name.
-        aria-describedby={opens && option.children !== undefined ? `${rowId}-more` : undefined}
+        aria-describedby={opens ? `${rowId}-more` : undefined}
         data-match={how}
         // Focus stays in the field, as in `Combobox`: a kept-open or disabled row leaves the palette
         // open, and the keys go on working.
         onMouseDown={(event) => event.preventDefault()}
-        onClick={(event) => choose(option, event.ctrlKey || event.metaKey)}
-        // A middle click is the alternative pick, as it opens a link in a new tab.
-        onAuxClick={(event) => {
-          if (event.button !== 1) return
-          event.preventDefault()
-          choose(option, true)
-        }}
+        onClick={pick}
+        onAuxClick={pick}
         // No pointer handler moves the highlight, as in `Combobox`: `aria-activedescendant` is where a
         // screen reader is reading, and a pointer its user is not holding must not drag it around.
         // The row under the pointer still lights up, in CSS, announcing nothing; a disabled one
@@ -1314,7 +1279,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           )}
         </span>
         {(shownMatch !== undefined || state !== undefined || option.hint !== undefined ||
-          kbd !== undefined || (opens && option.children !== undefined)) && (
+          kbd !== undefined || opens) && (
           <span class="flex shrink-0 items-center gap-3">
             {shownMatch !== undefined && (
               // How the query found the result, in words: a typo fixed, the other layout.
@@ -1328,7 +1293,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
                 <span class="truncate">{state}</span>
               </span>
             )}
-            {option.hint !== undefined && !(textMode && query.value.trim() !== "") && (
+            {option.hint !== undefined && !text && (
               <span
                 // On a phone the badge or the reason says enough; the hint makes room for them.
                 class={join(
@@ -1345,7 +1310,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
                 <HotkeyHint keys={kbd} apple={apple} labels={kbdLabels} />
               </span>
             )}
-            {opens && option.children !== undefined && (
+            {opens && (
               // Sub-rows behind it, as a menu item with a submenu shows. The hidden words still
               // describe the row, through its `aria-describedby`.
               <>

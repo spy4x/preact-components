@@ -16,7 +16,14 @@ import {
   matchOptions,
   rankOptions,
 } from "./command-palette.tsx"
-import { commandPaletteLeavesSubmenu } from "./command-palette-internals.ts"
+import {
+  commandPaletteLeavesSubmenu,
+  paletteChoice,
+  paletteClick,
+  paletteKey,
+  paletteRowText,
+  restoreTextPrompt,
+} from "./command-palette-internals.ts"
 import {
   addRecent,
   bestMatch,
@@ -383,6 +390,20 @@ describe("CommandPalette command rows", () => {
   /** The `<li>` of the result `id` and everything inside it, from the rendered HTML. */
   const rowOf = (html: string, id: string) =>
     html.match(new RegExp(`<li id="[^"]+-result-${id}" role="option".*?</li>`))?.[0] ?? ""
+
+  it("marks only the first result selected", () => {
+    const html = render(
+      <CommandPalette options={[option("One"), option("Two")]} onSelect={() => {}} />,
+    )
+    expect(rowOf(html, "One")).toContain('aria-selected="true"')
+    expect(rowOf(html, "Two")).toContain('aria-selected="false"')
+  })
+
+  it("uses trimmed prompt text only in text mode", () => {
+    expect(paletteRowText(false, " word ")).toBe("")
+    expect(paletteRowText(true, "   ")).toBe("")
+    expect(paletteRowText(true, " word ")).toBe("word")
+  })
 
   it("names a row by everything it shows, in the order drawn, with no label or description", () => {
     const html = render(
@@ -1146,6 +1167,143 @@ describe("CommandPalette list caching (#2524)", () => {
       if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
       else (globalThis as { document?: unknown }).document = prevDocument
     }
+  })
+})
+
+describe("CommandPalette keyboard", () => {
+  const leaf = option("Open")
+  const menu = option("More", { children: [leaf] })
+  const text = option("New", { takesText: true })
+  const flat = [menu, text, leaf, option("Next")]
+  const state = {
+    flat,
+    groups: groupOptions(flat),
+    active: 0,
+    activeIndex: 0,
+    level: undefined,
+    value: "",
+    waiting: false,
+    busy: false,
+    early: false,
+  }
+  const key = (key: string, mods: Partial<KeyboardEvent> = {}) => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    repeat: false,
+    isComposing: false,
+    keyCode: 0,
+    ...mods,
+  })
+
+  it("leaves composition and unrelated keys alone and goes back from an empty submenu", () => {
+    expect(paletteKey(key("Escape", { isComposing: true }), state)).toBeUndefined()
+    expect(paletteKey(key("Enter", { keyCode: 229 }), state)).toBeUndefined()
+    expect(paletteKey(key("a"), state)).toBeUndefined()
+    expect(paletteKey(key("Escape"), state)).toBe("close")
+    const child = { ...state, level: menu }
+    expect(paletteKey(key("Backspace"), child)).toBe("back")
+    expect(paletteKey(key("Backspace"), { ...child, value: "a" })).toBeUndefined()
+  })
+
+  it("takes forward Tab only into a new submenu or text prompt", () => {
+    const tab = key("Tab")
+    expect(paletteKey(tab, state)).toEqual({ select: 0, alternative: false })
+    expect(paletteKey(tab, { ...state, active: 1 })).toEqual({ select: 1, alternative: false })
+    expect(paletteKey(tab, { ...state, active: 1, level: text })).toBeUndefined()
+    expect(paletteKey(tab, { ...state, active: 2 })).toBeUndefined()
+    expect(paletteKey(tab, { ...state, active: -1 })).toBeUndefined()
+    for (const mod of ["shiftKey", "ctrlKey", "metaKey", "altKey"]) {
+      expect(paletteKey(key("Tab", { [mod]: true }), state)).toBeUndefined()
+    }
+  })
+
+  it("locks movement only while a pick waits for its answer", () => {
+    for (const name of ["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]) {
+      expect(paletteKey(key(name), { ...state, waiting: true })).toBe("hold")
+    }
+    expect(paletteKey(key("ArrowDown"), { ...state, busy: true })).toBe(1)
+    expect(paletteKey(key("Escape"), { ...state, waiting: true })).toBe("close")
+  })
+
+  it("pages to group starts and stops at both ends, even with no groups", () => {
+    const groups = groupOptions([
+      menu,
+      text,
+      { ...leaf, group: "A" },
+      option("Next", { group: "B" }),
+    ])
+    const page = (name: string, active: number) =>
+      paletteKey(key(name), { ...state, groups, active })
+    expect(page("PageDown", -1)).toBe(0)
+    expect(page("PageDown", 1)).toBe(2)
+    expect(page("PageDown", 3)).toBe(3)
+    expect(page("PageUp", 3)).toBe(2)
+    expect(page("PageUp", 1)).toBe(0)
+    expect(paletteKey(key("PageUp", { ctrlKey: true }), state)).toBeUndefined()
+    expect(paletteKey(key("PageDown"), { ...state, groups: [], active: -1 })).toBe("hold")
+  })
+
+  it("defers Enter until this query has rows and preserves the alternative pick", () => {
+    for (const mods of [{}, { ctrlKey: true }, { metaKey: true }]) {
+      const enter = key("Enter", mods)
+      const alternative = "ctrlKey" in mods || "metaKey" in mods
+      const busy = { ...state, busy: true, activeIndex: 2, active: 2 }
+      expect(paletteKey(enter, busy)).toEqual({ alternative })
+      expect(paletteKey(enter, { ...busy, early: true })).toEqual({ select: 2, alternative })
+      expect(paletteKey(enter, state)).toEqual({ select: 0, alternative })
+    }
+  })
+})
+
+describe("CommandPalette picks", () => {
+  const text = option("New", { takesText: true })
+  const menu = option("More", { children: [] })
+  const run = () => {}
+
+  it("ignores a missing row and explains disabled rows before entering a level", () => {
+    expect(paletteChoice(undefined, undefined, "", false, false)).toBeUndefined()
+    expect(paletteChoice({ ...menu, disabledReason: "Offline" }, undefined, "", false, false))
+      .toEqual({ notice: "Offline" })
+    expect(paletteChoice(menu, undefined, "", false, false)).toBe("enter")
+    expect(paletteChoice(text, undefined, "find", false, false)).toBe("enter")
+  })
+
+  it("prompts again on blank text and restores only the same open empty prompt", () => {
+    expect(paletteChoice(text, text, "  ", false, false)).toEqual({ repeat: false })
+    expect(paletteChoice(text, text, "", true, false)).toEqual({ repeat: true })
+    expect(restoreTextPrompt(true, text, text, "  ")).toBe(true)
+    expect(restoreTextPrompt(false, text, text, "")).toBe(false)
+    expect(restoreTextPrompt(true, undefined, text, "")).toBe(false)
+    expect(restoreTextPrompt(true, text, text, "a")).toBe(false)
+  })
+
+  it("trims text only for a text pick and keeps open only commands with a run callback", () => {
+    expect(paletteChoice(text, text, "  note  ", false, true)).toEqual({
+      action: "select",
+      details: { alternative: true, text: "note" },
+    })
+    for (
+      const [props, action] of [
+        [{ run, keepOpen: true }, "keep"],
+        [{ run }, "run"],
+        [{ keepOpen: true }, "select"],
+      ] as const
+    ) {
+      expect(paletteChoice(option("Open", props), undefined, "find", false, false))
+        .toEqual({ action, details: { alternative: false } })
+    }
+  })
+
+  it("picks the alternative on Ctrl, Meta or middle click and ignores right click", () => {
+    const click = { type: "click", button: 0, ctrlKey: false, metaKey: false }
+    expect(paletteClick(click)).toBe(false)
+    expect(paletteClick({ ...click, ctrlKey: true })).toBe(true)
+    expect(paletteClick({ ...click, metaKey: true })).toBe(true)
+    expect(paletteClick({ ...click, type: "auxclick", button: 1 })).toBe(true)
+    expect(paletteClick({ ...click, type: "auxclick", button: 2 })).toBeUndefined()
   })
 })
 
