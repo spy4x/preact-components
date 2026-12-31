@@ -324,7 +324,7 @@ function StruckPriceDemo() {
         <span class="text-3xl font-semibold">
           <bdi>$3 a month</bdi>
         </span>
-        <StruckPrice amount="$4" label="regular price" class="text-xl" />
+        <StruckPrice amount="$4" label="regular price" showLabel class="text-xl" />
       </p>
       <p class="text-sm text-muted">
         You keep $3 while you stay subscribed. The regular price is $4 a month.
@@ -423,6 +423,13 @@ function PlanOfferPair() {
         description="Hosted and updated for you"
         price="$4 a month"
         priceNote="or $40 a year, 2 months free"
+        compare={{
+          price: "$5",
+          priceNote: "$50",
+          label: "Regular price",
+          showLabel: true,
+          note: "The regular price applies after the first year.",
+        }}
         features={[
           "Up to 6 people, each with their own login",
           "Readable offline on every device",
@@ -439,6 +446,7 @@ function PlanOfferPair() {
           </>
         }
         highlighted
+        showRecommendation
         subgrid
         headingLevel={4}
       />
@@ -570,7 +578,7 @@ export const billingDemos = {
         name: "compare",
         type: "PlanComparison",
         description:
-          "Amounts struck out after `price` and `priceNote` for a real offer, with the words spoken before each (`label`) and a visible line saying what they are (`note`). With `secondPrice`, name the payment option in the note because it sits under both options.",
+          "Amounts struck out after `price` and `priceNote`. Set `showLabel` to display the spoken `label` before each. The visible `note` explains the offer. With `secondPrice`, name the payment option in the note because it sits under both options.",
       },
       {
         name: "features",
@@ -594,6 +602,13 @@ export const billingDemos = {
         type: "boolean",
         default: "false",
         description: "A stronger border, to set the card apart from those beside it.",
+      },
+      {
+        name: "showRecommendation",
+        type: "boolean",
+        default: "false",
+        description:
+          'Show "Recommended" under the highlighted plan’s name. Translate it with `labels.recommendation`.',
       },
       {
         name: "subgrid",
@@ -682,12 +697,15 @@ export const billingDemos = {
 
 <PlanCard
   planName="Subscription"
+  highlighted
+  showRecommendation
   price="$3 a month"
   priceNote="or $30 a year"
   compare={{
     price: "$4",
     priceNote: "$40",
     label: "standard price",
+    showLabel: true,
     note: "Launch offer. The standard price applies once it ends.",
   }}
 />`,
@@ -709,6 +727,12 @@ export const billingDemos = {
           'Spoken before the amount, such as "regular price", because a struck line is not spoken.',
       },
       {
+        name: "showLabel",
+        type: "boolean",
+        default: "false",
+        description: "Show the label before the struck amount.",
+      },
+      {
         name: "class",
         type: "string",
         description: "Extra classes, usually the text size.",
@@ -716,7 +740,7 @@ export const billingDemos = {
     ],
     snippet: `<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
   <span class="text-3xl font-semibold"><bdi>$3 a month</bdi></span>
-  <StruckPrice amount="$4" label="regular price" class="text-xl" />
+  <StruckPrice amount="$4" label="regular price" showLabel class="text-xl" />
 </p>
 <p class="text-sm text-muted">
   You keep $3 while you stay subscribed. The regular price is $4 a month.

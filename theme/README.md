@@ -167,8 +167,10 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   given, each wins over `fs`. `buildIdOf(files)` is the hash, exported for a test.
   It runs in a `writeBundle` hook with `order: "post"`, after every plain `writeBundle`, so the
   manifest `webManifest` writes is in the hash whatever the plugin order. A plugin whose own
-  `writeBundle` is `order: "post"` must be listed before it: listed after, it writes after the hash,
-  and a change in its files alone does not change the build id. A failed app build, the CSS
+  `writeBundle` is `order: "post"` must run before it: list it before this one, without
+  `enforce: "post"`, because Vite moves such a plugin after this one wherever it is listed. A plugin
+  that runs later writes after the hash, and a change in its files alone does not change the build
+  id. A failed app build, the CSS
   guard's included, builds no worker, so its own error is the one Vite reports. The dev server
   (`vite dev`) serves the same worker from memory at `/sw.js` (under Vite's `base`) with
   `Cache-Control: no-cache` and `__BUILD_ID__` set to `"dev"`, so push and end-to-end tests work

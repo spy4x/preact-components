@@ -8,6 +8,7 @@ import {
   moveKanbanItem,
   nextKanbanSlot,
 } from "./kanban-board.tsx"
+import { kanbanKeyAction } from "./kanban-keys.ts"
 
 interface Task extends KanbanItem {
   title: string
@@ -245,6 +246,67 @@ describe("KanbanBoard", () => {
     expect(html).toContain("Nach unten")
     expect(html).toContain("Nach Doing")
     expect(html).toContain("Nach Done")
+  })
+})
+
+describe("Kanban card keys", () => {
+  const held = { itemId: "a", at: { column: 0, index: 0 } }
+  const other = { ...held, itemId: "b" }
+  const idle = {
+    itemId: "a",
+    dragged: false,
+    held: null,
+    repeat: false,
+    byId: new Map(tasks.map((task) => [task.id, task])),
+    onOpen: (_item: Task) => {},
+    nextSlot: () => {
+      throw new Error("Unexpected board measurement")
+    },
+  }
+
+  it("ignores keys during a pointer drag", () => {
+    for (const key of ["Enter", " ", "Escape", "ArrowRight"]) {
+      expect(kanbanKeyAction({ ...idle, key, dragged: true })).toEqual({ type: "ignore" })
+    }
+  })
+
+  it("opens on Enter only with a known card and callback, otherwise picks up", () => {
+    for (const lifted of [null, other]) {
+      const enter = { ...idle, held: lifted, key: "Enter" }
+      expect(kanbanKeyAction(enter)).toEqual({ type: "open", item: tasks[0], onOpen: idle.onOpen })
+      expect(kanbanKeyAction({ ...enter, onOpen: undefined })).toEqual({ type: "pick" })
+      expect(kanbanKeyAction({ ...enter, itemId: "missing" })).toEqual({ type: "pick" })
+      expect(kanbanKeyAction({ ...enter, key: " " })).toEqual({ type: "pick" })
+      expect(kanbanKeyAction({ ...enter, key: "Escape" })).toEqual({ type: "ignore" })
+    }
+  })
+
+  it("drops once and consumes repeats only on the held card", () => {
+    for (const key of [" ", "Enter"]) {
+      expect(kanbanKeyAction({ ...idle, key, held })).toEqual({ type: "drop", held })
+      const repeated = { ...idle, key, repeat: true }
+      expect(kanbanKeyAction(repeated)).toEqual({ type: "ignore" })
+      expect(kanbanKeyAction({ ...repeated, held: other })).toEqual({ type: "ignore" })
+      expect(kanbanKeyAction({ ...repeated, held })).toEqual({ type: "prevent" })
+    }
+  })
+
+  it("cancels a held card on Escape without measuring the board", () => {
+    expect(kanbanKeyAction({ ...idle, held, key: "Escape" })).toEqual({ type: "cancel", held })
+  })
+
+  it("ignores unused keys, consumes edges and moves only to a different slot", () => {
+    const move = (key: string, rtl = false) =>
+      kanbanKeyAction({
+        ...idle,
+        key,
+        held,
+        nextSlot: (from) => nextKanbanSlot(key, from, [1, 0], rtl),
+      })
+    expect(move("Home")).toEqual({ type: "ignore" })
+    expect(move("ArrowUp")).toEqual({ type: "prevent" })
+    expect(move("ArrowDown")).toEqual({ type: "move", held, at: { column: 0, index: 1 } })
+    expect(move("ArrowLeft", true)).toEqual({ type: "move", held, at: { column: 1, index: 0 } })
   })
 })
 

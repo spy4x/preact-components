@@ -152,7 +152,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `previousName?`, `nextName?` (the two buttons' accessible names, `"Previous page"` / `"Next page"`), `pageLabel`
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, named "Show password" or "Hide password" for what a press does, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?`, `align?` (`"start"` or `"end"`, the side it is aligned to) — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
-- `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `secondPrice?` (`{ price, notes? }`, a second way to pay for the same plan), `compare?` (`PlanComparison`: `{ price?, priceNote?, label, note }`, amounts struck out after the two price lines), `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
+- `PlanCard` (`billing`): `planName`, `highlighted?`, `showRecommendation?`, `status?` (`SubscriptionStatusValue`), `price?`, `secondPrice?` (`{ price, notes? }`, a second way to pay for the same plan), `compare?` (`PlanComparison`: `{ price?, priceNote?, label, showLabel?, note }`, amounts struck out after the two price lines), `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
 - `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text in a narrow list and 224 px wide beside it once the list itself is at least 576 px (36 rem) wide), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`, `chooseAttributes?` for that plan's "Choose" button's `data-*`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?`, `data-*?` (on the root) — one posting form per plan
@@ -182,7 +182,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `StatusMark` (`status-mark`): `status` (a project's `ready`/`in-use`/`beta`/`wip`/`paused`/`archived`/`known-issue`/`outcome`/`live`/`offline`, or a job's `running`/`done`/`parked`/`blocked`/`waiting`/`failed`/`out-of-time`/`out-of-budget`/`out-of-turns`/`stopped`/`queued`/`claimed`; `running` pulses, and holds still under reduced motion), `label?` — a sibling of `Badge`, which has no shape
 - `Steps` (`steps`): `items` of `{ title, text? }`, `headingLevel?` (`3` or `4`, `3` default), `orientation?` (`"horizontal"` from `lg` up), `class?` — an `<ol>` numbered by a CSS counter
 - `StoryTile` (`story-tile`): `href`, `title`, `publishedAt`, `topic?`, `readMinutes?`, `cover?` (`{ variants, alt, sizes? }`), `lead?`, `priority?`, `viewTransitionName?`, `headingLevel?`, `navigate?`, `labels?` — a 3:4 cover (or the title on a panel) as the card, one link; dates in UTC; no JavaScript
-- `StruckPrice` (`billing`): `amount` (formatted by the caller), `label` (spoken before it), `class?` — a regular amount struck out after a lower one, as `PlanCard`'s `compare` draws it, for a price outside that card
+- `StruckPrice` (`billing`): `amount` (formatted by the caller), `label` (spoken before it), `showLabel?`, `class?` — a regular amount struck out after a lower one, as `PlanCard`'s `compare` draws it, for a price outside that card
 - `SubscribeForm` (`subscribe-form`): `id`, `action`, `onSubmit?` (resolves to `{ status, error? }`), `status?` (`idle`/`sending`/`sent`/`invalid`/`failed`/`already`), `email?`, `error?`, `layout?` (`"inline"` default, or `"stacked"`), `privacyHref?`, `consent?`, `labels?`, `class?` — an email sign-up that posts without JavaScript, with a honeypot
 - `SwatchChips` (`swatch-chips`): `legend`, `name`, `options` (`{ value, name, color, disabled?, id? }[]`), `defaultValue?` or `value?`, `onChange?` — `RadioChips` with a colour swatch before each name; works without JavaScript
 - `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s), `stacked?` (below `sm`, one card per row instead of a sideways scroll; label each value with `TableCellLabel`)
@@ -3413,7 +3413,10 @@ pill and no warning. "Manage billing" is a form that posts to `manageAction`, th
 opens the provider's portal, until `onSubmit` takes it over once a script runs. The date is shown in UTC unless
 `timeZone` says otherwise, so the server and the browser print the same day.
 
-For a real offer, `compare` strikes out the other amount after `price` and `priceNote`. Its `note`
+On a `highlighted` card, `showRecommendation` adds “Recommended” under the plan name.
+Translate it with `labels.recommendation`. For a real offer, `compare` strikes out the other amount
+after `price` and `priceNote`. Set `compare.showLabel` to display the spoken label before each
+struck amount. The same option is available as `showLabel` on `StruckPrice`. The comparison’s `note`
 says whether that amount was charged before or applies once the offer ends. With `secondPrice`,
 the note sits under both options, so name the one it describes, such as "The monthly plan renews
 at $4 a month." A price outside the card, such as a line on a settings screen, strikes its regular
@@ -3957,6 +3960,7 @@ The `Button` card's "Save" demo uses it.
   rows (a `<ul>`, a `<tbody>`), `ids` their ids in the order drawn, and `removingId` the id whose
   removal is running, else `null`. When that id leaves `ids`, focus moves to the row that took its
   place, else the nearest later row, else the nearest earlier one, else `options.fallback()`.
+  If the original position was unknown, the search starts at the first row.
   `options.earlier: false` skips the earlier rows for the fallback. `options.target(row)` picks the
   control of a row; by default it is the row's first enabled button, link or field. A row whose
   control does not take focus, such as a button that is not shown, is passed over. A row that

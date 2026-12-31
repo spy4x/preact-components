@@ -654,7 +654,7 @@ function DropdownDemo() {
               <IconCog6Tooth class="size-4" />
               Settings
             </DropdownItem>
-            <DropdownItem class="text-red-600 dark:text-red-400" onClick={() => {}}>
+            <DropdownItem danger onClick={() => {}}>
               <IconTrashBin class="size-4" />
               Delete
             </DropdownItem>
@@ -1659,7 +1659,10 @@ function PeriodStepperExample(
     <div class="space-y-2" data-e2e={e2e}>
       {title
         ? (
-          <div class="flex flex-wrap items-center justify-end gap-3" data-e2e={`${e2e}-row`}>
+          <div
+            class="flex flex-wrap items-center justify-end gap-3 max-sm:me-1"
+            data-e2e={`${e2e}-row`}
+          >
             {/* It grows into the room the stepper leaves, as `PageHeader`'s title column does. */}
             <span
               class="min-w-0 grow truncate text-xl font-semibold text-foreground"
