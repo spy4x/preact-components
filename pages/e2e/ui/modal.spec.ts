@@ -113,9 +113,9 @@ interface FocusedHint {
 
 const focusedHints: readonly FocusedHint[] = [
   {
-    name: "A focused Tooltip button",
+    name: "A Tooltip button reached with Shift+Tab",
     trigger: (dialog) => dialog.getByRole("button", { name: "About Escape" }),
-    focus: (dialog) => dialog.getByRole("button", { name: "About Escape" }).focus(),
+    focus: (dialog) => dialog.getByRole("button", { name: "City help" }).press("Shift+Tab"),
   },
   {
     name: "A Tooltip around a Combobox with its list closed",
@@ -145,7 +145,9 @@ function focusedHintSpecs(): Spec[] {
       const dialog = await openFormDialog(page)
       const trigger = target.trigger(dialog)
       await target.focus(dialog)
-      await hintSurface(trigger, true).waitFor()
+      if (!await hintSurface(trigger, true).isVisible()) {
+        throw new Error("keyboard focus did not reveal the hint immediately")
+      }
 
       await page.keyboard.press("Escape")
       await expectStillOpen(dialog, "the Escape that hid the hint")
@@ -983,137 +985,144 @@ export const specs: readonly Spec[] = [
       }
     },
   },
-  {
-    name: "Modal opens with focus on the selected radio",
+  // Test cases injected into the form dialog before showModal() picks initial focus. One spec per
+  // group, so each group has its own time limit; each reopen runs the group's next case.
+  ...Object.entries({
+    "which radio is checked": [
+      {
+        label: "middle radio checked",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked>` +
+          `<input type="radio" name="role" value="admin" aria-label="Admin"></form>`,
+        expected: "Supervisor",
+      },
+      {
+        label: "first radio checked",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer" checked>` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor"></form>`,
+        expected: "Viewer",
+      },
+      {
+        label: "last radio checked",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor">` +
+          `<input type="radio" name="role" value="admin" aria-label="Admin" checked></form>`,
+        expected: "Admin",
+      },
+      {
+        label: "none checked",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor"></form>`,
+        expected: "Viewer",
+      },
+    ],
+    "a checked radio that is unavailable": [
+      {
+        label: "checked radio disabled",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked disabled></form>`,
+        expected: "Viewer",
+      },
+      {
+        label: "checked radio hidden",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked hidden></form>`,
+        expected: "Viewer",
+      },
+      {
+        label: "checked radio inert",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<span inert><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></span></form>`,
+        expected: "Viewer",
+      },
+      {
+        label: "checked radio aria-hidden",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<span aria-hidden="true"><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></span></form>`,
+        expected: "Viewer",
+      },
+    ],
+    "a checked radio that is out of reach": [
+      {
+        label: "checked radio tabindex -1",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked tabindex="-1"></form>`,
+        expected: "Viewer",
+      },
+      {
+        label: "checked radio in nested dialog",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<dialog open><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></dialog></form>`,
+        expected: "Viewer",
+      },
+      {
+        label: "checked radio display none refuses focus",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked style="display:none"></form>`,
+        expected: "Viewer",
+      },
+    ],
+    "radio group scope": [
+      {
+        label: "unnamed radios do not jump",
+        html: `<form><input type="radio" value="a" aria-label="Unnamed A">` +
+          `<input type="radio" value="b" aria-label="Unnamed B" checked></form>`,
+        expected: "Unnamed A",
+      },
+      {
+        label: "same name in separate forms",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Form A Viewer">` +
+          `<input type="radio" name="role" value="editor" aria-label="Form A Editor"></form>` +
+          `<form><input type="radio" name="role" value="viewer" aria-label="Form B Viewer" checked></form>`,
+        expected: "Form A Viewer",
+      },
+      {
+        label: "formless radio does not match form radio",
+        html: `<input type="radio" name="role" value="loose" aria-label="Loose Viewer">` +
+          `<form><input type="radio" name="role" value="scoped" aria-label="Form Admin" checked></form>`,
+        expected: "Loose Viewer",
+      },
+      {
+        label: "different radio names in same form",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Role Viewer">` +
+          `<input type="radio" name="plan" value="pro" aria-label="Plan Pro" checked></form>`,
+        expected: "Role Viewer",
+      },
+    ],
+    "other fields and autofocus": [
+      {
+        label: "non-radio field before checked radio",
+        html: `<input type="text" aria-label="Name">` +
+          `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
+        expected: "Name",
+      },
+      {
+        label: "unfocusable non-radio field before checked radio",
+        html: `<input type="text" disabled aria-label="Locked">` +
+          `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
+        expected: "Supervisor",
+      },
+      {
+        label: "autofocus on unselected radio wins",
+        html:
+          `<form><input type="radio" name="role" value="viewer" aria-label="Viewer" autofocus>` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
+        expected: "Viewer",
+      },
+      {
+        label: "autofocus on later field wins",
+        html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
+          `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>` +
+          `<textarea autofocus aria-label="Notes"></textarea>`,
+        expected: "Notes",
+      },
+    ],
+  }).map(([group, cases]): Spec => ({
+    name: `Modal opens with focus on the selected radio: ${group}`,
     pageId: "ui",
-    run: async (page) => {
-      // Test cases injected into the form dialog before showModal() picks initial focus.
-      // Each reopen runs one case in order so one browser context covers every edge case.
-      const cases = [
-        {
-          label: "middle radio checked",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked>` +
-            `<input type="radio" name="role" value="admin" aria-label="Admin"></form>`,
-          expected: "Supervisor",
-        },
-        {
-          label: "first radio checked",
-          html:
-            `<form><input type="radio" name="role" value="viewer" aria-label="Viewer" checked>` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor"></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "last radio checked",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor">` +
-            `<input type="radio" name="role" value="admin" aria-label="Admin" checked></form>`,
-          expected: "Admin",
-        },
-        {
-          label: "none checked",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor"></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "checked radio disabled",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked disabled></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "checked radio hidden",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked hidden></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "checked radio inert",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<span inert><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></span></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "checked radio aria-hidden",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<span aria-hidden="true"><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></span></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "checked radio tabindex -1",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked tabindex="-1"></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "checked radio in nested dialog",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<dialog open><input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></dialog></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "checked radio display none refuses focus",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked style="display:none"></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "unnamed radios do not jump",
-          html: `<form><input type="radio" value="a" aria-label="Unnamed A">` +
-            `<input type="radio" value="b" aria-label="Unnamed B" checked></form>`,
-          expected: "Unnamed A",
-        },
-        {
-          label: "same name in separate forms",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Form A Viewer">` +
-            `<input type="radio" name="role" value="editor" aria-label="Form A Editor"></form>` +
-            `<form><input type="radio" name="role" value="viewer" aria-label="Form B Viewer" checked></form>`,
-          expected: "Form A Viewer",
-        },
-        {
-          label: "formless radio does not match form radio",
-          html: `<input type="radio" name="role" value="loose" aria-label="Loose Viewer">` +
-            `<form><input type="radio" name="role" value="scoped" aria-label="Form Admin" checked></form>`,
-          expected: "Loose Viewer",
-        },
-        {
-          label: "different radio names in same form",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Role Viewer">` +
-            `<input type="radio" name="plan" value="pro" aria-label="Plan Pro" checked></form>`,
-          expected: "Role Viewer",
-        },
-        {
-          label: "non-radio field before checked radio",
-          html: `<input type="text" aria-label="Name">` +
-            `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
-          expected: "Name",
-        },
-        {
-          label: "unfocusable non-radio field before checked radio",
-          html: `<input type="text" disabled aria-label="Locked">` +
-            `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
-          expected: "Supervisor",
-        },
-        {
-          label: "autofocus on unselected radio wins",
-          html:
-            `<form><input type="radio" name="role" value="viewer" aria-label="Viewer" autofocus>` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>`,
-          expected: "Viewer",
-        },
-        {
-          label: "autofocus on later field wins",
-          html: `<form><input type="radio" name="role" value="viewer" aria-label="Viewer">` +
-            `<input type="radio" name="role" value="supervisor" aria-label="Supervisor" checked></form>` +
-            `<textarea autofocus aria-label="Notes"></textarea>`,
-          expected: "Notes",
-        },
-      ] as const
-
+    run: async (page, operation) => {
       await page.evaluate((allCases) => {
         const show = HTMLDialogElement.prototype.showModal
         let index = 0
@@ -1128,6 +1137,7 @@ export const specs: readonly Spec[] = [
       }, cases)
 
       for (const item of cases) {
+        operation(item.label)
         const dialog = await openFormDialog(page)
         const actual = await page.evaluate(() => {
           const el = document.activeElement
@@ -1136,14 +1146,15 @@ export const specs: readonly Spec[] = [
         })
         if (actual !== item.expected) {
           throw new Error(
-            `${item.label}: focus landed on "${actual}", expected "${item.expected}"`,
+            `focus landed on "${actual}", expected "${item.expected}"`,
           )
         }
         await dialog.getByRole("button", { name: "Close", exact: true }).click()
         await dialog.waitFor({ state: "detached" })
       }
+      operation("")
     },
-  },
+  })),
   {
     name: "Modal opens with focus on Close when it has no fields",
     pageId: "ui",
@@ -1160,6 +1171,79 @@ export const specs: readonly Spec[] = [
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
+  {
+    name: "A tapped Tooltip button shows its hint until blur or Escape",
+    pageId: "ui",
+    run: async (page: Page) => {
+      const browser = page.context().browser()
+      if (!browser) throw new Error("the spec's page has no browser to open a context in")
+      const context = await browser.newContext({
+        hasTouch: true,
+        isMobile: true,
+        viewport: { width: 390, height: 844 },
+      })
+      try {
+        const touch = await context.newPage()
+        await touch.goto(page.url())
+        await touch.locator(`html[data-hydrated="true"]`).waitFor()
+        const dialog = await openFormDialog(touch)
+        const trigger = dialog.getByRole("button", { name: "About Escape" })
+        await trigger.tap()
+        await trigger.and(touch.locator(":focus")).waitFor()
+        if (!await hintSurface(trigger, true).isVisible()) {
+          throw new Error("the tapped button received focus without showing its hint")
+        }
+        await axeCleanIn(
+          touch,
+          'dialog[data-e2e="guide-modal-form"] button[aria-label="About Escape"]',
+        )
+        await dialog.getByRole("combobox", { name: "City" }).tap()
+        await hintSurface(trigger, true).waitFor({ state: "hidden" })
+        await trigger.tap()
+        await hintSurface(trigger, true).waitFor()
+        await touch.keyboard.press("Escape")
+        await expectStillOpen(dialog, "the Escape that hid the tapped hint")
+        await hintSurface(trigger, false).waitFor({ state: "attached" })
+        await touch.keyboard.press("Escape")
+        await dialog.waitFor({ state: "detached" })
+      } finally {
+        await context.close()
+      }
+    },
+  },
+  {
+    name: "A clicked Tooltip button stays focused but loses its hint when the pointer leaves",
+    pageId: "ui",
+    run: async (page: Page) => {
+      await page.setViewportSize({ width: 360, height: 800 })
+      const dialog = await openFormDialog(page)
+      const trigger = dialog.getByRole("button", { name: "About Escape" })
+      await trigger.click()
+      await hintSurface(trigger, true).waitFor()
+      await page.mouse.move(0, 0)
+      await trigger.and(page.locator(":focus")).waitFor()
+      if (await hintSurface(trigger, true).isVisible()) {
+        throw new Error("the clicked button kept its hint after the pointer left")
+      }
+    },
+  },
+  ...[true, false].map((leave) => ({
+    name: `A clicked Tooltip button ${leave ? "after pointer leave" : "still hovered"} ` +
+      "lets one Escape close the Modal",
+    pageId: "ui" as const,
+    run: async (page: Page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const dialog = await openFormDialog(page)
+      const trigger = dialog.getByRole("button", { name: "About Escape" })
+      await dialog.getByRole("button", { name: "City help" }).press("Shift+Tab")
+      await hintSurface(trigger, true).waitFor()
+      await trigger.click()
+      if (leave) await page.mouse.move(0, 0)
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      await page.locator(`#demo-Modal [data-e2e="modal-form-open"]:focus`).waitFor()
+    },
+  })),
   phoneLayoutSpec,
   desktopCloseSpec,
   nestedDialogSpec,
@@ -1669,18 +1753,19 @@ export const specs: readonly Spec[] = [
       await leadingDialog.waitFor({ state: "detached" })
     },
   },
-  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
-    name:
-      `Modal at 375x500: tall body scrolls alone while header and footer stay in view (${colorScheme})`,
-    pageId: "ui",
-    colorScheme,
-    run: async (page) => {
-      await page.setViewportSize({ width: 375, height: 500 })
-      if (colorScheme === "dark") {
-        await page.locator("html.dark").waitFor({ state: "attached" })
-      }
-      for (const dir of ["ltr", "rtl"] as const) {
+  ...(["light", "dark"] as const).flatMap((colorScheme) =>
+    (["ltr", "rtl"] as const).map((dir): Spec => ({
+      name:
+        `Modal at 375x500: tall body scrolls alone while header and footer stay in view (${colorScheme}, ${dir})`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page, operation) => {
+        await page.setViewportSize({ width: 375, height: 500 })
+        if (colorScheme === "dark") {
+          await page.locator("html.dark").waitFor({ state: "attached" })
+        }
         if (dir === "rtl") {
+          operation("reloading in rtl")
           const url = new URL(page.url())
           url.searchParams.set("dir", "rtl")
           await page.goto(url.href)
@@ -1689,6 +1774,7 @@ export const specs: readonly Spec[] = [
           if (colorScheme === "dark") {
             await page.locator("html.dark").waitFor({ state: "attached" })
           }
+          operation("")
         }
         await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
         const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
@@ -1713,7 +1799,9 @@ export const specs: readonly Spec[] = [
             `Modal colorScheme in dark mode (${dir}) was "${shortCheck.colorScheme}", wanted "dark"`,
           )
         }
+        operation("scanning the short dialog")
         await axeCleanIn(page, `dialog[data-e2e="guide-modal"]`)
+        operation("")
 
         const before = await dialog.evaluate((el) => {
           const body = el.querySelector<HTMLElement>(":scope > div")!
@@ -1820,16 +1908,18 @@ export const specs: readonly Spec[] = [
         // Scan header and footer separately while scrolled: axe leaves paragraphs clipped across
         // an `overflow-y-auto` edge as `incomplete` for `color-contrast`, while the whole short
         // dialog was scanned above.
+        operation("scanning the tall dialog's header and footer")
         await axeCleanIn(page, [
           `dialog[data-e2e="guide-modal"] > header`,
           `dialog[data-e2e="guide-modal"] > footer`,
         ])
+        operation("")
 
         await dialog.getByRole("button", { name: "Close", exact: true }).click()
         await dialog.waitFor({ state: "detached" })
-      }
-    },
-  })),
+      },
+    }))
+  ),
   {
     name:
       "Modal opened on a loading placeholder closes on Escape and returns focus after content loads",

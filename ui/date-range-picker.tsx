@@ -5,9 +5,9 @@ import type { JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button, buttonClasses } from "./button.tsx"
 import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
-import { HotkeyHint } from "./hotkey-hint.tsx"
 import { ariaKeyShortcutList, useApplePlatform } from "./hotkeys.ts"
 import type { KbdLabels } from "./kbd-keys.tsx"
+import { KeyTooltip } from "./key-tooltip.tsx"
 import { TOUCH_HEIGHT } from "./touch-target.ts"
 import { useDismiss } from "./use-dismiss.ts"
 import { type DateRange, isValidDateRange } from "@spy4x/time/date"
@@ -150,7 +150,7 @@ interface DateRangePickerSharedProps {
   dataE2E?: string
   /**
    * Combinations the app binds itself that also open this picker, such as `["d"]`. They are
-   * announced in the trigger's `aria-keyshortcuts` and the first shows as a hint before its arrow,
+   * announced in the trigger's `aria-keyshortcuts` and the first appears in a tooltip,
    * but the picker binds none of them. A sequence such as `"g d"` is shown, "G then D", but not
    * announced: the attribute has no syntax for one.
    */
@@ -644,6 +644,26 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     ? "top-full mt-2"
     : "mt-2"
 
+  const trigger = (
+    <button
+      type="button"
+      ref={triggerRef}
+      class={buttonClasses(
+        "outline",
+        "sm",
+        cn("min-w-48 justify-between! truncate", triggerClass),
+      )}
+      onClick={togglePanel}
+      aria-expanded={isOpen.value}
+      aria-controls={panelId}
+      aria-keyshortcuts={ariaKeyShortcutList(keyshortcuts, apple)}
+      data-e2e={dataE2E}
+    >
+      <span class={showsKey ? "min-w-0 truncate" : undefined}>{triggerText}</span>
+      <IconChevronDown class="size-3.5" />
+    </button>
+  )
+
   return (
     <div
       class={cn("relative inline-flex text-start", showsKey && "max-w-full", className)}
@@ -651,32 +671,13 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
       onFocusOut={handleFocusOut}
       onKeyDown={handleKeyDown}
     >
-      <button
-        type="button"
-        ref={triggerRef}
-        class={buttonClasses(
-          "outline",
-          "sm",
-          cn("min-w-48 justify-between! truncate", triggerClass),
-        )}
-        onClick={togglePanel}
-        aria-expanded={isOpen.value}
-        aria-controls={panelId}
-        aria-keyshortcuts={ariaKeyShortcutList(keyshortcuts, apple)}
-        data-e2e={dataE2E}
-      >
-        {/* Only the text gives way in a narrow column, so the hint and the arrow stay visible. */}
-        <span class={showsKey ? "min-w-0 truncate" : undefined}>{triggerText}</span>
-        {showsKey && (
-          <HotkeyHint
-            keys={keyshortcuts[0]}
-            apple={apple}
-            labels={kbdLabels}
-            class="ms-auto shrink-0"
-          />
-        )}
-        <IconChevronDown class="size-3.5" />
-      </button>
+      {showsKey
+        ? (
+          <KeyTooltip keys={keyshortcuts[0]} apple={apple} labels={kbdLabels}>
+            {trigger}
+          </KeyTooltip>
+        )
+        : trigger}
       {scrimClass && isOpen.value
         ? (
           <div

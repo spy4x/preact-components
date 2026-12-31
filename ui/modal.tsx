@@ -2,9 +2,14 @@ import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks"
-import { buttonClassesJoined } from "./button-classes.ts"
 import { useBackdropPress } from "./backdrop-press.ts"
-import { DIALOG_ACTIONS } from "./plain-classes.ts"
+import {
+  BUTTON_ICON,
+  BUTTON_ICON_MD,
+  BUTTON_LOOK,
+  BUTTON_SPACED_LAYOUT,
+  DIALOG_ACTIONS,
+} from "./plain-classes.ts"
 import { acquireScrollLock } from "./scroll-lock.ts"
 import {
   backdropClickDismisses,
@@ -671,7 +676,13 @@ export function Modal(
                 // title. `shrink-0` keeps the full square when a long title wraps.
                 <button
                   type="button"
-                  class={buttonClassesJoined("icon", "md", "-my-2 shrink-0 sm:-my-1")}
+                  class={join(
+                    BUTTON_SPACED_LAYOUT,
+                    BUTTON_LOOK,
+                    BUTTON_ICON,
+                    BUTTON_ICON_MD,
+                    "-my-2 shrink-0 sm:-my-1",
+                  )}
                   aria-label={cancelLabel}
                   title={cancelLabel}
                   onClick={handleHeaderClose}

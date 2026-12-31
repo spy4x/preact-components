@@ -3,10 +3,9 @@
  *
  * What only a browser shows — at 375 px the page does not scroll sideways while the table does,
  * with its first column held in place, and the highlight and the three value labels read in light
- * and dark — is driven by `pages/checks/ui.ts`. That at 390 px the two-product table fits whole,
- * and the four-product one shows a shadow at its right edge until it is scrolled to the end, is
- * driven by `pages/e2e/ui.spec.ts`. That Tab reaches a row's source link, which shows the focus
- * ring and starts its line on the right in a right-to-left page, is driven there too.
+ * and dark — is checked in `pages/checks/ui.ts` and `pages/e2e/ui/comparison-table.spec.ts`.
+ * At 390 px the two-product table fits whole and the four-product one shows a scroll hint until
+ * the end. The spec also checks the last header's colour in both directions and source link focus.
  */
 
 import { type ComparisonRow, ComparisonTable } from "@spy4x/preact-ui"
@@ -88,7 +87,7 @@ export const comparisonTableDemos: DemoFragment = {
       {
         name: "products",
         type: "string[]",
-        description: "One column each; the first is yours and is highlighted.",
+        description: "One column each. Yours comes first, highlighted on the right in RTL.",
       },
       {
         name: "rows",

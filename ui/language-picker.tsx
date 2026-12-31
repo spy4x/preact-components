@@ -15,7 +15,8 @@ import { textDirection } from "@spy4x/platform/universal/i18n"
 import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
-import { Button, buttonClasses } from "./button.tsx"
+import { Button } from "./button.tsx"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { Dropdown, DropdownItem } from "./dropdown.tsx"
 import { useLabels } from "./i18n.tsx"
 import { Modal } from "./modal.tsx"
@@ -102,7 +103,7 @@ export interface LanguagePickerProps {
   /**
    * `"list"`, the default, is a listbox for an app; `"links"` is a row of plain links for a
    * website's footer; `"menu"` is a globe button opening those links, for a website's header. Both
-   * link modes work with no JavaScript and need {@link href}.
+   * link modes work without JavaScript and need a network connection and {@link href}.
    */
   mode?: "list" | "links" | "menu"
   /** In `"links"` and `"menu"` mode, the address of the page in a language. Required there. */
@@ -161,12 +162,13 @@ function Name({ tag }: { tag: string }): JSX.Element {
  * Choosing calls `onSelect` and keeps focus on the row. The chosen row is the `pending` one while
  * it loads, with a spinner, and a live region says "Loading …", then the new language's name in
  * that language. A language in `unavailable` is disabled with "Needs a connection" under it; a
- * `failed` one is named in an error under the list.
+ * `failed` one is named in an error under the list. When every row is disabled, the list itself
+ * is the tab stop.
  *
  * **Links.** A `<nav>` with one `<a href hreflang lang>` per language and `aria-current="page"` on
  * the current one, whose link is this very page: no script, so a website's footer works with
- * JavaScript off. Every other link says `aria-current="false"`, so a framework that marks links to
- * a parent section (`/` is one of `/fr`) leaves them alone.
+ * JavaScript off but needs a network connection. Every other link says `aria-current="false"`,
+ * so a framework that marks links to a parent section (`/` is one of `/fr`) leaves them alone.
  *
  * **Menu.** A `Dropdown` for a website's header: a globe, then the current language's own name from
  * `xl` up, then a chevron. Below `xl` the globe stands alone, a 44 px target (36 px from `sm`) with
@@ -258,6 +260,7 @@ export function LanguagePicker(
   const tabStop = options.find((tag) => (tag ?? AUTOMATIC) === active.value && enabled(tag)) ??
     options.find((tag) => tag === chosen && enabled(tag)) ??
     options.find(enabled)
+  const allDisabled = options.length > 0 && tabStop === undefined
 
   const choose = (tag: string | null, row: HTMLButtonElement) => {
     row.focus()
@@ -296,7 +299,10 @@ export function LanguagePicker(
         aria-labelledby={labelledBy}
         aria-label={labelledBy ? undefined : labels.label}
         aria-describedby={failed ? errorId : undefined}
-        class="flex flex-col gap-1"
+        aria-disabled={allDisabled || undefined}
+        tabIndex={allDisabled ? 0 : undefined}
+        autofocus={autoFocus && allDisabled}
+        class="flex flex-col gap-1 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
         onKeyDown={onKeyDown}
       >
         {options.map((tag) => {
@@ -360,7 +366,7 @@ export function LanguagePicker(
  * spot is right under it (see {@link MENU_ROOT}). `group/language` lets the hint below
  * follow the trigger's hover and focus.
  */
-const MENU_TRIGGER = buttonClasses(
+const MENU_TRIGGER = buttonClassesJoined(
   "ghost",
   "none",
   "group/language relative gap-2 size-11 text-sm max-sm:flex sm:size-9 xl:h-9 xl:w-auto xl:px-3",
@@ -477,7 +483,7 @@ export interface LanguageDialogLabels {
 
 const DEFAULT_DIALOG_LABELS: LanguageDialogLabels = {
   title: "Language",
-  description: "The language of menus, buttons and messages. Dates and numbers follow Formats.",
+  description: "The language of menus, buttons and messages.",
   done: "Done",
   closeLabel: "Close",
 }
@@ -499,7 +505,7 @@ export interface LanguageDialogProps
 /**
  * A `Modal` holding the {@link LanguagePicker} list. A choice applies at once and the dialog stays
  * open, now in the new language, so a wrong tap is undone by one more; Done closes it. It opens
- * with focus on the chosen row.
+ * with focus on the chosen row or on the list if every row is disabled.
  */
 export function LanguageDialog(
   {

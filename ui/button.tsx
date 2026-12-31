@@ -36,7 +36,7 @@ export interface ButtonProps
   /**
    * Combinations the app binds itself that also press this button, such as `["n"]` for a key that
    * opens the same dialog from any page. They are announced in `aria-keyshortcuts`, only while the
-   * button is enabled and not busy, and the first shows as the hint, but the button binds none of
+   * button is enabled and not busy, and the first shows in the tooltip, but the button binds none of
    * them. With `hotkey` too, `hotkey` comes first in both. A sequence such as `"g p"` is shown,
    * "G then P", but not announced: the attribute has no syntax for one. `hotkeyHint` and
    * `kbdLabels` apply as they do to `hotkey`.
@@ -153,5 +153,8 @@ export interface ButtonOverloads {
  * pressed Enter would lose their place. It sets `aria-disabled` instead and cancels the press, which
  * also stops a submit button from sending its form a second time. An icon button has no room for a
  * label, so the spinner takes the icon's place and `busyLabel` is not shown.
+ *
+ * The pure mark lets a bundler drop `Button`, and the `cn` it brings, from an island that imports
+ * only a helper from a module that renders one.
  */
-export const Button: ButtonOverloads = createButton(buttonClasses)
+export const Button: ButtonOverloads = /* @__PURE__ */ createButton(buttonClasses)

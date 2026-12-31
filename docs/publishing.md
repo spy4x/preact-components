@@ -87,10 +87,17 @@ steps changes the recipe in the same pull request. By hand, the steps are:
    deno task private-names /path/to/names.txt
    ```
 
-4. Tag that commit `v<version>` and push the tag. Woodpecker's tag build (`.woodpecker/woodpecker.yml`) runs
-   `check` and `publish:dry` again; its `publish` step then refuses a tag that is not `v` plus the
-   version every package declares (`infra/scripts/release-tag.ts`), and runs `deno publish` with
-   the `JSR_TOKEN` secret, which publishes every named workspace member at once:
+4. Tag that commit `v<version>` and push the tag. The push starts two builds:
+
+   - GitHub Actions (`.github/workflows/browser.yml`) runs all ten browser parts and every spec on
+     the tagged commit.
+   - Woodpecker's tag build (`.woodpecker/woodpecker.yml`) runs `check` and `publish:dry` again,
+     and checks that the commit is on `main`. Its `full-run` step
+     (`infra/scripts/release-full-run.ts`) then waits up to 90 minutes for that GitHub run and
+     fails unless the newest run of this tag and commit succeeded. Only then does `publish` refuse
+     a tag that is not `v` plus the version every package declares
+     (`infra/scripts/release-tag.ts`), and run `deno publish` with the `JSR_TOKEN` secret, which
+     publishes every named workspace member at once.
 
    ```bash
    git tag v1.0.0 && git push origin v1.0.0
@@ -99,6 +106,25 @@ steps changes the recipe in the same pull request. By hand, the steps are:
 If a step before the tag fails, fix the cause in a pull request and start again from
 step 2; the version is not taken until it is published. Never publish a
 subset of the packages: a package published alone at a new version breaks the rule above.
+
+## Hotfix
+
+A hotfix is released like any other version and needs the same checks. No daily schedule is added:
+a daily release and a hotfix take the same path. Once the version bump is on `main` and steps 2 and
+3 pass, the one command is:
+
+```bash
+git tag v<version> <commit> && git push origin v<version>
+```
+
+## Rollback
+
+A version on JSR stays there. To remove the wait for the browser run, revert the change that added
+the `full-run` step through a reviewed pull request. Until that merges, check by hand before
+tagging that a browser run of the commit succeeded.
+
+A tag runs the workflow files of its own commit, so a tag on a commit from before the `full-run`
+step publishes without waiting.
 
 ## One-time setup
 
@@ -128,6 +154,14 @@ A new package added later is created on jsr.io the same way before the tag that 
 - **In `check` or `publish-dry`**, or when `release-tag.ts` refuses the tag: nothing was
   published. Fix the cause in a pull request, then move the tag to the merge commit
   (`git tag -f v<version> <commit>`, `git push -f origin v<version>`).
+- **In `full-run`:** nothing was published. The step's log names the GitHub run, or says none
+  passed within 90 minutes. For a flaky failure, run
+  `gh run rerun <id> --failed --repo spy4x/preact-components`, then restart the Woodpecker tag
+  pipeline once that run is green. A real failure is fixed in a pull request, and the tag moves to
+  the merge commit as above.
+
+  If you push the same tag again on the same commit, `full-run` can see the earlier failure
+  before GitHub lists the new run. Once the new run succeeds, restart the Woodpecker tag pipeline.
 - **`deno publish` names packages that do not exist:** nothing was published. Create them on
   jsr.io, then restart the pipeline.
 - **`deno publish` fails part-way:** the packages published before the failure are on JSR for good.

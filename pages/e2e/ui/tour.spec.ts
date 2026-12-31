@@ -85,7 +85,7 @@ async function tourUnderModal(page: Page) {
 }
 
 export const specs: Spec[] = [
-  ...[360, 390, 1280].map((width): Spec => ({
+  ...[360, 390, 1280, 1440].map((width): Spec => ({
     name: `Tour: Search tips reveals Search and refocuses the heading on each step at ${width}px`,
     pageId: "ui",
     run: async (page) => {
@@ -93,6 +93,11 @@ export const specs: Spec[] = [
       const card = page.locator("#demo-Tour")
       const start = card.getByRole("button", { name: "Search tips" })
       const search = card.locator('[data-e2e="tour-search"]')
+      const searchExposed = () =>
+        search.evaluate((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect()
+          return document.elementFromPoint(x + width / 2, y + height / 2) === el
+        })
       const step = card.locator("[data-coachmark-mode]")
       await card.scrollIntoViewIfNeeded()
       await start.focus()
@@ -116,15 +121,25 @@ export const specs: Spec[] = [
       ) {
         if (action !== "Search tips") {
           await page.mouse.move(10, 100)
-          const scrolled = page.evaluate(() =>
-            new Promise<void>((done) =>
-              document.addEventListener("scroll", () => done(), { once: true })
-            )
+          // PageDown leaves Search in the viewport but behind the sticky header.
+          const pageDown = width === 1440 && action === "Next"
+          const scrolled = page.evaluate(
+            (event) =>
+              new Promise<void>((done) =>
+                document.addEventListener(event, () => done(), { once: true })
+              ),
+            pageDown ? "scrollend" : "scroll",
           )
-          await page.mouse.wheel(0, 920)
+          if (pageDown) await page.keyboard.press("PageDown")
+          else await page.mouse.wheel(0, 920)
           await scrolled
           await twoFrames(page)
-          if (await search.evaluate((el) => el.getBoundingClientRect().bottom >= 0)) {
+          if (pageDown) {
+            const y = await search.evaluate((el) => el.getBoundingClientRect().top)
+            if (y < 0 || y >= 710 || await searchExposed()) {
+              throw new Error(`PageDown did not leave Search behind the header at ${y}`)
+            }
+          } else if (await search.evaluate((el) => el.getBoundingClientRect().bottom >= 0)) {
             throw new Error(`Manual scroll undone before ${action}`)
           }
           await step.getByRole("button", { name: action, exact: true }).press("Enter")
@@ -138,7 +153,9 @@ export const specs: Spec[] = [
         ) {
           throw new Error(`${action} hid Search: ${JSON.stringify({ field, panel })}`)
         }
-        await expectNotCovered(search)
+        if (!await searchExposed()) throw new Error(`${action} left Search covered`)
+        // The helper centres the field. Keep it at 710 for PageDown.
+        if (width !== 1440 || action !== "Search tips") await expectNotCovered(search)
         const state = await step.evaluate((el) => ({
           focused: el.querySelector("h2:focus")?.textContent === "Search everything",
           description: el.getAttribute("aria-describedby")?.split(" ")

@@ -35,7 +35,7 @@ Extracted from earlier source applications.
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
 | `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
 | `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`                                                                                                                                                       |
-| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                                      |
+| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `phoneMenuFooter?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                  |
 | `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)                                                                                                                   |
 | `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
 | `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                                                      |
@@ -654,9 +654,10 @@ into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 
 ## The `SiteHeader` contract
 
-`SiteHeader` draws a public-site top bar: `brand` on the left; `links` on the right from `lg` up,
-and in a `<details>` disclosure below it; an optional `actions` slot and the menu button always in
-view, beside whichever form `links` is currently taking. It is the public-site sibling of the app
+`SiteHeader` draws a public-site top bar: `brand` at the start; `links` in the middle from `lg`
+up, and in a `<details>` disclosure below it; an optional `actions` slot at the end, always in view,
+with the menu button beside it below `lg`. Start and end follow the reading direction, so they swap
+sides on a right-to-left page. It is the public-site sibling of the app
 shell's side navigation — that one is a signed-in app's frame, this one is a landing page's
 top bar — and the two share the mobile-panel open/close behaviour rather than each writing their
 own; see `mobile-panel.ts` below.
@@ -667,7 +668,7 @@ opens, and the other way round, with or without JavaScript.
 
 **No links, no navigation.** With `links` empty or left out, the bar draws neither `<nav>` nor the
 menu button, because a button that opens an empty panel is a dead control. What remains is `brand`
-on the left and `actions` on the right: the top bar of a single-page tool, in the design language's
+at the start and `actions` at the end: the top bar of a single-page tool, in the design language's
 shell table.
 
 **Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon?, external?, externalHint?, data-*? }`, and
@@ -683,6 +684,11 @@ it — so `actions` stays exactly where it is at every width, next to the menu b
 such limit: both the desktop row and the panel call the same internal renderer over the array, so
 each gets its own markup built from data rather than the same element mounted twice.
 
+**`phoneMenuFooter` follows the phone navigation.** With links, the menu renders this slot once
+after the page links' `<nav>`. A `LanguagePicker` in `mode="links"` keeps its own landmark and
+works without scripts. Both groups scroll together when they exceed the space below the bar.
+The caller supplies any divider, spacing and link handlers. Without links the slot is ignored.
+
 **The active link is decided by exact string equality**, `href === currentPath`, and marked with
 `aria-current="page"`. A prefix match would be right for some route trees and wrong for others —
 `/docs` current while `/docs/intro` is on screen — and this component has no way to know which, so a
@@ -697,9 +703,11 @@ assistive tech on its own**, through the accessibility tree's `expanded` propert
 whatever `aria-expanded` this component also writes — proved by reading that property directly off
 `Accessibility.getPartialAXTree` rather than off the attribute this file controls. `useMobilePanel`
 (`mobile-panel.ts`) layers three things on top of the platform's own behaviour: Escape closes the
-panel and returns focus to the button, a client-side navigation on a link inside the panel closes it
+panel and returns focus to the button, a client-side navigation on a link from `links` closes it
 too, and `aria-expanded` is kept in step with the disclosure's own state as an explicit, redundant
-signal. None of the three is needed to open the panel or reach a link inside it.
+signal. None of the three is needed to open the panel or reach a link inside it. On a page that never
+hydrates `SiteHeader`, `MenuEscape` from `@spy4x/preact-ui/menu-escape` closes the menu that holds
+focus on Escape.
 
 **The menu and its links are touch targets.** The menu button is 44 px square on a phone and 36 px
 from `sm` up, and draws `Button`'s focus ring on keyboard focus. Each link in the panel is at least
@@ -1243,8 +1251,10 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   merging it, so a replacement must be marked important (`max-w-lg!`). The caller owns the waiting: on `onSend` it starts sending and passes `state`
   (`sending`, `offline` or `retrying`) and the counts as they drop, then signs out itself once
   nothing sendable is left. The same dialog shows the wait: the primary stays focused and busy, and
-  one polite `role="status"` line with a progress bar ("1 of 3 sent") changes only when the state
-  or a count does. Changes the server refused never send alone: pass them as `conflicts`. Once
+  `labels.batchTitle` shows the original total (`sent + unsent`) above the remaining count
+  (`labels.title`). A polite `role="status"` line counts
+  sendable changes ("1 of 3 sent") or shows an unmeasured bar while offline.
+  Changes the server refused never send alone: pass them as `conflicts`. Once
   every change left is one (`unsent` equals `conflicts`), the title says they need a choice and the
   primary becomes "Review changes" on the same button, so focus stays. The default words say that
   signing out keeps the changes on this browser, to send at the next sign-in there; replace

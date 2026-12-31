@@ -273,8 +273,8 @@ interface HotkeyButtonState {
   hint: string | null
   /** The hint's rendered width; 0 when it is not displayed. */
   hintWidth: number
-  /** The hint is hidden from the accessibility tree. */
-  hintHidden: boolean
+  /** A hint is drawn inside the button. */
+  hintInside: boolean
   /** The text field's value. */
   field: string
   /** Presses the "Send" button (`hotkey="mod+enter"`) counted. */
@@ -285,13 +285,13 @@ interface HotkeyButtonState {
 const HOTKEY_BUTTON_STATE = `(() => {
   const card = document.querySelector("#demo-Button")
   const button = card.querySelector('[data-e2e="hotkey-button"]')
-  const hint = button.querySelector("[data-hotkey-hint]")
+  const hint = button.parentElement.querySelector('[role="tooltip"] [data-hotkey-hint]')
   return {
     count: Number(card.querySelector('[data-e2e="hotkey-count"]').textContent.match(/\\d+/)[0]),
     shortcuts: button.getAttribute("aria-keyshortcuts"),
     hint: hint === null ? null : hint.textContent,
     hintWidth: hint === null ? 0 : hint.getBoundingClientRect().width,
-    hintHidden: hint?.getAttribute("aria-hidden") === "true",
+    hintInside: button.querySelector("[data-hotkey-hint], kbd") !== null,
     field: card.querySelector('[data-e2e="hotkey-field"]').value,
     sent: Number(card.querySelector('[data-e2e="hotkey-count"]').textContent.match(/sent (\\d+)/)[1]),
   }
@@ -350,9 +350,9 @@ export async function hotkeyPropChecks(devtools: Devtools): Promise<void> {
     `aria-keyshortcuts=${JSON.stringify(start.shortcuts)}`,
   )
   check(
-    "Button's hotkey hint shows N on a fine-pointer screen and is hidden from screen readers",
-    start.hint === "N" && start.hintWidth > 0 && start.hintHidden,
-    `hint ${JSON.stringify(start.hint)}, width ${start.hintWidth}, aria-hidden ${start.hintHidden}`,
+    "Button's hotkey hint N is in its tooltip, hidden until hover or focus",
+    start.hint === "N" && start.hintWidth === 0 && !start.hintInside,
+    `hint ${JSON.stringify(start.hint)}, width ${start.hintWidth}, in button ${start.hintInside}`,
   )
 
   await blur()
@@ -395,7 +395,8 @@ export async function hotkeyPropChecks(devtools: Devtools): Promise<void> {
 
   await devtools.evaluate<null>(`(${toggle}.click(), null)`)
   const disabled = await poll(() => devtools.evaluate<boolean>(`${button}.disabled`), 3_000)
-  // The switch reaches the hook through an effect; two frames and a task are past it.
+  // The switch reaches the hook in a layout effect of the next render; two frames and a task are
+  // past it.
   await devtools.evaluate<null>(`(async () => {
     for (let k = 0; k < 2; k++) {
       await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
@@ -521,6 +522,8 @@ async function copyButtonHotkeyCheck(devtools: Devtools): Promise<void> {
   const present = await devtools.evaluate<boolean>(`(${button}) !== undefined`)
   check("the CopyButton card has a button with hotkey c", present)
   if (!present) return
+  // The live region follows the button's tooltip wrapper.
+  const region = `(${button}).parentElement.nextElementSibling`
   if (!await centreInView(devtools, `(${button})`)) {
     check(
       "pressing C copies through a CopyButton with hotkey c",
@@ -531,13 +534,13 @@ async function copyButtonHotkeyCheck(devtools: Devtools): Promise<void> {
   }
   // A confirmation an earlier check left up has to clear first, or it would read as this one.
   await poll(
-    () => devtools.evaluate<boolean>(`(${button}).nextElementSibling.textContent === ""`),
+    () => devtools.evaluate<boolean>(`${region}.textContent === ""`),
     3_000,
   )
   await devtools.evaluate<null>(`(document.activeElement?.blur(), null)`)
   await pressChord(devtools, plainKey("c"))
   const copied = await poll(
-    () => devtools.evaluate<boolean>(`(${button}).nextElementSibling.textContent === "Copied"`),
+    () => devtools.evaluate<boolean>(`${region}.textContent === "Copied"`),
     3_000,
   )
   const label = await devtools.evaluate<string>(`(${button}).textContent`)
@@ -550,7 +553,7 @@ async function copyButtonHotkeyCheck(devtools: Devtools): Promise<void> {
   // next check scrolls below it (clearing mid-scroll shifts scrollY via scroll anchoring).
   if (copied) {
     await poll(
-      () => devtools.evaluate<boolean>(`(${button}).nextElementSibling.textContent === ""`),
+      () => devtools.evaluate<boolean>(`${region}.textContent === ""`),
       3_000,
     )
   }

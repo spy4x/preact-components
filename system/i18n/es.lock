@@ -112,6 +112,7 @@ SyncStatus.retry	942087cc2d41e013
 SyncStatus.synced	651b4f75d0a5a03c
 SyncStatus.syncing	8a046cc90ab0a981
 SyncStatus.waiting	d1423589daee42a8
+UnsentChangesDialog.batchTitle	5093ab0adbc4b8e6
 UnsentChangesDialog.body	457af932fb24a5f0
 UnsentChangesDialog.cancel	19766ed6ccb2f4a3
 UnsentChangesDialog.close	7d9eb7acb13e2462

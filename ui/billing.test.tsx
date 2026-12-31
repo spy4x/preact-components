@@ -107,6 +107,12 @@ describe("PricingTable", () => {
     expect(planItem(html, "free")).not.toContain("per ")
   })
 
+  it("keeps US$ together in Arabic pricing without changing English", () => {
+    const plans = [{ ...proMonth, amount: 400, currency: "USD" }]
+    expect(render(<PricingTable plans={plans} locale="ar" />)).toContain(">\u200f4\u00a0US$\u200e<")
+    expect(render(<PricingTable plans={plans} locale="en" />)).toContain(">$4<")
+  })
+
   it("prints a whole price without cents", () => {
     const html = render(<PricingTable plans={[{ ...proMonth, amount: 900 }]} locale="en" />)
 
@@ -732,6 +738,31 @@ describe("PlanCard on offer", () => {
     )
   })
 
+  it("shows a recommendation beneath the heading only when requested on a highlighted card", () => {
+    const html = render(
+      <PlanCard {...offer} highlighted showRecommendation description="Monthly" />,
+    )
+
+    expect(html).toMatch(/<\/h2><span[^>]*>Recommended<\/span><p[^>]*>Monthly/)
+    expect(render(<PlanCard {...offer} highlighted />)).not.toContain("Recommended")
+    expect(render(<PlanCard {...offer} showRecommendation />)).not.toContain("Recommended")
+  })
+
+  it("keeps a translated recommendation separate from the subscription status", () => {
+    const html = render(
+      <PlanCard
+        {...offer}
+        highlighted
+        showRecommendation
+        labels={{ recommendation: "Empfohlen" }}
+        status={SubscriptionStatus.Active}
+      />,
+    )
+
+    expect(html).toContain(">Empfohlen</span>")
+    expect(html).toContain(">Active</span>")
+  })
+
   it("draws a stronger border only when highlighted", () => {
     const rootClass = (html: string) => html.match(/^<div class="([^"]*)"/)?.[1] ?? ""
 
@@ -836,6 +867,16 @@ describe("UpgradePrompt", () => {
 
 describe("PlanCard under a translator", () => {
   const russian = createTranslator({ language: "ru", catalogs: [{ source: en, translation: ru }] })
+  it("takes the recommendation from the translator's catalog", () => {
+    const html = render(
+      <I18nContext.Provider value={russian}>
+        <PlanCard planName="Pro" highlighted showRecommendation />
+      </I18nContext.Provider>,
+    )
+
+    expect(html).toContain(">Рекомендуем</span>")
+  })
+
   const card = (locale?: string) =>
     render(
       <I18nContext.Provider value={russian}>
@@ -896,6 +937,16 @@ describe("PlanCard with compare", () => {
   const struck = (html: string) =>
     [...html.matchAll(/<s><bdi>([^<]*)<\/bdi><\/s>/g)].map(([, amount]) => amount)
 
+  it("shows the label once before each struck amount on both price lines when requested", () => {
+    const visible = { ...compare, label: "السعر العادي", showLabel: true }
+    const html = render(<PlanCard {...offer} compare={visible} locale="ar" />)
+
+    expect(html.match(/السعر العادي/g)).toHaveLength(2)
+    for (const amount of ["$149", "$40"]) {
+      expect(html).toContain(`>السعر العادي <s><bdi>${amount}</bdi></s></span>`)
+    }
+  })
+
   it("strikes each amount and reads it after its current one, with the caller's words", () => {
     const html = render(<PlanCard {...offer} compare={compare} />)
 
@@ -903,6 +954,21 @@ describe("PlanCard with compare", () => {
     expect(textOf(html)).toContain("$99, standard price $149")
     expect(textOf(html)).toContain("or $30 a year, standard price $40")
     expect(textOf(html)).toContain(compare.note)
+  })
+
+  it("keeps US$ together in Arabic current and struck prices", () => {
+    const old = { ...compare, price: "\u200f8\u00a0US$", priceNote: "\u200f80\u00a0US$" }
+    for (const price of [{ amount: 400, currency: "USD" }, "\u200f4\u00a0US$"]) {
+      const html = render(<PlanCard {...offer} price={price} compare={old} locale="ar" />)
+      expect(html).toContain("<bdi>\u200f4\u00a0US$\u200e</bdi>")
+      expect(struck(html)).toEqual(["\u200f8\u00a0US$\u200e", "\u200f80\u00a0US$\u200e"])
+    }
+  })
+
+  it("preserves marked prices, Arabic currency names and custom text", () => {
+    for (const price of ["\u200f4\u00a0US$\u200e", "\u200f٤\u00a0ج.م.\u200f", "\u200fPay in US$"]) {
+      expect(render(<PlanCard {...offer} price={price} />)).toContain(`>${price}<`)
+    }
   })
 
   it("puts the struck amount after the interval words of a PlanPrice", () => {
@@ -916,6 +982,7 @@ describe("PlanCard with compare", () => {
 
   it("draws no amount whose line is missing or that is empty, and then no note", () => {
     const cases = [
+      [{ planName: "Free" }, { ...compare, showLabel: true }],
       [{ planName: "Free" }, compare],
       [{ planName: "Free", price: "", priceNote: "" }, compare],
       [offer, { ...compare, price: "", priceNote: "" }],

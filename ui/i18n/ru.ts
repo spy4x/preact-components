@@ -427,15 +427,14 @@ export default {
   "Kbd.then": "затем",
   "Kbd.up": "Стрелка вверх",
   "LanguageDialog.closeLabel": "Закрыть",
-  "LanguageDialog.description":
-    "Язык меню, кнопок и сообщений. Даты и числа задаются в разделе «Форматы».",
+  "LanguageDialog.description": "Язык меню, кнопок и сообщений.",
   "LanguageDialog.done": "Готово",
   "LanguageDialog.title": "Язык",
   "LanguagePicker.automatic": "Автоматически: {language}, как на устройстве",
   "LanguagePicker.error":
-    "Не получилось загрузить язык ({language}). Проверьте интернет или перезагрузите страницу.",
+    "Не получилось загрузить язык: {language}. Проверьте интернет или перезагрузите страницу.",
   "LanguagePicker.label": "Язык",
-  "LanguagePicker.loading": "Загружаем язык ({language})…",
+  "LanguagePicker.loading": "Загружаем язык: {language}…",
   "LanguagePicker.offline": "Нужен интернет",
   "LayoutCustomiser.close": "Закрыть",
   "LayoutCustomiser.done": "Готово",
@@ -517,6 +516,7 @@ export default {
   "PlanCard.pastDue":
     "Последний платёж не прошёл. Обновите способ оплаты, чтобы не потерять тариф.",
   "PlanCard.pending": "Секунду…",
+  "PlanCard.recommendation": "Рекомендуем",
   "PlanCard.renews": "Продлится {date}",
   "PlanCard.status.active": "Активен",
   "PlanCard.status.canceled": "Отменён",

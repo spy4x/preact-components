@@ -5,6 +5,49 @@ import { checkStrictCspParity, showArabic } from "./shared.ts"
 /** Specs of the dashboard cards: `WidgetCard`, `LayoutCustomiser`, and the picker's preset. */
 const dashboardSpecs: Spec[] = [
   {
+    name: "WidgetCard: caption lines stay separate and long words fit a half-width phone card",
+    pageId: "ui",
+    run: async (page) => {
+      const selector = '[data-e2e="widget-card-demo"]'
+      const widget = page.locator(selector)
+      const caption = widget.getByText("1–30 Jun At 14:02", { exact: true })
+      await caption.evaluate((el) => {
+        const lines = el.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(el).lineHeight)
+        if (Math.round(lines) !== 2) throw new Error(`Expected two caption lines, got ${lines}`)
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      const plain = page.locator('[data-e2e="dashboard-grid-default"] [data-widget-status]').first()
+      for (const card of [plain, widget]) {
+        await card.evaluate((el) => el.style.width = "173px")
+      }
+      const link = widget.getByRole("heading").getByRole("link")
+      for (const field of [plain.getByRole("heading"), link, caption]) {
+        await field.evaluate((el) => {
+          const card = el.closest("[data-widget-status]")
+          if (!card || el.querySelector("a")) throw new Error("Expected a plain text field or link")
+          el.textContent = "W".repeat(30)
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const text = range.getBoundingClientRect()
+          for (const container of [el.closest("h2") ?? el, card]) {
+            const box = container.getBoundingClientRect()
+            if (
+              range.getClientRects().length < 3 || text.left < box.left - 1 ||
+              text.right > box.right + 1 || text.bottom > box.bottom + 1 ||
+              text.top < box.top - 1
+            ) {
+              throw new Error(
+                `${el.tagName} text ${JSON.stringify(text)} exceeds ${JSON.stringify(box)}`,
+              )
+            }
+          }
+        })
+      }
+      await axeCleanIn(page, selector)
+    },
+  },
+  {
     name:
       "WidgetCard: a load shows its skeleton after the delay; Try again calls the retry and keeps focus on the card",
     pageId: "ui",
@@ -48,7 +91,7 @@ const dashboardSpecs: Spec[] = [
   },
   {
     name:
-      "WidgetStat: a long value fits a 10 rem card on one line, is text-3xl in a wide card, a short value is text-3xl, sizeBy keeps a worded value at its number's size, a value too long for every step wraps inside its card, and the card passes axe",
+      "WidgetStat: a long value fits a 10 rem card on one line, is text-3xl in a wide card, a short value is text-3xl, sizeBy keeps a worded value at its number's size, signed and spaced amounts fit on one line in English and Arabic with wide digits, a value too long for every step wraps inside its card, and the card passes axe",
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-WidgetStat")
@@ -124,7 +167,8 @@ const dashboardSpecs: Spec[] = [
 
       await axeCleanIn(page, "#demo-WidgetStat")
 
-      // Past the last step the value keeps its smallest size and wraps rather than overflowing.
+      await page.setViewportSize({ width: 360, height: 800 })
+      // Past the last step the value wraps rather than overflowing.
       await longValue.evaluate((el) => (el.textContent = "₫123,456,789,012,345,678"))
       const absurd = await measure(longValue)
       expectThat(
@@ -132,6 +176,55 @@ const dashboardSpecs: Spec[] = [
         absurd.overflow <= 0 && absurd.inside && absurd.lines > 1,
         absurd,
       )
+
+      for (const language of ["English", "Arabic"]) {
+        if (language === "Arabic") await showArabic(page, "#demo-WidgetStat")
+        // Digits as wide as DejaVu Sans Bold's, from a font the CI image has. `load` rejects without it.
+        await page.evaluate(async () => {
+          const font = new FontFace(
+            "Wide Digits",
+            `local("Liberation Sans Bold"), local("LiberationSans-Bold")`,
+            // TypeScript's DOM types lack `sizeAdjust`.
+            { sizeAdjust: "125%", weight: "600" } as FontFaceDescriptors,
+          )
+          document.fonts.add(await font.load())
+        })
+        for (const amount of ["₫ 1.111.111.111", "-₫8,888,888,888"]) {
+          const value = card.getByText(amount, { exact: true })
+          const digit = await value.evaluate((el: HTMLElement) => {
+            el.style.fontFamily = "Wide Digits"
+            // This font draws "11" closer together, which tabular figures never do.
+            el.style.fontKerning = "none"
+            const text = el.firstChild as Text
+            const range = document.createRange()
+            range.setStart(text, text.data.search(/\d/))
+            range.setEnd(text, range.startOffset + 1)
+            const { fontSize, letterSpacing } = getComputedStyle(el)
+            const tracking = parseFloat(letterSpacing) || 0
+            return (range.getBoundingClientRect().width - tracking) / parseFloat(fontSize)
+          })
+          expectThat("a digit is about 0.696 em wide", Math.abs(digit - 0.696) < 0.006, digit)
+          let narrowSize = 0
+          for (const width of [9.75, 10, 14, 16, 18]) {
+            await value.evaluate((el, rem) => {
+              const box = el.closest<HTMLElement>("[data-e2e]")!
+              // A classic scrollbar leaves the demo row narrower than 18 rem.
+              box.style.flexShrink = "0"
+              box.style.width = `${rem}rem`
+            }, width)
+            const seen = await measure(value)
+            expectThat(
+              `${language}: ${amount} fits a ${width} rem card on one line`,
+              seen.cardWidth === width && seen.lines === 1 && seen.inside && seen.overflow <= 0,
+              seen,
+            )
+            if (width === 10) narrowSize = seen.fontSize
+            if (width === 18) {
+              expectThat("the amount grows with its card", seen.fontSize > narrowSize, seen)
+            }
+          }
+        }
+      }
     },
   },
   {
@@ -403,6 +496,37 @@ const dashboardSpecs: Spec[] = [
         }
       }
       return notes.join("; ")
+    },
+  },
+  {
+    name: "DashboardGrid: adjacent stat cards stay equally tall when only one title wraps",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const row = page.locator(
+        `#demo-DashboardGrid [data-e2e="dashboard-grid-default"] [data-min-stat-width]`,
+      )
+      await row.waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      const pair = await row.getByRole("group").evaluateAll((cards) =>
+        cards.slice(0, 2).map((card) => {
+          const { top, right, left, height } = card.getBoundingClientRect()
+          const title = card.querySelector("h2")!
+          const lines = title.clientHeight / parseFloat(getComputedStyle(title).lineHeight)
+          return { top, right, left, height, lines }
+        })
+      )
+      const [first, second] = pair
+      if (
+        first.top !== second.top || first.right > second.left || first.lines !== 1 ||
+        second.lines !== 2
+      ) {
+        throw new Error(`Expected adjacent one- and two-line titles: ${JSON.stringify(pair)}`)
+      }
+      if (first.height !== second.height) {
+        throw new Error(`Unequal stat card heights: ${first.height} and ${second.height}`)
+      }
+      return await axeCleanIn(page, "#demo-DashboardGrid")
     },
   },
   {

@@ -46,6 +46,10 @@ export interface AttachmentItem {
   /** Extra text after the kind and size on the meta line, such as who added the file. */
   detail?: string
   /**
+   * A related page in the ready file's menu. Plain same-origin clicks use `navigate` when supplied.
+   */
+  link?: { label: string; href: string; navigate?: (href: string) => void }
+  /**
    * A message in the danger tone under the name, in any state. A failed row without one shows
    * `labels.failed`.
    */
@@ -277,11 +281,12 @@ export function attachmentAnnouncement(
 /**
  * The files attached to a record: one row each with a thumbnail or a file icon, the name, its kind
  * and size, and what it is doing — uploading with a bar, waiting, checking, failed with Retry, or
- * ready with a menu (Download, Remove). A ready image opens in {@link Lightbox}, which pages
- * through every ready image of the list; a ready file's name downloads it.
+ * ready with a menu (Download, an optional link, Remove). A ready image opens in
+ * {@link Lightbox}, which pages through every ready image of the list. A ready file's name
+ * downloads it.
  *
- * Pure: it uploads, downloads and removes nothing itself. Every action is a callback, and a
- * callback left out removes its control, so a read-only page passes none but `onDownload`. Ask
+ * Pure: it uploads, downloads and removes nothing itself. Each omitted callback removes its
+ * control, so a read-only page passes only `onDownload`. Ask
  * before a removal in the caller (`ConfirmDialog`) and pass `removingId` while it runs, so focus
  * lands on the next row instead of the page's body.
  *
@@ -573,12 +578,17 @@ function RowAction(
       </span>
     )
   }
-  if (item.status === "ready" && (onDownload || onRemove)) {
+  if (item.status === "ready" && (onDownload || item.link || onRemove)) {
     return (
       <span class="shrink-0" data-attachment-action-wrap="">
         <MoreMenu label={words.actions(item.name)} dataE2E="attachment-actions">
           {onDownload && (
             <DropdownItem onClick={() => onDownload(item)}>{words.download}</DropdownItem>
+          )}
+          {item.link && (
+            <DropdownItem href={item.link.href} navigate={item.link.navigate}>
+              {item.link.label}
+            </DropdownItem>
           )}
           {onRemove && (
             <DropdownItem danger onClick={() => onRemove(item)}>{words.removeItem}</DropdownItem>

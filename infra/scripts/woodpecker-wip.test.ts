@@ -57,7 +57,7 @@ describe("the [WIP] pull request workflows", () => {
     expect(missing).toEqual([])
   })
 
-  it("keeps all eleven browser steps for the nightly run", () => {
+  it("keeps all eleven browser steps for scheduled runs", () => {
     const browser = Object.keys(full.steps)
       .filter((name) => name === "pages-build" || name.startsWith("verify-"))
     expect(browser.length).toBe(11)
@@ -78,11 +78,73 @@ Deno.test("publish-dry waits for check and reuses its Deno cache", () => {
     })
 })
 
-Deno.test("the browser steps run on the nightly cron alone: GitHub runs them on pull requests", () => {
+Deno.test("the secrets scan runs on both pull request events and can fail the pipeline", () => {
+  const { secrets } = full.steps
+  expect(secrets, "In woodpecker.yml, run gitleaks in `secrets` on both pull request events")
+    .toMatchObject({
+      when: { event: ["pull_request", "pull_request_metadata"] },
+      depends_on: [],
+      commands: [expect.stringContaining("gitleaks git --redact")],
+    })
+  expect(secrets).not.toHaveProperty("failure")
+})
+
+const schedules = [{ event: "cron", cron: "nightly" }, {
+  event: "cron",
+  cron: "hourly",
+  branch: "main",
+}]
+
+Deno.test("only nightly and hourly on main trigger scheduled checks", () => {
+  const crons = full.when.filter((w) => !w.event || events(w).includes("cron"))
+  expect(crons, "In woodpecker.yml, keep nightly and restrict hourly to main").toEqual(schedules)
+  for (const name of ["check", "publish-dry"]) {
+    expect(full.steps[name].when, `In woodpecker.yml, run ${name} on every event`).toBeUndefined()
+  }
+})
+
+Deno.test("the browser steps run on both crons alone: GitHub runs them on pull requests", () => {
   for (const [name, step] of Object.entries(full.steps)) {
     if (name !== "pages-build" && !name.startsWith("verify-")) continue
-    expect(step.when, `In woodpecker.yml, give ${name} the nightly-only when (browser.yml has PRs)`)
-      .toEqual([{ event: "cron", cron: "nightly" }])
+    expect(step.when, `In woodpecker.yml, run ${name} on nightly and hourly on main`)
+      .toEqual(schedules)
+  }
+})
+
+Deno.test("hourly skips nightly maintenance and tag publishing", () => {
+  const nightly = { event: "cron", cron: "nightly" }
+  const tag = { event: "tag", ref: "refs/tags/v*" }
+  const routes = Object.fromEntries(
+    ["audit", "notify-nightly", "on-main", "full-run", "publish"].map((
+      name,
+    ) => [name, full.steps[name]?.when]),
+  )
+  expect(routes, "In woodpecker.yml, keep maintenance nightly and publishing on v* tags").toEqual({
+    audit: nightly,
+    "notify-nightly": { ...nightly, status: ["failure"] },
+    "on-main": tag,
+    "full-run": tag,
+    publish: tag,
+  })
+})
+
+Deno.test("publish waits for main ancestry and the tagged commit's full browser run", () => {
+  expect(full.steps, "In woodpecker.yml, keep publish behind publish-dry, on-main and full-run")
+    .toMatchObject({
+      "on-main": { depends_on: ["publish-dry"] },
+      "full-run": {
+        depends_on: ["on-main"],
+        commands: [
+          "deno run --frozen --allow-env=CI_COMMIT_SHA,CI_COMMIT_TAG --allow-net=api.github.com infra/scripts/release-full-run.ts",
+        ],
+      },
+      publish: { depends_on: ["on-main", "full-run"] },
+    })
+  for (const step of ["check", "publish-dry", "on-main", "full-run"]) {
+    expect(
+      full.steps[step],
+      `In woodpecker.yml, remove "failure" from ${step} so a failed step blocks publish`,
+    ).not.toHaveProperty("failure")
   }
 })
 

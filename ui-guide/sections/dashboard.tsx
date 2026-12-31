@@ -34,7 +34,7 @@ const demoWidgets = [
 
 const gridDemoWidgets = [
   { id: "count", title: "Notes", size: "stat" },
-  { id: "changed", title: "Notes changed", size: "stat" },
+  { id: "changed", title: "Notes changed today", size: "stat" },
   { id: "shared", title: "Shared", size: "stat" },
   { id: "archived", title: "Archived", size: "stat" },
   { id: "trend", title: "Notes over time", size: "full" },
@@ -103,6 +103,7 @@ function DashboardGridDemo() {
 
 /** A widget card whose status the reader switches, and whose retry is counted. */
 function WidgetCardDemo() {
+  const caption = "1–30 Jun\nAt 14:02"
   const status = useSignal<WidgetStatus>("ready")
   const retries = useSignal(0)
   return (
@@ -123,7 +124,8 @@ function WidgetCardDemo() {
       </Cluster>
       <WidgetCard
         title="Notes"
-        caption="In the group now"
+        href="#demo-WidgetStat"
+        caption={caption}
         status={status.value}
         loadingLabel="Loading the note count"
         errorMessage="We could not load the note count. Check your connection and try again."
@@ -225,6 +227,11 @@ export const dashboardDemos = {
       },
       { name: "title", type: "string", description: "The heading; with `href`, a link." },
       {
+        name: "caption",
+        type: "ComponentChildren",
+        description: "Muted text below the title. Use `\\n` to start a new line.",
+      },
+      {
         name: "menu",
         type: "ComponentChildren",
         description: "`DropdownItem`s for the card's three-dots menu.",
@@ -256,7 +263,8 @@ export const dashboardDemos = {
     ],
     snippet: `<WidgetCard
   title="Notes"
-  caption="In the group now"
+  href="#demo-WidgetStat"
+  caption={"1–30 Jun\\nAt 14:02"}
   status={count.status}
   loadingLabel="Loading the note count"
   errorMessage="We could not load the note count."
@@ -317,6 +325,20 @@ export const dashboardDemos = {
         >
           <WidgetStat value="₫1,234,567,890" lines={["In an 18 rem card"]} />
         </WidgetCard>
+        <div class="flex flex-wrap gap-4">
+          {["₫ 1.111.111.111", "-₫8,888,888,888"].map((amount) => (
+            <WidgetCard
+              key={amount}
+              title="Balance"
+              status="ready"
+              loadingLabel="Loading the balance"
+              class="w-40"
+              dataE2E="widget-stat-billions"
+            >
+              <WidgetStat value={amount} />
+            </WidgetCard>
+          ))}
+        </div>
         <WidgetCard
           title="Balance"
           status="ready"

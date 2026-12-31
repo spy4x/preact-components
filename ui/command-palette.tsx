@@ -248,6 +248,9 @@ const COUNT_PAUSE_MS = 250
 const SIDE_LABEL =
   "shrink-0 text-xs max-sm:absolute max-sm:end-16 max-sm:bottom-0 max-sm:translate-y-1/2 max-sm:bg-surface max-sm:px-1"
 
+const FIELD_BUTTON =
+  "flex size-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground sm:size-9"
+
 /** The keys that move the highlight, which do nothing while an Enter waits for an answer. */
 const MOVEMENT_KEY = /^(Arrow(Up|Down)|Home|End|Page(Up|Down))$/
 
@@ -1451,7 +1454,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
                 // Focus stays in the field, as on a row.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={back}
-                class="-ms-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground sm:size-9"
+                class={join("-ms-2", FIELD_BUTTON)}
               >
                 <IconChevronLeft class="size-4" />
               </button>
@@ -1550,7 +1553,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
             aria-label={labels.close}
             data-e2e={dataE2E && `${dataE2E}-close`}
             onClick={close}
-            class="-me-2 flex size-11 shrink-0 sm:size-9 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground"
+            class={join("-me-2", FIELD_BUTTON)}
           >
             <IconXMark class="size-5" />
           </button>

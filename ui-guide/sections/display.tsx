@@ -1320,17 +1320,35 @@ interface InvoiceShortcuts {
   shortcuts: Signal<"plain" | "windowed" | undefined>
 }
 
+/** Keep the initial invoice in cell state so the Tab check can detect a recycled link. */
+function InvoiceLink({ id, opened }: { id: number; opened: Signal<number | undefined> }) {
+  const mountedId = useSignal(id)
+  return (
+    <a
+      class="underline"
+      href="#demo-DataTable"
+      data-mounted-id={mountedId.value}
+      onClick={(event) => {
+        event.preventDefault()
+        opened.value = id
+      }}
+    >
+      #{id}
+    </a>
+  )
+}
+
 /** Compare appending in place with moving focus to the first new invoice. */
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
-  // In the short list, invoice 14 comes from another system with text keys, starting at "1".
-  // The 1,000 invoices all have number keys, so no two rows show the same `data-row-key`.
-  const invoiceKey = (id: number) => id === 14 && count.value !== 1000 ? "1" : id
+  // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
+  const invoiceKey = (id: number) => id === 14 ? "01" : id
   const focusKey = useSignal<number | string>()
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
   const input = useRef<HTMLInputElement>(null)
+  const history = useRef<HTMLDivElement>(null)
   useEffect(() => {
     filter.value = input.current!.value
   }, [])
@@ -1370,12 +1388,22 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         ref={input}
         aria-label="Filter by invoice number"
         placeholder="Filter by invoice number"
-        onInput={(event) => filter.value = event.currentTarget.value}
+        onInput={(event) => {
+          if (event.currentTarget.value === filter.value) return
+          history.current!.scrollTop = 0
+          filter.value = event.currentTarget.value
+        }}
       />
       <DemoNote e2e="invoice-count">
         {rows.length} invoices · Opened: {opened.value ?? "none"}
       </DemoNote>
-      <div class="h-72 overflow-y-auto" role="region" aria-label="Invoice history" tabIndex={0}>
+      <div
+        ref={history}
+        class="h-72 overflow-y-auto"
+        role="region"
+        aria-label="Invoice history"
+        tabIndex={0}
+      >
         <DataTable
           caption="Invoice history"
           captionHidden
@@ -1386,18 +1414,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
               key: "id",
               header: "Invoice",
               sortable: true,
-              render: (row) => (
-                <a
-                  class="underline"
-                  href="#demo-DataTable"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    opened.value = row.id
-                  }}
-                >
-                  #{row.id}
-                </a>
-              ),
+              render: (row) => <InvoiceLink id={row.id} opened={opened} />,
             },
             {
               id: "details",
@@ -1631,6 +1648,7 @@ const accountTabs: readonly TabItem[] = [
 ].map((label) => ({
   id: `guide-scroll-tab-${label.toLowerCase()}`,
   label,
+  hotkey: label === "Profile" ? "5" : undefined,
   content: `${label} settings.`,
 }))
 
@@ -1642,8 +1660,8 @@ function TabsDemo() {
   return (
     <Stack gap="sm">
       <DemoNote>
-        The left and right arrows move between tabs; Home and End jump to the ends. 1 to 4 select a
-        tab; 3 does nothing, because Archived is disabled.
+        Hover over a tab or use the arrow keys to see its shortcut. Home and End jump to the ends.
+        Press 1 to 4 to select a tab. Archived is disabled, so 3 does nothing.
       </DemoNote>
       <Tabs
         tabs={overviewTabs}
@@ -1653,8 +1671,7 @@ function TabsDemo() {
         tabDataE2E="guide-tab"
       />
       <DemoNote>
-        A row too narrow for its tabs can scroll sideways instead of wrapping; it fades the edge
-        that hides tabs.
+        Scroll sideways to see more tabs. Press 5 to return to Profile.
       </DemoNote>
       <Tabs
         tabs={accountTabs}
@@ -2599,7 +2616,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "bodyKeys",
         type: "(string | number)[]",
         description:
-          "Each row's own identity, in the same order, so a reordered row keeps its state. Left out, rows are keyed by position.",
+          "Each row's own identity, in the same order, so a reordered row keeps its state. Numbers and strings are distinct. Left out, rows are keyed by position.",
       },
       {
         name: "footerSlot",
@@ -2696,7 +2713,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "rowKey",
         type: "(row) => string | number",
         description:
-          "Each row's own identity, so its checkbox, focus or state moves with it when the rows sort or page.",
+          "Each row's identity, so its checkbox, focus or state moves with it when the rows sort or page. To find a row by `data-row-key`, use keys that differ as text.",
       },
       {
         name: "cursor",
@@ -2708,7 +2725,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "windowing",
         type: "{ rowHeight, focusKey? }",
         description:
-          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab skip rows without controls even after you scroll away. Change focusKey to focus a row by its key.",
+          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab reuse a window of rows to find the next control even after you scroll away. Change focusKey to focus a row by its key.",
       },
       {
         name: "captionHidden",
@@ -2986,7 +3003,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "hotkeyHint",
         type: "boolean",
         default: "true",
-        description: "Shows each tab's `hotkey` in a `Kbd` hint after its label.",
+        description: "Shows the tab's shortcut in a tooltip on hover or keyboard focus.",
       },
       {
         name: "kbdLabels",
@@ -3058,7 +3075,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     render: () => <PaginationDemo />,
   },
   Tooltip: {
-    summary: "A short hint that appears when its trigger is hovered or focused.",
+    summary: "Hover, tap or press Tab to show a hint, then press Escape to hide it.",
     wide: true,
     props: [
       { name: "content", type: "ComponentChildren", description: "The hint." },

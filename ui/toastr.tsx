@@ -198,9 +198,9 @@ const cornerClasses: Record<ToastCorner, string> = {
  */
 const enterClasses: Record<"left" | "right", string> = {
   left:
-    "transition-[translate,opacity] duration-300 motion-safe:starting:-translate-x-8 motion-safe:[&:dir(rtl)]:starting:translate-x-8 motion-safe:starting:opacity-0",
+    "transition-[translate,opacity] duration-200 ease-out motion-safe:starting:-translate-x-8 motion-safe:[&:dir(rtl)]:starting:translate-x-8 motion-safe:starting:opacity-0",
   right:
-    "transition-[translate,opacity] duration-300 motion-safe:starting:translate-x-8 motion-safe:[&:dir(rtl)]:starting:-translate-x-8 motion-safe:starting:opacity-0",
+    "transition-[translate,opacity] duration-200 ease-out motion-safe:starting:translate-x-8 motion-safe:[&:dir(rtl)]:starting:-translate-x-8 motion-safe:starting:opacity-0",
 }
 
 const variantClasses: Record<ToastVariant, string> = {
@@ -302,15 +302,13 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
  * `role="alert"`, which is assertive, so it interrupts. Both roles imply `aria-atomic`, which is
  * what makes the reader announce a whole toast rather than only the text that changed.
  *
- * The auto-dismiss timer pauses while the pointer is over the stack or focus is inside it, and
- * resumes with the time it had left once neither holds: the pointer leaving does not resume a toast
- * that focus is still inside, nor focus leaving one the pointer rests on. That alone leaves a
- * keyboard user racing the timer to Tab across the page, so the stack also answers Alt+T, announced
- * in `aria-keyshortcuts`, anywhere on the page: it moves focus to the action of the last toast in
+ * The auto-dismiss timer pauses while the pointer is over the stack, focus is inside it or a
+ * modal dialog blocks it. It resumes with the time it had left once all three holds clear.
+ * To reach a toast without racing the timer, use Alt+T. The stack announces this shortcut
+ * in `aria-keyshortcuts`. It moves focus to the action of the last toast in
  * `toasts`, the newest in `createToastStore`'s order, or to Dismiss if the action is absent or used,
  * which pauses every timer. Escape inside the stack then returns focus to where it came from and
- * dismisses nothing; the timers resume once focus has left and the pointer is off the stack. The
- * physical key is read, so Option+T works on a Mac too.
+ * dismisses nothing. The physical key is read, so Option+T works on a Mac too.
  *
  * **This component owns every dismiss timer, including for toasts that came out of a store.**
  * `createToastStore` in `@spy4x/preact-signals` holds the list and schedules nothing; the
@@ -335,10 +333,10 @@ export function Toastr(
     TOASTR_LABELS,
     { label: labelProp, dismissLabel: dismissLabelProp },
   )
-  // Two flags, not one: the pointer leaving must not resume a toast that focus is still inside, and
-  // focus leaving must not resume one the pointer still rests on.
+  // Releasing one hold must not resume a toast while another still applies.
   const hovered = useSignal(false)
   const focused = useSignal(false)
+  const blocked = useSignal(false)
   const empty = toasts.length === 0
   // An empty stack has no box, so it can miss the `mouseleave` that would clear `hovered`; a stale
   // flag would then pause the next toast before anyone touched it.
@@ -353,6 +351,23 @@ export function Toastr(
   const shortcut = useRef<HTMLButtonElement>(null)
   const stack = useRef<HTMLDivElement>(null)
   const followNewest = useRef(true)
+
+  // showModal() makes everything outside the active dialog inert. Check on arrival too:
+  // the dialog may already be open. Removing it need not change its open attribute.
+  useLayoutEffect(() => {
+    if (empty) return
+    const node = stack.current!
+    const update = () => {
+      const modal = document.activeElement?.closest("dialog:modal") ??
+        document.querySelector("dialog:modal")
+      blocked.value = !!modal && !modal.contains(node)
+      // Watch for removal only while a dialog is open.
+      observer.observe(document, { subtree: true, attributeFilter: ["open"], childList: !!modal })
+    }
+    const observer = new MutationObserver(update)
+    update()
+    return () => observer.disconnect()
+  }, [empty])
 
   // Leave short stacks unclipped, including the entrance slide and shadows. Follow arrivals
   // only while the reader is at the end and has not moved focus into an older notification.
@@ -449,7 +464,7 @@ export function Toastr(
           key={toast.id}
           toast={toast}
           shortcut={index === toasts.length - 1 ? shortcut : null}
-          paused={hovered.value || focused.value}
+          paused={hovered.value || focused.value || blocked.value}
           onDismiss={onDismiss}
           returnFocus={returnFocus}
           dismissLabel={toast.dismissLabel ?? dismissLabel}
@@ -464,7 +479,7 @@ export function Toastr(
 interface ToastProps {
   toast: ToastItem
   shortcut: Ref<HTMLButtonElement> | null
-  /** Whether the stack is being read right now: the pointer is over it, or focus is inside it. */
+  /** Whether the stack is being read or blocked by a modal dialog. */
   paused: boolean
   onDismiss: (id: ToastId) => void
   /** Moves focus back to where it was before it entered the stack, if that element is still here. */

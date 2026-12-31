@@ -133,6 +133,9 @@ export default {
   "SyncStatus.waiting": {
     "other": "{count}件の変更が同期待ち",
   },
+  "UnsentChangesDialog.batchTitle": {
+    "other": "変更は合計{count}件",
+  },
   "UnsentChangesDialog.body":
     "オフライン中や通信が遅いときに行った変更です。まだサーバーに届いていません。",
   "UnsentChangesDialog.cancel": "キャンセル",

@@ -230,9 +230,11 @@ export function Table(
         >
           {bodySlots.flatMap((bodySlot, index) => {
             const extra = rowProps?.(index)
+            // Preact compares keys loosely. WindowedTable already prefixes its text keys.
+            const key = bodyKeys?.[index] ?? index
             const row = (
               <tr
-                key={bodyKeys === undefined ? index : bodyKeys[index]}
+                key={!bodyWindow && typeof key === "string" ? `s:${key}` : key}
                 role={role("row")}
                 {...extra}
                 class={cn("text-sm *:px-6 *:py-4 hover:bg-hover", phone("row"), extra?.class)}

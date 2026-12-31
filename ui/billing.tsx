@@ -123,7 +123,8 @@ export interface PricingTableLabels {
   pending: string
   /**
    * Shown and announced with the plan and its period, if any, after `onChoose` throws or rejects.
-   * Appears under the button or, while that plan is hidden, below the billing switch until retry.
+   * Appears under the button or, while that plan is hidden, below the billing switch. The next
+   * choice clears it.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -132,9 +133,9 @@ export interface PricingTableLabels {
 /** The English words {@link PricingTable} uses when a caller passes none. */
 export const defaultPricingTableLabels: PricingTableLabels = {
   intervalLegend: "Billing period",
-  intervals: intervalWords(ENGLISH, "PricingTable.intervals"),
-  per: intervalWords(ENGLISH, "PricingTable.per"),
-  perUnit: (unit, interval) => perUnitWords(ENGLISH, unit, interval),
+  intervals: intervalWords(ENGLISH, "intervals"),
+  per: intervalWords(ENGLISH, "per"),
+  perUnit: perUnitWords(ENGLISH),
   highlighted: "Most popular",
   choose: "Choose",
   chooseName: (planName) => `Choose ${planName}`,
@@ -142,37 +143,30 @@ export const defaultPricingTableLabels: PricingTableLabels = {
   failed: "Something went wrong. Try again.",
 }
 
-/** One word per interval, from the catalog keys `<prefix>.month` and `<prefix>.year`. */
+/** One word per interval, from the catalog keys under `PricingTable.<field>`. */
 function intervalWords(
   translator: Translator<string>,
-  prefix: "PricingTable.intervals" | "PricingTable.per",
+  field: "intervals" | "per",
 ): Partial<Record<1 | 2, string>> {
+  const key = `PricingTable.${field}` as const
+  const per = field === "per"
   return {
-    [BillingInterval.Month]: translate(
-      translator,
-      `${prefix}.month`,
-      prefix === "PricingTable.per" ? "per month" : "Monthly",
-    ),
-    [BillingInterval.Year]: translate(
-      translator,
-      `${prefix}.year`,
-      prefix === "PricingTable.per" ? "per year" : "Yearly",
-    ),
+    [BillingInterval.Month]: translate(translator, `${key}.month`, per ? "per month" : "Monthly"),
+    [BillingInterval.Year]: translate(translator, `${key}.year`, per ? "per year" : "Yearly"),
   }
 }
 
 /** The text after a price with a unit, per interval: `per seat / month`. */
-function perUnitWords(
-  translator: Translator<string>,
-  unit: string,
-  interval: BillingIntervalValue | undefined,
-): string {
-  if (interval === undefined) {
-    return translate(translator, "PricingTable.perUnit", `per ${unit}`, { unit })
+function perUnitWords(translator: Translator<string>): PricingTableLabels["perUnit"] {
+  return (unit, interval) => {
+    const period = interval === undefined
+      ? ""
+      : interval === BillingInterval.Month
+      ? "Month"
+      : "Year"
+    const fallback = period ? `per ${unit} / ${period.toLowerCase()}` : `per ${unit}`
+    return translate(translator, `PricingTable.perUnit${period}`, fallback, { unit })
   }
-  return interval === BillingInterval.Month
-    ? translate(translator, "PricingTable.perUnitMonth", `per ${unit} / month`, { unit })
-    : translate(translator, "PricingTable.perUnitYear", `per ${unit} / year`, { unit })
 }
 
 /** Heading level of a billing component's own heading. */
@@ -232,6 +226,11 @@ export interface PricingTableProps {
 /** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
 const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
+/** Close a Latin currency symbol like US$ with a left-to-right mark so RTL keeps the $ last. */
+function displayPrice(price: string): string {
+  return /^\u200f\p{N}.*\s[A-Z]+\p{Sc}$/u.test(price) ? price + "\u200e" : price
+}
+
 /**
  * Formats a plan's price with {@link PRICE_FORMAT}.
  *
@@ -241,7 +240,7 @@ const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
  */
 function formatPrice(plan: string, price: PlanPrice, locale: string): string {
   try {
-    return formatMoney(price.amount, price.currency, locale, PRICE_FORMAT)
+    return displayPrice(formatMoney(price.amount, price.currency, locale, PRICE_FORMAT))
   } catch (cause) {
     throw new Error(`cannot format the price of plan ${plan}, amount ${price.amount}`, { cause })
   }
@@ -392,10 +391,9 @@ export function PricingTable(
   })
   const words = {
     ...base,
-    intervals: { ...intervalWords(translator, "PricingTable.intervals"), ...labels?.intervals },
-    per: { ...intervalWords(translator, "PricingTable.per"), ...labels?.per },
-    perUnit: labels?.perUnit ??
-      ((unit: string, interval?: BillingIntervalValue) => perUnitWords(translator, unit, interval)),
+    intervals: { ...intervalWords(translator, "intervals"), ...labels?.intervals },
+    per: { ...intervalWords(translator, "per"), ...labels?.per },
+    perUnit: labels?.perUnit ?? perUnitWords(translator),
   }
   // A caller that renamed "Choose" alone renames the button's accessible name with it.
   const chooseName = labels?.chooseName ??
@@ -432,11 +430,11 @@ export function PricingTable(
       {toggled && (
         <fieldset ref={switchRef} class="flex justify-center">
           <legend class="sr-only">{words.intervalLegend}</legend>
-          <div class="inline-flex gap-1 rounded-lg border border-control bg-surface p-1">
+          <div class="inline-flex flex-wrap gap-1 rounded-lg border border-control bg-surface p-1">
             {intervals.map((each) => (
               <label
                 key={each}
-                class={`group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
+                class={`group/option inline-flex grow cursor-pointer items-center justify-center gap-1 rounded-sm px-3 py-1 text-center text-sm wrap-anywhere font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
               >
                 <input
                   type="radio"
@@ -447,7 +445,7 @@ export function PricingTable(
                   checked={interval.value === each}
                   onChange={() => interval.value = each}
                 />
-                <IconCheck class="hidden size-4 group-has-[:checked]/option:block" />
+                <IconCheck class="hidden size-4 group-has-[:checked]/option:block shrink-0" />
                 {words.intervals[each]}
               </label>
             ))}
@@ -548,6 +546,8 @@ export function PricingTable(
 
 /** Words {@link PlanCard} shows. Each one has an English default. */
 export interface PlanCardLabels {
+  /** Badge under a highlighted plan's name. Defaults to "Recommended". */
+  recommendation?: string
   /**
    * Each status, in words. Defaults to `"Trial"`, `"Active"`, `"Past due"`, `"Cancelled"`,
    * `"Incomplete"` and `"Paused"`, merged key by key, so a caller may pass some alone. A status with
@@ -581,6 +581,7 @@ export interface PlanCardLabels {
 
 /** The English words {@link PlanCard} uses when a caller passes none. */
 export const defaultPlanCardLabels: PlanCardLabels = {
+  recommendation: "Recommended",
   status: statusWords(ENGLISH),
   per: defaultPricingTableLabels.per,
   trialEnds: (date) => `Trial ends on ${date}`,
@@ -631,6 +632,8 @@ export interface PlanComparison {
   priceNote?: string
   /** Spoken before each struck amount, such as `"standard price"`. */
   label: string
+  /** Show the label before each struck amount instead of only reading it aloud. */
+  showLabel?: boolean
   /** The visible line under the prices saying what the struck amounts are. */
   note: string
 }
@@ -641,6 +644,8 @@ export interface StruckPriceProps {
   amount: string
   /** Spoken before the amount, such as `"regular price"`. */
   label: string
+  /** Show the label before the amount instead of only reading it aloud. */
+  showLabel?: boolean
   /** Extra classes, usually the text size. */
   class?: string
 }
@@ -649,22 +654,26 @@ export interface StruckPriceProps {
  * The regular amount struck out after a lower current one, as `PlanCard`'s `compare` draws it, for
  * a price outside that card. A screen reader hears `label` before the amount, because a struck
  * line is not spoken. Put it after the current price in a `flex flex-wrap items-baseline gap-x-2`
- * row, with the current price in a `<bdi>`, so a long sum moves to its own line before it breaks.
+ * row, so a long sum moves to its own line before it breaks. Put the current price in a `<bdi>`
+ * inside a `<span>`: a `<bdi>` that is itself the flex item aligns its wrapped lines by the price's
+ * own direction, not the page's.
  *
  * @example
  * ```tsx
  * <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
- *   <bdi class="text-3xl font-semibold">$3</bdi>
+ *   <span class="text-3xl font-semibold"><bdi>$3 a month</bdi></span>
  *   <StruckPrice amount="$4" label="regular price" class="text-xl" />
  * </p>
  * ```
  */
-export function StruckPrice({ amount, label, class: className }: StruckPriceProps): JSX.Element {
+export function StruckPrice(
+  { amount, label, showLabel, class: className }: StruckPriceProps,
+): JSX.Element {
   return (
     <span class={join("relative font-normal wrap-anywhere text-muted", className)}>
-      <span class="sr-only">{`, ${label} `}</span>
+      {showLabel ? `${label} ` : <span class="sr-only">{`, ${label} `}</span>}
       <s>
-        <bdi>{amount}</bdi>
+        <bdi>{displayPrice(amount)}</bdi>
       </s>
     </span>
   )
@@ -683,8 +692,9 @@ export interface PlanCardProps {
   description?: string
   /**
    * The plan's price, shown under its name: an amount formatted with `formatMoney`, a whole one
-   * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`,
-   * shown as given. Left out, the card shows none.
+   * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`.
+   * It is shown as given, except that a right-to-left amount ending in a currency symbol such as
+   * `US$` gets a closing left-to-right mark. Left out, the card shows none.
    */
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
@@ -717,6 +727,8 @@ export interface PlanCardProps {
   notes?: ComponentChildren
   /** Draws the card with a stronger border, to set it apart from the cards beside it. */
   highlighted?: boolean
+  /** Show `labels.recommendation` under the name when the card is highlighted. */
+  showRecommendation?: boolean
   /**
    * Joins the rows of the parent grid, so the headers, bodies and footers of the cards in one row
    * line up, their titles and status pills sit at the top of the header and their actions start at
@@ -830,6 +842,7 @@ export function PlanCard(
     action,
     notes,
     highlighted = false,
+    showRecommendation,
     subgrid = false,
     periodEnd,
     cancelAtPeriodEnd = false,
@@ -848,7 +861,7 @@ export function PlanCard(
   const words = {
     ...useLabels("PlanCard", defaultPlanCardLabels, labels, PLAN_CARD_PARAMS),
     status: { ...statusWords(translator), ...labels?.status },
-    per: { ...intervalWords(translator, "PricingTable.per"), ...labels?.per },
+    per: { ...intervalWords(translator, "per"), ...labels?.per },
   }
   const Heading = `h${headingLevel}` as "h2"
   // An empty string draws no price, as `undefined` does, rather than an empty large line.
@@ -877,7 +890,9 @@ export function PlanCard(
           <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
             {isolatedIf(
               oldPrice,
-              typeof price === "string" ? price : formatPrice(`"${planName}"`, price, formatLocale),
+              typeof price === "string"
+                ? displayPrice(price)
+                : formatPrice(`"${planName}"`, price, formatLocale),
             )}
           </span>
           {typeof price !== "string" && price.interval !== undefined &&
@@ -888,6 +903,7 @@ export function PlanCard(
             <StruckPrice
               amount={oldPrice}
               label={compare.label}
+              showLabel={compare.showLabel}
               class={status === undefined ? "text-xl" : "text-sm"}
             />
           )}
@@ -900,9 +916,21 @@ export function PlanCard(
             oldPriceNote ? "flex flex-wrap items-baseline gap-x-2 text-foreground" : "text-muted",
           )}
         >
-          {isolatedIf(oldPriceNote, priceNote)}
+          {/* A bare `<bdi>` as the flex item would align its wrapped lines by its own direction. */}
+          {oldPriceNote
+            ? (
+              <span>
+                <bdi>{priceNote}</bdi>
+              </span>
+            )
+            : priceNote}
           {oldPriceNote && compare && (
-            <StruckPrice amount={oldPriceNote} label={compare.label} class="text-sm" />
+            <StruckPrice
+              amount={oldPriceNote}
+              label={compare.label}
+              showLabel={compare.showLabel}
+              class="text-sm"
+            />
           )}
         </p>
       )}
@@ -925,6 +953,9 @@ export function PlanCard(
       <div class={join("pc-card-header gap-2", subgrid && "items-start")}>
         <div class="flex flex-col gap-1">
           <Heading class="text-lg font-semibold">{planName}</Heading>
+          {highlighted && showRecommendation && words.recommendation && (
+            <span class={join(pillClasses, BADGE_FILLED_ACCENT)}>{words.recommendation}</span>
+          )}
           {description && <p class="text-sm text-muted">{description}</p>}
         </div>
         {statusWord && <span class={join(pillClasses, BADGE_OUTLINE_GRAY)}>{statusWord}</span>}

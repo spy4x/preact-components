@@ -22,7 +22,7 @@ interface UndoPushed {
  * The observer counts every change to the toast's text and children from the moment it arrived.
  * Inside a polite live area such a change is announced again, so a toast whose text moved while it
  * was focused would be read twice; the keyboard check requires the count to stay at zero.
- * The toast's 300ms entry fade is a CSS transition, which the observer does not see.
+ * The toast's 200ms entry fade is a CSS transition, which the observer does not see.
  */
 const PUSH_UNDO = `(async () => {
   const parked = globalThis.__verifyToastr ?? {}
@@ -417,7 +417,7 @@ async function toastrActionNarrowCheck(devtools: Devtools): Promise<void> {
         return { ...blank, ok: false, reason: "the long-action toast arrived without a " +
           "dismiss control and a button labelled with the card's data-label of 25+ characters" }
       }
-      // The boxes are read where the 300ms slide ends.
+      // The boxes are read where the 200ms slide ends.
       await until(() => toast.getAnimations({ subtree: true }).length === 0)
       const box = (element) => {
         const rect = element.getBoundingClientRect()

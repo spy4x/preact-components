@@ -26,7 +26,7 @@ import { type IconProps, IconXMark } from "@spy4x/preact-icons"
 import type { KbdLabels } from "@spy4x/preact-ui/kbd"
 import { isPlainClick } from "@spy4x/preact-ui/link"
 import type { ComponentChildren, ComponentType, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import {
   countedName,
   CounterBadge,
@@ -355,9 +355,6 @@ export function RailEntry(props: RailEntryProps): JSX.Element {
   )
 }
 
-/** The attribute that hides the column's tooltips after Escape, until the next hover or focus. */
-const TIPS_HIDDEN = "data-tips-hidden"
-
 /**
  * A tab's `<li>`, More's included. Tabs share the bar equally while every label fits; with no
  * `min-w-0`, a tab is never narrower than its label's word, so a long word such as "Transactions"
@@ -451,34 +448,20 @@ export function Rail(props: RailProps): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const columnRef = useRef<HTMLElement>(null)
+  const navRef = useRef<HTMLElement>(null)
 
-  // Escape hides the column's tooltip while the pointer or focus is on the column; the key is not
-  // consumed, so whatever else Escape does on the page still happens. One listener on `document`,
-  // because a hovered hint is up while focus is anywhere.
+  // Hover can show a hint while focus is anywhere on the page. Leave Escape to other handlers too.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const column = columnRef.current
-      if (event.key !== "Escape" || !column) return
-      if (column.matches(":hover") || column.contains(document.activeElement)) {
-        column.setAttribute(TIPS_HIDDEN, "")
+      if (event.key === "Escape") {
+        columnRef.current?.querySelector("[data-rail-tip][data-active]")?.removeAttribute(
+          "data-active",
+        )
       }
     }
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
   }, [])
-  const showTips = () => columnRef.current?.removeAttribute(TIPS_HIDDEN)
-
-  // Every tooltip is placed once the column is on screen, not first on hover: an unplaced tooltip
-  // is not drawn (`display: none`), and a transition does not run out of that, so the first hover
-  // of a cell would skip the 300 ms delay and a quick sweep down the rail would flash its hints.
-  // Hover and focus place a tooltip again before it shows, so a later layout change is caught.
-  // After each render only a tooltip not placed yet is measured, such as one of a cell just added.
-  useEffect(() => {
-    const column = columnRef.current
-    column?.querySelectorAll("[data-rail-tip]:not([data-placed])").forEach((tip) =>
-      placeTip(tip, column)
-    )
-  })
 
   const hasSlots = top !== undefined || bottom !== undefined
   const columnItems = items.filter((item) => !item.sheetOnly)
@@ -489,6 +472,19 @@ export function Rail(props: RailProps): JSX.Element {
   const hasSheet = sheetItems.length > 0 || hasSlots
   const states = currentStates(primary ? [primary, ...items] : items, currentKey, currentPath)
   const moreHoldsCurrent = sheetItems.some((item) => states.has(item))
+  const selected = primary && states.has(primary)
+    ? primary
+    : columnItems.find((item) => states.has(item))
+  // Move only this list. scrollIntoView would also scroll the page and any enclosing frame.
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    const entry = nav?.querySelector('[aria-current="page"], [aria-current="true"]')
+    if (!nav || !entry) return
+    const bounds = nav.getBoundingClientRect()
+    const box = entry.getBoundingClientRect()
+    if (box.top < bounds.top) nav.scrollTop += box.top - bounds.top
+    else if (box.bottom > bounds.bottom) nav.scrollTop += box.bottom - bounds.bottom
+  }, [selected?.key, variant])
   const railTop = top?.("rail")
   const railBottom = bottom?.("rail")
   const sheetTop = hasSheet ? top?.("sheet") : undefined
@@ -536,16 +532,17 @@ export function Rail(props: RailProps): JSX.Element {
       <aside
         ref={columnRef}
         aria-label={sidebarLabel}
-        class={cn("group/rail hidden shrink-0 border-e ps-safe md:block", rule, surface)}
+        class={cn("hidden shrink-0 border-e ps-safe md:block", rule, surface)}
         onFocusIn={(event) => {
-          placeTip(event.target, columnRef.current)
-          showTips()
+          if (event.target instanceof Element && event.target.matches(":focus-visible")) {
+            placeTip(event.target, columnRef.current)
+          }
         }}
-        onPointerOver={(event) => placeTip(event.target, columnRef.current)}
-        onPointerOut={(event) => {
-          // Leaving a cell, not moving between the parts inside it, makes the next hover fresh.
-          const cell = (event.target as Element).closest?.("[data-rail-cell]")
-          if (cell && !cell.contains(event.relatedTarget as Node | null)) showTips()
+        onPointerOver={(event) => {
+          const cell = (event.target as Element).closest("[data-rail-cell]")
+          if (cell && !cell.contains(event.relatedTarget as Node | null)) {
+            placeTip(cell, columnRef.current)
+          }
         }}
         data-e2e="rail-shell-column"
       >
@@ -574,12 +571,12 @@ export function Rail(props: RailProps): JSX.Element {
               "-mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:thin]",
               zonePad,
             )}
-            // A shown tooltip follows its cell when the list scrolls, as it does when focus moves
-            // to a cell out of view.
+            ref={navRef}
             onScroll={(event) =>
-              event.currentTarget.querySelectorAll("[data-rail-tip][data-placed]").forEach((
-                tip,
-              ) => placeTip(tip, columnRef.current))}
+              placeTip(
+                event.currentTarget.querySelector("[data-rail-tip][data-active]"),
+                columnRef.current,
+              )}
             data-e2e="rail-shell-rail"
           >
             {primary && (
@@ -695,7 +692,7 @@ export function Rail(props: RailProps): JSX.Element {
                       {moreTab.icon}
                     </span>
                   )}
-                  <span class={tabLabel}>{moreLabel}</span>
+                  <span class={tabLabel} dir="auto">{moreLabel}</span>
                   {hasCount(moreTab?.counter) && (
                     <CounterBadge count={moreTab.counter} place="tab" />
                   )}

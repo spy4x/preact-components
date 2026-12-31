@@ -136,7 +136,7 @@ const CELL = "border-b border-subtle px-2 py-3 sm:px-4"
 /**
  * A soft shadow inside the scrolling box's end edge, telling a reader more of the table lies that
  * way. It is a box shadow, not a background image, so a contrast checker still reads every cell's
- * text against a plain ground. A shadow has no logical side, so `rtl:` moves it to the left edge.
+ * text against a plain ground. A shadow has no logical side, so `:dir(rtl)` moves it to the left edge.
  */
 const SCROLL_HINT =
   "shadow-[inset_-1.5rem_0_1rem_-1rem_color-mix(in_oklab,var(--color-foreground)_30%,transparent)] " +
@@ -150,9 +150,9 @@ const HINT_COVER =
 /**
  * {@link HINT_COVER} for the last product's header. In dark the preset paints the header row its
  * own opaque colour, which already hides the shadow there, and a surface-coloured band would cut a
- * darker notch out of it; so the band is left off in dark.
+ * darker notch out of it. Match the RTL cover's specificity when removing it.
  */
-const HEADER_HINT_COVER = `${HINT_COVER} dark:shadow-none`
+const HEADER_HINT_COVER = `${HINT_COVER} dark:shadow-none dark:[&:dir(rtl)]:shadow-none`
 /**
  * A row's source link: small and muted like the note, always underlined so it reads as a link, on
  * its own line, 44 px tall on a phone and 36 px from `sm` for a finger, with the library's focus
@@ -175,7 +175,7 @@ const SOURCE_LINK =
  * their capabilities at 390 px. From `sm`, up to three product names stay on one line; with four or
  * more, a name longer than 5rem wraps, so the capability column and its notes keep the room. A
  * table wider than its screen scrolls sideways inside its own
- * focusable container with the capability column held in place and a shadow at the right edge
+ * focusable container with the capability column held in place and a shadow at the inline end
  * while more lies that way; the page itself never scrolls sideways.
  *
  * @throws When a row's `values` and `products` differ in length: a missing value would shift every

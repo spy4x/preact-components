@@ -383,8 +383,7 @@ export default {
   "Kbd.then": "続けて",
   "Kbd.up": "上矢印",
   "LanguageDialog.closeLabel": "閉じる",
-  "LanguageDialog.description":
-    "メニュー、ボタン、メッセージの言語です。日付と数値は「表示形式」の設定に従います。",
+  "LanguageDialog.description": "メニュー、ボタン、メッセージの言語です。",
   "LanguageDialog.done": "完了",
   "LanguageDialog.title": "言語",
   "LanguagePicker.automatic": "自動：{language}（このデバイスと同じ）",
@@ -471,6 +470,7 @@ export default {
   "PlanCard.pastDue":
     "前回のお支払いに失敗しました。プランを継続するには、お支払い方法を更新してください。",
   "PlanCard.pending": "少々お待ちください…",
+  "PlanCard.recommendation": "おすすめ",
   "PlanCard.renews": "{date}に更新されます",
   "PlanCard.status.active": "有効",
   "PlanCard.status.canceled": "解約済み",

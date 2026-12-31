@@ -7,7 +7,7 @@ import type { TooltipPlacement, TooltipProps } from "./tooltip.tsx"
 
 /**
  * The trigger wrapper. A named group, `group/tooltip`, which the surface's `group-hover/tooltip:`
- * and `group-focus-within/tooltip:` answer to: an unnamed `group-hover:` matches a hover on any
+ * answers to: an unnamed `group-hover:` matches a hover on any
  * ancestor `.group`, so a caller's hoverable card would show every hint inside it.
  */
 const triggerBase =
@@ -27,7 +27,7 @@ const triggerBase =
  * keeps the wrapper's `:hover` and the hint stays up long enough to be read.
  */
 const surfaceBase =
-  "invisible absolute z-50 w-max max-w-xs opacity-0 transition-opacity duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100 group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-100"
+  "absolute z-50 w-max max-w-xs transition-opacity duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100"
 
 /**
  * The visible bubble, inside the surface.
@@ -65,7 +65,8 @@ const placementClasses: Record<TooltipPlacement, string> = {
 /**
  * Whether a key press hides the hint: an Escape the input method did not take, while it is shown.
  *
- * The press that does is the trigger's to claim: it is stopped there, so one Escape does one thing.
+ * A `Tooltip` claims the press that does: it is stopped at the trigger, so one Escape does one
+ * thing. An anchored hint is passive and lets it through.
  *
  * @param event The key press.
  * @param visible Whether the hint is up: the trigger is hovered or focused and not dismissed.
@@ -75,6 +76,22 @@ export function hidesHint(
   visible: boolean,
 ): boolean {
   return visible && isPlainEscape(event)
+}
+
+/** Keep the hint in its wrapper for hover and accessibility while escaping ancestor clips. */
+export function lift(surface: HTMLElement) {
+  surface.popover = "manual"
+  surface.style.cssText = "position:fixed;margin:0;background:none;visibility:visible;opacity:1"
+  surface.showPopover()
+}
+
+/** Listens on the document in the capture phase, and returns the function that stops. */
+export function capture<K extends keyof DocumentEventMap>(
+  type: K,
+  listener: (event: DocumentEventMap[K]) => void,
+): () => void {
+  document.addEventListener(type, listener, true)
+  return () => document.removeEventListener(type, listener, true)
 }
 
 /**
@@ -87,7 +104,6 @@ export function hidesHint(
 export function TooltipCore(
   {
     merge,
-    dismissals,
     children,
     content,
     ariaLabel,
@@ -96,7 +112,24 @@ export function TooltipCore(
     focusable = true,
     class: className,
     contentClass,
+    anchored,
+    promote,
+    visualOnly,
   }: Omit<TooltipProps, "ariaLabel" | "label"> & {
+    /** Hide a duplicate hint from the accessibility tree without hiding its control. */
+    visualOnly?: boolean
+    /** Lift a public Tooltip out of a clipping container while it is open. */
+    promote?: (surface: HTMLElement, dismiss: () => void) => void | (() => void)
+    /**
+     * A wrapper with no box, so the control is laid out as if it were not wrapped: for a
+     * `focusable={false}` hint. The surface is rendered hidden until first engaged, then placed over
+     * the control, or under it when there is no room above. `placement` and `class` are ignored, and
+     * no `content` means no surface.
+     *
+     * It is passive: it takes no pointer and no Escape, and only keyboard focus (`:focus-visible`) or
+     * a hovering pointer shows it. Its position follows the visible part of its control.
+     */
+    anchored?: (surface: HTMLElement) => () => void
     /**
      * The wrapper's name; see `Tooltip`'s. Optional here, for a `focusable={false}` hint that only
      * repeats what its control already says: left out, the group has no name and the control no
@@ -106,8 +139,6 @@ export function TooltipCore(
     /** Deprecated alias of `ariaLabel`. */
     label?: string
     merge: (...classes: (string | undefined)[]) => string
-    /** A containing card can claim Escape when focus is outside the hovered trigger. */
-    dismissals?: WeakSet<KeyboardEvent>
   },
 ): JSX.Element {
   const name = ariaLabel ?? label
@@ -117,13 +148,11 @@ export function TooltipCore(
   const dismissed = useSignal(false)
   const wrapperRef = useRef<HTMLElement>(null)
   const surfaceRef = useRef<HTMLSpanElement>(null)
-  const enabled = !dismissals || content !== undefined
-  // Counts engagements from nothing; each one measures the bubble again, after the render that may
-  // have just un-hidden a dismissed surface.
-  const engagements = useSignal(0)
+  const enabled = !anchored || !!content
+  const engaged = () => hovered.value || focused.value
 
   // A press outside the wrapper never bubbles through it. Do not retain its target.
-  const hidingPresses = useMemo(() => dismissals ?? new WeakSet<KeyboardEvent>(), [dismissals])
+  const hidingPresses = useMemo(() => new WeakSet<KeyboardEvent>(), [])
 
   // The set is stable, so this attaches once on mount rather than reacting to
   // whether the trigger is engaged, and reads the signals straight off at press time instead of
@@ -132,15 +161,13 @@ export function TooltipCore(
   // See `Tooltip`'s "Dismissible" bullet.
   useEffect(() => {
     const dismiss = (event: KeyboardEvent) => {
-      const visible = !!surfaceRef.current && (hovered.value || focused.value) && !dismissed.value
+      const visible = !!surfaceRef.current && engaged() && !dismissed.value
       if (!hidesHint(event, visible)) return
       dismissed.value = true
-      hidingPresses.add(event)
+      if (!anchored) hidingPresses.add(event)
     }
-    document.addEventListener("keydown", dismiss, true)
-
-    return () => document.removeEventListener("keydown", dismiss, true)
-  }, [hidingPresses])
+    return capture("keydown", dismiss)
+  }, [])
 
   /**
    * Mark one channel — the pointer or focus — engaged.
@@ -152,29 +179,29 @@ export function TooltipCore(
    * @param channel The signal for the channel that just engaged.
    */
   const engage = (channel: Signal<boolean>) => {
-    if (!hovered.value && !focused.value) {
+    if (!engaged()) {
       dismissed.value = false
-      engagements.value++
     }
     channel.value = true
   }
 
-  // Slide the surface sideways so the bubble fits the viewport, before the browser paints it. The
-  // bubble is measured where its anchor puts it, with no slide, so a hint that fits again after a
-  // resize goes back to centre. A `transform` rather than `translate`: the anchor utilities already
-  // set `translate`, and the two properties add up.
-  const engagement = engagements.value
+  // Measure the CSS placement (including the bridge and logical direction) before lifting the
+  // surface into the top layer. Keep the same node for hover and aria-describedby.
+  const open = enabled && !dismissed.value && engaged()
   useLayoutEffect(() => {
     const surface = surfaceRef.current
     const bubble = surface?.firstElementChild
-    if (engagement === 0 || !surface || !bubble) return
+    if (!open || !surface?.isConnected || !bubble) return
+    if (anchored) return anchored(surface)
     surface.style.transform = ""
     const box = bubble.getBoundingClientRect()
-    const shift = shiftIntoView(box.left, box.right, document.documentElement.clientWidth)
-    if (shift !== 0) surface.style.transform = `translateX(${shift}px)`
-  }, [engagement, enabled])
+    const width = document.documentElement.clientWidth
+    const shift = shiftIntoView(box.left, box.right, width)
+    if (shift) surface.style.transform = `translateX(${shift}px)`
+    return promote?.(surface, () => dismissed.value = true)
+  }, [open, placement, anchored ? children : content])
 
-  const hidden = dismissed.value
+  const hidden = anchored ? !open : dismissed.value
 
   // With `focusable={false}` the description goes on the caller's control, not on the group. It is
   // added to the ids the control already has and taken off again when the hint is dismissed.
@@ -182,11 +209,12 @@ export function TooltipCore(
     if (focusable || hidden || name === undefined) return
     const control = wrapperRef.current?.querySelector(controlSelector)
     if (!control) return
-    const own = control.getAttribute("aria-describedby")
-    control.setAttribute("aria-describedby", own ? `${own} ${tooltipId}` : tooltipId)
+    const attribute = "aria-describedby"
+    const own = control.getAttribute(attribute)
+    control.setAttribute(attribute, own ? `${own} ${tooltipId}` : tooltipId)
     return () => {
-      if (own === null) control.removeAttribute("aria-describedby")
-      else control.setAttribute("aria-describedby", own)
+      if (own === null) control.removeAttribute(attribute)
+      else control.setAttribute(attribute, own)
     }
   }, [focusable, hidden, name, tooltipId])
 
@@ -195,22 +223,44 @@ export function TooltipCore(
       ref={surfaceRef}
       id={tooltipId}
       role="tooltip"
+      aria-hidden={visualOnly}
       hidden={hidden}
-      class={merge(surfaceBase, placementClasses[placement], contentClass)}
+      class={merge(
+        surfaceBase,
+        focused.value ? "visible opacity-100" : "invisible opacity-0",
+        anchored ? "pointer-events-none top-0 start-0 py-2" : placementClasses[placement],
+        contentClass,
+      )}
     >
       <span class={bubbleBase}>{content}</span>
     </span>
   )
   const wrapper = {
-    class: merge(triggerBase, className),
+    class: anchored ? "contents group/tooltip" : merge(triggerBase, className),
     "aria-label": name,
     onPointerEnter: () => engage(hovered),
     onPointerLeave: () => hovered.value = false,
-    onFocusIn: () => engage(focused),
+    onFocusIn: (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.matches(":focus-visible")) engage(focused)
+    },
+    // A button reached by Tab can keep :focus-visible through a click without another focus event.
+    onPointerDownCapture: (event: PointerEvent) => {
+      if (event.pointerType === "touch") return
+      if (document.activeElement?.matches("button, a[href], summary, [role=button]")) {
+        focused.value = false
+      }
+    },
+    // A tap can focus a button without :focus-visible. Check where focus landed after the tap.
+    onClickCapture: (event: MouseEvent) => {
+      if (
+        !anchored && event instanceof PointerEvent && event.pointerType === "touch" &&
+        event.currentTarget instanceof Element && event.currentTarget.matches(":focus-within")
+      ) engage(focused)
+    },
     onFocusOut: () => focused.value = false,
     // Bubble phase, so it runs before a `Modal` or `Drawer` around the trigger hears the press.
     onKeyDown: (event: KeyboardEvent) => {
-      if (!hidingPresses.delete(event)) return
+      if (!hidingPresses.delete(event) || !focused.value) return
       event.preventDefault()
       event.stopPropagation()
     },
@@ -218,7 +268,7 @@ export function TooltipCore(
 
   if (!focusable) {
     return (
-      <span ref={wrapperRef} role="group" {...wrapper}>
+      <span ref={wrapperRef} role={anchored ? undefined : "group"} {...wrapper}>
         {children}
         {surface}
       </span>

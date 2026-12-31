@@ -91,8 +91,8 @@ const DEMO_PLANS: PricingPlan[] = [
  * `pending`, the way an app does while it opens checkout, until "Clear pending" stands in for that
  * work ending; the count shows a pending table refusing a second choice. Two more switches leave
  * `pending` alone, for a callback that returns at once, and make the callback throw, which shows
- * the `failed` label and hands the error to `reportError`. Hold a failure to switch billing periods
- * before the promise rejects.
+ * the `failed` label and hands the error to `reportError`. Another holds the next failure until it
+ * is unchecked, so you can switch billing periods before the promise rejects.
  */
 function PricingTableDemo() {
   const callbackOn = useSignal(true)
@@ -321,8 +321,10 @@ function StruckPriceDemo() {
   return (
     <Stack gap="sm">
       <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <bdi class="text-3xl font-semibold">$3 a month</bdi>
-        <StruckPrice amount="$4" label="regular price" class="text-xl" />
+        <span class="text-3xl font-semibold">
+          <bdi>$3 a month</bdi>
+        </span>
+        <StruckPrice amount="$4" label="regular price" showLabel class="text-xl" />
       </p>
       <p class="text-sm text-muted">
         You keep $3 while you stay subscribed. The regular price is $4 a month.
@@ -421,6 +423,13 @@ function PlanOfferPair() {
         description="Hosted and updated for you"
         price="$4 a month"
         priceNote="or $40 a year, 2 months free"
+        compare={{
+          price: "$5",
+          priceNote: "$50",
+          label: "Regular price",
+          showLabel: true,
+          note: "The regular price applies after the first year.",
+        }}
         features={[
           "Up to 6 people, each with their own login",
           "Readable offline on every device",
@@ -437,6 +446,7 @@ function PlanOfferPair() {
           </>
         }
         highlighted
+        showRecommendation
         subgrid
         headingLevel={4}
       />
@@ -455,7 +465,7 @@ function PlanOfferPair() {
 export const billingDemos = {
   PricingTable: {
     summary:
-      "Compare plans and switch between monthly and yearly billing without JavaScript using labels at least 44 px tall on phones and 36 px tall from sm up.",
+      "Switch between monthly and yearly billing without JavaScript using labels that wrap and stay at least 44 px tall on phones and 36 px tall from sm up.",
     wide: true,
     props: [
       {
@@ -468,7 +478,7 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Each failure updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and period. A new choice clears it.",
+          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Only a failure of the latest choice updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and its billing period, if any. A new choice clears it.",
       },
       {
         name: "pending",
@@ -510,7 +520,7 @@ export const billingDemos = {
         name: "locale",
         type: "string",
         description:
-          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one.",
+          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one. Arabic prices keep the letters and symbol in `US$` in that order.",
       },
     ],
     snippet: `<PricingTable
@@ -568,7 +578,7 @@ export const billingDemos = {
         name: "compare",
         type: "PlanComparison",
         description:
-          "Amounts struck out after `price` and `priceNote` for a real offer, with the words spoken before each (`label`) and a visible line saying what they are (`note`). With `secondPrice`, name the payment option in the note because it sits under both options.",
+          "Amounts struck out after `price` and `priceNote`. Set `showLabel` to display the spoken `label` before each. The visible `note` explains the offer. With `secondPrice`, name the payment option in the note because it sits under both options.",
       },
       {
         name: "features",
@@ -592,6 +602,13 @@ export const billingDemos = {
         type: "boolean",
         default: "false",
         description: "A stronger border, to set the card apart from those beside it.",
+      },
+      {
+        name: "showRecommendation",
+        type: "boolean",
+        default: "false",
+        description:
+          'Show "Recommended" under the highlighted plan’s name. Translate it with `labels.recommendation`.',
       },
       {
         name: "subgrid",
@@ -680,12 +697,15 @@ export const billingDemos = {
 
 <PlanCard
   planName="Subscription"
+  highlighted
+  showRecommendation
   price="$3 a month"
   priceNote="or $30 a year"
   compare={{
     price: "$4",
     priceNote: "$40",
     label: "standard price",
+    showLabel: true,
     note: "Launch offer. The standard price applies once it ends.",
   }}
 />`,
@@ -707,14 +727,20 @@ export const billingDemos = {
           'Spoken before the amount, such as "regular price", because a struck line is not spoken.',
       },
       {
+        name: "showLabel",
+        type: "boolean",
+        default: "false",
+        description: "Show the label before the struck amount.",
+      },
+      {
         name: "class",
         type: "string",
         description: "Extra classes, usually the text size.",
       },
     ],
     snippet: `<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-  <bdi class="text-3xl font-semibold">$3 a month</bdi>
-  <StruckPrice amount="$4" label="regular price" class="text-xl" />
+  <span class="text-3xl font-semibold"><bdi>$3 a month</bdi></span>
+  <StruckPrice amount="$4" label="regular price" showLabel class="text-xl" />
 </p>
 <p class="text-sm text-muted">
   You keep $3 while you stay subscribed. The regular price is $4 a month.

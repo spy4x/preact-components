@@ -65,16 +65,18 @@ describe("DecisionCard", () => {
       expect(tag).toContain(`aria-keyshortcuts="${index + 1}"`)
     })
     expect(tags[9]).not.toContain("aria-keyshortcuts")
-    expect([...html.matchAll(/role="tooltip"[^>]*><span[^>]*>([^<]+)/g)].map((m) => m[1]))
+    expect([...html.matchAll(/data-hotkey-hint[^>]*>([^<]+)/g)].map((m) => m[1]))
       .toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "N"])
   })
 
   it("keeps shortcuts on the buttons and draws their hints only in tooltips", () => {
     const html = decision({ onDone: () => {} })
-    expect(html).not.toContain("data-hotkey-hint")
+    expect(html).not.toContain("<kbd")
     expect(buttonTags(html).map((tag) => tag.match(/aria-keyshortcuts="([^"]+)"/)?.[1]))
       .toEqual(["1", "2", "3", "N", "E"])
-    expect(html).toMatch(/Mark done<\/button><span[^>]*role="tooltip"[^>]*><span[^>]*>E</)
+    expect(html).toMatch(
+      /Mark done<\/button><span[^>]*role="tooltip"[^>]*><span[^>]*><span[^>]*>E</,
+    )
   })
 
   it("binds no key with hotkeys off", () => {
@@ -211,10 +213,21 @@ describe("DecisionCard", () => {
     expect(html).not.toContain("Add a note")
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Send answer/)
     expect(html).not.toContain(`role="group" aria-labelledby=`)
-    expect(html).toContain('aria-keyshortcuts="Control+Enter"')
-    expect(html).toMatch(
-      /Send answer<\/button><span[^>]*role="tooltip"[^>]*><span[^>]*>Ctrl\+Enter</,
-    )
+    // Disabled until text is typed, so no tooltip yet.
+    expect(html).not.toContain('role="tooltip"')
+  })
+
+  it("announces the send key only once there is a note to send", () => {
+    const send = (defaultNote: string) =>
+      buttonTags(
+        render(
+          <DecisionCard title="Which region?" defaultNote={defaultNote} onSend={() => {}} />,
+        ),
+      )[0]
+    expect(send("")).toMatch(/\sdisabled(=""|\s|>)/)
+    expect(send("")).not.toContain("aria-keyshortcuts")
+    expect(send("eu")).not.toMatch(/\sdisabled(=""|\s|>)/)
+    expect(send("eu")).toContain('aria-keyshortcuts="Control+Enter"')
   })
 
   it("offers Mark done pressed with e, as the main action of a to-do", () => {
@@ -231,6 +244,14 @@ describe("DecisionCard", () => {
     const actions = buttonTags(html).filter((tag) => !tag.includes("aria-expanded"))
     expect(actions.length).toBe(4)
     for (const tag of actions) expect(tag).toMatch(/\sdisabled(=""|\s|>)/)
+  })
+
+  it("announces and hints no key on an answer disabled while pending", () => {
+    const html = decision({ pending: true, onDone: () => {} })
+    // Three options and Mark done announce nothing; the note toggle stays enabled and keeps N.
+    expect(buttonTags(html).map((tag) => tag.match(/aria-keyshortcuts="([^"]+)"/)?.[1]))
+      .toEqual([undefined, undefined, undefined, "N", undefined])
+    expect(html.match(/role="tooltip"/g)?.length).toBe(1)
   })
 
   it("draws the question as a focusable h2 by default, and at the level asked", () => {

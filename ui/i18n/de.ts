@@ -399,8 +399,7 @@ export default {
   "Kbd.then": "dann",
   "Kbd.up": "Pfeil nach oben",
   "LanguageDialog.closeLabel": "Schließen",
-  "LanguageDialog.description":
-    "Die Sprache von Menüs, Schaltflächen und Meldungen. Datum und Zahlen richten sich nach „Formate“.",
+  "LanguageDialog.description": "Die Sprache von Menüs, Schaltflächen und Meldungen.",
   "LanguageDialog.done": "Fertig",
   "LanguageDialog.title": "Sprache",
   "LanguagePicker.automatic": "Automatisch: {language}, wie auf diesem Gerät",
@@ -488,6 +487,7 @@ export default {
   "PlanCard.pastDue":
     "Deine letzte Zahlung ist fehlgeschlagen. Aktualisiere deine Zahlungsmethode, damit du deinen Tarif behältst.",
   "PlanCard.pending": "Einen Moment …",
+  "PlanCard.recommendation": "Empfohlen",
   "PlanCard.renews": "Verlängert sich am {date}",
   "PlanCard.status.active": "Aktiv",
   "PlanCard.status.canceled": "Gekündigt",

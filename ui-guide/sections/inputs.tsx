@@ -141,9 +141,9 @@ function LanguageDialogDemo() {
         <LanguageDialog
           open={open.value}
           onClose={() => open.value = false}
-          languages={DEMO_LANGUAGES}
-          current={language.current}
-          automatic={language.automatic}
+          languages={language.offline ? language.unavailable : DEMO_LANGUAGES}
+          current={language.offline ? null : language.current}
+          automatic={language.offline ? undefined : language.automatic}
           pending={language.pending}
           unavailable={language.unavailable}
           failed={language.failed}
@@ -654,7 +654,7 @@ function DropdownDemo() {
               <IconCog6Tooth class="size-4" />
               Settings
             </DropdownItem>
-            <DropdownItem class="text-red-600 dark:text-red-400" onClick={() => {}}>
+            <DropdownItem danger onClick={() => {}}>
               <IconTrashBin class="size-4" />
               Delete
             </DropdownItem>
@@ -1876,8 +1876,7 @@ function DateRangePickerWithTimeDemo() {
 }
 
 /**
- * `keyshortcuts`: the trigger shows D, which the app binds elsewhere, and binds nothing itself. The
- * long range shows that the text truncates while the hint and the arrow stay visible.
+ * The long range truncates before the arrow. Hover or Tab shows D in a tooltip.
  */
 function DateRangePickerShownKeyDemo() {
   const range = useSignal<DateRange | null>(fixedToday)
@@ -1893,7 +1892,9 @@ function DateRangePickerShownKeyDemo() {
         keyshortcuts={["d"]}
         dataE2E="guide-date-range-shown-key"
       />
-      <Note>The app binds D, so pressing it here does nothing.</Note>
+      <Note>
+        Hover or tab to see D. The app binds D, so pressing it here does nothing.
+      </Note>
     </div>
   )
 }
@@ -1921,7 +1922,7 @@ function DateRangePickersDemo() {
         <Variant title="Weeks from Sunday">
           <DateRangePickerWeekDemo />
         </Variant>
-        <Variant title="A key the app binds">
+        <Variant title="Shortcut">
           <DateRangePickerShownKeyDemo />
         </Variant>
       </Grid>
@@ -2032,7 +2033,7 @@ export const inputDemos = {
   },
   LanguagePicker: {
     summary:
-      "Every language by its own name: a list for an app's settings, or plain links that work without JavaScript, in a row for a website's footer or behind a globe menu for its header.",
+      "Show each language by its own name in a settings list, a website footer or a header menu.",
     wide: false,
     props: [
       {
@@ -2046,7 +2047,7 @@ export const inputDemos = {
         type: `"list" | "links" | "menu"`,
         default: `"list"`,
         description:
-          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
+          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. Links need a network connection but work without JavaScript. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
       },
       {
         name: "onSelect / href",
@@ -2103,7 +2104,7 @@ export const inputDemos = {
   },
   LanguageDialog: {
     summary:
-      "The language list in a dialog: a choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
+      "A choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
     wide: false,
     props: [
       {
@@ -2120,7 +2121,7 @@ export const inputDemos = {
         name: "automatic / pending / unavailable / failed",
         type: "string / string | null / string[] / string",
         description:
-          "As on `LanguagePicker`: the device's language, and the loading, offline and error states.",
+          "As on `LanguagePicker`: the device's language, and the loading, offline and error states. Turn on Offline to try a list where every language needs a connection. Tab then stops on the list itself.",
       },
       {
         name: "labels / pickerLabels",
@@ -2292,7 +2293,7 @@ export const inputDemos = {
   },
   Dropdown: {
     summary:
-      "A button that opens a menu of actions, which the arrow keys, Home, End and Escape work through, and which opens as a plain disclosure without JavaScript.",
+      "An action menu that opens above scrolling table cells, supports keyboard navigation and falls back to a disclosure without JavaScript.",
     wide: true,
     props: [
       { name: "trigger", type: "ComponentChildren", description: "What the button shows." },
@@ -2456,7 +2457,7 @@ export const inputDemos = {
   },
   Combobox: {
     summary:
-      "A text field that filters a list as you type and picks one item from it, by keyboard or pointer.",
+      "Type to filter the options and pick one from a popup that can extend beyond a scrolling table cell.",
     wide: true,
     props: [
       { name: "items", type: "readonly T[]", description: "Everything that can be picked." },
@@ -2704,7 +2705,7 @@ export const inputDemos = {
         name: "keyshortcuts",
         type: "readonly string[]",
         description:
-          "Keys the app binds itself to open the picker: announced on the trigger, the first shown as a hint before the arrow, none bound.",
+          "Keys the app binds itself to open the picker: announced on the trigger, the first shown in a tooltip, none bound.",
       },
       {
         name: "kbdLabels",
@@ -2745,7 +2746,7 @@ export const inputDemos = {
 // Every label is English by default; override only the ones you need to.
 <DateRangePicker {...props} labels={{ placeholder: "All time" }} />
 
-// Shows D, a key the app binds itself; the picker binds nothing.
+// Shows D in a tooltip. The app binds the key.
 <DateRangePicker {...props} keyshortcuts={["d"]} />
 
 // Size the trigger button itself; class would go on the root container.

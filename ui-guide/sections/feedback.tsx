@@ -400,8 +400,9 @@ function ToastrDemo() {
         <code>data-e2e="{undoActionHook}"</code>, from its action's{" "}
         <code>dataE2E</code>. Each toast shows the title it was pushed with, or its kind's default.
         Rename puts focus in the name field, and it stays there once the toast closes. Hover the
-        stack to pause every timer. On a toast kept open after Undo, Alt+T skips Details and focuses
-        Undo first, then Dismiss once Undo has run.
+        stack to pause every timer. A modal dialog that blocks the stack also pauses the timers. On
+        a toast kept open after Undo, Alt+T skips Details and focuses Undo first, then Dismiss once
+        Undo has run.
       </DemoNote>
       {toasts.length === 0 ? <DemoNote>Nothing pushed yet.</DemoNote> : null}
       <Toastr
@@ -675,9 +676,9 @@ function HelpPopoverDemo() {
  * A dialog around a form whose fields each open a popup: a `Combobox` list, a `TagInput` suggestion
  * list, a `DateRangePicker` panel and a `HelpPopover`. Escape with one of them open closes only
  * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags
- * fields and an info button carry a `Tooltip`, whose shown hint takes one Escape of its own before
- * the dialog's. Discard asks first in a `ConfirmDialog` nested inside this one: Escape there closes
- * only the question.
+ * fields and an info button carry a `Tooltip`. A hint that focus shows takes one Escape of its own
+ * before the dialog's; a hint that only the pointer shows does not keep the dialog open. Discard
+ * asks first in a `ConfirmDialog` nested inside this one: Escape there closes only the question.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
@@ -705,13 +706,14 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       <Stack gap="sm">
         <div class="flex items-start gap-2">
           <p class="flex-1 text-sm text-muted">
-            Open a list, the date panel or the help, then press Escape: only that closes. A hint
-            shown on a field or the info button goes the same way. Press Escape again to close the
-            dialog. If a question opens while you type, dismiss it to keep typing in the same field.
+            Open a list, the date panel or the help, then press Escape: only that closes. A hint on
+            the field you are in, or on a button you reach with Tab, goes the same way. Press Escape
+            again to close the dialog. A hint that only the mouse shows does not keep the dialog
+            open. If a question opens while you type, dismiss it to keep typing in the same field.
           </p>
           <Tooltip
             ariaLabel="About Escape"
-            content="Escape hides this hint first; the next Escape closes the dialog"
+            content="If you came here with Tab, the first Escape hides only this hint"
             placement="start"
             class="min-h-11 min-w-11 shrink-0 items-center justify-center text-muted sm:min-h-9 sm:min-w-9"
             contentClass="max-w-48"
@@ -2377,7 +2379,7 @@ export const leaveGuard = createLeaveGuard()
     snippet: `app.toast.info({
   body: "Draft deleted",
   action: { label: "Undo", onAction: () => restore(draft) },
-}) // no duration: stays 10 s, paused while hovered or focused; Alt+T focuses its Undo
+}) // stays 10 s, paused on hover, focus or behind a modal dialog; Alt+T focuses Undo
 
 <Toastr
   toasts={app.toast.list.value}

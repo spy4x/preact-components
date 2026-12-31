@@ -26,7 +26,9 @@ describe("WidgetCard", () => {
       /<div role="group" tabindex="-1" aria-labelledby="(widget-[^"]+)"[^>]*><div[^>]*><div[^>]*><h2 id="\1"/,
     )
     expect(html).toContain(">31</p>")
-    expect(html).toContain('<p class="text-sm text-muted">Last 30 days</p>')
+    expect(html).toContain(">Last 30 days</p>")
+    expect(card({ caption: <em>Today</em> })).toContain("<em>Today</em></p>")
+    expect(card({ caption: "" })).toBe(card())
   })
 
   it("says it is loading to a screen reader and draws no skeleton before its delay", () => {
@@ -141,8 +143,43 @@ describe("WidgetStat", () => {
     // A comma counts: "1,234" is 4.5 units, past the short step that "1234" fits.
     expect(valueClass("1234")).toMatch(/(^| )text-3xl$/)
     expect(valueClass("1,234")).toContain("text-xl @min-[6.5rem]:text-2xl")
-    // But only half: "₫1,234,567,890" is 14 characters and 12.5 units, inside the 13-unit step.
+    // But only half: "₫1,234,567,890" is 14 characters and 12.5 units.
     expect(valueClass("₫1,234,567,890")).toContain("text-base @min-[8.875rem]:text-lg")
+  })
+
+  it("gives spaced and signed billions their own size steps before the wrapping fallback", () => {
+    const spaced = valueClass("₫ 1.111.111.111")
+    expect(spaced).not.toBe(valueClass("₫1.111.111.111"))
+    expect(valueClass("-₫8,888,888,888")).toBe(spaced)
+    expect(valueClass("-₫ 8,888,888,888")).not.toBe(spaced)
+  })
+
+  describe("tracking of the last size step", () => {
+    const tightened = "text-sm tracking-[-0.05em] @min-[8.5rem]:text-base"
+    const loose = "text-sm @min-[8.5rem]:text-base"
+
+    it("tightens spaced and signed billions", () => {
+      expect(valueClass("₫ 1.111.111.111")).toContain(tightened)
+      expect(valueClass("-₫8,888,888,888")).toContain(tightened)
+    })
+
+    it("does not tighten a value of the same length that holds an Arabic letter", () => {
+      expect(valueClass("د 1.111.111.111")).toContain(loose)
+    })
+
+    it("does not tighten an Arabic word that sizeBy leaves out", () => {
+      expect(render(<WidgetStat value="نحو ₫ 1.111.111.111" sizeBy="₫ 1.111.111.111" />))
+        .toContain(loose)
+    })
+
+    it("tightens Eastern Arabic digits, which do not join", () => {
+      expect(valueClass("₫ ١.١١١.١١١.١١١")).toContain(tightened)
+      expect(valueClass("₫ ۱.۱۱۱.۱۱۱.۱۱۱")).toContain(tightened)
+    })
+
+    it("tightens an amount that carries the Arabic letter mark", () => {
+      expect(valueClass("\u061c-₫8,888,888,888")).toContain(tightened)
+    })
   })
 
   it("does not count invisible direction marks", () => {
@@ -221,7 +258,7 @@ describe("dashboardRows", () => {
       <DashboardGrid label="Widgets" items={[item("a", "stat"), item("b", "stat")]} />,
     )
     expect(html).toContain('role="region" aria-label="Widgets"')
-    expect(html.split('class="min-w-0"').length - 1).toBe(2)
+    expect(html.match(/>[^<>]+</g)).toEqual([">a<", ">b<"])
     expect(html).not.toContain("style=")
     expect(html).toContain('data-min-stat-width="10rem"')
   })

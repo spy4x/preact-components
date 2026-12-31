@@ -1,6 +1,7 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
@@ -1581,6 +1582,50 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Rail: reveal a clipped entry on mount and selection without moving the page or focus",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      // Start with the second entry (Dashboard) partly below the list's edge.
+      await page.addInitScript(() => {
+        const sheet = new CSSStyleSheet()
+        sheet.replaceSync(
+          '#demo-RailShell [data-e2e="rail-shell-rail"] { flex: none; height: 90px }',
+        )
+        document.adoptedStyleSheets.push(sheet)
+      })
+      await page.reload()
+      await page.locator('html[data-hydrated="true"]').waitFor()
+      const list = rail(page, "rail-shell-rail")
+      const entries = list.locator('[data-e2e="rail-shell-entry"]')
+      const inside = (entry: Locator) =>
+        entry.evaluate((control) => {
+          const box = control.getBoundingClientRect()
+          const nav = control.closest("nav")!.getBoundingClientRect()
+          return box.top >= nav.top && box.bottom <= nav.bottom
+        })
+      if (!await inside(entries.nth(1)) || await list.evaluate((nav) => nav.scrollTop) === 0) {
+        throw new Error("the initial selection was not revealed")
+      }
+      await list.scrollIntoViewIfNeeded()
+      const first = entries.first()
+      await first.focus()
+      const y = await page.evaluate(() => scrollY)
+      for (const entry of [entries.last(), first]) {
+        await entry.evaluate((control: HTMLElement) => control.click())
+        await entry.and(page.locator('[aria-current="page"]')).waitFor()
+        if (!await inside(entry)) throw new Error("the selected entry is still clipped")
+        if (
+          await page.evaluate(() => scrollY) !== y ||
+          !await first.evaluate((e) => e.matches(":focus"))
+        ) {
+          throw new Error("selecting an entry moved the page or focus")
+        }
+      }
+      return "initial selection and both ends revealed in the list alone"
+    },
+  },
+  {
     name: "RailShell at 1440 px: the 72 px column with sidebarTop above the items, " +
       "sidebarBottom at its foot, and an item's counter spoken in its name",
     pageId: "system",
@@ -2262,6 +2307,15 @@ export const specs: readonly Spec[] = [
       if (!focusDelay.split(", ").every((value) => value === "0s")) {
         throw new Error(`a focused cell's tooltip waits ${focusDelay}, not 0s`)
       }
+      await tools.hover()
+      await tipOf(tools).waitFor({ state: "visible" })
+      await expectVisible(tipOf(writing), false, "the previously focused hint")
+      await tipOf(tools).hover()
+      await expectVisible(tipOf(tools), true, "the hint under the pointer")
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      await tipOf(writing).waitFor({ state: "visible" })
+      await expectVisible(tipOf(tools), false, "the previously hovered hint")
       await page.keyboard.press("Escape")
       await tipOf(writing).waitFor({ state: "hidden" })
       if (!(await writing.evaluate((element) => element === document.activeElement))) {
@@ -2368,6 +2422,55 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Rail demo: W goes to Writing only while focus is inside the example",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      type Watched = typeof globalThis & { railDemoPresses: boolean[] }
+      // On `window`, in the bubbling phase: it runs after every listener on the page.
+      await page.evaluate(() => {
+        const presses: boolean[] = []
+        ;(globalThis as Watched).railDemoPresses = presses
+        addEventListener("keydown", (event) => {
+          if (event.key === "w") presses.push(event.defaultPrevented)
+        })
+      })
+      const current = inCard(page, RAIL_CARD, "rail-demo-current")
+      const pressW = async (where: string, taken: boolean, goesTo: string) => {
+        await page.keyboard.press("w")
+        const presses = await page.evaluate(() => (globalThis as Watched).railDemoPresses.splice(0))
+        if (presses.length !== 1 || presses[0] !== taken) {
+          throw new Error(`${where}: defaultPrevented per W keydown [${presses}], not [${taken}]`)
+        }
+        if (!taken) await hold(100)
+        await current.filter({ hasText: new RegExp(`^${goesTo}$`) }).waitFor()
+      }
+
+      const outside = inCard(page, "#demo-RailShell", "rail-shell-demo-add-event")
+      await outside.focus()
+      const isOutside = await outside.evaluate((element) =>
+        element === document.activeElement && !element.closest('#demo-Rail, [data-e2e="rail-demo"]')
+      )
+      if (!isOutside) throw new Error("the RailShell card's button is not focused outside the demo")
+      await pressW("on a button outside the example", false, "work")
+      await outside.blur()
+      if (!(await page.evaluate(() => document.activeElement === document.body))) {
+        throw new Error("something still has focus after the blur")
+      }
+      await pressW("with nothing focused", false, "work")
+
+      await inCard(page, RAIL_CARD, "rail-demo-variant-labels").focus()
+      await pressW("on the demo's radio", true, "writing")
+      const work = inCard(page, RAIL_CARD, "rail-shell-column")
+        .getByRole("link", { name: "Work", exact: true })
+      await work.click()
+      await current.filter({ hasText: /^work$/ }).waitFor()
+      await work.focus()
+      await pressW("on a rail link", true, "writing")
+      return "outside and unfocused presses left alone; radio and rail link presses go to writing"
+    },
+  },
+  {
     name: "Rail labels: an entry's key shortcut shows under its label inside the cell on a fine " +
       "pointer, keeps contrast on the current entry, and hides on a coarse pointer",
     pageId: "system",
@@ -2460,6 +2563,10 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       const column = inCard(page, APP, "rail-shell-column")
+      const state = inCard(page, APP, "app-shell-demo-switcher-state")
+      await state.selectOption("loading")
+      await inCard(page, APP, "app-shell-demo-switcher-cell").waitFor({ state: "detached" })
+      await state.selectOption("ready")
       await column.scrollIntoViewIfNeeded()
       const cell = inCard(page, APP, "app-shell-demo-switcher-cell")
       const trigger = inCard(page, APP, "app-shell-demo-switcher")
@@ -2546,6 +2653,12 @@ export const specs: readonly Spec[] = [
       await inCard(page, APP, "app-shell-connection").waitFor({ state: "attached" })
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
+      const projects = column.getByRole("link", { name: "Projects", exact: true })
+      await projects.focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      await projects.and(page.locator(":focus-visible")).waitFor()
+      await expectVisible(tipOf(projects), false, "a keyboard hint on a touch screen")
       const labels = column.locator("[data-rail-cell] span").filter({ hasNotText: /\s/ })
       const words = await labels.evaluateAll((spans) =>
         spans.filter((span) =>
@@ -3273,8 +3386,25 @@ export const specs: readonly Spec[] = [
       return "the same button became Review changes with focus on it, and called onReview"
     },
   },
+  ...[
+    ["unsent-cancel", "cancelled"],
+    ["unsent-sign-out-anyway", "signed out anyway"],
+  ].map(([button, outcome]): Spec => ({
+    name: `UnsentChangesDialog: offline sign-out decision: ${outcome}`,
+    pageId: "system",
+    run: async (page) => {
+      await unsentDemo(page, "unsent-demo-offline").click()
+      await openUnsentDialog(page)
+      await unsentDialog(page, "unsent-wait").click()
+      await unsentDialog(page).getByRole("progressbar").waitFor()
+      await unsentDialog(page, button).click()
+      const result = await unsentDemo(page, "unsent-demo-log").textContent()
+      if (result !== outcome) throw new Error(`${button}: expected ${outcome}, got ${result}`)
+      return outcome
+    },
+  })),
   {
-    name: "UnsentChangesDialog: at 390 px the buttons stack full width with the primary on top",
+    name: "UnsentChangesDialog: at 390 px the buttons stack full width in Tab order, primary last",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -3288,13 +3418,19 @@ export const specs: readonly Spec[] = [
         if (!box) throw new Error("a footer button is not drawn")
         return box
       })
-      if (!(send.y < signOut.y && signOut.y < cancel.y)) {
-        throw new Error(`the buttons are not stacked primary first: ${JSON.stringify(boxes)}`)
+      if (!(cancel.y < signOut.y && signOut.y < send.y)) {
+        throw new Error(`the buttons are not stacked Cancel first: ${JSON.stringify(boxes)}`)
       }
       if (new Set([send.width, signOut.width, cancel.width]).size !== 1) {
         throw new Error(`the buttons differ in width: ${JSON.stringify(boxes)}`)
       }
-      return `${send.width} px wide, stacked`
+      await expectUnsentFocus(page, "unsent-wait")
+      await unsentDialog(page).getByRole("button", { name: "Close" }).focus()
+      for (const button of ["unsent-cancel", "unsent-sign-out-anyway", "unsent-wait"]) {
+        await page.keyboard.press("Tab")
+        await expectUnsentFocus(page, button)
+      }
+      return `${send.width} px wide, stacked in Tab order`
     },
   },
   {
@@ -3323,29 +3459,26 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await unsentDemo(page, "unsent-demo-offline").scrollIntoViewIfNeeded()
       await unsentDemo(page, "unsent-demo-offline").click()
-      // Direct, not `axeCleanIn`: in both states axe at times cannot decide the contrast of the
-      // body paragraphs and the status text ("partially overlaps other elements"), though nothing
-      // is found over them (#2115): always while sending, in CI also while asking.
       const scan = async (state: string) => {
-        const { violations, passes } = await new AxeBuilder({ page }).include(
-          `dialog[data-e2e="unsent-dialog"]`,
-        )
-          .analyze()
-        if (violations.length > 0) {
-          throw new Error(
-            `${state}: ` +
-              violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`)
-                .join("; "),
-          )
-        }
-        if (!passes.some((rule) => rule.id === "color-contrast")) {
-          throw new Error(`axe did not measure colour contrast in the ${state} dialog`)
+        try {
+          await axeCleanIn(page, `dialog[data-e2e="unsent-dialog"]`)
+        } catch (error) {
+          throw new Error(`${state}: ${error instanceof Error ? error.message : String(error)}`, {
+            cause: error,
+          })
         }
       }
       await openUnsentDialog(page)
       await scan("asking")
       await unsentDialog(page, "unsent-wait").click()
       await unsentDialog(page, "unsent-status").filter({ hasText: "You're offline." }).waitFor()
+      const bar = unsentDialog(page).getByRole("progressbar")
+      const muted = await bar.evaluate((track) => {
+        const body = track.closest("dialog")?.querySelector("p")
+        return body && track.firstElementChild &&
+          getComputedStyle(track.firstElementChild).backgroundColor === getComputedStyle(body).color
+      })
+      if (!muted) throw new Error("the offline fill does not match the muted body text")
       await scan("offline")
       return "asking and offline: no violations"
     },
@@ -4234,6 +4367,77 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Rail cuts a long label at its own end, English or Arabic, in an English and an Arabic " +
+      "shell, and a short sheet label stays beside its icon",
+    pageId: "system",
+    run: async (page) => {
+      const words = { English: "Internationalisation".repeat(5), Arabic: "المستندات".repeat(12) }
+      const label = (entry: Locator) => entry.locator("> span:not([aria-hidden])").first()
+      const checkCut = async (entry: Locator, where: string) => {
+        for (const [language, word] of Object.entries(words)) {
+          const seen = await label(entry).evaluate((span, text) => {
+            span.textContent = text
+            const box = span.getBoundingClientRect()
+            const inside = (index: number) => {
+              const range = document.createRange()
+              range.setStart(span.firstChild!, index)
+              range.setEnd(span.firstChild!, index + 1)
+              const letter = range.getBoundingClientRect()
+              return letter.width > 0 && letter.left >= box.left - 1 &&
+                letter.right <= box.right + 1 && letter.top >= box.top - 1 &&
+                letter.bottom <= box.bottom + 1
+            }
+            return {
+              overflows: span.scrollWidth > span.clientWidth ||
+                span.scrollHeight > span.clientHeight,
+              first: inside(0),
+              last: inside(text.length - 1),
+            }
+          }, word)
+          if (!seen.overflows || !seen.first || seen.last) {
+            throw new Error(
+              `${where}, ${language} label: overflows ${seen.overflows}, first letter inside ` +
+                `${seen.first}, last letter inside ${seen.last}; expected true, true, false`,
+            )
+          }
+        }
+      }
+      const checkShell = async (shell: string) => {
+        await page.setViewportSize({ width: 1024, height: 900 })
+        const cell = inCard(page, RAIL_CARD, "rail-shell-rail")
+          .locator(`[data-e2e="rail-shell-entry"]`).first()
+        await cell.waitFor({ state: "visible" })
+        await checkCut(cell, `${shell} shell, labels column`)
+        await page.setViewportSize({ width: 390, height: 844 })
+        const more = inCard(page, RAIL_CARD, "rail-shell-more")
+        await more.scrollIntoViewIfNeeded()
+        const tab = inCard(page, RAIL_CARD, "rail-shell-tabbar")
+          .locator(`[data-e2e="rail-shell-entry"]`).first()
+        await checkCut(tab, `${shell} shell, tab`)
+        await checkCut(more, `${shell} shell, More tab`)
+        await more.click()
+        const rows = inCard(page, RAIL_CARD, "rail-shell-dialog")
+          .locator(`[data-e2e="rail-shell-entry"]`)
+        await rows.first().waitFor({ state: "visible" })
+        await checkCut(rows.first(), `${shell} shell, sheet row`)
+        return rows.nth(1)
+      }
+      await checkShell("English")
+      await showArabic(page, RAIL_CARD)
+      const short = await checkShell("Arabic")
+      const gap = await label(short).evaluate((span) => {
+        const text = document.createRange()
+        text.selectNodeContents(span)
+        const icon = span.previousElementSibling!.getBoundingClientRect()
+        return icon.left - text.getBoundingClientRect().right
+      })
+      if (Math.abs(gap - 12) > 1) {
+        throw new Error(`a short sheet label is ${gap} px from its icon, not 12`)
+      }
+      return `each of 16 long labels keeps its first letter; a short one is ${gap} px from its icon`
+    },
+  },
+  {
     name: "RailShell right to left from md: the column stands on the right edge, its tooltip " +
       "opens 8 px to its left, and the skip link shows at the right",
     pageId: "system",
@@ -4343,6 +4547,64 @@ export const specs: readonly Spec[] = [
         }
       }
       return `ltr both times; the toggle starts ${hidden.toggleStart} px into the right padding`
+    },
+  },
+  {
+    name: "SiteHeader at 320 × 568 without scripts: Tab reaches every page and language link " +
+      "in both directions without sideways scrolling",
+    pageId: "system",
+    run: async (page) => {
+      const browser = page.context().browser()
+      if (!browser) throw new Error("no browser for the script-free phone menu")
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: { width: 320, height: 568 },
+      })
+      try {
+        const tab = await context.newPage()
+        await tab.goto(page.url())
+        for (const dir of ["ltr", "rtl"]) {
+          const selector = `#demo-SiteHeader [data-e2e="phone-languages"][dir="${dir}"]`
+          const header = tab.locator(selector)
+          if (await header.count() !== 1) throw new Error(`missing ${dir} phone language demo`)
+          await header.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }))
+          const action = await header.locator("button").boundingBox()
+          if (!action || action.width < 44 || action.height < 44) {
+            throw new Error(`${dir} phone header action must be at least 44 × 44 px`)
+          }
+          await header.locator("summary").press("Enter")
+          const panel = header.locator('[data-e2e="site-header-panel"]')
+          if (!await panel.locator("a[hreflang]").count()) {
+            throw new Error(`no ${dir} language links in the open panel`)
+          }
+          const fits = await panel.evaluate((el) =>
+            el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth &&
+            el.getBoundingClientRect().bottom <= innerHeight + 1 &&
+            document.documentElement.scrollWidth <= innerWidth
+          )
+          if (!fits) throw new Error(`${dir} panel must scroll vertically and fit the phone`)
+          for (const link of await panel.locator("a").all()) {
+            await tab.keyboard.press("Tab")
+            if (!await link.evaluate((el) => el.matches(":focus-visible"))) {
+              throw new Error(`Tab missed ${await link.textContent()} in ${dir}`)
+            }
+            await expectNotCovered(link)
+          }
+        }
+      } finally {
+        await context.close()
+      }
+      const demo = '#demo-SiteHeader [data-e2e="phone-languages"]'
+      await expectFitsInLanguages(page, {
+        width: 360,
+        languages: ["ar", "en"],
+        open: async (language) => {
+          await page.locator(`${demo}[lang="${language}"] summary`).press("Enter")
+        },
+        target: () => page.locator(`${demo} details[open] nav:has(a[hreflang])`),
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      return await axeCleanIn(page, `${demo}[lang="en"]`)
     },
   },
   {
@@ -4788,28 +5050,29 @@ export const specs: readonly Spec[] = [
         )
       }
       const account = rail(page, "rail-shell-demo-account-menu-rail")
-      await account.scrollIntoViewIfNeeded()
-      await account.focus()
-      await page.keyboard.press("Shift+Tab")
-      await page.keyboard.press("Tab")
-      await account.and(page.locator(":focus-visible")).waitFor()
-      const drawn = await account.evaluate((element) => {
-        const probe = document.createElement("span")
-        probe.style.color = "var(--color-ring)"
-        element.after(probe)
-        const ring = getComputedStyle(probe).color
-        probe.remove()
-        const style = getComputedStyle(element)
-        return { style: style.outlineStyle, colour: style.outlineColor, ring }
-      })
-      if (drawn.style !== "solid" || drawn.colour !== drawn.ring) {
-        throw new Error(
-          `compact account trigger drew ${drawn.style} ${drawn.colour}; wanted solid ${drawn.ring}`,
-        )
+      for (const width of [1440, 900]) {
+        await page.setViewportSize({ width, height: 900 })
+        await account.scrollIntoViewIfNeeded()
+        await account.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await account.and(page.locator(":focus-visible")).waitFor()
+        const drawn = await account.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ring = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return { style: style.outlineStyle, colour: style.outlineColor, ring }
+        })
+        if (drawn.style !== "solid" || drawn.colour !== drawn.ring) {
+          throw new Error(
+            `compact account trigger drew ${drawn.style} ${drawn.colour}; wanted solid ${drawn.ring}`,
+          )
+        }
       }
-      return `notifications ${Math.round(box.width)}x${
-        Math.round(box.height)
-      }; account ring ${drawn.style} ${drawn.colour}`
+      return "notifications fit and the avatar ring matches at 1440 and 900 px"
     },
   },
 ]

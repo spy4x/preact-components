@@ -116,8 +116,8 @@ import {
   type TimelineItem,
 } from "@spy4x/preact-ui"
 import { makeStorage } from "@spy4x/platform/browser/storage"
-import { batch, useSignal } from "@preact/signals"
-import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
+import { batch, type ReadonlySignal, useSignal } from "@preact/signals"
+import { createHotkeyListener } from "@spy4x/preact-ui/hotkeys"
 import { type } from "arktype"
 import type { ComponentChildren } from "preact"
 import { useEffect, useRef } from "preact/hooks"
@@ -2161,18 +2161,21 @@ function keepAddress(_href: string): void {}
  * under its icon, for visitors who do not know the icons yet; the icons variant names them in
  * tooltips. On a phone the tab bar holds four destinations and "More" last; Contact is a row of the
  * sheet's last section, and "More" is current while Home or About is. The frame sizes the column
- * through `--rail-height`, as the `RailShell` card's. W goes to Writing, whose tooltip says so. A plain
- * click on an entry goes through `navigate`, which keeps the guide's address, and `onSelect` moves
- * the current marker.
+ * through `--rail-height`, as the `RailShell` card's. While focus is inside the example, W goes to
+ * Writing, whose tooltip says so. A plain click on an entry goes through `navigate`, which keeps the
+ * guide's address, and `onSelect` moves the current marker.
  */
 function RailDemo() {
   const variant = useSignal<RailVariant>("labels")
   const current = useSignal("work")
-  useHotkeys([{ keys: "w", handler: () => current.value = "writing" }])
   return (
     <div
       class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar"
       data-e2e="rail-demo"
+      onKeyDown={createHotkeyListener(
+        () => [{ keys: "w", handler: () => current.value = "writing" }],
+        false,
+      )}
     >
       <Rail
         class="min-h-full"
@@ -2288,14 +2291,15 @@ type AppShellSwitcherState = "ready" | "loading" | "failed"
  * sheet: the workspaces as rows, the current one filled.
  */
 function AppShellDemoSwitcher(
-  { place, state, current, onChoose, onRetry }: {
+  { place, state: status, current, onChoose, onRetry }: {
     place: RailPlace
-    state: AppShellSwitcherState
+    state: ReadonlySignal<AppShellSwitcherState>
     current: string
     onChoose: (key: string) => void
     onRetry: () => void
   },
 ) {
+  const state = status.value
   const workspace = railShellWorkspaces.find((item) => item.key === current) ??
     railShellWorkspaces[0]
   if (place === "sheet") {
@@ -2437,7 +2441,7 @@ function AppShellDemo() {
           switcher={admin ? undefined : (place) => (
             <AppShellDemoSwitcher
               place={place}
-              state={switcherState.value}
+              state={switcherState}
               current={workspace.value}
               onChoose={(key) => workspace.value = key}
               onRetry={() => switcherState.value = "ready"}
@@ -2483,7 +2487,7 @@ function AppShellDemo() {
                 Switcher
                 <select
                   class="w-48 rounded-md border border-subtle bg-surface px-2 py-1"
-                  value={switcherState.value}
+                  value={switcherState}
                   onChange={(event) =>
                     switcherState.value = event.currentTarget.value as AppShellSwitcherState}
                   data-e2e="app-shell-demo-switcher-state"
@@ -3381,7 +3385,7 @@ useEffect(() => {
         name: "currentPath",
         type: "string",
         description:
-          'Marks an exact `href` match with `aria-current="page"`, and the item whose `href` is the longest section prefix with `aria-current="true"`. `currentKey` marks by key.',
+          'Marks an exact `href` match with `aria-current="page"`, and the item whose `href` is the longest section prefix with `aria-current="true"`. `currentKey` marks by key. The list scrolls just enough to reveal a newly selected entry.',
       },
       {
         name: "navigate",
@@ -3494,7 +3498,7 @@ useEffect(() => {
         name: "notifications",
         type: "AppShellNotifications",
         description:
-          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G then I)\", and each single press announced; a sequence is not announced.",
+          "The bell's `href` and `unread` count, spoken in its name. The bell and destinations share the closest path match. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G then I)\", and each single press announced; a sequence is not announced.",
       },
       {
         name: "connection",
@@ -3778,11 +3782,17 @@ useEffect(() => {
         type: "string",
         description: "Marks the link whose `href` equals it as the current page.",
       },
-      { name: "brand", type: "ComponentChildren", description: "The bar's left-hand side." },
+      { name: "brand", type: "ComponentChildren", description: "The start of the bar." },
       {
         name: "actions",
         type: "ComponentChildren",
         description: "Buttons that stay in view at every width.",
+      },
+      {
+        name: "phoneMenuFooter",
+        type: "ComponentChildren",
+        description:
+          "Content after the links in the phone menu. Both groups scroll together. Without links there is no menu.",
       },
       {
         name: "data-*",
@@ -3806,6 +3816,15 @@ useEffect(() => {
     },
   ]}
   actions={<Button size="sm" onClick={() => navigate("/get-started")}>Get started</Button>}
+  phoneMenuFooter={
+    <LanguagePicker
+      mode="links"
+      languages={["en", "ar", "fr", "de", "es"]}
+      current="en"
+      href={(tag) => "/" + tag}
+      class="mt-4 border-t border-subtle pt-4 [&_a]:min-h-11 [&_a]:min-w-11 [&>span]:h-11"
+    />
+  }
   data-section="header"
 />`,
     render: () => (
@@ -3813,6 +3832,41 @@ useEffect(() => {
         <SiteHeaderDemo />
         <SiteHeaderLanguageDemo />
         <SiteHeaderBareDemo />
+        {(["en", "ar"] as const).map((language) => {
+          const rtl = language === "ar"
+          return (
+            <div
+              key={language}
+              data-e2e="phone-languages"
+              lang={language}
+              dir={rtl ? "rtl" : "ltr"}
+              class="lg:hidden"
+            >
+              <SiteHeader
+                brand={<span class="text-lg font-semibold">Acme</span>}
+                links={[
+                  { label: rtl ? "الرئيسية" : "Home", href: "/" },
+                  { label: rtl ? "المزايا" : "Features", href: "/features" },
+                  { label: rtl ? "الأسعار" : "Pricing", href: "/pricing" },
+                ]}
+                labels={rtl
+                  ? { menu: "القائمة", nav: "التنقل الرئيسي" }
+                  : { nav: "Navigation with language links" }}
+                actions={<Button class="min-w-11">{rtl ? "ابدأ" : "Start"}</Button>}
+                phoneMenuFooter={
+                  <LanguagePicker
+                    mode="links"
+                    languages={[...DEMO_LANGUAGES, "fr-CA", "es-MX", "en-GB", "nl"]}
+                    current={language}
+                    href={(tag) => `#language-${tag}`}
+                    labels={{ label: rtl ? "اللغة" : "Language" }}
+                    class="mt-4 border-t border-subtle pt-4 [&_a]:min-h-11 [&_a]:min-w-11 [&>span]:h-11"
+                  />
+                }
+              />
+            </div>
+          )
+        })}
       </Stack>
     ),
   },
@@ -4458,7 +4512,8 @@ const tags = seoHeadTags(head)`,
       {
         name: "sent",
         type: "number",
-        description: "Sent since Send was pressed, for the progress bar.",
+        description:
+          "Sent since Send was pressed. The heading shows the total, with the unsent count below and progress while online.",
       },
       {
         name: "state",

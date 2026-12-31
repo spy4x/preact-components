@@ -348,7 +348,7 @@ Kbd.tab	90ddf1963abb36c9
 Kbd.then	21af6f1260f927f5
 Kbd.up	9d2e0b449d951c6f
 LanguageDialog.closeLabel	7d9eb7acb13e2462
-LanguageDialog.description	a2f7a3311ac41f72
+LanguageDialog.description	4defa4fe981bc45c
 LanguageDialog.done	11a6767d5674c7e4
 LanguageDialog.title	a4fe65264ef7dbb3
 LanguagePicker.automatic	ee4f4b6c88fbcb84
@@ -430,6 +430,7 @@ PlanCard.incomplete	fc2c8ebba3d14e70
 PlanCard.manage	7ea27c63aff1a3a8
 PlanCard.pastDue	a4de46693762d1ea
 PlanCard.pending	7ce83d453683ff27
+PlanCard.recommendation	d70604e843046137
 PlanCard.renews	adf81f65c2727c1a
 PlanCard.status.active	92340695899bd2d8
 PlanCard.status.canceled	d353a99eb4556847

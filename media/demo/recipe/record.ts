@@ -14,6 +14,7 @@
  */
 import { chromium } from "npm:playwright-core@1.64.0"
 import type { Locator, Page } from "npm:playwright-core@1.64.0"
+import { FPS } from "./encode.ts"
 import { clickLike, moveLike, parkLike, type Point } from "./human-mouse.ts"
 
 /**
@@ -78,10 +79,13 @@ export async function record(url: string, out: string): Promise<void> {
         }
       }
       await page.evaluate(() => document.fonts.ready)
+      // The wider overview leaves the centre play button beside the actions, below the headline.
+      await page.evaluate(`__demoPointerVisible(false)`)
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.screenshot({ path: `${out}/poster.png` })
+      await page.setViewportSize({ width: W, height: H })
       await page.mouse.move(pointer.x, pointer.y)
       await sleep(500)
-      await page.evaluate(`__demoPointerVisible(false)`)
-      await page.screenshot({ path: `${out}/poster.png` })
       await page.evaluate(`__demoPointerVisible(true)`)
       await sleep(300)
       await tour(page, pointer, out)
@@ -282,11 +286,13 @@ async function tour(page: Page, pointer: Point, out: string): Promise<void> {
   const start = frames[0]?.at
   if (start === undefined) throw new Error("the screencast sent no frames")
   // The concat demuxer needs the last file twice for its duration to count.
+  const rate = `option framerate ${FPS}`
   const lines = frames.flatMap((f, i) => [
     `file '${f.file}'`,
+    rate,
     `duration ${((frames[i + 1]?.at ?? end) - f.at).toFixed(4)}`,
   ])
-  lines.push(`file '${frames.at(-1)?.file}'`)
+  lines.push(`file '${frames.at(-1)?.file}'`, rate)
   await Deno.writeTextFile(`${out}/frames.txt`, lines.join("\n") + "\n")
   const gaps = frames.slice(1).map((f, i) => f.at - frames[i].at)
   console.log(
