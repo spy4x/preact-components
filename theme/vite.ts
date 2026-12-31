@@ -5,7 +5,8 @@
  * Six plugins, each a factory an app lists in its `vite.config.ts`:
  *
  * - {@link preactThemeCss} answers the theme's `@import` lines in the app's stylesheet with the
- *   text this package exports, and appends `@source inline(...)` with {@link COMPONENT_CLASSES}.
+ *   text this package exports, and appends `@source inline(...)` with {@link COMPONENT_CLASSES}, or
+ *   with only the classes the app's `imports` reach.
  * - {@link requireComponentCss} fails a build whose CSS lacks the components' classes.
  * - {@link npmSpecifiers} resolves the `npm:` specifiers inside the library's modules to the app's
  *   own copy, and fails when the versions differ.
@@ -25,6 +26,7 @@
 
 import { COMPONENT_CLASSES } from "./component-classes.ts"
 import { INK_CSS } from "./ink-css.ts"
+import { classesOf, reachedModules, uncoveredModules } from "./library-modules.ts"
 import { THEME_PREVIEW_CSS } from "./theme-preview-css.ts"
 import { PRESET_CSS } from "./preset-css.ts"
 import { TOKENS_CSS } from "./tokens-css.ts"
@@ -36,6 +38,8 @@ import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 export interface VitePluginContext {
   /** Fails the build with `message`. */
   error(message: string): never
+  /** The ids of every module in the build. Always there in a build; optional for a test's fake. */
+  getModuleIds?(): Iterable<string>
 }
 
 /** What {@link ViteResolveContext.resolve} answers: the id another plugin resolved a module to. */
@@ -229,6 +233,13 @@ export interface PreactThemeCssOptions {
    * Default `/src/app.css`.
    */
   stylesheet?: string
+  /**
+   * The `@spy4x/preact-*` specifiers the app imports, such as `@spy4x/preact-ui/button`. The
+   * stylesheet then carries only the classes of those modules and of the library modules they
+   * import, and a build fails when it contains a library module with classes that none of them
+   * reaches. Omitted, it carries every component's classes and nothing is checked.
+   */
+  imports?: readonly string[]
 }
 
 /**
@@ -243,10 +254,13 @@ export interface PreactThemeCssOptions {
  *
  * List it before `@tailwindcss/vite`.
  *
+ * @throws When `imports` names a specifier no `@spy4x/preact-*` package publishes.
  * @throws From the transform, when the stylesheet lacks the `tokens.css` or `preset.css` import.
  */
 export function preactThemeCss(options: PreactThemeCssOptions = {}): VitePlugin {
   const stylesheet = options.stylesheet ?? "/src/app.css"
+  const reached = options.imports && reachedModules(options.imports)
+  const classes = reached ? classesOf(reached) : COMPONENT_CLASSES
   return {
     name: "preact-theme-css",
     enforce: "pre",
@@ -263,7 +277,19 @@ export function preactThemeCss(options: PreactThemeCssOptions = {}): VitePlugin 
         // A function, so a `$` in the stylesheet is not read as a replacement pattern.
         css = css.replace(line, () => text)
       }
-      return `${css}\n@source inline("${COMPONENT_CLASSES}");\n`
+      return `${css}\n@source inline("${classes}");\n`
+    },
+    generateBundle() {
+      if (!reached) return
+      const uncovered = uncoveredModules(this.getModuleIds!(), reached)
+      if (uncovered.length > 0) {
+        this.error(
+          `The build contains library modules whose classes the stylesheet lacks: ` +
+            `${uncovered.map((module) => `@spy4x/preact-${module}`).join(", ")}. Add the ` +
+            `specifier the app imports each one through, such as @spy4x/preact-ui/button, to ` +
+            `\`imports\` in preactThemeCss().`,
+        )
+      }
     },
   }
 }

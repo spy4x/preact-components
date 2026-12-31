@@ -324,4 +324,12 @@ describe("a browser bundle of a library component", () => {
       expect(await bundle(fixture)).not.toContain(BUTTON_HOTKEY_MARKER)
     })
   }
+
+  it("carries none of the theme's class data for an app that reads one stylesheet's text", async () => {
+    // `classes/ui.ts` names each module by its path. It is about 170 KB minified with the other
+    // packages' data, and `component-classes.ts` marks what it joins as pure so that it drops.
+    const code = await bundle("theme-ink.ts")
+    expect(code).toContain(`data-theme="ink"`)
+    expect(code).not.toContain("ui/button.tsx")
+  })
 })

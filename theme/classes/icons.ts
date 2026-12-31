@@ -2,14 +2,47 @@
 // hand. Run `deno task --cwd theme generate` after changing a class; see
 // component-classes.test.ts.
 
-/** Every Tailwind class the `icons` package's published sources render, sorted. */
-export const CLASSES: readonly string[] = [
-  "[&:dir(rtl)]:[transform:scaleX(-1)]",
-  "animate-spin",
-  "h-5",
-  "motion-reduce:animate-none",
-  "shrink-0",
-  "size-5",
-  "size-6",
-  "w-auto",
-]
+import type { LibraryPackage } from "../library-modules.ts"
+
+/** The `icons` package's exports, and each published module's own classes and imports. */
+export const PACKAGE: LibraryPackage = {
+  "exports": {
+    "@spy4x/preact-icons": "icons/+index.tsx",
+    "@spy4x/preact-icons/registry": "icons/registry.tsx",
+  },
+  "modules": {
+    "icons/+index.tsx": {
+      "classes": [
+        "h-5",
+        "size-6",
+        "w-auto",
+      ],
+      "imports": [
+        "icons/glyph.tsx",
+      ],
+    },
+    "icons/glyph.tsx": {
+      "classes": [
+        "[&:dir(rtl)]:[transform:scaleX(-1)]",
+        "animate-spin",
+        "motion-reduce:animate-none",
+        "shrink-0",
+        "size-5",
+      ],
+      "imports": [],
+    },
+    "icons/lucide.tsx": {
+      "classes": [],
+      "imports": [
+        "icons/glyph.tsx",
+      ],
+    },
+    "icons/registry.tsx": {
+      "classes": [],
+      "imports": [
+        "icons/+index.tsx",
+        "icons/lucide.tsx",
+      ],
+    },
+  },
+}
