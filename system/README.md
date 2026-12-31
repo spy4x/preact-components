@@ -655,9 +655,9 @@ into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 ## The `SiteHeader` contract
 
 `SiteHeader` draws a public-site top bar: `brand` at the start; `links` in the middle from `lg`
-up, and in a `<details>` disclosure below it; an optional `actions` slot and the menu button at the
-end, always in view. Start and end follow the reading direction, so they swap sides on a
-right-to-left page. It is the public-site sibling of the app
+up, and in a `<details>` disclosure below it; an optional `actions` slot at the end, always in view,
+with the menu button beside it below `lg`. Start and end follow the reading direction, so they swap
+sides on a right-to-left page. It is the public-site sibling of the app
 shell's side navigation — that one is a signed-in app's frame, this one is a landing page's
 top bar — and the two share the mobile-panel open/close behaviour rather than each writing their
 own; see `mobile-panel.ts` below.
@@ -705,7 +705,9 @@ whatever `aria-expanded` this component also writes — proved by reading that p
 (`mobile-panel.ts`) layers three things on top of the platform's own behaviour: Escape closes the
 panel and returns focus to the button, a client-side navigation on a link from `links` closes it
 too, and `aria-expanded` is kept in step with the disclosure's own state as an explicit, redundant
-signal. None of the three is needed to open the panel or reach a link inside it.
+signal. None of the three is needed to open the panel or reach a link inside it. On a page that never
+hydrates `SiteHeader`, `MenuEscape` from `@spy4x/preact-ui/menu-escape` closes the menu that holds
+focus on Escape.
 
 **The menu and its links are touch targets.** The menu button is 44 px square on a phone and 36 px
 from `sm` up, and draws `Button`'s focus ring on keyboard focus. Each link in the panel is at least

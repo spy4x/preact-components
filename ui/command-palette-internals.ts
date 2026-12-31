@@ -108,7 +108,7 @@ export function paletteRowText(textMode: boolean, query: string) {
 /** Whether to pick the alternative, or ignore an auxiliary click entirely. */
 export function paletteClick(event: Pick<MouseEvent, "type" | "button" | "ctrlKey" | "metaKey">) {
   if (event.type === "auxclick") return event.button === 1 ? true : undefined
-  return event.ctrlKey || event.metaKey
+  return !!(event.ctrlKey || event.metaKey)
 }
 
 /**

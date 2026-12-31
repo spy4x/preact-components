@@ -1183,14 +1183,14 @@ function TableDemo() {
 /**
  * The same transactions with `stacked`: below `sm` each row is a card, and `TableCellLabel` names
  * each value there, since the header is read by screen readers only. From `sm` up it is the table
- * above, net row included.
+ * above, net row included. With `below="lg"` a tablet gets the cards too.
  */
-function StackedTableDemo() {
+function StackedTableDemo({ below }: { below?: "lg" }) {
   return (
     <Table
-      stacked
-      rowDataE2E="ui-guide-stacked-row"
-      caption="February transactions, one card per row on a phone"
+      stacked={below ?? true}
+      rowDataE2E={below ? "ui-guide-stacked-lg-row" : "ui-guide-stacked-row"}
+      caption={`February transactions, one card per row on a phone${below ? " or a tablet" : ""}`}
       captionClass="sr-only"
       headerSlot={
         <>
@@ -1220,7 +1220,7 @@ function StackedTableDemo() {
               tone={row.status ? "success" : "neutral"}
             />
           </td>
-          <td class="tabular-nums sm:text-end">
+          <td class={below ? "tabular-nums lg:text-end" : "tabular-nums sm:text-end"}>
             <TableCellLabel>Amount</TableCellLabel> {row.amount}
           </td>
         </>
@@ -2636,9 +2636,9 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       },
       {
         name: "stacked",
-        type: "boolean",
+        type: 'boolean | "lg"',
         description:
-          "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
+          'On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. "lg" keeps the cards up to `lg`. Off by default.',
       },
       {
         name: "rowProps",
@@ -2673,6 +2673,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       <Stack gap="lg">
         <TableDemo />
         <StackedTableDemo />
+        <StackedTableDemo below="lg" />
       </Stack>
     ),
   },
@@ -3662,6 +3663,12 @@ const rows = [
           "The picked option. `alternative` is true for Ctrl/⌘+Enter, a middle click or a Ctrl/⌘+click (a new tab, for a link); `text` is what was typed for a `takesText` row. Focus `onSelect` moves stays where it went.",
       },
       {
+        name: "onSearched",
+        type: "({ query, results, selected?, chosenPosition?, correction? }) => void",
+        description:
+          "Reports a nonempty top-level search once on pick or dismissal. Counts current results, zero until the first answer. The chosen position starts at one.",
+      },
+      {
         name: "onOpenChange",
         type: "(open: boolean) => void",
         description: "Told when the palette opens and once it has closed.",
@@ -3833,6 +3840,7 @@ clearCommandPaletteRecent(recent.storageKey, recent.storage)
 <CommandPalette
   search={(query, signal) => fetch(\`/api/search?q=\${encodeURIComponent(query)}\`, { signal }).then((r) => r.json())}
   hotkeys={[]}
+  onSearched={({ results, chosenPosition }) => recordSearch(results, chosenPosition)}
   onSelect={open}
 />`,
     render: () => <CommandPaletteDemo />,
@@ -4297,6 +4305,7 @@ function paletteNoteSearch(
 function CommandPaletteDemo() {
   const picked = useSignal("nothing yet")
   const pickedRemote = useSignal("nothing yet")
+  const completed = useSignal(0)
   const pickedForgiving = useSignal("nothing yet")
   const searches = useSignal(0)
   const answered = useSignal(0)
@@ -4357,6 +4366,7 @@ function CommandPaletteDemo() {
             hotkeys={[]}
             searchKey={mango.value ? 1 : 0}
             dataE2E="palette-remote"
+            onSearched={() => completed.value++}
             labels={{ placeholder: "Find a fruit…" }}
             onSelect={(option) => pickedRemote.value = option.label}
           />
@@ -4481,7 +4491,9 @@ function CommandPaletteDemo() {
         Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; open log{" "}
         <span data-e2e="palette-local-open-log">{openLog.value.join(", ") || "none"}</span>; fruit
         {" "}
-        <span data-e2e="palette-remote-picked">{pickedRemote.value}</span>; searches started{" "}
+        <span data-e2e="palette-remote-picked" data-completed={completed.value}>
+          {pickedRemote.value}
+        </span>; searches started{" "}
         <span data-e2e="palette-remote-searches">{searches.value}</span>; answered{" "}
         <span data-e2e="palette-remote-answered">{answered.value}</span>; aborted{" "}
         <span data-e2e="palette-remote-aborted">
@@ -4490,7 +4502,8 @@ function CommandPaletteDemo() {
         <span data-e2e="palette-forgiving-picked">{pickedForgiving.value}</span>; theme{" "}
         <span data-e2e="palette-commands-theme">{theme.value}</span>; ran{" "}
         <span ref={log} tabIndex={-1} data-e2e="palette-commands-ran">{ran.value}</span>. One letter
-        answers slowly, longer queries quickly, “slow” never answers, “dragon” finds a long name,
+        answers slowly, longer queries quickly. Type “slow” to keep “Searching…” above the last
+        results. On a phone the label sits on the field’s lower edge. “dragon” finds a long name,
         and “boom” fails. The field above opens on “combobx”; try “ещфые” or “календарь”. In the
         commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
         lists only commands, Tab enters Account or Add a task, Backspace goes back, PageDown jumps a

@@ -112,6 +112,127 @@ describe("preactThemeCss", () => {
   })
 })
 
+/** The classes the plugin's `@source inline` line carries when the app names its `imports`. */
+function inlinedClasses(imports: readonly string[]): string[] {
+  const css = preactThemeCss({ imports }).transform!
+    .call(pluginContext, THEME_IMPORTS, "/work/app/src/app.css")!
+  return css.match(/@source inline\("(.*)"\);\n$/)![1].split(" ")
+}
+
+describe("preactThemeCss imports", () => {
+  it("inlines a subpath's classes and those of its imports, not another component's", () => {
+    const classes = inlinedClasses(["@spy4x/preact-ui/button"])
+    // `button.tsx` has no class of its own; this one is in the `button-classes.ts` it imports.
+    expect(classes).toContain("bg-primary-fill")
+    expect(classes).not.toContain("pc-card")
+    expect(classes).not.toContain("lg:w-64")
+  })
+
+  it("inlines what a package root re-exports, and no other package's component", () => {
+    const classes = inlinedClasses(["@spy4x/preact-ui"])
+    expect(classes).toContain("pc-card")
+    expect(classes).toContain("bg-primary-fill")
+    expect(classes).not.toContain("lg:w-64")
+  })
+
+  it("inlines the classes a component takes from another package", () => {
+    expect(inlinedClasses(["@spy4x/preact-system/auth-form"])).toContain("bg-primary-fill")
+  })
+
+  it("follows a dynamic import, and ends where two modules import each other", () => {
+    // `site-search.tsx` loads `site-search-palette.tsx` with `import()`, which imports it back.
+    const classes = inlinedClasses(["@spy4x/preact-ui/site-search"])
+    expect(classes).toContain("backdrop:bg-scrim")
+    expect(classes).not.toContain("pc-card")
+  })
+
+  it("inlines the same for a specifier named twice as for one named once", () => {
+    const once = inlinedClasses(["@spy4x/preact-ui/button"])
+    expect(inlinedClasses(["@spy4x/preact-ui/button", "@spy4x/preact-ui/button"])).toEqual(once)
+    expect(once.length).toBeLessThan(COMPONENT_CLASSES.split(" ").length)
+  })
+
+  it("inlines no class for an empty list or for the theme, which renders no component", () => {
+    expect(inlinedClasses([])).toEqual([""])
+    expect(inlinedClasses(["@spy4x/preact-theme", "@spy4x/preact-theme/vite"])).toEqual([""])
+  })
+
+  it("throws naming a specifier no library package publishes", () => {
+    for (
+      const specifier of [
+        "@spy4x/preact-ui/buton",
+        "@spy4x/preact-nope",
+        "@spy4x/preact-themes",
+        "@spy4x/platform/tokens",
+        "preact",
+      ]
+    ) {
+      expect(() => preactThemeCss({ imports: ["@spy4x/preact-ui/button", specifier] }))
+        .toThrow(`no @spy4x/preact-* package publishes "${specifier}"`)
+    }
+  })
+})
+
+/** Runs the theme plugin's generateBundle over a build of the modules `ids`. */
+function checkCoverage(ids: string[], imports?: readonly string[]): void {
+  const context = { ...pluginContext, getModuleIds: () => ids }
+  preactThemeCss({ imports }).generateBundle!.call(context, {}, {})
+}
+
+/** The id `@deno/vite-plugin` and `denoModuleIds` give the library file `path`. */
+function libraryId(path: string): string {
+  const url = `https://jsr.io/@spy4x/${path}`
+  return `\0deno::TSX::${url}::${url}#deno`
+}
+
+describe("preactThemeCss imports coverage", () => {
+  it("fails a build naming every library module with classes that no import reaches", () => {
+    const ids = [
+      libraryId("preact-ui/20.11.0/button-classes.ts"),
+      libraryId("preact-ui/20.11.0/card.tsx"),
+      libraryId("preact-system/20.11.0/shell.tsx"),
+    ]
+    expect(() => checkCoverage(ids, ["@spy4x/preact-ui/button"])).toThrow(
+      "library modules whose classes the stylesheet lacks: @spy4x/preact-system/shell.tsx, " +
+        "@spy4x/preact-ui/card.tsx. Add the specifier",
+    )
+    expect(() => checkCoverage(ids, [])).toThrow("@spy4x/preact-ui/button-classes.ts")
+  })
+
+  it("knows a module of a linked checkout by its path", () => {
+    const card = new URL("../ui/card.tsx", import.meta.url)
+    for (const id of [card.pathname, `\0deno::TSX::${card.href}::${card.href}#deno`]) {
+      expect(() => checkCoverage([id], [])).toThrow("@spy4x/preact-ui/card.tsx")
+    }
+  })
+
+  it("applies to every environment, the client build and the server build", () => {
+    const plugin = preactThemeCss({ imports: [] })
+    expect(plugin).not.toHaveProperty("applyToEnvironment")
+    expect(plugin.apply).toBeUndefined()
+  })
+
+  it("passes a build whose library modules are all reached or render no class", () => {
+    checkCoverage([
+      libraryId("preact-ui/20.11.0/button.tsx"),
+      libraryId("preact-ui/20.11.0/button-classes.ts"),
+      libraryId("preact-signals/20.11.0/i18n/de.ts"),
+      libraryId("preact-signals/20.11.0/online.ts"),
+    ], ["@spy4x/preact-ui/button"])
+  })
+
+  it("passes a build with no library module", () => {
+    checkCoverage(
+      ["/work/app/libs/ui/card.tsx", "\0vite/preload-helper.js", "/work/app/a.css?b"],
+      [],
+    )
+  })
+
+  it("checks nothing without imports", () => {
+    checkCoverage([libraryId("preact-ui/20.11.0/card.tsx")])
+  })
+})
+
 /** Runs the guard's generateBundle over `files`, each a file name and its contents. */
 function generateBundle(
   files: Array<{ fileName: string; type: string; source?: string | Uint8Array }>,

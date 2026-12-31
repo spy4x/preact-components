@@ -2,34 +2,48 @@
 // hand. Each package's classes are in `classes/<package>.ts`. Run
 // `deno task --cwd theme generate` after changing a class; see component-classes.test.ts.
 
-import { CLASSES as charts } from "./classes/charts.ts"
-import { CLASSES as cn } from "./classes/cn.ts"
-import { CLASSES as crud } from "./classes/crud.ts"
-import { CLASSES as icons } from "./classes/icons.ts"
-import { CLASSES as map } from "./classes/map.ts"
-import { CLASSES as playwright } from "./classes/playwright.ts"
-import { CLASSES as server } from "./classes/server.ts"
-import { CLASSES as signals } from "./classes/signals.ts"
-import { CLASSES as system } from "./classes/system.ts"
-import { CLASSES as ui } from "./classes/ui.ts"
-import { CLASSES as uiGuide } from "./classes/ui-guide.ts"
+import { PACKAGE as charts } from "./classes/charts.ts"
+import { PACKAGE as cn } from "./classes/cn.ts"
+import { PACKAGE as crud } from "./classes/crud.ts"
+import { PACKAGE as icons } from "./classes/icons.ts"
+import { PACKAGE as map } from "./classes/map.ts"
+import { PACKAGE as playwright } from "./classes/playwright.ts"
+import { PACKAGE as server } from "./classes/server.ts"
+import { PACKAGE as signals } from "./classes/signals.ts"
+import { PACKAGE as system } from "./classes/system.ts"
+import { PACKAGE as ui } from "./classes/ui.ts"
+import { PACKAGE as uiGuide } from "./classes/ui-guide.ts"
+import type { LibraryModule } from "./library-modules.ts"
+
+const packages = [
+  charts,
+  cn,
+  crud,
+  icons,
+  map,
+  playwright,
+  server,
+  signals,
+  system,
+  ui,
+  uiGuide,
+]
+
+// Each value is a call marked pure, so a bundler drops it and the data behind it when an app
+// imports only a stylesheet's text from this package.
+
+/** The module behind each specifier the packages publish. */
+export const EXPORTS: Readonly<Record<string, string>> =
+  /* @__PURE__ */ (() => Object.assign({}, ...packages.map((library) => library.exports)))()
+
+/** Every module the packages publish, by its path in the repository. */
+export const MODULES: Readonly<Record<string, LibraryModule>> =
+  /* @__PURE__ */ (() => Object.assign({}, ...packages.map((library) => library.modules)))()
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
  * spaces, for an app's `@source inline("…")`. See README.md → "Install".
  */
-export const COMPONENT_CLASSES: string = [
-  ...new Set([
-    ...charts,
-    ...cn,
-    ...crud,
-    ...icons,
-    ...map,
-    ...playwright,
-    ...server,
-    ...signals,
-    ...system,
-    ...ui,
-    ...uiGuide,
-  ]),
-].sort().join(" ")
+export const COMPONENT_CLASSES: string =
+  /* @__PURE__ */ (() =>
+    [...new Set(Object.values(MODULES).flatMap((module) => module.classes))].sort().join(" "))()

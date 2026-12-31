@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import { expectNotCovered } from "@spy4x/preact-playwright"
+import { poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -302,7 +303,9 @@ const firstColumnSpecs: Spec[] = [
           )
         })
       for (const dir of ["ltr", "rtl"] as const) {
-        await region.focus()
+        // A plain focus starts the guide's smooth page scroll. It can outlast the centring below and
+        // leave the link under the page header.
+        await region.evaluate((box) => box.focus({ preventScroll: true }))
         await scrollTable(region, dir, 1)
         if (width === 1440) {
           const column = await region.locator("tbody td").first().evaluate((cell) =>
@@ -314,7 +317,10 @@ const firstColumnSpecs: Spec[] = [
         if (await reachable()) throw new Error(`${dir}: the link is not under the first column`)
         await page.keyboard.press("Tab")
         await link.and(page.locator(":focus")).waitFor()
-        if (!await reachable()) throw new Error(`${dir}: the first column covers the focused link`)
+        // Focus can arrive before the browser finishes scrolling the link into view.
+        if (!await poll(reachable, 2_000)) {
+          throw new Error(`${dir}: the first column covers the focused link`)
+        }
         await expectNotCovered(link)
       }
     },

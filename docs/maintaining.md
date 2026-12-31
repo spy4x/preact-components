@@ -67,8 +67,8 @@ Decisions already taken with the test in `AGENTS.md` ("What belongs in this libr
 - **Regenerate the class lists after a class change.** Every Tailwind class a package renders is
   listed in `theme/classes/<package>.ts`, one generated file per package, and
   `theme/component-classes.ts` joins them into `COMPONENT_CLASSES`. After adding or removing a class
-  in any package, run `deno task --cwd theme generate`; `theme/component-classes.test.ts` names the
-  package whose list is stale.
+  or a library import in any package, run `deno task --cwd theme generate`;
+  `theme/component-classes.test.ts` names the package whose list is stale.
 - **MIT.**
 
 ## Generated llms files

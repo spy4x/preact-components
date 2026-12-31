@@ -697,6 +697,21 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   return <EditorSession key={props.store.sessionGeneration?.value} {...props} />
 }
 
+/** Only an edit without a draft or a stored row depends on the list load. */
+function editorLoadState<M extends CrudRow>(
+  props: CrudEditorProps<M>,
+  initialized: ReadonlySignal<boolean>,
+) {
+  const { store } = props
+  const rowless = props.mode === "edit" && !initialized.value
+  const absent = props.mode === "edit" && store.one.byId(props.editId).value === undefined
+  const load = rowless && absent ? store.op.list?.value : undefined
+  const failed = load !== undefined && load.error !== null
+  const waiting = load !== undefined && !failed && !listSettled(load)
+  const unavailable = rowless && absent && !waiting
+  return { rowless, absent, failed, waiting, unavailable }
+}
+
 /** One store session. Row changes within it can carry a pending create draft into Edit. */
 function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Element {
   const {
@@ -913,12 +928,7 @@ function EditorSession<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Elemen
   const saving = stateInput.inProgress
   // An edit form with no row in it yet — the list is loading, or the row was not found — takes no
   // input: whatever was typed into the blank form would be thrown away when the row arrives.
-  const rowless = props.mode === "edit" && !initialized.value
-  const absent = props.mode === "edit" && store.one.byId(props.editId).value === undefined
-  const load = rowless && absent ? store.op.list?.value : undefined
-  const failed = load !== undefined && load.error !== null
-  const waiting = load !== undefined && !failed && !listSettled(load)
-  const unavailable = rowless && absent && !waiting
+  const { rowless, absent, failed, waiting, unavailable } = editorLoadState(props, initialized)
   // Keep the same button through loading and a second failure. Once the fields mount,
   // hand off focus before removing it, but only if the person stayed on Retry.
   const retryRow = useSignal<string | null>(null)

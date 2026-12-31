@@ -131,7 +131,9 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
 - `preactThemeCss()` replaces the theme's `@import` lines in `src/app.css` with the text this
   package exports, and appends the `@source inline` line with `COMPONENT_CLASSES`. The `tokens.css`
   and `preset.css` lines are required and `ink.css` is optional. Another stylesheet is named with
-  `preactThemeCss({ stylesheet: "/styles/main.css" })`. List it before `tailwindcss()`.
+  `preactThemeCss({ stylesheet: "/styles/main.css" })`. List it before `tailwindcss()`. With
+  `imports` it adds only the classes of the components the app uses: see
+  [Only the classes an app uses](#only-the-classes-an-app-uses).
 - `requireComponentCss()` fails `vite build` when the built CSS lacks `.lg\:w-64` or
   `.focus\:not-sr-only`, two selectors only the library's components render. Tailwind exits 0
   when the class names never reached it, so without this check an app ships unstyled. `selectors`
@@ -167,8 +169,10 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   given, each wins over `fs`. `buildIdOf(files)` is the hash, exported for a test.
   It runs in a `writeBundle` hook with `order: "post"`, after every plain `writeBundle`, so the
   manifest `webManifest` writes is in the hash whatever the plugin order. A plugin whose own
-  `writeBundle` is `order: "post"` must be listed before it: listed after, it writes after the hash,
-  and a change in its files alone does not change the build id. A failed app build, the CSS
+  `writeBundle` is `order: "post"` must run before it: list it before this one, without
+  `enforce: "post"`, because Vite moves such a plugin after this one wherever it is listed. A plugin
+  that runs later writes after the hash, and a change in its files alone does not change the build
+  id. A failed app build, the CSS
   guard's included, builds no worker, so its own error is the one Vite reports. The dev server
   (`vite dev`) serves the same worker from memory at `/sw.js` (under Vite's `base`) with
   `Cache-Control: no-cache` and `__BUILD_ID__` set to `"dev"`, so push and end-to-end tests work
@@ -195,6 +199,28 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
 The plugins are typed structurally, so this package does not depend on `vite`; an object they
 return is accepted by Vite's `plugins` array as it is, with no cast.
 
+#### Only the classes an app uses
+
+By default the stylesheet carries every component's classes. `imports` cuts it down to the
+components the app uses. List every `@spy4x/preact-*` specifier the app imports, on the server and in
+the browser:
+
+```ts
+preactThemeCss({
+  imports: ["@spy4x/preact-icons", "@spy4x/preact-ui/button", "@spy4x/preact-system/auth-form"],
+})
+```
+
+- Each specifier brings the classes of its module and of every library module that one imports, in any
+  package. A package root such as `@spy4x/preact-ui` brings the whole package, so import subpaths.
+- A specifier no `@spy4x/preact-*` package publishes throws, and the error names it.
+- `vite build` fails when a client or server bundle contains a library module with classes that no
+  entry reaches, and names the module. The dev server does not check. The check knows modules loaded
+  from `jsr.io` or from a linked checkout of this repository, not the `@jsr/spy4x__preact-*` copies in
+  JSR's npm registry.
+- `requireComponentCss()` looks for two classes of `Shell` by default. An app that does not list
+  `@spy4x/preact-system/shell` passes it `selectors` of a component it does use.
+
 Scanning the installed library does not work for a Deno app. JSR packages are not in
 `node_modules`: Deno keeps them in its own cache under hashed file names. Pointing `@source` at
 those cached files works on a glibc system but emits nothing inside the `denoland/deno:alpine-*`
@@ -204,8 +230,8 @@ ships without the components' classes while the build still exits 0.
 
 `COMPONENT_CLASSES` is generated from every published package's sources and lists only names that
 compile to CSS against `tailwindcss` and this preset. Each package's list is its own file,
-`theme/classes/<package>.ts`, and `component-classes.ts` joins them; `component-classes.test.ts`
-fails when one falls out of date and names the package. It carries every package's classes, used or not, so an app that renders only
+`theme/classes/<package>.ts`, which holds each module's classes and the library modules it imports,
+and `component-classes.ts` joins them; `component-classes.test.ts` fails when one falls out of date and names the package. It carries every package's classes, used or not, so an app that renders only
 some of the components still gets CSS for all of them.
 
 `@tailwindcss/forms` is optional: the preset's own form rules render without it,
@@ -1044,8 +1070,8 @@ in a second process with `--allow-ffi` added, because it runs Tailwind's class
 scanner, a native addon; no other test gets that grant.
 
 `component-classes.test.ts` holds `COMPONENT_CLASSES` to the packages' sources: it fails when a
-component gains or loses a class and its package's list in `theme/classes/<package>.ts` was not
-regenerated, and names that package. It also fails on a list left behind for a removed package.
+component gains or loses a class or a library import and its package's list in
+`theme/classes/<package>.ts` was not regenerated, and names that package. It also fails on a list left behind for a removed package.
 The same `deno task --cwd theme generate` below rewrites the lists, deletes a removed package's
 list and rewrites `component-classes.ts`, which joins them and changes only when a package joins
 or leaves. A class change in one package touches that package's list alone, so two pull requests

@@ -503,6 +503,7 @@ export default {
   "PlanCard.pastDue":
     "Votre dernier paiement a échoué. Mettez à jour votre moyen de paiement pour conserver votre forfait.",
   "PlanCard.pending": "Un instant…",
+  "PlanCard.recommendation": "Recommandé",
   "PlanCard.renews": "Renouvellement le {date}",
   "PlanCard.status.active": "Actif",
   "PlanCard.status.canceled": "Résilié",

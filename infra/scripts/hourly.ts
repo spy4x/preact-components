@@ -3,6 +3,7 @@ import {
   parseWoodpeckerTarget,
   type WoodpeckerTarget,
 } from "./nightly-check.ts"
+import { runWithRetry, type Sleeper } from "@spy4x/platform/universal/async"
 import { type } from "arktype"
 
 const history = type({
@@ -13,21 +14,49 @@ const history = type({
   commit: /^[0-9a-f]{40}$/,
 }).array()
 
-/** Only the lowest pipeline number may run, even when a later tick starts first. */
+/**
+ * Only the lowest pipeline number may run, even when a later tick starts first.
+ *
+ * Retries a page on a network error or HTTP 5xx, because a nightly backup stops the CI server's
+ * proxy for some seconds. `sleep` replaces the real wait in tests.
+ */
 export async function canonicalHourly(
   { baseUrl, repoId }: WoodpeckerTarget,
   number: number,
   commit: string,
   fetchImpl: typeof fetch = fetch,
+  sleep?: Sleeper,
 ): Promise<number> {
   const endpoint = `${baseUrl}/api/repos/${repoId}/pipelines?event=cron&branch=main&perPage=50`
-  const signal = AbortSignal.timeout(DEFAULT_REQUEST_TIMEOUT_MS)
   let first = number
   let found = false
   for (let page = 1;; page++) {
-    const response = await fetchImpl(`${endpoint}&page=${page}`, { signal })
-    if (!response.ok) throw new Error(`Woodpecker history returned HTTP ${response.status}`)
-    const rows = history.assert(await response.json())
+    const { result } = await runWithRetry<{ body: unknown } | { error: unknown }>({
+      policy: {
+        maxAttempts: 4,
+        baseDelayMs: 10_000,
+        maxDelayMs: 40_000,
+        jitterRatio: 0,
+        totalBudgetMs: 150_000,
+        onDelay: (ms, attempt) =>
+          console.log(`History page ${page}: try ${attempt} failed, retrying in ${ms / 1000} s`),
+      },
+      attempt: async () => {
+        try {
+          // A signal shared between tries would already be aborted after a timeout.
+          const signal = AbortSignal.timeout(DEFAULT_REQUEST_TIMEOUT_MS)
+          const response = await fetchImpl(`${endpoint}&page=${page}`, { signal })
+          if (response.ok) return { failed: false, value: { body: await response.json() } }
+          const error = new Error(`Woodpecker history returned HTTP ${response.status}`)
+          return { failed: response.status >= 500, value: { error } }
+        } catch (error) {
+          return { failed: true, value: { error } }
+        }
+      },
+      sleep,
+    })
+    if ("error" in result) throw result.error
+    const rows = history.assert(result.body)
     for (const row of rows) {
       if (
         row.event !== "cron" || row.branch !== "main" || row.cron !== "hourly" ||

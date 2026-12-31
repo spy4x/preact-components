@@ -85,7 +85,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // (#2551) bring the bundle from 69,843 B to 70,047 B (#2554).
   // `TooltipCore`, which the icon trigger uses, now also places `Button`'s key hint: 70,778 B on
   // main to 71,496 B with this merged (#2704).
-  "island-command-palette.tsx": 72_000,
+  // One report per completed search, `onSearched`: 71,741 B on main to 72,180 B (#2755).
+  "island-command-palette.tsx": 73_000,
   // `Button`'s hotkey hint moved into `TooltipCore`, which brings signals and the hint bubble:
   // 29.6 KB to 40.3 KB (#2704).
   "island-copy-button.tsx": 42_000,
@@ -168,7 +169,8 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // The standalone table with signals for the billing choice and form state measures 77.0 KB.
   // `Button`'s tooltip hint adds `TooltipCore` and the hint bubble: 79.9 KB (#2704).
   // `EnhancedForm` restoring focus on Back brings main to 80,981 bytes (#2665). The tab shortcut
-  // tooltip makes it 81,036 (#2777) and the dark tooltip edge alone 81,051 (#2782).
+  // tooltip makes it 81,036 (#2777), the dark tooltip edge alone 81,051 (#2782), and both together
+  // 81,106.
   "island-pricing-table.tsx": 83_000,
   // 67.4 KB; 67.6 KB once `CopyButton` joined its classes (#1490). `CopyBlock` merges its own
   // classes through `cn`, so it carries `tailwind-merge` whatever `CopyButton` does.
@@ -322,4 +324,12 @@ describe("a browser bundle of a library component", () => {
       expect(await bundle(fixture)).not.toContain(BUTTON_HOTKEY_MARKER)
     })
   }
+
+  it("carries none of the theme's class data for an app that reads one stylesheet's text", async () => {
+    // `classes/ui.ts` names each module by its path. It is about 170 KB minified with the other
+    // packages' data, and `component-classes.ts` marks what it joins as pure so that it drops.
+    const code = await bundle("theme-ink.ts")
+    expect(code).toContain(`data-theme="ink"`)
+    expect(code).not.toContain("ui/button.tsx")
+  })
 })

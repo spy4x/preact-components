@@ -654,7 +654,7 @@ function DropdownDemo() {
               <IconCog6Tooth class="size-4" />
               Settings
             </DropdownItem>
-            <DropdownItem class="text-red-600 dark:text-red-400" onClick={() => {}}>
+            <DropdownItem danger onClick={() => {}}>
               <IconTrashBin class="size-4" />
               Delete
             </DropdownItem>
@@ -1659,7 +1659,10 @@ function PeriodStepperExample(
     <div class="space-y-2" data-e2e={e2e}>
       {title
         ? (
-          <div class="flex flex-wrap items-center justify-end gap-3" data-e2e={`${e2e}-row`}>
+          <div
+            class="flex flex-wrap items-center justify-end gap-3 max-sm:me-1"
+            data-e2e={`${e2e}-row`}
+          >
             {/* It grows into the room the stepper leaves, as `PageHeader`'s title column does. */}
             <span
               class="min-w-0 grow truncate text-xl font-semibold text-foreground"
@@ -2596,7 +2599,7 @@ export const inputDemos = {
   },
   TagInput: {
     summary:
-      "A text field that collects several tags, typed or picked from suggestions, each shown as a removable chip.",
+      "A text field with removable tags and an inset focus ring that stays visible in scrolling cells.",
     wide: true,
     props: [
       { name: "value", type: "readonly string[]", description: "The chosen tags, in order." },
@@ -2609,7 +2612,8 @@ export const inputDemos = {
         name: "suggestions",
         type: "readonly string[]",
         default: "[]",
-        description: "Tags to offer while typing; chosen ones are hidden.",
+        description:
+          "Tags to offer while typing. Chosen tags are hidden. In scrolling table cells, suggestions open in the browser’s top layer.",
       },
       {
         name: "ariaLabel",

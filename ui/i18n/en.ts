@@ -481,6 +481,7 @@ export default {
   "PlanCard.manage": "Manage billing",
   "PlanCard.pastDue": "Your last payment failed. Update your payment method to keep your plan.",
   "PlanCard.pending": "One moment…",
+  "PlanCard.recommendation": "Recommended",
   "PlanCard.renews": "Renews on {date}",
   "PlanCard.status.active": "Active",
   "PlanCard.status.canceled": "Cancelled",

@@ -2,11 +2,23 @@
 // hand. Run `deno task --cwd theme generate` after changing a class; see
 // component-classes.test.ts.
 
-/** Every Tailwind class the `playwright` package's published sources render, sorted. */
-export const CLASSES: readonly string[] = [
-  "block",
-  "container",
-  "hidden",
-  "inline",
-  "visible",
-]
+import type { LibraryPackage } from "../library-modules.ts"
+
+/** The `playwright` package's exports, and each published module's own classes and imports. */
+export const PACKAGE: LibraryPackage = {
+  "exports": {
+    "@spy4x/preact-playwright": "playwright/+index.ts",
+  },
+  "modules": {
+    "playwright/+index.ts": {
+      "classes": [
+        "block",
+        "container",
+        "hidden",
+        "inline",
+        "visible",
+      ],
+      "imports": [],
+    },
+  },
+}
