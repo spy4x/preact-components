@@ -501,6 +501,7 @@ export default {
   "PlanCard.pastDue":
     "Tu último pago no se pudo cobrar. Actualiza tu método de pago para mantener tu plan.",
   "PlanCard.pending": "Un momento…",
+  "PlanCard.recommendation": "Recomendado",
   "PlanCard.renews": "Se renueva el {date}",
   "PlanCard.status.active": "Activo",
   "PlanCard.status.canceled": "Cancelado",

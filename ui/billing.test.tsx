@@ -738,6 +738,31 @@ describe("PlanCard on offer", () => {
     )
   })
 
+  it("shows a recommendation beneath the heading only when requested on a highlighted card", () => {
+    const html = render(
+      <PlanCard {...offer} highlighted showRecommendation description="Monthly" />,
+    )
+
+    expect(html).toMatch(/<\/h2><span[^>]*>Recommended<\/span><p[^>]*>Monthly/)
+    expect(render(<PlanCard {...offer} highlighted />)).not.toContain("Recommended")
+    expect(render(<PlanCard {...offer} showRecommendation />)).not.toContain("Recommended")
+  })
+
+  it("keeps a translated recommendation separate from the subscription status", () => {
+    const html = render(
+      <PlanCard
+        {...offer}
+        highlighted
+        showRecommendation
+        labels={{ recommendation: "Empfohlen" }}
+        status={SubscriptionStatus.Active}
+      />,
+    )
+
+    expect(html).toContain(">Empfohlen</span>")
+    expect(html).toContain(">Active</span>")
+  })
+
   it("draws a stronger border only when highlighted", () => {
     const rootClass = (html: string) => html.match(/^<div class="([^"]*)"/)?.[1] ?? ""
 
@@ -842,6 +867,16 @@ describe("UpgradePrompt", () => {
 
 describe("PlanCard under a translator", () => {
   const russian = createTranslator({ language: "ru", catalogs: [{ source: en, translation: ru }] })
+  it("takes the recommendation from the translator's catalog", () => {
+    const html = render(
+      <I18nContext.Provider value={russian}>
+        <PlanCard planName="Pro" highlighted showRecommendation />
+      </I18nContext.Provider>,
+    )
+
+    expect(html).toContain(">Рекомендуем</span>")
+  })
+
   const card = (locale?: string) =>
     render(
       <I18nContext.Provider value={russian}>
@@ -902,6 +937,16 @@ describe("PlanCard with compare", () => {
   const struck = (html: string) =>
     [...html.matchAll(/<s><bdi>([^<]*)<\/bdi><\/s>/g)].map(([, amount]) => amount)
 
+  it("shows the label once before each struck amount on both price lines when requested", () => {
+    const visible = { ...compare, label: "السعر العادي", showLabel: true }
+    const html = render(<PlanCard {...offer} compare={visible} locale="ar" />)
+
+    expect(html.match(/السعر العادي/g)).toHaveLength(2)
+    for (const amount of ["$149", "$40"]) {
+      expect(html).toContain(`>السعر العادي <s><bdi>${amount}</bdi></s></span>`)
+    }
+  })
+
   it("strikes each amount and reads it after its current one, with the caller's words", () => {
     const html = render(<PlanCard {...offer} compare={compare} />)
 
@@ -937,6 +982,7 @@ describe("PlanCard with compare", () => {
 
   it("draws no amount whose line is missing or that is empty, and then no note", () => {
     const cases = [
+      [{ planName: "Free" }, { ...compare, showLabel: true }],
       [{ planName: "Free" }, compare],
       [{ planName: "Free", price: "", priceNote: "" }, compare],
       [offer, { ...compare, price: "", priceNote: "" }],
