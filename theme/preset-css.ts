@@ -801,8 +801,11 @@ export const PRESET_CSS: string = `/*
     @apply sticky start-0 z-1;
     max-width: min(75cqi, 50vw, 24rem);
     background-color: var(--table-ground);
-
-    @container scroll-state(scrollable: inline-start) {
+  }
+  /* In a rule of its own: a minifier that does not know the query (Lightning CSS before 1.31) drops
+     the whole rule around it, and the pinned column with it. */
+  @container scroll-state(scrollable: inline-start) {
+    & :where([data-prose-table] > table:not(:has([colspan], [rowspan])) :is(th, td):first-child:not(:only-child)) {
       &::after {
         content: "";
         @apply absolute inset-y-0 start-full w-3 pointer-events-none;

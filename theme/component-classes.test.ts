@@ -11,6 +11,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Scanner } from "@tailwindcss/oxide"
+import { transform } from "lightningcss"
 import { compile } from "tailwindcss"
 import { fileURLToPath } from "node:url"
 import { COMPONENT_CLASSES } from "./+index.ts"
@@ -100,6 +101,19 @@ describe("COMPONENT_CLASSES", () => {
     expect(inline).toContain(".lg\\:w-64")
     expect(inline).toContain(".sr-only")
     expect(inline).toContain(".focus\\:not-sr-only")
+  })
+})
+
+describe("the theme after an app's minifier", () => {
+  it("keeps the pinned column of a wide prose table when it drops an unknown query", async () => {
+    const { code } = transform({
+      filename: "app.css",
+      code: new TextEncoder().encode(await build(APP_ENTRY, ["pc-prose"])),
+      minify: true,
+      errorRecovery: true,
+    })
+    const css = new TextDecoder().decode(code)
+    expect(css).toMatch(/:first-child:not\(:only-child\)\)\{[^}]*position:sticky/)
   })
 })
 
