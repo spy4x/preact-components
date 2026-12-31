@@ -265,7 +265,7 @@ export interface TagInputProps {
 }
 
 const fieldClasses =
-  "flex min-h-12 w-full flex-wrap items-center gap-1 rounded-primary border bg-surface p-1 focus-within:outline-2 focus-within:-outline-offset-3 focus-within:outline-(--color-ring,var(--color-accent-900))"
+  "flex min-h-12 w-full flex-wrap items-center gap-1 rounded-primary border bg-surface p-1 focus-within:outline-2 focus-within:-outline-offset-3 focus-within:outline-(--color-ring)"
 const chipClasses =
   "inline-flex min-w-0 max-w-full items-center rounded-full bg-selected-soft ps-3 text-sm text-selected"
 const removeClasses =

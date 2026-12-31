@@ -363,7 +363,7 @@ export const CLASSES: readonly string[] = [
   "focus-visible:rounded-md",
   "focus-visible:z-10",
   "focus-within:-outline-offset-3",
-  "focus-within:outline-(--color-ring,var(--color-accent-900))",
+  "focus-within:outline-(--color-ring)",
   "focus-within:outline-2",
   "focus-within:ring-2",
   "focus-within:ring-focus",
