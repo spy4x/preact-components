@@ -192,9 +192,11 @@ function patch(state: RenderState, vnode: VNode): void {
   }
   if (typeof type !== "string") return
   if (type === "a") setActiveUrl(props, state.url, writable)
-  if (type === "img" || type === "source") hashAssets(props, writable)
+  if (type === "img" || type === "source") {
+    hashAssets(props, writable, "src", ["srcset", "srcSet"])
+  }
   if (type === "link" && props.rel === "preload" && props.as === "image") {
-    hashPreload(props, writable)
+    hashAssets(props, writable, "href", ["imagesrcset", "imageSrcSet"])
   }
   if (type === "head") {
     state.renderedHead = true
@@ -305,35 +307,20 @@ function islandProps(island: IslandRef, props: Record<string, unknown>): Record<
 
 // Fresh's asset() and active-link rules, kept so the HTML stays the same.
 
+/** Add the build id to an image or preload URL and its responsive candidates. */
 function hashAssets(
   props: Record<string, unknown>,
   writable: () => Record<string, unknown>,
+  urlName: "src" | "href",
+  srcsetNames: readonly string[],
 ): void {
   if (props["data-fresh-disable-lock"]) return
-  if (typeof props.src === "string") {
-    const next = asset(props.src)
-    if (next !== props.src) writable().src = next
+  const url = props[urlName]
+  if (typeof url === "string") {
+    const next = asset(url)
+    if (next !== url) writable()[urlName] = next
   }
-  for (const name of ["srcset", "srcSet"]) {
-    const value = props[name]
-    if (typeof value === "string") {
-      const next = hashSrcset(value)
-      if (next !== value) writable()[name] = next
-    }
-  }
-}
-
-/** An image preload's `href` and `imagesrcset`, rewritten like an `<img>`'s `src` and `srcset`. */
-function hashPreload(
-  props: Record<string, unknown>,
-  writable: () => Record<string, unknown>,
-): void {
-  if (props["data-fresh-disable-lock"]) return
-  if (typeof props.href === "string") {
-    const next = asset(props.href)
-    if (next !== props.href) writable().href = next
-  }
-  for (const name of ["imagesrcset", "imageSrcSet"]) {
+  for (const name of srcsetNames) {
     const value = props[name]
     if (typeof value === "string") {
       const next = hashSrcset(value)
