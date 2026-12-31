@@ -741,8 +741,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
   const level = levels.at(-1)
   const textMode = level?.takesText === true
   const remoteMode = props.search !== undefined
-  const busy = remoteMode && level === undefined &&
+  const pending = remoteMode &&
     (remote.value.status === Status.LOADING || remote.value.status === Status.SLOW)
+  const busy = pending && level === undefined
   // While an input method composes, the results stay those of the text from before it began.
   const composedQuery = useComposedQuery(input, query.value, (text) => onTyped(text))
 
@@ -820,6 +821,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
   const corrected = firstMatch?.corrected
   const reported = useRef(false)
 
+  /** The top-level rows the latest answer lists in display order. */
+  const rootRows = (text: string) => groupsFor(undefined, text).flatMap((group) => group.options)
+
   /** A waiting Enter can pick from a fresh answer before the next render lists it. */
   const report = (picked?: T, listed = flat) => {
     const send = latest.current.onSearched
@@ -828,7 +832,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const text = (root?.query ?? query.value).trim()
     if (!text) return
     reported.current = true
-    const rows = root?.rows ?? (!picked && busy && !remote.value.early ? [] : listed)
+    // Picks keep the rows seen on entry. A dismissal follows the answer, even inside a submenu.
+    let rows = root?.rows ?? listed
+    if (!picked && pending && !remote.value.early) rows = []
+    else if (!picked && root && remoteMode) rows = rootRows(root.query)
     const selected = picked && (root?.option ?? picked)
     const first = rows === flat
       ? firstMatch
@@ -879,8 +886,6 @@ export function CommandPalette<T extends CommandPaletteOption>(
       timer.current = undefined
       const controller = new AbortController()
       call.current = controller
-      /** The top-level rows `text` lists now, as the reader sees them. */
-      const rows = () => groupsFor(undefined, text).flatMap((group) => group.options)
       /**
        * Lists `next`. A second answer for this query keeps the highlighted option by its id, and
        * the first starts on the first row; a submenu entered meanwhile keeps its own highlight.
@@ -888,12 +893,12 @@ export function CommandPalette<T extends CommandPaletteOption>(
       const list = (next: Remote<T>) => {
         // A native dismissal can close the dialog a frame before its close event.
         if (!dialog.current?.open) return
-        const before = rows()
+        const before = rootRows(text)
         const kept = remote.value.early
           ? before[Math.min(activeIndex.value, before.length - 1)]
           : undefined
         remote.value = next
-        const listed = rows()
+        const listed = rootRows(text)
         if (path.value.length === 0) {
           activeIndex.value = kept === undefined
             ? 0

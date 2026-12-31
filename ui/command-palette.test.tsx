@@ -9,6 +9,7 @@ import {
   addCommandPaletteRecent,
   CommandPalette,
   type CommandPaletteOption,
+  type CommandPaletteRemoteProps,
   defaultCommandPaletteLabels,
   defaultCommandPaletteMatchLabels,
   groupOptions,
@@ -1001,6 +1002,7 @@ class StubNode extends EventTarget {
   nodeValue = ""
   open = false
   onclick = null
+  onauxclick = null
   oninput = null
   onkeydown = null
   onclose = null
@@ -1119,7 +1121,7 @@ describe("mounted CommandPalette", () => {
   /** Exercise real input, keyboard and delayed dialog close events. */
   function palette(
     options: CommandPaletteOption[],
-    search?: () => Promise<CommandPaletteOption[]>,
+    search?: CommandPaletteRemoteProps<CommandPaletteOption>["search"],
     observe = true,
   ) {
     const reports: unknown[] = []
@@ -1235,6 +1237,88 @@ describe("mounted CommandPalette", () => {
       { query: "ещфые", results: 1, correction: "layout" },
     ])
   })
+
+  for (const action of ["dismiss", "click", "auxclick"]) {
+    it(`reports a pending search after ${action} on the previous answer`, async () => {
+      const old = option("Old", { children: [option("Child")] })
+      const started = Promise.withResolvers<void>()
+      const answer = Promise.withResolvers<CommandPaletteOption[]>()
+      const p = palette([], () => {
+        started.resolve()
+        return answer.promise
+      })
+      await started.promise
+      await act(async () => {
+        answer.resolve([option("First"), old])
+        await answer.promise
+      })
+      p.type("next")
+      p.key("ArrowDown")
+      p.key("Tab")
+      if (action === "dismiss") {
+        p.type("private")
+        p.close()
+        expect(p.reports).toEqual([{ query: "next", results: 0 }])
+      } else {
+        p.type("chi")
+        act(() => {
+          host.findByAttr("role", "option")!.dispatchEvent(
+            Object.assign(new Event(action), { button: action === "click" ? 0 : 1 }),
+          )
+        })
+        expect(p.picks).toEqual(["Child"])
+        expect(p.reports).toEqual([{ query: "next", results: 2, selected: old, chosenPosition: 2 }])
+      }
+    })
+  }
+
+  it("counts an early answer received inside a previous result's submenu", async () => {
+    const started = Promise.withResolvers<void>()
+    const next = Promise.withResolvers<void>()
+    const answer = Promise.withResolvers<CommandPaletteOption[]>()
+    const p = palette([], (query, _signal, show) => {
+      if (query) {
+        show([option("One"), option("Two")])
+        next.resolve()
+      } else {
+        show([option("Old", { children: [option("Child")] })])
+        started.resolve()
+      }
+      return answer.promise
+    })
+    await act(async () => await started.promise)
+    p.type("next")
+    p.key("Tab")
+    await act(async () => await next.promise)
+    p.close()
+    expect(p.reports).toEqual([{ query: "next", results: 2 }])
+  })
+
+  for (const early of [false, true]) {
+    it(`reports the ${early ? "early" : "final"} submenu answer after a waiting Enter`, async () => {
+      const fresh = option("Fresh", { children: [option("Child")] })
+      const started = Promise.withResolvers<void>()
+      const answer = Promise.withResolvers<CommandPaletteOption[]>()
+      const p = palette([], (_query, _signal, show) => {
+        if (early) show([fresh])
+        started.resolve()
+        return answer.promise
+      })
+      p.type("next")
+      p.key("Enter")
+      await act(async () => {
+        await started.promise
+        if (!early) {
+          answer.resolve([fresh])
+          await answer.promise
+        }
+      })
+      expect(p.reports).toEqual([])
+      p.key("Enter")
+      expect(p.picks).toEqual(["Child"])
+      expect(p.reports).toEqual([{ query: "next", results: 1, selected: fresh, chosenPosition: 1 }])
+    })
+  }
 
   it("discards pending rows and late answers across openings", async () => {
     let started = Promise.withResolvers<void>()
