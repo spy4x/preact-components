@@ -15,7 +15,7 @@ describe("the calendar cursor after a render", () => {
 
   it("follows the Tab stop unless another press is pending", () => {
     expect(cursorAfterRender(null, from, "2026-02-12")).toBe("2026-02-12")
-    expect(cursorAfterRender(from, from, "2026-02-12")).toBe(from)
+    expect(cursorAfterRender("2026-02-13", from, "2026-02-12")).toBe(from)
   })
 })
 
