@@ -78,6 +78,17 @@ Deno.test("publish-dry waits for check and reuses its Deno cache", () => {
     })
 })
 
+Deno.test("the secrets scan runs on both pull request events and can fail the pipeline", () => {
+  const { secrets } = full.steps
+  expect(secrets, "In woodpecker.yml, run gitleaks in `secrets` on both pull request events")
+    .toMatchObject({
+      when: { event: ["pull_request", "pull_request_metadata"] },
+      depends_on: [],
+      commands: [expect.stringContaining("gitleaks git --redact")],
+    })
+  expect(secrets).not.toHaveProperty("failure")
+})
+
 const schedules = [{ event: "cron", cron: "nightly" }, {
   event: "cron",
   cron: "hourly",
@@ -129,6 +140,12 @@ Deno.test("publish waits for main ancestry and the tagged commit's full browser 
       },
       publish: { depends_on: ["on-main", "full-run"] },
     })
+  for (const step of ["check", "publish-dry", "on-main", "full-run"]) {
+    expect(
+      full.steps[step],
+      `In woodpecker.yml, remove "failure" from ${step} so a failed step blocks publish`,
+    ).not.toHaveProperty("failure")
+  }
 })
 
 Deno.test("nightly browser steps run one at a time in sequence", () => {

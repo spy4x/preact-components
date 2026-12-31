@@ -1,6 +1,7 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
@@ -4366,6 +4367,77 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Rail cuts a long label at its own end, English or Arabic, in an English and an Arabic " +
+      "shell, and a short sheet label stays beside its icon",
+    pageId: "system",
+    run: async (page) => {
+      const words = { English: "Internationalisation".repeat(5), Arabic: "المستندات".repeat(12) }
+      const label = (entry: Locator) => entry.locator("> span:not([aria-hidden])").first()
+      const checkCut = async (entry: Locator, where: string) => {
+        for (const [language, word] of Object.entries(words)) {
+          const seen = await label(entry).evaluate((span, text) => {
+            span.textContent = text
+            const box = span.getBoundingClientRect()
+            const inside = (index: number) => {
+              const range = document.createRange()
+              range.setStart(span.firstChild!, index)
+              range.setEnd(span.firstChild!, index + 1)
+              const letter = range.getBoundingClientRect()
+              return letter.width > 0 && letter.left >= box.left - 1 &&
+                letter.right <= box.right + 1 && letter.top >= box.top - 1 &&
+                letter.bottom <= box.bottom + 1
+            }
+            return {
+              overflows: span.scrollWidth > span.clientWidth ||
+                span.scrollHeight > span.clientHeight,
+              first: inside(0),
+              last: inside(text.length - 1),
+            }
+          }, word)
+          if (!seen.overflows || !seen.first || seen.last) {
+            throw new Error(
+              `${where}, ${language} label: overflows ${seen.overflows}, first letter inside ` +
+                `${seen.first}, last letter inside ${seen.last}; expected true, true, false`,
+            )
+          }
+        }
+      }
+      const checkShell = async (shell: string) => {
+        await page.setViewportSize({ width: 1024, height: 900 })
+        const cell = inCard(page, RAIL_CARD, "rail-shell-rail")
+          .locator(`[data-e2e="rail-shell-entry"]`).first()
+        await cell.waitFor({ state: "visible" })
+        await checkCut(cell, `${shell} shell, labels column`)
+        await page.setViewportSize({ width: 390, height: 844 })
+        const more = inCard(page, RAIL_CARD, "rail-shell-more")
+        await more.scrollIntoViewIfNeeded()
+        const tab = inCard(page, RAIL_CARD, "rail-shell-tabbar")
+          .locator(`[data-e2e="rail-shell-entry"]`).first()
+        await checkCut(tab, `${shell} shell, tab`)
+        await checkCut(more, `${shell} shell, More tab`)
+        await more.click()
+        const rows = inCard(page, RAIL_CARD, "rail-shell-dialog")
+          .locator(`[data-e2e="rail-shell-entry"]`)
+        await rows.first().waitFor({ state: "visible" })
+        await checkCut(rows.first(), `${shell} shell, sheet row`)
+        return rows.nth(1)
+      }
+      await checkShell("English")
+      await showArabic(page, RAIL_CARD)
+      const short = await checkShell("Arabic")
+      const gap = await label(short).evaluate((span) => {
+        const text = document.createRange()
+        text.selectNodeContents(span)
+        const icon = span.previousElementSibling!.getBoundingClientRect()
+        return icon.left - text.getBoundingClientRect().right
+      })
+      if (Math.abs(gap - 12) > 1) {
+        throw new Error(`a short sheet label is ${gap} px from its icon, not 12`)
+      }
+      return `each of 16 long labels keeps its first letter; a short one is ${gap} px from its icon`
+    },
+  },
+  {
     name: "RailShell right to left from md: the column stands on the right edge, its tooltip " +
       "opens 8 px to its left, and the skip link shows at the right",
     pageId: "system",
@@ -4475,6 +4547,64 @@ export const specs: readonly Spec[] = [
         }
       }
       return `ltr both times; the toggle starts ${hidden.toggleStart} px into the right padding`
+    },
+  },
+  {
+    name: "SiteHeader at 320 × 568 without scripts: Tab reaches every page and language link " +
+      "in both directions without sideways scrolling",
+    pageId: "system",
+    run: async (page) => {
+      const browser = page.context().browser()
+      if (!browser) throw new Error("no browser for the script-free phone menu")
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: { width: 320, height: 568 },
+      })
+      try {
+        const tab = await context.newPage()
+        await tab.goto(page.url())
+        for (const dir of ["ltr", "rtl"]) {
+          const selector = `#demo-SiteHeader [data-e2e="phone-languages"][dir="${dir}"]`
+          const header = tab.locator(selector)
+          if (await header.count() !== 1) throw new Error(`missing ${dir} phone language demo`)
+          await header.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }))
+          const action = await header.locator("button").boundingBox()
+          if (!action || action.width < 44 || action.height < 44) {
+            throw new Error(`${dir} phone header action must be at least 44 × 44 px`)
+          }
+          await header.locator("summary").press("Enter")
+          const panel = header.locator('[data-e2e="site-header-panel"]')
+          if (!await panel.locator("a[hreflang]").count()) {
+            throw new Error(`no ${dir} language links in the open panel`)
+          }
+          const fits = await panel.evaluate((el) =>
+            el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth &&
+            el.getBoundingClientRect().bottom <= innerHeight + 1 &&
+            document.documentElement.scrollWidth <= innerWidth
+          )
+          if (!fits) throw new Error(`${dir} panel must scroll vertically and fit the phone`)
+          for (const link of await panel.locator("a").all()) {
+            await tab.keyboard.press("Tab")
+            if (!await link.evaluate((el) => el.matches(":focus-visible"))) {
+              throw new Error(`Tab missed ${await link.textContent()} in ${dir}`)
+            }
+            await expectNotCovered(link)
+          }
+        }
+      } finally {
+        await context.close()
+      }
+      const demo = '#demo-SiteHeader [data-e2e="phone-languages"]'
+      await expectFitsInLanguages(page, {
+        width: 360,
+        languages: ["ar", "en"],
+        open: async (language) => {
+          await page.locator(`${demo}[lang="${language}"] summary`).press("Enter")
+        },
+        target: () => page.locator(`${demo} details[open] nav:has(a[hreflang])`),
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      return await axeCleanIn(page, `${demo}[lang="en"]`)
     },
   },
   {

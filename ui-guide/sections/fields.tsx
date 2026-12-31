@@ -818,6 +818,7 @@ function MoneyInputDialogDemo() {
  */
 function CurrencyFieldDemo() {
   const code = useSignal<string | null>(null)
+  const rewards = useSignal<string | null>("REWARDPTS")
   return (
     <Stack gap="sm" class="max-w-xs">
       <Field id="guide-currency" label="Account currency">
@@ -832,6 +833,14 @@ function CurrencyFieldDemo() {
       <p class="text-xs text-muted" data-e2e="currency-value">
         code: {code.value ?? "(none)"}
       </p>
+      <Field id="guide-rewards-currency" label="Rewards currency" required>
+        <CurrencyField
+          value={rewards.value}
+          onChange={(next) => rewards.value = next}
+          options={rewardChoices}
+          recent={["REWARDPTS"]}
+        />
+      </Field>
       <CurrencyFieldDialogDemo />
     </Stack>
   )
@@ -887,6 +896,10 @@ function CurrencyFieldDialogDemo() {
 /** Every ISO currency, named in English, plus a coin `Intl` has no data for. */
 const currencyChoices = currencyOptions("en", [
   { code: "BTC", name: "Bitcoin", decimals: 8 },
+])
+
+const rewardChoices = currencyOptions("en", [
+  { code: "REWARDPTS", name: "Reward points", decimals: 0 },
 ])
 
 /** The note the guide's coin carries: `Intl` knows no rate for it. */
@@ -1453,7 +1466,7 @@ export const fieldDemos = {
         type: "boolean",
         default: "false",
         description:
-          "Hands `required` to the control, which enforces it, and marks the label with a `*`. The `*` also shows for a control that is `required` itself.",
+          "Passes `required` to the control, which enforces it. The `*` follows the label’s last word even when the label wraps. It also appears when the control itself is `required`.",
       },
       {
         name: "suffix",
@@ -1769,7 +1782,14 @@ export const fieldDemos = {
       {
         name: "options",
         type: "CurrencyOption[]",
-        description: "ts-libs' `currencyOptions(locale)`, plus any coin the app adds.",
+        description:
+          "`currencyOptions(locale, extras)` can include custom codes such as REWARDPTS.",
+      },
+      {
+        name: "required",
+        type: "boolean",
+        default: "false",
+        description: "A required `Field` blocks submission until a currency is chosen.",
       },
       {
         name: "recent",
@@ -1802,13 +1822,17 @@ export const fieldDemos = {
         description: "Shows the clear button while a currency is chosen or typed.",
       },
     ],
-    snippet: `<Field id="currency" label="Currency">
+    snippet: `const rewards = useSignal<string | null>("REWARDPTS")
+const options = currencyOptions("en", [
+  { code: "REWARDPTS", name: "Reward points", decimals: 0 },
+])
+
+return <Field id="rewards-currency" label="Rewards currency" required>
   <CurrencyField
-    value={code.value}
-    onChange={(next) => code.value = next}
-    options={currencyOptions("en")}
-    recent={["EUR", "USD"]}
-    optionNote={(option) => option.code === "BTC" ? "No exchange rate" : undefined}
+    value={rewards.value}
+    onChange={(next) => rewards.value = next}
+    options={options}
+    recent={["REWARDPTS"]}
   />
 </Field>`,
     render: () => <CurrencyFieldDemo />,

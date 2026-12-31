@@ -74,6 +74,42 @@ describe("ui-text/no-literal", () => {
     expect(flagged(source)).toEqual([])
   })
 
+  it("accepts a code path and descendant attributes under translate={false}", () => {
+    const translate: import("preact").JSX.IntrinsicElements["code"]["translate"] = false
+    expect(flagged(`<code translate={${translate}}>src/file.ts</code>`)).toEqual([])
+    expect(flagged('<span translate={false}><b title="Key">Enter</b></span>')).toEqual([])
+  })
+
+  it("suggests typed JSX and flags true, dynamic and conditional translate values", () => {
+    const source = "<><p translate={true}>A</p><p translate={flag}>B</p>" +
+      '<p translate={flag ? false : "no"}>C</p></>'
+    const findings = Deno.lint.runPlugin(plugin, "screen.tsx", source)
+    expect(findings.map((finding) => finding.hint)).toEqual(
+      Array(3).fill(expect.stringContaining("translate={false}")),
+    )
+  })
+
+  for (
+    const expression of [
+      '"condition" ? "First" : "Second"',
+      '"First" + "Second"',
+      '"First" ?? "Second"',
+      '"First" || "Second"',
+      'ok ? t("key") : ("First" + (x ?? ("Second" || "123")))',
+    ]
+  ) {
+    it(`flags visible branches in children and labels for ${expression}`, () => {
+      const source = `<p label={${expression}} class={${expression}}>{${expression}}
+        {t("key")}{"test" === value}{"guard" && name}</p>`
+      expect(flagged(source)).toEqual([
+        'The label attribute "First" is not translated @ "First"',
+        'The label attribute "Second" is not translated @ "Second"',
+        'Text "First" is not translated @ "First"',
+        'Text "Second" is not translated @ "Second"',
+      ])
+    })
+  }
+
   it("leaves text in an element marked translate=no, or inside one, alone", () => {
     const source = `export const a = <p>
       <span translate="no">Seed</span>
@@ -98,6 +134,27 @@ describe("ui-text/no-literal", () => {
       <p>Two lines down</p>
     </main>`
     expect(flagged(source)).toEqual([`Text "Two lines down" is not translated @ Two lines down`])
+  })
+
+  const ignore = "{/* deno-lint-ignore ui-text/no-literal */}"
+  const unused = "Unused ui-text/no-literal ignore @ /* deno-lint-ignore ui-text/no-literal */"
+
+  it("ignores only text after an inline comment on its own line", () => {
+    expect(flagged(`<p>Before${ignore}After\n<b>Next</b></p>`)).toEqual([
+      'Text "Before" is not translated @ Before',
+      'Text "Next" is not translated @ Next',
+    ])
+  })
+
+  it("reports an unused block ignore even before exempt text", () => {
+    expect(flagged(`<div>\n${ignore}\n<code translate="no">Key</code></div>`)).toEqual([unused])
+  })
+
+  it("reports a duplicate block ignore without suppressing another line", () => {
+    expect(flagged(`<p>${ignore}${ignore}One\n<b>Two</b></p>`).sort()).toEqual([
+      'Text "Two" is not translated @ Two',
+      unused,
+    ])
   })
 
   it("does not take another rule's ignore comment as its own", () => {

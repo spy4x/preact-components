@@ -126,7 +126,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `multiline?` (each line a textarea that grows as it wraps), `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
 - `LanguageDialog` (`language-picker`): `open`, `onClose`, `languages`, `current`, `onSelect`, `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?`, `pickerLabels?` — a `Modal` holding the list; a choice applies at once and the dialog stays open
-- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
+- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript but need a network connection
 - `LoadingSkeleton` (`loading-skeleton`): `rows`; `fields` draws a form's fields instead, with no card, for inside a card; the pulse stops under reduced motion
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
@@ -198,6 +198,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
+- `MenuEscape` (`menu-escape`): renders nothing; Escape closes the open server-rendered menu that holds focus, as a tiny island under a strict CSP
 - `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `action?`, `error?`, `label?`, `loadError?`, `failedMessage?`, `expiredMessage?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`, `name?` (handed to the switch)
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`, `name?` (posts `name=on` through a hidden input while on and enabled, nothing otherwise, like a checkbox); no `required`: a switch is never empty
@@ -310,8 +311,9 @@ Inside that polite area an error toast additionally carries `role="alert"`, whic
 every other variant carries `role="status"`. Both roles imply `aria-atomic`, so a reader announces
 the whole toast rather than the one text node that changed.
 
-The timer pauses while the pointer is over the stack or focus is inside it, and resumes with the
-time it had left once both have left — a toast is reachable by keyboard instead of a race. The
+The timer pauses while the pointer is over the stack, focus is inside it or a modal dialog blocks
+it. A toast that arrives behind a modal gets its full time after the last blocking dialog closes.
+An existing toast resumes with its remaining time once all three conditions clear. The
 pointer leaving does not resume a toast that focus is still inside, nor focus leaving one the
 pointer still rests on. Moving focus _within_ the stack, from a link in a toast's body to its
 dismiss control, does not resume it. Raising a toast's `duration` while it is on screen is the one
@@ -473,7 +475,8 @@ or button with no `role="menuitem"`, in the tab order, because Tab is the only k
 before then. Hydration puts the roles and the name back and takes the items out of the tab order.
 An item a caller renders by hand keeps whatever role and `tabindex` it sets. For an item that
 posts, wrap a `DropdownItem` with `type="submit"` in a `<form role="none">`, as `Shell`'s form-post
-item does: it follows the same rule and posts with or without JavaScript.
+item does: it follows the same rule and posts with or without JavaScript. A page that never hydrates
+its menus gets Escape by rendering `MenuEscape` once (its section is below).
 
 One menu is open at a time. The fallback `<details>` carries `name="pc-menu"`, `MENU_GROUP`, the
 exclusive group `SiteHeader`'s mobile menu joins too, so the browser closes the others as one
@@ -608,7 +611,8 @@ const { filters: f } = useUrlFilters({
 
 A supplementary hint on a trigger, revealed by hover and by keyboard focus, anchored with CSS. When
 it is revealed, a hint that would run past the left or right edge of the screen slides back inside
-it with an 8 px gutter.
+it with an 8 px gutter. If a scrolling cell would clip the hint, it opens in the browser's top
+layer. Scrolling the trigger away from that position or resizing the window dismisses it.
 Two rules go together and the component holds both: **a hint can be dismissed**, and **a hint can be
 pointed at**. Escape hides it and drops `aria-describedby` without moving focus, and it comes back on
 the next hover or focus; the surface takes pointer events and the gap between trigger and hint is the
@@ -2902,11 +2906,12 @@ While the app loads a language, `pending` puts a spinner on its row and a live r
 "Loading …"; once `current` changes, the region says the new language's name in that language.
 `unavailable` disables languages that cannot load now, with "Needs a connection" under each, and
 `failed` names one that could not load under the list. Rows are at least 44 px and wrap.
+If every row is disabled, Tab and dialog autofocus land on the list itself.
 
 `mode="links"` is a `<nav>` of plain `<a href hreflang lang>` links, `href(tag)` giving each
 address, with `aria-current="page"` on the current one and `aria-current="false"` on the others,
 so a framework that marks links to a parent section (`/` is one of `/fr`) leaves them alone: a
-website's footer, working with JavaScript off.
+website's footer, working with JavaScript off. Following a link needs a network connection.
 
 `mode="menu"` is a `Dropdown` of the same links for a website's header. Below `sm` its panel spans
 the nearest positioned ancestor 16 px in from each side, so inside a small `relative` wrapper it
@@ -3703,6 +3708,14 @@ and will be removed in the next major release.
   an off-screen current chip (`aria-current="page"`) on load both scroll the row sideways clear of
   the fade and focus-ring padding without scrolling the page. Returns a function that unwires the
   rows it wired; `LinkChips` and `LinkChipsScroll` call it on mount.
+
+### MenuEscape (`./menu-escape`)
+
+A page that renders `Dropdown`, `LanguagePicker` with `mode="menu"` or `SiteHeader` on the server and
+never hydrates them has menus Escape does not close. Re-export `MenuEscape` from a file in `islands/`
+and render it once per page: Escape then closes the open menu that holds focus and moves focus to its
+summary. It does nothing while focus is outside the menu, and a dialog opened over a menu closes
+alone. A hydrated menu keeps its own Escape. It adds no arrow keys and no close on an outside press.
 
 ### Checklist (`./checklist`)
 

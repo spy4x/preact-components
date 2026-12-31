@@ -83,7 +83,8 @@ registerBoundaryTests({
 
 An app that translates its UI turns on the `ui-text/no-literal` rule of `@spy4x/preact-theme/lint`
 in its `deno.json`. It flags JSX text and literal `aria-label`, `title`, `placeholder`, `alt` and
-`label` attributes; `translate="no"` and an ignore comment are the only ways to keep a literal
+`label` attributes, including literals in ternary results and operands of `+`, `??` and `||`.
+To keep a literal, use `translate={false}` in Preact, `translate="no"` or an ignore comment
 ([`theme/README.md`](../theme/README.md), "Untranslated text"). Write the version your import of
 `@spy4x/preact-theme` uses: `deno lint` does not read the import map for plugins.
 

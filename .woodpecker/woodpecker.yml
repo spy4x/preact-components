@@ -64,11 +64,12 @@ matrix:
   include:
     - { SELECT: "<<", ROUTE: "*route_" }
 
-# The browser steps (`pages-build` and the ten `verify-*`) run on nightly and hourly crons. A pull
-# request or a `v*` tag runs them on GitHub Actions (`.github/workflows/browser.yml`), whose
-# machines are free for a public repository. A push to `main` runs none: the same commit's pull
-# request already did. The nightly run is a second opinion on `main`, on these machines, and catches
-# a break that shows only there within a day.
+# The browser steps (`pages-build` and the ten `verify-*`) run on nightly and hourly crons. A `v*`
+# tag, or a pull request that changes sign-in, payment or migration code, runs them on GitHub
+# Actions (`.github/workflows/browser.yml`), whose machines are free for a public repository. Any
+# other pull request and a push to `main` run none: the hourly run covers `main`. The nightly run is
+# a second opinion on `main`, on these machines, and catches a break that shows only there within a
+# day.
 variables:
   # The agent lane of each event. A release tag and `now/<slug>` pull requests take the reserved
   # `now/` lane, so a release never waits behind the queue of pull requests. On a push or a cron
@@ -128,6 +129,44 @@ steps:
     commands:
       - *skip_duplicate
       - deno task publish:dry
+
+  # Scans a pull request's own commits for secrets with gitleaks, from where it left the target
+  # branch, so a key added in one commit and removed in a later one still fails it. `--redact` keeps
+  # the values out of the log. The image is on ghcr.io, out of Docker Hub's pull limit, and ships
+  # git.
+  #
+  # Woodpecker clones one commit without its trees (`--depth=1 --filter=tree:0`). Scanning that
+  # clone would fetch each missing tree and file with a request of its own, so the history is
+  # fetched whole first, with the filter dropped.
+  secrets:
+    image: ghcr.io/gitleaks/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
+    depends_on: []
+    when:
+      event: [pull_request, pull_request_metadata]
+    commands:
+      - |
+          set -eu
+          deep=""
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            if git config --get remote.origin.partialclonefilter >/dev/null; then
+              git config --unset-all remote.origin.partialclonefilter
+            fi
+            deep="--unshallow --refetch"
+          fi
+          target="refs/remotes/origin/$${CI_COMMIT_TARGET_BRANCH}"
+          git fetch --no-tags $${deep} origin "+refs/heads/$${CI_COMMIT_TARGET_BRANCH}:$${target}"
+          base="$(git merge-base "$${target}" HEAD)" || {
+            echo "HEAD shares no commit with $${target}: nothing to scan from." >&2
+            exit 1
+          }
+          range="$${base}..HEAD"
+          echo "Scanning $${range}"
+          # Keep the PR's config and ignore files out of Gitleaks' working directory.
+          git_dir="$(git rev-parse --absolute-git-dir)"
+          scan_dir="$(mktemp -d /tmp/gitleaks.XXXXXXXX)"
+          trap 'find "$${scan_dir:?}" -delete' EXIT
+          cd "$${scan_dir}"
+          GIT_DIR="$${git_dir}" gitleaks git --redact --verbose --no-banner --ignore-gitleaks-allow --log-opts="$${range}" .
 
   # The browser checks (`pages/README.md`, "Running a full run in parts"). They run in Playwright's
   # image, which carries Chromium and its system libraries; its tag matches the `playwright-core`

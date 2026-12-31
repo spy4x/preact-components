@@ -102,17 +102,18 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   `--only` are not full runs. On a busy machine run the full run in parts
   (same file, "Running a full run in parts").
 - CI: Woodpecker (`.woodpecker/woodpecker.yml`) runs `check` and `publish:dry` on every ready PR
-  and every push to `main`; a `[WIP]` title prefix runs only `check` (`.woodpecker/wip.yml`).
-  GitHub Actions (`.github/workflows/browser.yml`) runs the build and the browser checks
-  (`verify-ui`, `e2e` in up to eight shards and `verify-rest`) on every PR, `[WIP]` included, and
-  reports them as the one check `browser`. A PR limited to Markdown, top-level server TypeScript,
-  `llms/*.txt`, unit tests or package versions skips them; spec-only and component PRs narrow them
-  (`infra/scripts/browser-plan.ts`, `pages/README.md`). A `v*` tag runs all ten parts, and the tag
-  build publishes only after that run passed. Woodpecker repeats all ten parts on `main`
+  and every push to `main`, and scans a ready PR's commits for secrets; a `[WIP]` title prefix runs
+  only `check` (`.woodpecker/wip.yml`). GitHub Actions (`.github/workflows/browser.yml`) reports the
+  one check `browser`. It runs the build and the browser checks (`verify-ui`, `e2e` in eight shards
+  and `verify-rest`) only on a PR, `[WIP]` included, that changes sign-in, payment or migration
+  code (`infra/scripts/browser-plan.ts`), so run an ordinary PR's browser specs locally
+  (`pages/README.md`). A `v*` tag runs all ten parts, and the tag build publishes only after that
+  run passed. Woodpecker repeats all ten parts on `main`
   every night and on the first hourly run of each SHA (setup in `.woodpecker/woodpecker.yml`).
   A separate cron (`.woodpecker/nightly-check.yml`, `infra/scripts/nightly-check.ts`)
   checks the latest `nightly` run from outside the pipeline and alerts on ntfy if it failed, was
-  killed, is missing, or is older than 26 hours. GitHub Actions also deploys `main` to Pages.
+  killed, is missing, or is older than 26 hours. GitHub Actions deploys a `main` commit that
+  passed one of these full runs to Pages, daily or by hand (`pages/README.md`, "Deploy").
 
 ## Releases
 

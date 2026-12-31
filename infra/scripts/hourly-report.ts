@@ -20,9 +20,9 @@ const issue = message.and({
   "pull_request?": "object",
 })
 
-/** Each serialized poll reconciles all failed runs against bot posts, including closed issues. */
-export async function reportHourly(token: string, fetchImpl: typeof fetch = fetch) {
-  const failures = new Map<number, string>()
+/** Every page of `main`'s cron runs; an HTTP error or a malformed row throws. */
+export async function cronHistory(fetchImpl: typeof fetch) {
+  const all: typeof history.infer = []
   const endpoint = `${ci}/api/repos/9/pipelines?event=cron&branch=main&perPage=50`
   for (let page = 1;; page++) {
     const response = await fetchImpl(`${endpoint}&page=${page}`, {
@@ -30,13 +30,19 @@ export async function reportHourly(token: string, fetchImpl: typeof fetch = fetc
     })
     if (!response.ok) throw new Error(`Woodpecker history returned HTTP ${response.status}`)
     const runs = history.assert(await response.json())
-    for (const run of runs) {
-      if (
-        run.event === "cron" && run.branch === "main" && run.cron === "hourly" &&
-        (run.status === "failure" || run.status === "error")
-      ) failures.set(run.number, run.commit)
-    }
-    if (runs.length < 50) break
+    all.push(...runs)
+    if (runs.length < 50) return all
+  }
+}
+
+/** Each serialized poll reconciles all failed runs against bot posts, including closed issues. */
+export async function reportHourly(token: string, fetchImpl: typeof fetch = fetch) {
+  const failures = new Map<number, string>()
+  for (const run of await cronHistory(fetchImpl)) {
+    if (
+      run.event === "cron" && run.branch === "main" && run.cron === "hourly" &&
+      (run.status === "failure" || run.status === "error")
+    ) failures.set(run.number, run.commit)
   }
   if (!failures.size) return
 
