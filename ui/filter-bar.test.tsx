@@ -278,6 +278,36 @@ describe("FilterBar", () => {
     )
   })
 
+  it("uses the custom sort label for the trigger, menu name and phone sheet title", () => {
+    // The menu gets its accessible name only after enhancement, so capture it at render time.
+    let menuLabel: string | undefined
+    const previous = options.vnode
+    options.vnode = (vnode) => {
+      const props = vnode.props as { triggerDataE2E?: string; menuLabel?: string }
+      if (props.triggerDataE2E === "filter-sort") menuLabel = props.menuLabel
+      previous?.(vnode)
+    }
+    let html: string
+    try {
+      html = render(
+        <FilterBar
+          sort={{
+            label: "Order by",
+            options: [{ value: "title", label: "Title" }],
+            value: "title",
+            onChange: () => {},
+          }}
+        />,
+      )
+    } finally {
+      options.vnode = previous
+    }
+
+    expect(html).toMatch(/data-e2e="filter-sort"[^>]*><span[^>]*>Order by<\/span>/)
+    expect(menuLabel).toBe("Order by")
+    expect(html).toMatch(/<div[^>]*sm:hidden[^>]*>Order by<\/div>/)
+  })
+
   it("adds an Order group and the direction to the trigger when the order names its directions", () => {
     const html = render(
       <FilterBar
