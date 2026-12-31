@@ -51,8 +51,9 @@ when:
   # and variable HOURLY_CHECK=true on that cron alone. Without the variable every tick runs
   # the suite. Disable or delete the cron to stop it. Keep cron cancellation off.
   # The first hourly pipeline number for a SHA owns its result, even on failure. Later ticks
-  # exit before heavy work. Their green status does not prove the suite passed. Follow the SHA
-  # and pipeline number in the check log. Retry a failure on the original pipeline.
+  # install the dependencies, then exit before heavy work. Their green status does not prove the
+  # suite passed. Follow the SHA and pipeline number in the check log. Retry a failure on the
+  # original pipeline.
   - &hourly
     event: cron
     cron: hourly
@@ -99,14 +100,16 @@ steps:
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
+      # Downloads the dependencies first, up to three tries, so a cut-off npm download (pipeline
+      # 5549) retries instead of failing the check, which then runs from the cache. It comes before
+      # the hourly lookup, which downloads the same packages without a retry of its own (pipeline
+      # 9935).
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - |
           if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ]; then
             deno run --frozen --allow-env=CI_PIPELINE_URL,CI_PIPELINE_NUMBER,CI_COMMIT_SHA --allow-net --allow-write=/woodpecker/skip-hourly infra/scripts/hourly.ts
           fi
       - &skip_duplicate 'if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ] && [ -f /woodpecker/skip-hourly ]; then exit 0; fi'
-      # Downloads the dependencies first, up to three tries, so a cut-off npm download (pipeline
-      # 5549) retries instead of failing the check, which then runs from the cache.
-      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task check
 
   audit:
