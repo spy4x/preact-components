@@ -125,6 +125,13 @@ describe("Rail", () => {
     for (const tag of linkTags(html, "/i1")) expect(tag).toContain(`aria-current="false"`)
   })
 
+  it("renders no tabs, More button or dialog without items", () => {
+    const html = render(<Rail items={[]}>page</Rail>)
+    expect(tabLabels(html)).toEqual([])
+    expect(html).not.toContain('data-e2e="rail-shell-more"')
+    expect(html).not.toContain("<dialog")
+  })
+
   it("renders no More button and no dialog with five items", () => {
     const html = render(<Rail items={itemsOf(5)}>page</Rail>)
     expect(tabLabels(html)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"])
@@ -770,6 +777,20 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     const sheet = region(render(<Rail items={items}>page</Rail>), "rail-shell-dialog", "dialog")
     const hrefs = [...sheet.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1])
     expect(hrefs).toEqual(["/i5", "/about", "/i6"])
+  })
+
+  it("keeps each occurrence of an overflow item in the sheet, excluding a distinct copy", () => {
+    const repeated: RailItem = { key: "work", label: "Work", href: "/work" }
+    const items = [
+      repeated,
+      { ...repeated },
+      ...itemsOf(2),
+      { key: "about", label: "About", href: "/about", sheetOnly: true },
+      repeated,
+    ]
+    const sheet = region(render(<Rail items={items}>page</Rail>), "rail-shell-dialog", "dialog")
+    const hrefs = [...sheet.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1])
+    expect(hrefs).toEqual(["/work", "/about", "/work"])
   })
 
   it("marks More current when the page is a sheet-only item, and only then", () => {

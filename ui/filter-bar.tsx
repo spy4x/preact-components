@@ -736,6 +736,99 @@ function useSearchText(search: FilterBarSearch | undefined, field: RefObject<HTM
   }
 }
 
+/** Render the sort choices and the current option's direction controls in one menu. */
+function renderSortMenu(
+  sort: FilterBarSort,
+  orderId: string,
+  sortWord: string,
+  orderWord: string,
+  doneLabel: string,
+): JSX.Element {
+  const sortCurrent = sort.options.find((option) => option.value === sort.value)
+  // The Order group shows only for an order that names its directions, and a caller that listens.
+  const directions = sort.onDirectionChange && sort.direction ? sortCurrent?.directions : undefined
+  // Every order keeps the menu open while any order has directions, so the group can follow.
+  const sortDirections = sort.onDirectionChange && sort.direction
+    ? sort.options.some((option) => option.directions)
+    : false
+  return (
+    <Dropdown
+      triggerNamedByContent
+      trigger={
+        <>
+          {/* With the direction's words, the label leaves the line to keep Sort on one row. */}
+          <span class={directions && sort.direction ? `sr-only` : `text-muted max-sm:sr-only`}>
+            {sort.label ?? sortWord}
+          </span>
+          {directions && sort.direction
+            ? (
+              <>
+                {/* From `sm` up the words follow the order; a phone shows the arrow instead. */}
+                <span>
+                  {sortCurrent?.label ?? sort.value}
+                  <span class="max-sm:sr-only">, {directions[sort.direction]}</span>
+                </span>
+                {sort.direction === `asc`
+                  ? <IconArrowUp class="size-3.5 sm:hidden" aria-hidden="true" />
+                  : <IconArrowDown class="size-3.5 sm:hidden" aria-hidden="true" />}
+              </>
+            )
+            : sortCurrent?.label ?? sort.value}
+          <IconChevronDown class="size-3.5" />
+        </>
+      }
+      triggerClasses={triggerClasses(false)}
+      triggerDataE2E="filter-sort"
+      containerClasses="shrink-0 sm:ms-auto"
+      panelClasses={sheetPanel}
+      scrimClasses={sheetScrim}
+      horizontal="end"
+      menuLabel={sort.label ?? sortWord}
+    >
+      <SheetTitle>{sort.label ?? sortWord}</SheetTitle>
+      {sort.options.map((option) => (
+        <DropdownItem
+          key={option.value}
+          checked={option.value === sort.value}
+          keepOpen={sortDirections}
+          onClick={() => sort.onChange(option.value)}
+        >
+          {option.label}
+        </DropdownItem>
+      ))}
+      {directions
+        ? (
+          <>
+            {divider}
+            <div role="group" aria-labelledby={orderId}>
+              <div id={orderId} class="px-4 pt-2 pb-1 text-xs font-medium text-muted">
+                {orderWord}
+              </div>
+              {([`asc`, `desc`] as const).map((direction) => (
+                <DropdownItem
+                  key={direction}
+                  checked={direction === sort.direction}
+                  keepOpen
+                  onClick={() => sort.onDirectionChange?.(direction)}
+                >
+                  {directions[direction]}
+                </DropdownItem>
+              ))}
+            </div>
+          </>
+        )
+        : null}
+      {sortDirections
+        ? (
+          <DropdownItem class="mt-2 justify-center border-t border-subtle font-medium text-foreground sm:hidden">
+            {doneLabel}
+          </DropdownItem>
+        )
+        : null}
+    </Dropdown>
+  )
+}
+
 /**
  * Search, filter menus, one-tap toggles and a sort over a list, with the active filters as
  * removable chips under them and a result count.
@@ -892,91 +985,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
     )
     : null
 
-  const sortCurrent = sort?.options.find((option) => option.value === sort.value)
-  // The Order group shows only for an order that names its directions, and a caller that listens.
-  const directions = sort?.onDirectionChange && sort.direction ? sortCurrent?.directions : undefined
-  // Every order keeps the menu open while any order has directions, so the group can follow.
-  const sortDirections = sort?.onDirectionChange && sort.direction
-    ? sort.options.some((option) => option.directions)
-    : false
-  const sortMenu = sort
-    ? (
-      <Dropdown
-        triggerNamedByContent
-        trigger={
-          <>
-            {/* With the direction's words, the label leaves the line to keep Sort on one row. */}
-            <span class={directions && sort.direction ? `sr-only` : `text-muted max-sm:sr-only`}>
-              {sort.label ?? sortWord}
-            </span>
-            {directions && sort.direction
-              ? (
-                <>
-                  {/* From `sm` up the words follow the order; a phone shows the arrow instead. */}
-                  <span>
-                    {sortCurrent?.label ?? sort.value}
-                    <span class="max-sm:sr-only">, {directions[sort.direction]}</span>
-                  </span>
-                  {sort.direction === `asc`
-                    ? <IconArrowUp class="size-3.5 sm:hidden" aria-hidden="true" />
-                    : <IconArrowDown class="size-3.5 sm:hidden" aria-hidden="true" />}
-                </>
-              )
-              : sortCurrent?.label ?? sort.value}
-            <IconChevronDown class="size-3.5" />
-          </>
-        }
-        triggerClasses={triggerClasses(false)}
-        triggerDataE2E="filter-sort"
-        containerClasses="shrink-0 sm:ms-auto"
-        panelClasses={sheetPanel}
-        scrimClasses={sheetScrim}
-        horizontal="end"
-        menuLabel={sort.label ?? sortWord}
-      >
-        <SheetTitle>{sort.label ?? sortWord}</SheetTitle>
-        {sort.options.map((option) => (
-          <DropdownItem
-            key={option.value}
-            checked={option.value === sort.value}
-            keepOpen={sortDirections}
-            onClick={() => sort.onChange(option.value)}
-          >
-            {option.label}
-          </DropdownItem>
-        ))}
-        {directions
-          ? (
-            <>
-              {divider}
-              <div role="group" aria-labelledby={orderId}>
-                <div id={orderId} class="px-4 pt-2 pb-1 text-xs font-medium text-muted">
-                  {orderWord}
-                </div>
-                {([`asc`, `desc`] as const).map((direction) => (
-                  <DropdownItem
-                    key={direction}
-                    checked={direction === sort.direction}
-                    keepOpen
-                    onClick={() => sort.onDirectionChange?.(direction)}
-                  >
-                    {directions[direction]}
-                  </DropdownItem>
-                ))}
-              </div>
-            </>
-          )
-          : null}
-        {sortDirections
-          ? (
-            <DropdownItem class="mt-2 justify-center border-t border-subtle font-medium text-foreground sm:hidden">
-              {doneLabel}
-            </DropdownItem>
-          )
-          : null}
-      </Dropdown>
-    )
-    : null
+  const sortMenu = sort ? renderSortMenu(sort, orderId, sortWord, orderWord, doneLabel) : null
 
   const hasControls = filters.length > 0 || dates !== undefined || toggles.length > 0 ||
     sort !== undefined
