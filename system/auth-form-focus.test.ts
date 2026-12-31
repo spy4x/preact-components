@@ -57,6 +57,18 @@ Deno.test("starting and staying busy leave focus alone", () => {
   expect(focus({ ...waiting, problem: true })).toBeNull()
 })
 
+Deno.test("a same-step error moves focus from submit to the named field when busy ends", () => {
+  const focus = sequence()
+  focus(waiting)
+  expect(focus(error, { ...form, active: "submit", field: "password" })).toBe("password")
+})
+
+Deno.test("a same-step error without a field moves focus from submit to the message", () => {
+  const focus = sequence()
+  focus(waiting)
+  expect(focus(error, { ...form, active: "submit" })).toBe("message")
+})
+
 Deno.test("a field error wins over a simultaneous step change when focus is lost", () => {
   const focus = sequence()
   focus({ ...code, busy: true })
@@ -82,6 +94,16 @@ Deno.test("returning to submit allows one late error to take focus from the body
   expect(focus(credentials)).toBe("submit")
   expect(focus(error)).toBe("message")
   expect(focus(error, { ...form, field: "login" })).toBeNull()
+})
+
+Deno.test("keeping focus on submit allows one late error to focus the named field", () => {
+  const focus = sequence()
+  const submitted = { ...form, active: "submit" }
+  const invalid = { ...submitted, field: "login" }
+  focus(waiting)
+  expect(focus(credentials, submitted)).toBe("submit")
+  expect(focus(error, invalid)).toBe("login")
+  expect(focus(error, invalid)).toBeNull()
 })
 
 Deno.test("a missing submit leaves no late hand-off", () => {
