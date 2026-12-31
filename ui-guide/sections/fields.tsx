@@ -813,8 +813,9 @@ function MoneyInputDialogDemo() {
 }
 
 /**
- * A currency field with three recent codes, so an empty query lists them first, and the chosen code
- * printed under it. Options in English plus one coin the app adds, which `Intl` does not know.
+ * An account currency field with three recent codes, so an empty query lists them first, and the
+ * chosen code printed under it. Its options are in English plus one coin the app adds, which `Intl`
+ * does not know. A separate required field starts with Reward points selected.
  */
 function CurrencyFieldDemo() {
   const code = useSignal<string | null>(null)

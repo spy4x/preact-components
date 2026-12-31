@@ -212,7 +212,10 @@ preactThemeCss({
 ```
 
 - Each specifier brings the classes of its module and of every library module that one imports, in any
-  package. A package root such as `@spy4x/preact-ui` brings the whole package, so import subpaths.
+  package. A package root such as `@spy4x/preact-ui` brings everything its root export reaches,
+  which leaves out the language files, so import subpaths.
+- List each language file the app loads, such as `@spy4x/preact-ui/i18n/de`: its text holds words
+  that are also class names, so the check names it when it is missing.
 - A specifier no `@spy4x/preact-*` package publishes throws, and the error names it.
 - `vite build` fails when a client or server bundle contains a library module with classes that no
   entry reaches, and names the module. The dev server does not check. The check knows modules loaded
@@ -232,7 +235,7 @@ ships without the components' classes while the build still exits 0.
 compile to CSS against `tailwindcss` and this preset. Each package's list is its own file,
 `theme/classes/<package>.ts`, which holds each module's classes and the library modules it imports,
 and `component-classes.ts` joins them; `component-classes.test.ts` fails when one falls out of date and names the package. It carries every package's classes, used or not, so an app that renders only
-some of the components still gets CSS for all of them.
+some of the components still gets CSS for all of them unless it names its `imports`.
 
 `@tailwindcss/forms` is optional: the preset's own form rules render without it,
 so nothing in this package loads it, imports it or pins it. An app that wants
