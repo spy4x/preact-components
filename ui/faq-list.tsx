@@ -8,7 +8,7 @@ export interface FaqItem {
   question: string
   /** The answer, shown below the question once it is open. */
   answer: ComponentChildren
-  /** The `<details>` element's `id`, so a link to `#id` scrolls to the question and highlights it. */
+  /** Set inside the answer, so a link to `#id` opens the question, scrolls to it and highlights it. */
   id?: string
 }
 
@@ -26,7 +26,10 @@ export interface FaqListProps {
   class?: string
 }
 
-const item = "group/faq scroll-mt-16 target:bg-selected-soft"
+const item = "group/faq relative has-[:target]:bg-selected-soft"
+
+/** At the top of the question, so the browser scrolls there and not to the answer. */
+const target = "absolute top-0 scroll-mt-16"
 
 const summary =
   "flex cursor-pointer list-none items-center justify-between gap-4 rounded-md py-4 text-foreground " +
@@ -42,7 +45,8 @@ const chevron =
  *
  * Each question is a heading inside its `<summary>`, so it is in the page's outline. The browser's
  * marker is hidden and a chevron, hidden from assistive tech, turns when the question is open. A
- * question whose `id` is the URL's fragment is highlighted (`:target`).
+ * question whose `id` is the URL's fragment is open and highlighted, with scripts off too: the `id`
+ * sits inside the answer, and a browser opens a closed `<details>` to show the fragment's element.
  *
  * @param props The questions and options, see {@link FaqListProps}.
  * @returns The list of disclosures.
@@ -56,7 +60,6 @@ export function FaqList(
       {items.map((entry) => (
         <details
           key={entry.id ?? entry.question}
-          id={entry.id}
           class={item}
           {...(name ? { name } : {})}
         >
@@ -64,7 +67,10 @@ export function FaqList(
             <Heading class="text-base font-medium">{entry.question}</Heading>
             <IconChevronDown class={chevron} />
           </summary>
-          <div class="pb-4 text-sm text-muted">{entry.answer}</div>
+          <div class="pb-4 text-sm text-muted">
+            {entry.id && <span id={entry.id} class={target} />}
+            {entry.answer}
+          </div>
         </details>
       ))}
     </div>
