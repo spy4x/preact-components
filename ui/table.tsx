@@ -228,8 +228,8 @@ export function Table(
     stacked ? stackedClass[below][key] : undefined
 
   return (
-    <StackedBelow.Provider value={below}>
-      <ScrollFrame named={named} class={cn(phone("frame"), className)}>
+    <ScrollFrame named={named} class={cn(phone("frame"), className)}>
+      <StackedBelow.Provider value={below}>
         <table
           aria-rowcount={bodyWindow?.count}
           role={role("table")}
@@ -284,8 +284,8 @@ export function Table(
             </tfoot>
           )}
         </table>
-      </ScrollFrame>
-    </StackedBelow.Provider>
+      </StackedBelow.Provider>
+    </ScrollFrame>
   )
 }
 
