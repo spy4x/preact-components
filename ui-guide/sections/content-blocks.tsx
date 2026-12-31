@@ -172,7 +172,7 @@ export const contentBlockDemos: DemoFragment = {
         name: "html",
         type: "string",
         description:
-          "Rendered article HTML, set as `innerHTML`. It must already be safe. Plain inline code can wrap after underscores, slashes and dots without changing the copied text.",
+          "Rendered article HTML, set as `innerHTML`. It must already be safe. Plain inline code can wrap after underscores, slashes and dots without changing the copied text. As you scroll a wide table sideways, the first column stays in view unless the table has merged cells or only one column.",
       },
       {
         name: "children",

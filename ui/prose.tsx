@@ -290,7 +290,8 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
  * caption, else the nearest heading before it or the summary of the `<details>` it sits in,
  * whichever comes later, else `labels.table`; after a `<details>` closes, the name from before it
  * applies again. A name an earlier region already took gets a number, so two tables under
- * "Limits" read "Limits" and "Limits 2".
+ * "Limits" read "Limits" and "Limits 2". The first column stays in view while the rest scrolls,
+ * unless a cell spans rows or columns.
  * With `anchors`, each `h2` and `h3` gets a "Link to this section" link beside it, outside the
  * heading so the heading's name stays its text.
  *
