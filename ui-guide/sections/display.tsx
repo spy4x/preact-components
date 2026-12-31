@@ -1220,7 +1220,7 @@ function StackedTableDemo({ below }: { below?: "lg" }) {
               tone={row.status ? "success" : "neutral"}
             />
           </td>
-          <td class="tabular-nums sm:text-end">
+          <td class={below ? "tabular-nums lg:text-end" : "tabular-nums sm:text-end"}>
             <TableCellLabel>Amount</TableCellLabel> {row.amount}
           </td>
         </>

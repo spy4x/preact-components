@@ -49,7 +49,8 @@ export interface TableProps {
    * Below `sm`, draw each body row as a card of its own, its cells one under another, instead of
    * a table that scrolls sideways. The header is then read by screen readers only, so give each
    * cell its column's name with {@link TableCellLabel}. From `sm` up nothing changes. `"lg"` keeps
-   * the cards up to `lg`, for a table whose columns do not fit a tablet either. Default `false`.
+   * the cards up to `lg`, for a table whose columns do not fit a tablet either; the cells' own
+   * responsive classes then switch at `lg` too. Default `false`.
    */
   stacked?: boolean | "lg"
   class?: string
@@ -171,13 +172,14 @@ function TableCaption(
  * instead of overflowing the page on narrow screens. Pass `bodyKeys` whenever rows can reorder
  * and carry state of their own; without it a body row is keyed by its position.
  *
- * With `stacked`, below `sm` (`lg` with `stacked="lg"`) the header is visually hidden, each body row is a card (`pc-card`
- * with the raised shadow) with its cells one under another, and the footer is a plain block under
- * the cards; put a {@link TableCellLabel} before each value. The table, its row groups and the
- * rows `Table` draws get explicit roles, so a browser that drops a table's roles when CSS changes
- * its display still exposes a table. The caller's cells keep working as written: `<th scope="col">`
- * in the header still names each column, and `<td>` stays a cell, without roles of their own
- * (Chromium's accessibility tree, read by `pages/e2e/ui/table.spec.ts`, shows both).
+ * With `stacked`, below `sm` (`lg` with `stacked="lg"`) the header is visually hidden, each body
+ * row is a card (`pc-card` with the raised shadow) with its cells one under another, and the
+ * footer is a plain block under the cards; put a {@link TableCellLabel} before each value. The
+ * table, its row groups and the rows `Table` draws get explicit roles, so a browser that drops a
+ * table's roles when CSS changes its display still exposes a table. The caller's cells keep
+ * working as written: `<th scope="col">` in the header still names each column, and `<td>` stays a
+ * cell, without roles of their own (Chromium's accessibility tree, read by
+ * `pages/e2e/ui/table.spec.ts`, shows both).
  *
  * While the table is wider than its wrapper, the wrapper is a Tab stop, so a keyboard can reach it
  * and scroll it with the arrow keys, and it draws the components' focus ring. With a `caption` it is
