@@ -25,6 +25,7 @@ import { buttonClasses } from "./button.tsx"
 import { inlineStep, isRightToLeft } from "./direction.ts"
 import { Dropdown, DropdownItem } from "./dropdown.tsx"
 import { useLabels } from "./i18n.tsx"
+import { kanbanKeyAction } from "./kanban-keys.ts"
 import { edgeScrollStep, scrollPageNearEdge, useKeptFocus, usePointerDrag } from "./pointer-drag.ts"
 
 /** One column of the board. */
@@ -546,43 +547,40 @@ export function KanbanBoard<Item extends KanbanItem>(
   }
 
   const onCardKeyDown = (event: KeyboardEvent, itemId: string) => {
-    if (draggedRef.current !== null) return
-    const pick = event.key === " " || event.key === "Enter"
-    const held = lifted.value
-    if (held === null || held.itemId !== itemId) {
-      if (!pick || event.repeat) return
-      const item = byId.get(itemId)
-      if (event.key === "Enter" && onOpen !== undefined && item !== undefined) {
-        event.preventDefault()
-        onOpen(item)
-        return
-      }
-      event.preventDefault()
-      pickUp(itemId)
-      return
-    }
-    if (pick) {
-      event.preventDefault()
-      if (event.repeat) return
-      dropHeld(held)
-      return
-    }
-    if (event.key === "Escape") {
-      // Escape stays with the board, so a dialog around it does not close too.
-      event.preventDefault()
-      event.stopPropagation()
-      focusTargetRef.current = "handle"
-      focus.keep(itemId)
-      cancel(held)
-      return
-    }
-    const rtl = isRightToLeft(event.currentTarget as Element)
-    const next = nextKanbanSlot(event.key, held.at, lengthsWithout(itemId), rtl)
-    if (next === undefined) return
+    const action = kanbanKeyAction({
+      key: event.key,
+      repeat: event.repeat,
+      dragged: draggedRef.current !== null,
+      held: lifted.value,
+      itemId,
+      byId,
+      onOpen,
+      nextSlot: (from) => {
+        const rtl = isRightToLeft(event.currentTarget as Element)
+        return nextKanbanSlot(event.key, from, lengthsWithout(itemId), rtl)
+      },
+    })
+    if (action.type === "ignore") return
     event.preventDefault()
-    if (next.column === held.at.column && next.index === held.at.index) return
-    lifted.value = { ...held, at: next }
-    announcement.value = text.moved(placeOf(itemId, next))
+    switch (action.type) {
+      case "open": {
+        const { onOpen, item } = action
+        return onOpen(item)
+      }
+      case "pick":
+        return pickUp(itemId)
+      case "drop":
+        return dropHeld(action.held)
+      case "cancel":
+        // Escape stays with the board, so a dialog around it does not close too.
+        event.stopPropagation()
+        focusTargetRef.current = "handle"
+        focus.keep(itemId)
+        return cancel(action.held)
+      case "move":
+        lifted.value = { ...action.held, at: action.at }
+        announcement.value = text.moved(placeOf(itemId, action.at))
+    }
   }
 
   /**
