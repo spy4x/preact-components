@@ -1,7 +1,89 @@
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 export const specs: readonly Spec[] = [
+  ...[390, 1440].flatMap((width) =>
+    ["ltr", "rtl"].map((dir): Spec => ({
+      name: `TagInput in a scrolling cell at ${width}px ${dir} keeps suggestions reachable`,
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 820 })
+        const input = page.locator("#guide-tag-input")
+        const list = page.locator("#guide-tag-input-listbox")
+        const tags = page.locator('#demo-TagInput [data-e2e="controlled-value"]')
+        const height = await input.evaluate(async (node, { dir, width }) => {
+          await document.fonts.ready
+          const root = node.closest(".relative")!
+          const scroller = document.createElement("div")
+          scroller.style.cssText =
+            "position:fixed;left:32px;width:290px;height:60px;overflow:auto;z-index:99"
+          scroller.style.top = width === 390 ? "350px" : "760px"
+          root.before(scroller)
+          const table = document.createElement("table")
+          table.dir = dir
+          table.style.cssText = "table-layout:fixed;width:100%;margin-bottom:100px"
+          scroller.append(table)
+          const cell = table.insertRow().insertCell()
+          cell.style.overflow = "auto"
+          cell.append(root)
+          return cell.offsetHeight
+        }, { dir, width })
+        await input.fill("h")
+        const layout = await list.evaluate((node) => {
+          const cell = node.closest("td")!
+          const field = cell.querySelector("input")!.parentElement!.getBoundingClientRect()
+          const box = node.getBoundingClientRect()
+          return {
+            height: cell.offsetHeight,
+            layered: node.matches(":popover-open"),
+            aligned: Math.abs(field.left - box.left) < 1 && Math.abs(field.right - box.right) < 1,
+            gap: innerWidth === 390 ? box.top - field.bottom : field.top - box.bottom,
+          }
+        })
+        if (
+          layout.height !== height || !layout.layered || !layout.aligned ||
+          Math.abs(layout.gap - 4) >= 1
+        ) throw new Error(`Clipped or misplaced suggestions: ${JSON.stringify(layout)}`)
+        await expectNotCovered(list)
+        const home = list.getByRole("option", { name: "home" })
+        const reachable = await home.evaluate((option) => {
+          const box = option.getBoundingClientRect()
+          return option.contains(
+            document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+          )
+        })
+        if (!reachable) throw new Error("The center of the home suggestion is covered")
+        await axeCleanIn(page, "#guide-tag-input-listbox")
+        await page.keyboard.press("Escape")
+        await list.waitFor({ state: "hidden" })
+        await tags.getByText("tags: work", { exact: true }).waitFor()
+        await input.click()
+        await list.evaluate((node) => {
+          node.style.maxHeight = "100px"
+          node.scrollTop = 20
+        })
+        await page.waitForFunction(() =>
+          document.querySelector("#guide-tag-input-listbox:popover-open")!.scrollTop > 0
+        )
+        await home.click()
+        await tags.getByText("tags: work, home", { exact: true }).waitFor()
+        await input.and(page.locator(":focus")).waitFor()
+        await input.fill("err")
+        await page.keyboard.press("ArrowDown")
+        await page.keyboard.press("Enter")
+        await tags.getByText("tags: work, home, errand", { exact: true }).waitFor()
+        await input.press("ArrowDown")
+        await list.waitFor()
+        await input.evaluate((node) => node.closest("table")!.parentElement!.scrollBy(0, 20))
+        await list.waitFor({ state: "hidden" })
+        await input.press("ArrowDown")
+        await list.waitFor()
+        await input.evaluate((node) => node.closest("tr")!.remove())
+        await page.locator(":popover-open").waitFor({ state: "hidden" })
+      },
+    }))
+  ),
   {
     name:
       "TagInput: a held Backspace clears the typed text and removes no tag, and the next fresh press removes the last tag",

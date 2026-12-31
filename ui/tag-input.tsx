@@ -20,9 +20,8 @@ import {
 } from "./tag-input-internals.ts"
 import { fieldErrorClass } from "./field-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
-import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
-import { listboxClass, listboxOptionClass } from "./listbox-parts.tsx"
+import { listboxClass, listboxOptionClass, placeListbox } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -429,24 +428,22 @@ export function TagInput({
   useEffect(() => {
     // Text typed before the bundle ran is in the field but not in the draft: Preact keeps a field's
     // value while hydrating and fires no `input` event for it.
-    const typed = inputRef.current?.value ?? ""
-    if (typed !== "" && draft.value === "") {
+    const input = inputRef.current!
+    const typed = input.value
+    if (typed && !draft.value) {
       draft.value = typed
       syncValidity(value.length, typed)
     }
 
     // Commit uncommitted draft text in the capture phase so form submit handlers (e.g. via
     // `form.requestSubmit()` or `Ctrl+Enter` while focused) see the committed tag and empty input.
-    const form = inputRef.current?.form
-    const onFormSubmit = () => commitDraftRef.current()
-    form?.addEventListener("submit", onFormSubmit, true)
+    const listeners = new AbortController()
+    const options = { capture: true, signal: listeners.signal }
+    input.form?.addEventListener("submit", () => commitDraftRef.current(), options)
 
     // Track active presses in the capture phase via `mousedown`/`mouseup` (not `pointerdown`/
     // `pointerup`, which finish before synthetic `mousedown`/`blur` on touchscreens) so blur caused
     // by pressing or tapping a button outside the control defers committing until after `click`.
-    const onPointerDown = () => {
-      pointerDown.current = true
-    }
     const onPointerEnd = () => {
       pointerDown.current = false
       if (!pendingBlurCommit.current) return
@@ -455,40 +452,23 @@ export function TagInput({
         if (pendingBlurCommit.current) commitDraftRef.current()
       }, 0)
     }
-    const pointerEndEvents = ["mouseup", "pointercancel"] as const
-    globalThis.addEventListener("mousedown", onPointerDown, true)
-    for (const type of pointerEndEvents) globalThis.addEventListener(type, onPointerEnd, true)
+    addEventListener("mousedown", () => {
+      pointerDown.current = true
+    }, options)
+    for (const type of ["mouseup", "pointercancel"]) {
+      addEventListener(type, onPointerEnd, options)
+    }
     return () => {
-      form?.removeEventListener("submit", onFormSubmit, true)
-      globalThis.removeEventListener("mousedown", onPointerDown, true)
-      for (const type of pointerEndEvents) globalThis.removeEventListener(type, onPointerEnd, true)
+      listeners.abort()
       clearPendingBlurCommit()
     }
   }, [])
 
-  useDismiss(rootRef, isOpen.value, () => close())
-
   // Measured before the browser paints the opened list, so an upward list is never drawn downward
   // first.
   useLayoutEffect(() => {
-    if (!shown) {
-      autoOpensUp.value = false
-      listRef.current?.removeAttribute("data-opens-up")
-      return
-    }
-    const field = fieldRef.current
-    const list = listRef.current
-    if (!field || !list) {
-      autoOpensUp.value = false
-      return
-    }
-    const up = dropdownOpensUp(
-      field.getBoundingClientRect(),
-      list.offsetHeight,
-      viewportBottom(),
-    )
-    autoOpensUp.value = up
-    list.toggleAttribute("data-opens-up", up)
+    if (shown) return placeListbox(fieldRef.current!, listRef.current!, autoOpensUp, close)
+    autoOpensUp.value = false
   }, [shown, visible.length])
 
   // Keep the highlighted suggestion on screen, as `Combobox` does.
@@ -501,6 +481,8 @@ export function TagInput({
     isOpen.value = false
     activeIndex.value = -1
   }
+
+  useDismiss(rootRef, isOpen.value, close)
 
   const setDraft = (text: string) => {
     draft.value = text
