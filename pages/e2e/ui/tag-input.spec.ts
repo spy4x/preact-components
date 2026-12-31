@@ -3,6 +3,72 @@ import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `TagInput: focus in a scrolling cell (${colorScheme})`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      const input = page.locator("#guide-tag-input")
+      const field = input.locator("..")
+      const remove = field.getByRole("button")
+      const disabled = page.locator("#guide-tag-input-disabled")
+      if (!await disabled.isDisabled()) throw new Error("the disabled input is enabled")
+      await input.focus()
+      const ring = await field.evaluate((node) => getComputedStyle(node).outline)
+      await input.press("Shift+Tab")
+      const chip = await remove.evaluate((button) => {
+        const { width, height } = button.getBoundingClientRect()
+        return button.matches(":focus-visible") && width === 44 && height === 44 &&
+          getComputedStyle(button).boxShadow !== "none"
+      })
+      if (!chip) throw new Error("the 44px remove button lost its keyboard focus cue")
+
+      // A cell flush with its scrollport clips every pixel outside the field.
+      const height = await field.evaluate((node) => {
+        const scroll = document.createElement("div")
+        scroll.style.cssText = "overflow:auto;width:290px"
+        const table = document.createElement("table")
+        table.style.cssText = "table-layout:fixed;width:100%;border-spacing:0"
+        const cell = table.insertRow().insertCell()
+        cell.style.padding = "0"
+        node.before(scroll)
+        scroll.append(table)
+        cell.append(node)
+        return node.getBoundingClientRect().height
+      })
+      await remove.focus()
+      await page.keyboard.press("Tab")
+      await page.keyboard.press("h")
+      if (await input.inputValue() !== "h") throw new Error("Tab missed the input")
+      await field.evaluate((node, { ring, height }) => {
+        const style = getComputedStyle(node)
+        if (
+          style.outlineStyle !== "solid" || style.outlineWidth !== "2px" ||
+          style.outlineOffset !== "-3px" || style.outline !== ring ||
+          style.outlineColor === style.backgroundColor
+        ) {
+          throw new Error(
+            `expected focus inside the border, got ${style.outline} at ${style.outlineOffset}`,
+          )
+        }
+        if (node.getBoundingClientRect().height !== height) {
+          throw new Error("focus changed the field height")
+        }
+      }, { ring, height })
+      // Keep the same content: committing another chip on blur can wrap it to a new row.
+      await input.press("Backspace")
+      await input.press("Tab")
+      await field.evaluate((node, height) => {
+        if (getComputedStyle(node).outlineStyle !== "none") {
+          throw new Error("focus remained after Tab")
+        }
+        if (node.getBoundingClientRect().height !== height) {
+          throw new Error("blur changed the field height")
+        }
+      }, height)
+      await axeCleanIn(page, "#demo-TagInput")
+    },
+  })),
   ...[390, 1440].flatMap((width) =>
     ["ltr", "rtl"].map((dir): Spec => ({
       name: `TagInput in a scrolling cell at ${width}px ${dir} keeps suggestions reachable`,

@@ -2599,7 +2599,7 @@ export const inputDemos = {
   },
   TagInput: {
     summary:
-      "A text field that collects several tags, typed or picked from suggestions, each shown as a removable chip.",
+      "A text field with removable tags and an inset focus ring that stays visible in scrolling cells.",
     wide: true,
     props: [
       { name: "value", type: "readonly string[]", description: "The chosen tags, in order." },

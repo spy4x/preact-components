@@ -732,6 +732,7 @@ function remotePaletteSpecs(): Spec[] {
         }
         await picked.filter({ hasText: /^Banana$/ }).waitFor()
         await palette.dialog.waitFor({ state: "hidden" })
+        await picked.and(page.locator('[data-completed="1"]')).waitFor()
       },
     },
     {
