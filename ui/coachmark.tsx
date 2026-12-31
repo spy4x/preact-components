@@ -4,7 +4,17 @@ import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX, RefObject } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
-import { coachmarkClosesOnKey } from "./coachmark-internals.ts"
+import {
+  coachmarkClosesOnKey,
+  coachmarkMoved,
+  goToDisabled,
+  layoutMode,
+  mirrorsPlacement,
+  needsResolution,
+  SHEET_BELOW,
+  shouldDisarm,
+  targetBox,
+} from "./coachmark-internals.ts"
 import { type CoachmarkPlacement, placeCoachmark } from "./coachmark-place.ts"
 import { translate, useLabels, useT } from "./i18n.tsx"
 
@@ -58,9 +68,6 @@ export interface CoachmarkProps {
   /** Extra classes for the surface. */
   class?: string
 }
-
-/** Below this viewport width, in pixels, a coachmark is drawn as a sheet along the bottom edge. */
-const SHEET_BELOW = 640
 
 /** How the surface is laid out: beside the target, at a measured place, or as a sheet. */
 type CoachmarkMode = "measured" | "sheet"
@@ -124,11 +131,6 @@ function resolveTarget(
     // An invalid selector names nothing.
   }
   return null
-}
-
-/** Whether a box overlaps the viewport. */
-function inViewport(box: DOMRect): boolean {
-  return box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth
 }
 
 /** The target's accessible name, as far as a Go to label needs it: `aria-label`, else its text. */
@@ -309,7 +311,7 @@ export function Coachmark(
     // or after 4 idle frames, so scrolling away afterwards is never undone.
     let armed = element !== null
     let sawScroll = false
-    let idleFrames = 0
+    const idle = { frames: 0 }
     const mayScroll = (event: Event) =>
       event.target === document ||
       (event.target instanceof Node && element !== null && event.target.contains(element))
@@ -369,43 +371,42 @@ export function Coachmark(
       })
     }
     if (!element) watch()
+    const targetEffects = {
+      goToFocused: () => document.activeElement === goToRef.current,
+      focusHeading: () => headingRef.current?.focus({ preventScroll: true }),
+      mark,
+      disconnect: () => observer.disconnect(),
+      watch,
+    }
     const layout = () => {
       frame = requestAnimationFrame(layout)
-      if (armed && !sawScroll && idleFrames++ >= 4) disarm()
+      if (shouldDisarm(armed, sawScroll, idle)) disarm()
       let at = element?.getBoundingClientRect()
-      if (element || changed || width !== innerWidth) {
+      if (needsResolution(element !== null, changed, width, innerWidth)) {
         changed = false
         element = resolveTarget(target, surface, element, at)
-        if (element !== targetRef.current) {
-          if (!element && document.activeElement === goToRef.current) {
-            headingRef.current?.focus({ preventScroll: true })
-          }
-          mark(element)
-          if (element) observer.disconnect()
-          else watch()
-          at = element?.getBoundingClientRect()
-        }
+        at = targetBox(element, targetRef.current, at, targetEffects)
       }
       width = innerWidth
-      disabled.value = element?.matches(":disabled") ?? false
-      if (!element || !at || innerWidth < SHEET_BELOW || !inViewport(at)) {
+      disabled.value = goToDisabled(element)
+      const action = layoutMode(at, width, innerHeight, mode.value)
+      if (action === "sheet") {
         mode.value = "sheet"
         return
       }
       // As a sheet the surface is as wide as the viewport. Give it the placed layout before its
       // size is read; the render that follows writes the same style with the measured place.
-      if (mode.value !== "measured") surface.style.cssText = placedStyle(0, 0)
+      if (action === "reset") surface.style.cssText = placedStyle(0, 0)
       const { top, left } = placeCoachmark(
         placement,
-        at,
+        at!,
         surface.offsetWidth,
         surface.offsetHeight,
         { width: document.documentElement.clientWidth, height: innerHeight },
-        (placement === "start" || placement === "end") &&
-          getComputedStyle(element).direction === "rtl",
+        mirrorsPlacement(placement, () => getComputedStyle(element!).direction),
       )
       mode.value = "measured"
-      if (top !== spot.value.top || left !== spot.value.left) spot.value = { top, left }
+      if (coachmarkMoved(spot.value, top, left)) spot.value = { top, left }
     }
     layout()
     const reveal = requestAnimationFrame(() => {

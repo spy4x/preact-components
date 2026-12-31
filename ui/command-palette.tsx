@@ -246,7 +246,7 @@ const COUNT_PAUSE_MS = 250
  * field's middle, above the label, and the label's background covers the list's top padding.
  */
 const SIDE_LABEL =
-  "shrink-0 text-xs max-sm:absolute max-sm:end-16 max-sm:bottom-0 max-sm:translate-y-1/2 max-sm:bg-surface max-sm:px-1"
+  "shrink-0 text-xs max-sm:absolute max-sm:end-16 max-sm:bottom-0 max-sm:translate-y-1/2 max-sm:bg-surface max-sm:px-1 max-sm:py-px"
 
 const FIELD_BUTTON =
   "flex size-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground sm:size-9"

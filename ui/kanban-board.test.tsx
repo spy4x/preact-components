@@ -305,6 +305,7 @@ describe("Kanban card keys", () => {
       })
     expect(move("Home")).toEqual({ type: "ignore" })
     expect(move("ArrowUp")).toEqual({ type: "prevent" })
+    expect(move("ArrowDown")).toEqual({ type: "move", held, at: { column: 0, index: 1 } })
     expect(move("ArrowLeft", true)).toEqual({ type: "move", held, at: { column: 1, index: 0 } })
   })
 })

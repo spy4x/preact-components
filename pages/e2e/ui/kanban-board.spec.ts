@@ -777,7 +777,8 @@ function kanbanNoDragSpecs(): Spec[] {
     },
     {
       name: "KanbanBoard: without onOpen a synthetic click (detail 0) picks up and drops a card " +
-        "with aria-pressed while a plain mouse click does nothing, and with onOpen a click opens it",
+        "with aria-pressed while a plain mouse click does nothing, with onOpen a click opens it, " +
+        "and Escape reaches the parent only when no card is held",
       pageId: "ui",
       run: async (page) => {
         const kanban = await kanbanDemo(page)
@@ -843,7 +844,13 @@ function kanbanNoDragSpecs(): Spec[] {
         if ((await notes.getAttribute("aria-pressed")) !== "false") {
           throw new Error("aria-pressed changed when opening a card")
         }
-        // Keyboard Space lift also exposes aria-pressed="true".
+        const escapes = await kanban.card.evaluateHandle((parent) => {
+          let count = 0
+          parent.addEventListener("keydown", (event) => {
+            if (event instanceof KeyboardEvent && event.key === "Escape") count++
+          })
+          return () => count
+        })
         await notes.focus()
         await page.keyboard.press("Space")
         await kanban.liveIs("Picked up Write the release notes. Doing, position 1 of 2.")
@@ -853,6 +860,14 @@ function kanbanNoDragSpecs(): Spec[] {
         await page.keyboard.press("Escape")
         if ((await notes.getAttribute("aria-pressed")) !== "false") {
           throw new Error("aria-pressed did not return to false after Escape")
+        }
+        if (await escapes.evaluate((count) => count()) !== 0) {
+          throw new Error("Escape reached the parent while cancelling a keyboard move")
+        }
+        await notes.and(page.locator(":focus")).waitFor()
+        await page.keyboard.press("Escape")
+        if (await escapes.evaluate((count) => count()) !== 1) {
+          throw new Error("Expected exactly one Escape at the parent with no card held")
         }
       },
     },

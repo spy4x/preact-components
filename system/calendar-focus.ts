@@ -115,9 +115,9 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   // back to its month. Every other way the Tab stop moves sets `requestedDate` to a day on screen,
   // which outranks this anyway.
   const arrowRequest = useRef<{ from: string; selected: string | null } | null>(null)
-  const arrowStale = (pending: { from: string; selected: string | null } | null) =>
-    pending !== null && (pending.from.slice(0, 7) !== monthKey || pending.selected !== selectedDate)
-  const arrowFrom = arrowStale(arrowRequest.current) ? null : arrowRequest.current?.from ?? null
+  const arrowFrom = arrowStale(arrowRequest.current, monthKey, selectedDate)
+    ? null
+    : arrowRequest.current?.from ?? null
   const activeDate = tabStop(
     { requestedDate, arrowFrom, selectedDate, currentDate },
     monthKey,
@@ -197,8 +197,8 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   // render, and a `focusout` this commit raised is a removal, not the reader leaving.
   useLayoutEffect(() => {
     departure.current = false
-    if (arrowStale(arrowRequest.current)) arrowRequest.current = null
-    if (keyboardTarget.current === null) cursorDate.current = activeDate
+    if (arrowStale(arrowRequest.current, monthKey, selectedDate)) arrowRequest.current = null
+    cursorDate.current = cursorAfterRender(keyboardTarget.current, cursorDate.current, activeDate)
   })
 
   // A layout effect, not a passive one, and the difference is a key press.
@@ -210,87 +210,34 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   // the commit that removed the cell, before any further input is delivered, so the window is not
   // narrowed but closed.
   useLayoutEffect(() => {
-    // Nothing holds the focus, and this grid is where it was: put it back.
-    //
-    // One rule covers every way a month can arrive under a reader — drawn late in answer to their
-    // own press, drawn for the caller's own reasons, or drawn for a press another press has already
-    // superseded — because all three end the same way, with the cells the focus was on replaced.
-    // The day is the day number they were on, in whatever month is now on screen, which is the same
-    // promise Page Up and Page Down make when a caller answers at once.
-    //
-    // It asks `focusHere` and not the document, because `<body>` holding the focus is not on its
-    // own an invitation: a reader who blurred, clicked away or tabbed out has chosen to be
-    // somewhere else, and a month changing afterwards must not haul them back into a calendar they
-    // have left.
-    if (keyboardTarget.current === null && focusHere.current !== null && focusLost()) {
-      const wasOn = focusHere.current
-      const landing = ISO_DAY.test(wasOn)
-        ? dayInMonth(firstOfMonth, Number(wasOn.slice(8, 10)))
-        : activeDate
-      if (landing && landing !== wasOn) {
-        cursorDate.current = landing
-        // `preventScroll`, because this is the one focus move the calendar makes on its own
-        // initiative rather than in answer to a key pressed inside it. Scrolling the page to a
-        // calendar the reader has not touched for two seconds is not something they asked for.
-        dayElement(landing)?.focus({ preventScroll: true })
-        return
-      }
-    }
-
-    const target = keyboardTarget.current
-    if (target === null) return
-
-    if (target !== activeDate) {
-      // A later press asked for somewhere else, and that press's own effect will move the focus.
-      //
-      // Only the render that carries the request may conclude that nothing will ever satisfy it,
-      // which is what `target === requestedDate` asks. Without that, an effect left over from the
-      // month a burst passed through would look at a day two months away, find it nowhere on its
-      // own grid, and throw away a request the very next render was about to answer — the focus
-      // then stayed on the grid itself and never reached a day at all.
-      //
-      // When it is this render's own request and the grid still cannot show it, the caller has not
-      // answered `onSelectMonth` in the render the call triggered. The request is dropped rather
-      // than held for ever, and the reader goes back to the day they were on — the Tab stop through
-      // `requested`, and the focus with it when the focus is still where this component parked
-      // it. That is what leaves a refused press costing nothing: without it the next arrow press is
-      // spent walking back to a day the reader never left.
-      //
-      // Nothing is remembered about the dropped request. A caller that draws the month later is
-      // answered by the rule at the top of this effect, which needs only the day the reader is
-      // standing on — and that day is where this branch has just put them.
-      if (target === requestedDate && !days.some((day) => day.inMonth && day.date === target)) {
-        keyboardTarget.current = null
-        const parked = parkedFrom.current
-        parkedFrom.current = null
-        // The day number is what survives, not the date: a burst that parked from a month the
-        // caller never drew leaves `parked` outside the grid on screen, and the reader is standing
-        // on that day number of the month that *is* on screen.
-        const back = parked && days.some((day) => day.inMonth && day.date === parked)
-          ? parked
-          : parked
-          ? dayInMonth(firstOfMonth, Number(parked.slice(8, 10)))
-          : activeDate
-
-        // The cursor is deliberately not assigned here. The render this asks for reconciles it —
-        // `activeDate` is `back` in that render — and a second assignment would be a line no check
-        // could ever distinguish from its absence.
-        if (back) requested.value = back
-
-        // The focus moves only from where this component parked it. A reader who moved it
-        // somewhere else while the request was outstanding — another control, another part of the
-        // page — is not pulled back into a calendar they have left. `keyboardTarget` is already
-        // cleared above, so the cell's own `focus` handler agrees rather than fighting this.
-        if (back && document.activeElement === gridRef.current) dayElement(back)?.focus()
-      }
+    const change = focusAfterRender({
+      firstOfMonth,
+      activeDate,
+      days,
+      requestedDate,
+      target: keyboardTarget.current,
+      parked: parkedFrom.current,
+      wasOn: focusHere.current,
+      lost: focusLost(),
+      onGrid: document.activeElement === gridRef.current,
+    })
+    if (!change) return
+    if (change.kind === "restore") {
+      cursorDate.current = change.date
+      // A late answer must not scroll a reader back to the calendar.
+      dayElement(change.date)?.focus({ preventScroll: true })
       return
     }
 
-    dayElement(target)?.focus()
-    // Cleared after the focus call and not before it, so the `focus` handler below can tell the
-    // focus this moved from the focus a reader moved.
+    // Keep the target through a successful focus call so the cell's handler recognizes it.
+    if (change.kind === "focus") dayElement(change.date)?.focus()
     keyboardTarget.current = null
     parkedFrom.current = null
+    if (change.kind === "refused" && change.date) {
+      // The render this requests reconciles the cursor. A reader who left keeps the focus.
+      requested.value = change.date
+      if (change.focus) dayElement(change.date)?.focus()
+    }
   }, [activeDate, requestedDate])
 
   /** The focusable element of the cell for `date`, when it is on screen. */
@@ -300,19 +247,7 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   const shown = (key: string) =>
     monthShown(key, input.minDate, input.maxDate, input.availableByDate)
 
-  /**
-   * Move the roving focus to `date`, when it is a day of the month the cursor is in.
-   *
-   * The cursor's month rather than the rendered one, so an arrow that follows a month change is
-   * measured against the month it has just landed on. **No check holds this**, and saying so is
-   * the point: two real key presses always have a render between them, because each arrives as its
-   * own protocol message, so the rendered month is never stale by the time a press reads it. The
-   * case this guards needs a press that outruns a render, which no browser check here can produce —
-   * it is correct by construction and unproven by measurement.
-   */
   const moveTo = (date: string) => {
-    const from = cursorDate.current
-    if (!from || date.slice(0, 7) !== from.slice(0, 7)) return
     keyboardTarget.current = date
     cursorDate.current = date
     requested.value = date
@@ -379,52 +314,14 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    // Every key below counts from here and never from the render. Which of the reads that depend
-    // on this cursor a check actually holds is worth knowing before editing the handler, and each
-    // one says so where it is written: the month `requestMonth` asks for is held, and so is the day
-    // a refused request goes back to; the month guard inside `moveTo` is not, and neither is this
-    // handler's own count. A burst of key presses cannot tell the cursor from the rendered day,
-    // because each press arrives as its own protocol message and the page renders in between, so
-    // the two agree by the time any press reads them. The month arrows are the exception — two
-    // activations really can land before a render, and `pages/checks/system.ts` sends them.
-    const from = cursorDate.current
-    if (!from || event.altKey || event.ctrlKey || event.metaKey) return
-
-    // The grid's columns run the way the page reads, so on a right-to-left page the day after is
-    // to the left and ArrowLeft moves forward.
-    const ahead = getComputedStyle(event.currentTarget as Element).direction === "rtl" ? -1 : 1
-    switch (event.key) {
-      case "ArrowLeft":
-        moveTo(addDays(from, -ahead))
-        break
-      case "ArrowRight":
-        moveTo(addDays(from, ahead))
-        break
-      case "ArrowUp":
-        moveTo(addDays(from, -WEEK))
-        break
-      case "ArrowDown":
-        moveTo(addDays(from, WEEK))
-        break
-      case "Home":
-        moveTo(weekEnds(from, input.firstWeekday).first)
-        break
-      case "End":
-        moveTo(weekEnds(from, input.firstWeekday).last)
-        break
-      case "PageUp":
-        if (!requestMonth(-1, true)) return
-        break
-      case "PageDown":
-        if (!requestMonth(1, true)) return
-        break
-      default:
-        return
-    }
-
-    // Only for a key the grid answered. An unanswered Page Down still scrolls, which is what the
-    // reader expects of a page the grid has no month to give them.
-    event.preventDefault()
+    calendarKey(
+      event,
+      cursorDate.current,
+      input.firstWeekday,
+      () => getComputedStyle(event.currentTarget as Element).direction,
+      moveTo,
+      requestMonth,
+    )
   }
 
   return {
@@ -460,6 +357,128 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
       if (keyboardTarget.current === null) requested.value = date
     },
   }
+}
+
+/** An arrow's fallback day belongs only to the month and selection it was clicked on. */
+export function arrowStale(
+  pending: { from: string; selected: string | null } | null,
+  monthKey: string,
+  selectedDate: string | null,
+): boolean {
+  return pending !== null &&
+    (pending.from.slice(0, 7) !== monthKey || pending.selected !== selectedDate)
+}
+
+/** A render must not rewind a cursor already moved by the next press. */
+export function cursorAfterRender(
+  target: string | null,
+  cursor: string | undefined,
+  activeDate: string | undefined,
+): string | undefined {
+  return target === null ? activeDate : cursor
+}
+
+interface FocusRender {
+  firstOfMonth: string
+  activeDate: string | undefined
+  days: readonly GridDay[]
+  requestedDate: string | null
+  target: string | null
+  parked: string | null
+  wasOn: string | null
+  lost: boolean
+  onGrid: boolean
+}
+
+/** Decide which day, if any, should receive focus or the Tab stop after a render. */
+export function focusAfterRender({
+  firstOfMonth,
+  activeDate,
+  days,
+  requestedDate,
+  target,
+  parked,
+  wasOn,
+  lost,
+  onGrid,
+}: FocusRender):
+  | { kind: "restore" | "focus"; date: string }
+  | { kind: "refused"; date: string | undefined; focus: boolean }
+  | null {
+  if (target === null) {
+    // A replaced cell leaves focus on the body, just like a reader clicking away. Only
+    // the grid's own record of where focus was can tell us whether to bring it back.
+    if (wasOn === null || !lost) return null
+    const date = ISO_DAY.test(wasOn)
+      ? dayInMonth(firstOfMonth, Number(wasOn.slice(8, 10)))
+      : activeDate
+    return date && date !== wasOn ? { kind: "restore", date } : null
+  }
+
+  if (target === activeDate) return { kind: "focus", date: target }
+
+  // Only the render carrying this request can refuse it. An earlier render in a burst
+  // must leave a later press pending, even if its target is nowhere on this grid.
+  const inMonth = (date: string) => days.some((day) => day.inMonth && day.date === date)
+  if (target !== requestedDate || inMonth(target)) return null
+
+  // A burst can park from a month the caller never drew. Keep the day number instead.
+  const date = parked && inMonth(parked)
+    ? parked
+    : parked
+    ? dayInMonth(firstOfMonth, Number(parked.slice(8, 10)))
+    : activeDate
+  return { kind: "refused", date, focus: onGrid }
+}
+
+/** Count from the cursor even when a press arrives before the previous request is drawn. */
+export function calendarKey(
+  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "preventDefault">,
+  from: string | undefined,
+  firstWeekday: number,
+  direction: () => string,
+  moveTo: (date: string) => void,
+  requestMonth: CalendarFocus["requestMonth"],
+): void {
+  if (!from || event.altKey || event.ctrlKey || event.metaKey) return
+
+  const ahead = direction() === "rtl" ? -1 : 1
+  let date: string | undefined
+  switch (event.key) {
+    case "ArrowLeft":
+      date = addDays(from, -ahead)
+      break
+    case "ArrowRight":
+      date = addDays(from, ahead)
+      break
+    case "ArrowUp":
+      date = addDays(from, -WEEK)
+      break
+    case "ArrowDown":
+      date = addDays(from, WEEK)
+      break
+    case "Home":
+      date = weekEnds(from, firstWeekday).first
+      break
+    case "End":
+      date = weekEnds(from, firstWeekday).last
+      break
+    case "PageUp":
+      if (!requestMonth(-1, true)) return
+      break
+    case "PageDown":
+      if (!requestMonth(1, true)) return
+      break
+    default:
+      return
+  }
+
+  // Arrows at the month boundary still consume the key without moving the cursor.
+  if (date && date.slice(0, 7) === from.slice(0, 7)) moveTo(date)
+
+  // Only for a key the grid answered. An unanswered Page Down still scrolls, which is what the
+  // reader expects of a page the grid has no month to give them.
+  event.preventDefault()
 }
 
 /**
