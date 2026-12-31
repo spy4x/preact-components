@@ -214,8 +214,8 @@ preactThemeCss({
 - Each specifier brings the classes of its module and of every library module that one imports, in any
   package. A package root such as `@spy4x/preact-ui` brings everything its root export reaches,
   which leaves out the language files, so import subpaths.
-- List each language file the app loads, such as `@spy4x/preact-ui/i18n/de`: its text holds words
-  that are also class names, so the check names it when it is missing.
+- List each `@spy4x/preact-ui` language file the app loads, such as `@spy4x/preact-ui/i18n/de`: its
+  text holds words that are also class names, so the check names it when it is missing.
 - A specifier no `@spy4x/preact-*` package publishes throws, and the error names it.
 - `vite build` fails when a client or server bundle contains a library module with classes that no
   entry reaches, and names the module. The dev server does not check. The check knows modules loaded
