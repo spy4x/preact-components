@@ -363,6 +363,114 @@ function SheetControl(
   )
 }
 
+/** Draw the account controls in the mobile sheet once the user is known. */
+function renderSheetAccount(
+  { account, navigate, labels }: AppShellProps,
+  translator: Translator<string>,
+  themeId: string,
+  openLanguage: () => void,
+): JSX.Element | null {
+  const { user, tag } = account
+  if (!user) return null
+  const themes: readonly [AccountMenuTheme, string][] = [
+    [
+      "system",
+      labels?.accountMenu?.system ?? translate(translator, "AccountMenu.system", "System"),
+    ],
+    ["light", labels?.accountMenu?.light ?? translate(translator, "AccountMenu.light", "Light")],
+    ["dark", labels?.accountMenu?.dark ?? translate(translator, "AccountMenu.dark", "Dark")],
+  ]
+
+  return (
+    <div class="flex flex-col gap-1 py-2 first:pt-0" data-e2e="app-shell-sheet-account">
+      {account.headerHref === undefined
+        ? (
+          <div
+            class="flex items-center gap-3 px-3 py-2"
+            data-e2e="app-shell-sheet-account-header"
+          >
+            <AccountIdentity user={user} tag={tag} wrap />
+          </div>
+        )
+        : (
+          <SheetControl
+            href={account.headerHref}
+            navigate={navigate}
+            keyshortcuts={account.headerKeyshortcuts}
+            dataE2E="app-shell-sheet-account-header"
+            after={<IconChevronRight class="size-4 shrink-0 text-muted" />}
+          >
+            <AccountIdentity user={user} tag={tag} wrap />
+          </SheetControl>
+        )}
+      {(account.items ?? []).map((item, index) => (
+        <AccountEntry
+          key={`${index}-${item.label}`}
+          item={item}
+          navigate={navigate}
+          Control={SheetControl}
+        />
+      ))}
+      {account.language && (
+        <SheetControl
+          onClick={openLanguage}
+          dataE2E="app-shell-sheet-language"
+        >
+          <AccountLanguage
+            label={labels?.accountMenu?.language ??
+              translate(translator, "AccountMenu.language", "Language")}
+            language={account.language}
+          />
+        </SheetControl>
+      )}
+      {account.onThemeChange && (
+        <div role="radiogroup" aria-labelledby={themeId} data-e2e="app-shell-sheet-theme">
+          <div id={themeId} class="px-3 pt-2 pb-1 text-xs font-medium text-muted">
+            {labels?.accountMenu?.theme ?? translate(translator, "AccountMenu.theme", "Theme")}
+          </div>
+          <div class="flex gap-1 px-3">
+            {themes.map(([value, label]) => {
+              const checked = (account.theme ?? "system") === value
+              // The radio covers its segment, invisible, so it takes the click and draws the
+              // focus ring; the label's text names it. The sheet stays open on a choice.
+              return (
+                <label
+                  key={value}
+                  class={cn(
+                    "relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-[var(--radius-primary,0.5rem)] px-2 text-sm font-medium",
+                    checked ? entryCurrent : entryIdle,
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name={`${themeId}-choice`}
+                    value={value}
+                    checked={checked}
+                    class={cn(
+                      "absolute inset-0 m-0 cursor-pointer appearance-none rounded-[var(--radius-primary,0.5rem)] bg-transparent",
+                      focusRing,
+                    )}
+                    onChange={() => account.onThemeChange?.(value)}
+                    data-e2e={`app-shell-theme-${value}`}
+                  />
+                  {/* Painted above the transparent radio so axe reads its contrast; clicks still hit the input. */}
+                  <span class="pointer-events-none relative">{label}</span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {account.signOut && (
+        <>
+          <div role="separator" class="my-1 border-t border-subtle" />
+          <AccountEntry item={account.signOut} navigate={navigate} Control={SheetControl} />
+        </>
+      )}
+    </div>
+  )
+}
+
 /**
  * The frame every app draws: a skip link, the 72 px rail from `md`, the page in one centred column,
  * and on a phone the tab bar and its sheet.
@@ -449,14 +557,6 @@ export function AppShell(props: AppShellProps): JSX.Element {
     primary: false,
     kbdLabels: labels?.kbd,
   }
-  const themes: readonly [AccountMenuTheme, string][] = [
-    [
-      "system",
-      labels?.accountMenu?.system ?? translate(translator, "AccountMenu.system", "System"),
-    ],
-    ["light", labels?.accountMenu?.light ?? translate(translator, "AccountMenu.light", "Light")],
-    ["dark", labels?.accountMenu?.dark ?? translate(translator, "AccountMenu.dark", "Dark")],
-  ]
 
   const railBottom = (
     <>
@@ -512,94 +612,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
           <Entry item={bell} place="sheet" current={bellCurrent} {...entryPorts} />
         </div>
       )}
-      {user && (
-        <div class="flex flex-col gap-1 py-2 first:pt-0" data-e2e="app-shell-sheet-account">
-          {account.headerHref === undefined
-            ? (
-              <div
-                class="flex items-center gap-3 px-3 py-2"
-                data-e2e="app-shell-sheet-account-header"
-              >
-                <AccountIdentity user={user} tag={tag} wrap />
-              </div>
-            )
-            : (
-              <SheetControl
-                href={account.headerHref}
-                navigate={navigate}
-                keyshortcuts={account.headerKeyshortcuts}
-                dataE2E="app-shell-sheet-account-header"
-                after={<IconChevronRight class="size-4 shrink-0 text-muted" />}
-              >
-                <AccountIdentity user={user} tag={tag} wrap />
-              </SheetControl>
-            )}
-          {(account.items ?? []).map((item, index) => (
-            <AccountEntry
-              key={`${index}-${item.label}`}
-              item={item}
-              navigate={navigate}
-              Control={SheetControl}
-            />
-          ))}
-          {account.language && (
-            <SheetControl
-              onClick={() => languageOpen.value = true}
-              dataE2E="app-shell-sheet-language"
-            >
-              <AccountLanguage
-                label={labels?.accountMenu?.language ??
-                  translate(translator, "AccountMenu.language", "Language")}
-                language={account.language}
-              />
-            </SheetControl>
-          )}
-          {account.onThemeChange && (
-            <div role="radiogroup" aria-labelledby={themeId} data-e2e="app-shell-sheet-theme">
-              <div id={themeId} class="px-3 pt-2 pb-1 text-xs font-medium text-muted">
-                {labels?.accountMenu?.theme ?? translate(translator, "AccountMenu.theme", "Theme")}
-              </div>
-              <div class="flex gap-1 px-3">
-                {themes.map(([value, label]) => {
-                  const checked = (account.theme ?? "system") === value
-                  // The radio covers its segment, invisible, so it takes the click and draws the
-                  // focus ring; the label's text names it. The sheet stays open on a choice.
-                  return (
-                    <label
-                      key={value}
-                      class={cn(
-                        "relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-[var(--radius-primary,0.5rem)] px-2 text-sm font-medium",
-                        checked ? entryCurrent : entryIdle,
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={`${themeId}-choice`}
-                        value={value}
-                        checked={checked}
-                        class={cn(
-                          "absolute inset-0 m-0 cursor-pointer appearance-none rounded-[var(--radius-primary,0.5rem)] bg-transparent",
-                          focusRing,
-                        )}
-                        onChange={() => account.onThemeChange?.(value)}
-                        data-e2e={`app-shell-theme-${value}`}
-                      />
-                      {/* Painted above the transparent radio so axe reads its contrast; clicks still hit the input. */}
-                      <span class="pointer-events-none relative">{label}</span>
-                    </label>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-          {account.signOut && (
-            <>
-              <div role="separator" class="my-1 border-t border-subtle" />
-              <AccountEntry item={account.signOut} navigate={navigate} Control={SheetControl} />
-            </>
-          )}
-        </div>
-      )}
+      {renderSheetAccount(props, translator, themeId, () => languageOpen.value = true)}
     </div>
   )
 
