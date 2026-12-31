@@ -85,7 +85,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // (#2551) bring the bundle from 69,843 B to 70,047 B (#2554).
   // `TooltipCore`, which the icon trigger uses, now also places `Button`'s key hint: 70,778 B on
   // main to 71,496 B with this merged (#2704).
-  "island-command-palette.tsx": 72_000,
+  // One report per completed search, `onSearched`: 71,741 B on main to 72,180 B (#2755).
+  "island-command-palette.tsx": 73_000,
   // `Button`'s hotkey hint moved into `TooltipCore`, which brings signals and the hint bubble:
   // 29.6 KB to 40.3 KB (#2704).
   "island-copy-button.tsx": 42_000,
