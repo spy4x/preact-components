@@ -1,13 +1,39 @@
 /**
  * The small decisions behind `Combobox` and the components that share its keyboard table
  * (`TagInput`, `CommandPalette`): which key an event is, where the highlight starts, when a focus
- * change closes the popup and which prop names the input. Apart from the component so they can be
- * tested without a browser. Not an entry point of the package: an app imports `./combobox.tsx`
- * alone.
+ * change closes the popup, what to announce and which prop names the input. These decisions can
+ * be tested without a browser. This module is internal: an app imports `./combobox.tsx` alone.
  *
  * @module
  */
 import type { ComboboxKey, ComboboxState } from "./combobox.tsx"
+
+/**
+ * Choose what the live region announces. Opening or typing asks for results. Until then
+ * even a loading or empty list stays silent. A Create row alone offers a way forward in
+ * place of the empty message.
+ *
+ * Only typing calls for a count. Opening already announces the list and highlighted row,
+ * and while loading the visible rows still belong to the previous query.
+ */
+export function comboboxStatus(
+  { asked, hasText, loading, creates, matches, hasEmptyMessage }: {
+    asked: boolean
+    hasText: boolean
+    loading: boolean
+    creates: boolean
+    matches: number
+    hasEmptyMessage: boolean
+  },
+) {
+  const answersCreateOnly = creates && matches === 0
+  return {
+    answersLoading: loading && asked,
+    answersCreateOnly,
+    answersEmpty: !loading && !answersCreateOnly && hasEmptyMessage && asked,
+    announcesCount: !loading && hasText && matches > 0,
+  }
+}
 
 /**
  * Whether a focus change **out of the input** closes the popup.

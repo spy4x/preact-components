@@ -6,6 +6,7 @@ import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import {
   comboboxKey,
+  comboboxStatus,
   leavesCombobox,
   naming,
   openingState,
@@ -833,29 +834,14 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const content = needsVisible
     ? listboxContent(visible, query, emptyMessage)
     : { options: [], emptyMessage: undefined }
-  // "No matches" is an answer, and an answer needs a question. A combobox nobody has opened and
-  // nobody has typed in has asked nothing, so it says nothing — which is the whole of the defect
-  // this guards: with an empty `items` list, a page whose options are still arriving over the
-  // network used to render and announce "No matches" on a control nobody had touched. Open, or
-  // with a query in it, the message is the honest answer to a real question and is shown.
-  //
-  // A fetch in flight is not an answer either. An empty list while the caller is still loading
-  // says nothing about the query, and saying "No matches" then — shown, and spoken by the region
-  // below — is a claim the results contradict a moment later, on every keystroke of a search that
-  // fetches per keystroke. So loading takes the empty message's place, under the same question.
-  const answersLoading = loading && (isOpen.value || hasText)
-  // With a Create row on offer, "No matches" would read as a dead end, so the region says what the
-  // row offers instead, and nothing visible repeats it.
-  const answersCreateOnly = creates && visible.length === 0
-  const answersEmpty = !loading && !answersCreateOnly && content.emptyMessage !== undefined &&
-    (isOpen.value || hasText)
-  // The count answers one question — "what did my typing leave?" — so it is narrower than the
-  // message above on purpose: opening the list is answered by the list itself, which a reader
-  // announces along with the highlighted row, and a count repeated on every open would be noise
-  // over the top of it. Nothing to count is not a count of nothing: an empty result is the empty
-  // message's job, and announcing both would say the same thing twice.
-  // Not while loading: the rows on screen are the last query's, so their count is stale news.
-  const announcesCount = !loading && hasText && visible.length > 0
+  const { answersLoading, answersCreateOnly, answersEmpty, announcesCount } = comboboxStatus({
+    asked: needsVisible,
+    hasText,
+    loading,
+    creates,
+    matches: visible.length,
+    hasEmptyMessage: content.emptyMessage !== undefined,
+  })
   /**
    * The highlight, clamped to the list that is actually on screen.
    *
