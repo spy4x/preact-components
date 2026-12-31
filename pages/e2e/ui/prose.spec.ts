@@ -243,25 +243,54 @@ const firstColumnSpecs: Spec[] = [
           })
           const left = Math.round((1 - column / region) * 100)
           seen.push(`${name} at ${width}px: ${Math.round(column)} of ${region}px, ${left}% left`)
-          if (left < 25) throw new Error(seen.join("; "))
+          if (column > region * 0.75) throw new Error(seen.join("; "))
         }
       }
       return seen.join("; ")
     },
   },
   {
+    name: "Prose wide table alone in a shrink-to-fit parent at 320 px stays usable on the page",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 320, height: 844 })
+      const region = tableRegion(page, "Limits")
+      const [width, available, overflow] = await region.evaluate((box) => {
+        const available = box.clientWidth
+        const parent = document.createElement("div")
+        parent.style.width = "fit-content"
+        box.replaceWith(parent)
+        parent.append(box)
+        const root = document.documentElement
+        return [box.clientWidth, available, root.scrollWidth - root.clientWidth]
+      })
+      if (width < 160 || width > available || overflow > 0) {
+        throw new Error(`table occupies ${width}px of ${available}px, page overflow ${overflow}px`)
+      }
+    },
+  },
+  ...[390, 1440].map((width): Spec => ({
     name:
-      "Prose wide table at 390 px: Tab from the end of the scroll brings a link in the second " +
+      `Prose wide table at ${width} px: Tab from the end of the scroll brings a link in the second ` +
       "column out from under the first, in LTR and RTL",
     pageId: "ui",
     run: async (page) => {
-      await page.setViewportSize({ width: 390, height: 844 })
+      await page.setViewportSize({ width, height: 844 })
       const region = tableRegion(page, "Limits")
+      if (width === 1440) {
+        await region.evaluate((box) => {
+          box.style.width = "384px"
+          const first = box.querySelector("tbody td")
+          if (!first) throw new Error("the table has no cell")
+          first.textContent = "averylongunbrokenname".repeat(4)
+        })
+      }
       await region.locator("tbody td:nth-child(2)").first().evaluate((cell) => {
         // At the column's start, so the end of the scroll puts the link under the first column.
         cell.removeAttribute("align")
         cell.innerHTML = '<a href="#guide-prose-limits">20 attempts</a>'
       })
+      await page.evaluate(() => document.fonts.ready)
       const link = region.getByRole("link", { name: "20 attempts", exact: true })
       // `expectNotCovered` scrolls its target into view first, which would hide a failure here.
       const reachable = () =>
@@ -275,6 +304,12 @@ const firstColumnSpecs: Spec[] = [
       for (const dir of ["ltr", "rtl"] as const) {
         await region.focus()
         await scrollTable(region, dir, 1)
+        if (width === 1440) {
+          const column = await region.locator("tbody td").first().evaluate((cell) =>
+            cell.getBoundingClientRect().width
+          )
+          if (column > 384 * 0.75) throw new Error(`${dir}: first column takes ${column} of 384px`)
+        }
         await region.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }))
         if (await reachable()) throw new Error(`${dir}: the link is not under the first column`)
         await page.keyboard.press("Tab")
@@ -283,7 +318,7 @@ const firstColumnSpecs: Spec[] = [
         await expectNotCovered(link)
       }
     },
-  },
+  })),
   {
     name: "Prose tables with a spanning cell or a single column keep their first cells in the flow",
     pageId: "ui",

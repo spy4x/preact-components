@@ -766,8 +766,6 @@ export const PRESET_CSS: string = `/*
      focused link clear of the first column, which stays in view. */
   & :where([data-prose-table]) {
     @apply relative isolate overflow-x-auto rounded-sm;
-    scroll-padding-inline-start: 75%;
-    container-type: scroll-state;
   }
   /* Keep the shades on the region, composed with its focus ring. Putting a gradient behind
      the text instead would prevent contrast checks from reading the cells' background. */
@@ -787,15 +785,21 @@ export const PRESET_CSS: string = `/*
   /*
    * The first column stays in view, so a reader still knows which row a cell belongs to. It covers
    * the region's shade on that side, so it draws its own once the table is scrolled. The cap leaves
-   * room for the other columns beside a long unbroken name; container units would need size
-   * containment, which collapses a region inside a shrink-to-fit parent. A spanning cell makes the
+   * room for the other columns even in a narrow region on a wide screen. Give the size container
+   * an intrinsic width so it can stand alone in a shrink-to-fit parent. A spanning cell makes the
    * first cell of a row belong to another column, so such a table scrolls whole. The shade is a
    * scroll-state query, not a scroll-driven animation, which never finishes and so holds up
    * anything that waits for the page's animations. A browser without these queries draws none.
    */
+  & :where([data-prose-table]:has(> table tr > :nth-child(2)):not(:has([colspan], [rowspan]))) {
+    container-type: inline-size;
+    container-type: inline-size scroll-state;
+    contain-intrinsic-inline-size: 14rem;
+    scroll-padding-inline-start: 75%;
+  }
   & :where([data-prose-table] > table:not(:has([colspan], [rowspan])) :is(th, td):first-child:not(:only-child)) {
     @apply sticky start-0 z-1;
-    max-width: min(50vw, 24rem);
+    max-width: min(75cqi, 50vw, 24rem);
     background-color: var(--table-ground);
 
     @container scroll-state(scrollable: inline-start) {
