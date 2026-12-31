@@ -303,7 +303,9 @@ const firstColumnSpecs: Spec[] = [
           )
         })
       for (const dir of ["ltr", "rtl"] as const) {
-        await region.focus()
+        // A plain focus starts the guide's smooth page scroll. It can outlast the centring below and
+        // leave the link under the page header.
+        await region.evaluate((box) => box.focus({ preventScroll: true }))
         await scrollTable(region, dir, 1)
         if (width === 1440) {
           const column = await region.locator("tbody td").first().evaluate((cell) =>
