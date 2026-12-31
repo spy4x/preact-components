@@ -1225,6 +1225,44 @@ describe("mounted CommandPalette", () => {
     expect(p.reports).toEqual([{ query: "send", results: 1, selected: item, chosenPosition: 1 }])
   })
 
+  for (const inside of [{ takesText: true, run: () => {} }, { children: [option("Child")] }]) {
+    it(`reports only the root query when ${Object.keys(inside)[0]} is dismissed`, () => {
+      const p = palette([option("Send", inside), option("Send later")])
+      p.type("send")
+      p.key("Tab")
+      p.type("private draft")
+      p.close()
+      expect(p.reports).toEqual([{ query: "send", results: 2 }])
+    })
+  }
+
+  it("reports nothing when Enter meets a disabled row", () => {
+    const p = palette([option("Apple", { disabledReason: "Sold out" })])
+    p.type("app")
+    p.key("Enter")
+    expect(p.reports).toEqual([])
+    p.close()
+    expect(p.reports).toEqual([{ query: "app", results: 1 }])
+  })
+
+  it("counts the early answer a rejected search leaves listed", async () => {
+    const started = Promise.withResolvers<void>()
+    const answer = Promise.withResolvers<CommandPaletteOption[]>()
+    const p = palette([], (_query, _signal, show) => {
+      show([option("One"), option("Two")])
+      started.resolve()
+      return answer.promise
+    })
+    p.type("next")
+    await act(async () => {
+      await started.promise
+      answer.reject(new Error("no answer"))
+      await answer.promise.catch(() => {})
+    })
+    p.close()
+    expect(p.reports).toEqual([{ query: "next", results: 2 }])
+  })
+
   it("includes the correction shown for the first result", () => {
     const p = palette([option("Combobox"), option("Toast")])
     p.type("combobx")
