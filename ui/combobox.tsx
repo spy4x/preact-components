@@ -13,13 +13,13 @@ import {
   typingState,
 } from "./combobox-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
-import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
 import {
   listboxClass,
   listboxHeadingClasses,
   listboxOptionClass,
   listboxPanelClass,
+  placeListbox,
 } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
@@ -1161,50 +1161,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       autoOpensUp.value = false
       return
     }
-    const { style } = panel
-    const cell = "showPopover" in panel && field.closest("td, th")
-    const lift = cell && /auto|scroll/.test(getComputedStyle(cell).overflow)
-    if (lift) {
-      // Keep the list and its live messages in the same DOM tree, outside the cell's clip.
-      style.cssText = `position:fixed;inset:auto;margin:0;color:${getComputedStyle(panel).color}`
-      panel.popover = "manual"
-      panel.showPopover()
-    }
-    const anchor = field.getBoundingClientRect()
-    if (lift) style.width = `${anchor.width}px`
-    const bottom = viewportBottom()
-    const height = panel.offsetHeight
-    const below = bottom - anchor.bottom
-    const gap = 4 // The listbox's mt-1 / mb-1.
-    const up = lift
-      ? height + gap > below && anchor.top > below
-      : dropdownOpensUp(anchor, height, bottom)
-    autoOpensUp.value = up
-    // Marked now, not by the render this write sets off, so effects read the final placement.
-    panel.toggleAttribute("data-opens-up", up)
-    if (!lift) return
-
-    // When neither side fits, scroll the roomier side.
-    const room = Math.max(0, (up ? anchor.top : below) - gap)
-    if (messageInPanel || height > room) {
-      style.maxHeight = `${room}px`
-      style.overflowY = "auto"
-    }
-    style.left = `${anchor.left}px`
-    style[up ? "bottom" : "top"] = `${(up ? innerHeight - anchor.top : anchor.bottom) + gap}px`
-    const dismissIfMoved = () => {
-      const current = field.getBoundingClientRect()
-      if (current.top !== anchor.top || current.left !== anchor.left) close()
-    }
-    const viewport = globalThis
-    viewport.addEventListener("scroll", dismissIfMoved, true)
-    viewport.addEventListener("resize", close)
-    return () => {
-      viewport.removeEventListener("scroll", dismissIfMoved, true)
-      viewport.removeEventListener("resize", close)
-      panel.removeAttribute("popover")
-      panel.removeAttribute("style")
-    }
+    return placeListbox(field, panel, autoOpensUp, close, messageInPanel)
   }, [isOpen.value, messageInPanel, answersLoading, answersEmpty, rows.length, creates])
 
   // The message can grow with each keystroke without changing the panel's position.

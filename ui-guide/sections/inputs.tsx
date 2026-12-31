@@ -2612,7 +2612,8 @@ export const inputDemos = {
         name: "suggestions",
         type: "readonly string[]",
         default: "[]",
-        description: "Tags to offer while typing; chosen ones are hidden.",
+        description:
+          "Tags to offer while typing. Chosen tags are hidden. In scrolling table cells, suggestions open in the browser’s top layer.",
       },
       {
         name: "ariaLabel",

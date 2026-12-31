@@ -1,6 +1,61 @@
 // Not exported from the package: the listbox pieces `Combobox` and `TagInput` share, so both popups
 // look and read the same without either component exporting its internals.
 import { join } from "@spy4x/preact-cn/join"
+import type { Signal } from "@preact/signals"
+import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
+
+/** Position the open panel before paint, lifting it out of a scrolling cell's clip. */
+export function placeListbox(
+  field: HTMLElement,
+  panel: HTMLElement,
+  autoOpensUp: Signal<boolean>,
+  close: () => void,
+  messageInPanel = false,
+): (() => void) | undefined {
+  const { style } = panel
+  const cell = "showPopover" in panel && field.closest("td, th")
+  const lift = cell && /auto|scroll/.test(getComputedStyle(cell).overflow)
+  if (lift) {
+    // Keep the list and its live messages in the same DOM tree, outside the cell's clip.
+    style.cssText = `position:fixed;inset:auto;margin:0;color:${getComputedStyle(panel).color}`
+    panel.popover = "manual"
+    panel.showPopover()
+  }
+  const anchor = field.getBoundingClientRect()
+  if (lift) style.width = `${anchor.width}px`
+  const bottom = viewportBottom()
+  const height = panel.offsetHeight
+  const below = bottom - anchor.bottom
+  const gap = 4 // The listbox's mt-1 / mb-1.
+  const up = lift
+    ? height + gap > below && anchor.top > below
+    : dropdownOpensUp(anchor, height, bottom)
+  autoOpensUp.value = up
+  // Marked now, not by the render this write sets off, so effects read the final placement.
+  panel.toggleAttribute("data-opens-up", up)
+  if (!lift) return
+
+  // When neither side fits, scroll the roomier side.
+  const room = Math.max(0, (up ? anchor.top : below) - gap)
+  if (messageInPanel || height > room) {
+    style.maxHeight = `${room}px`
+    style.overflowY = "auto"
+  }
+  style.left = `${anchor.left}px`
+  style[up ? "bottom" : "top"] = `${(up ? innerHeight - anchor.top : anchor.bottom) + gap}px`
+  const dismissIfMoved = () => {
+    const current = field.getBoundingClientRect()
+    if (current.top !== anchor.top || current.left !== anchor.left) close()
+  }
+  addEventListener("scroll", dismissIfMoved, true)
+  addEventListener("resize", close)
+  return () => {
+    removeEventListener("scroll", dismissIfMoved, true)
+    removeEventListener("resize", close)
+    panel.popover = null
+    style.cssText = ""
+  }
+}
 
 /*
  * `min-h-11` makes every row a 44 px touch target, as tall as the library's other touch targets.
