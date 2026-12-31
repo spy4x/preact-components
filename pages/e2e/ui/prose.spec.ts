@@ -1,4 +1,5 @@
 import type { Locator, Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -279,6 +280,7 @@ const firstColumnSpecs: Spec[] = [
         await page.keyboard.press("Tab")
         await link.and(page.locator(":focus")).waitFor()
         if (!await reachable()) throw new Error(`${dir}: the first column covers the focused link`)
+        await expectNotCovered(link)
       }
     },
   },
