@@ -395,8 +395,7 @@ export default {
   "Kbd.then": "then",
   "Kbd.up": "Up arrow",
   "LanguageDialog.closeLabel": "Close",
-  "LanguageDialog.description":
-    "The language of menus, buttons and messages. Dates and numbers follow Formats.",
+  "LanguageDialog.description": "The language of menus, buttons and messages.",
   "LanguageDialog.done": "Done",
   "LanguageDialog.title": "Language",
   "LanguagePicker.automatic": "Automatic: {language}, like this device",

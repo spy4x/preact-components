@@ -126,7 +126,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `multiline?` (each line a textarea that grows as it wraps), `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
 - `LanguageDialog` (`language-picker`): `open`, `onClose`, `languages`, `current`, `onSelect`, `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?`, `pickerLabels?` — a `Modal` holding the list; a choice applies at once and the dialog stays open
-- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
+- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript but need a network connection
 - `LoadingSkeleton` (`loading-skeleton`): `rows`; `fields` draws a form's fields instead, with no card, for inside a card; the pulse stops under reduced motion
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
@@ -157,7 +157,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`, `chooseAttributes?` for that plan's "Choose" button's `data-*`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?`, `data-*?` (on the root) — one posting form per plan
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
-- `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65); each table of `html` in a focusable scroll region named by its caption, else the nearest heading or `<details>` summary before it, else `labels.table`, with a number from the second region of the same name ("Limits 2"); code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
+- `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65); each table of `html` in a focusable scroll region named by its caption, else the nearest heading or `<details>` summary before it, else `labels.table`, with a number from the second region of the same name ("Limits 2"), its first column staying in view unless a cell spans rows or columns; code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
 - `ProseCodeCopy` (`prose-copy`): `copy?` (clipboard port) — renders nothing; reveals and wires the copy buttons of `Prose` with `copyCode`, as a Fresh page's one island
 - `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line; a returned promise that rejects keeps the line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
 - `Radio` (`radio`): `children` (the label), `labelClass`, native radio attrs; forwards `ref`
@@ -311,8 +311,9 @@ Inside that polite area an error toast additionally carries `role="alert"`, whic
 every other variant carries `role="status"`. Both roles imply `aria-atomic`, so a reader announces
 the whole toast rather than the one text node that changed.
 
-The timer pauses while the pointer is over the stack or focus is inside it, and resumes with the
-time it had left once both have left — a toast is reachable by keyboard instead of a race. The
+The timer pauses while the pointer is over the stack, focus is inside it or a modal dialog blocks
+it. A toast that arrives behind a modal gets its full time after the last blocking dialog closes.
+An existing toast resumes with its remaining time once all three conditions clear. The
 pointer leaving does not resume a toast that focus is still inside, nor focus leaving one the
 pointer still rests on. Moving focus _within_ the stack, from a link in a toast's body to its
 dismiss control, does not resume it. Raising a toast's `duration` while it is on screen is the one
@@ -610,7 +611,8 @@ const { filters: f } = useUrlFilters({
 
 A supplementary hint on a trigger, revealed by hover and by keyboard focus, anchored with CSS. When
 it is revealed, a hint that would run past the left or right edge of the screen slides back inside
-it with an 8 px gutter.
+it with an 8 px gutter. If a scrolling cell would clip the hint, it opens in the browser's top
+layer. Scrolling the trigger away from that position or resizing the window dismisses it.
 Two rules go together and the component holds both: **a hint can be dismissed**, and **a hint can be
 pointed at**. Escape hides it and drops `aria-describedby` without moving focus, and it comes back on
 the next hover or focus; the surface takes pointer events and the gap between trigger and hint is the
@@ -2904,11 +2906,12 @@ While the app loads a language, `pending` puts a spinner on its row and a live r
 "Loading …"; once `current` changes, the region says the new language's name in that language.
 `unavailable` disables languages that cannot load now, with "Needs a connection" under each, and
 `failed` names one that could not load under the list. Rows are at least 44 px and wrap.
+If every row is disabled, Tab and dialog autofocus land on the list itself.
 
 `mode="links"` is a `<nav>` of plain `<a href hreflang lang>` links, `href(tag)` giving each
 address, with `aria-current="page"` on the current one and `aria-current="false"` on the others,
 so a framework that marks links to a parent section (`/` is one of `/fr`) leaves them alone: a
-website's footer, working with JavaScript off.
+website's footer, working with JavaScript off. Following a link needs a network connection.
 
 `mode="menu"` is a `Dropdown` of the same links for a website's header. Below `sm` its panel spans
 the nearest positioned ancestor 16 px in from each side, so inside a small `relative` wrapper it

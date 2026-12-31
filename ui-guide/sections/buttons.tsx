@@ -561,7 +561,7 @@ export const buttonDemos = {
         type: "boolean",
         default: "true, false on an icon button",
         description:
-          "Shows the key in a tooltip, on hover and on keyboard focus, with a fine pointer (mouse or trackpad). The shortcut works either way.",
+          "Shows the key in a tooltip, on hover and on keyboard focus, with a fine pointer (mouse or trackpad). The hint follows the visible part of the button as you scroll. The shortcut works either way.",
       },
       {
         name: "kbdLabels",

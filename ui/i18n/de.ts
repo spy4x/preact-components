@@ -399,8 +399,7 @@ export default {
   "Kbd.then": "dann",
   "Kbd.up": "Pfeil nach oben",
   "LanguageDialog.closeLabel": "Schließen",
-  "LanguageDialog.description":
-    "Die Sprache von Menüs, Schaltflächen und Meldungen. Datum und Zahlen richten sich nach „Formate“.",
+  "LanguageDialog.description": "Die Sprache von Menüs, Schaltflächen und Meldungen.",
   "LanguageDialog.done": "Fertig",
   "LanguageDialog.title": "Sprache",
   "LanguagePicker.automatic": "Automatisch: {language}, wie auf diesem Gerät",

@@ -161,7 +161,12 @@ steps:
           }
           range="$${base}..HEAD"
           echo "Scanning $${range}"
-          gitleaks git --redact --verbose --no-banner --log-opts="$${range}" .
+          # Keep the PR's config and ignore files out of Gitleaks' working directory.
+          git_dir="$(git rev-parse --absolute-git-dir)"
+          scan_dir="$(mktemp -d /tmp/gitleaks.XXXXXXXX)"
+          trap 'find "$${scan_dir:?}" -delete' EXIT
+          cd "$${scan_dir}"
+          GIT_DIR="$${git_dir}" gitleaks git --redact --verbose --no-banner --ignore-gitleaks-allow --log-opts="$${range}" .
 
   # The browser checks (`pages/README.md`, "Running a full run in parts"). They run in Playwright's
   # image, which carries Chromium and its system libraries; its tag matches the `playwright-core`

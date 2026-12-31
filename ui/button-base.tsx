@@ -32,8 +32,8 @@ function isLinkProps(props: ButtonProps | ButtonLinkProps): props is ButtonLinkP
 /** A disabled link's dimming: `:disabled` never matches an `<a>`, so it is written out. */
 const disabledLinkClasses = "pointer-events-none opacity-50"
 
-/** The `<a>` a button renders when it is given `href`. */
-function renderLink(
+/** Strip shortcut props and apply the same class defaults to links and native buttons. */
+function renderElement(
   {
     hotkey: _hotkey,
     hotkeyHint: _hotkeyHint,
@@ -42,97 +42,61 @@ function renderLink(
     variant = "primary",
     size = "md",
     class: className,
-    href,
-    navigate,
-    target,
-    download,
-    onClick,
-    disabled = false,
     children,
-    ...rest
-  }: ButtonLinkProps,
-  ref: Ref<HTMLAnchorElement> | null,
-  shortcuts: string | undefined,
+    ...props
+  }: ButtonProps | ButtonLinkProps,
+  ref: Ref<HTMLButtonElement | HTMLAnchorElement> | null,
   compose: ButtonClassComposer,
+  shortcuts?: string,
 ): VNode {
-  if (disabled) {
+  if (isLinkProps(props)) {
+    const { href, navigate, target, download, onClick, disabled, ...rest } = props
+    const anchorRef = ref as Ref<HTMLAnchorElement> | null
+    if (disabled) {
+      return (
+        <a
+          aria-keyshortcuts={shortcuts}
+          {...rest}
+          ref={anchorRef}
+          role="link"
+          aria-disabled="true"
+          class={compose(variant, size, join(disabledLinkClasses, className))}
+        >
+          {children}
+        </a>
+      )
+    }
     return (
       <a
         aria-keyshortcuts={shortcuts}
         {...rest}
-        ref={ref}
-        role="link"
-        aria-disabled="true"
-        class={compose(variant, size, join(disabledLinkClasses, className))}
+        ref={anchorRef}
+        href={href}
+        target={target}
+        download={download}
+        class={compose(variant, size, className)}
+        onClick={(event) => {
+          onClick?.(event)
+          followLinkClick(event, { href, navigate, target, download })
+        }}
       >
         {children}
       </a>
     )
   }
-  return (
-    <a
-      aria-keyshortcuts={shortcuts}
-      {...rest}
-      ref={ref}
-      href={href}
-      target={target}
-      download={download}
-      class={compose(variant, size, className)}
-      onClick={(event) => {
-        onClick?.(event)
-        followLinkClick(event, { href, navigate, target, download })
-      }}
-    >
-      {children}
-    </a>
-  )
-}
 
-/** The native `<button>` a button renders without `href`. */
-function renderButton(
-  {
-    hotkey: _hotkey,
-    hotkeyHint: _hotkeyHint,
-    kbdLabels: _kbdLabels,
-    keyshortcuts: _keyshortcuts,
-    variant = "primary",
-    size = "md",
-    class: className,
-    type = "button",
-    busy = false,
-    busyLabel,
-    children,
-    ...rest
-  }: ButtonProps,
-  ref: Ref<HTMLButtonElement> | null,
-  shortcuts: string | undefined,
-  compose: ButtonClassComposer,
-): VNode {
-  if (!busy) {
-    return (
-      <button
-        aria-keyshortcuts={shortcuts}
-        {...rest}
-        ref={ref}
-        type={type}
-        class={compose(variant, size, className)}
-      >
-        {children}
-      </button>
-    )
+  const { type = "button", busy, busyLabel, ...rest } = props as ButtonProps
+  const attrs = {
+    "aria-keyshortcuts": shortcuts,
+    ...rest,
+    ref: ref as Ref<HTMLButtonElement> | null,
+    type,
+    class: compose(variant, size, className),
   }
+  if (!busy) return <button {...attrs}>{children}</button>
 
   return (
-    <button
-      aria-keyshortcuts={shortcuts}
-      {...rest}
-      ref={ref}
-      type={type}
-      class={compose(variant, size, className)}
-      aria-busy="true"
-      aria-disabled="true"
-      onClick={ignorePress}
-    >
+    <button {...attrs} aria-busy="true" aria-disabled="true" onClick={ignorePress}>
       <IconSpinner class="size-4" />
       {variant === "icon" ? null : busyLabel ?? children}
     </button>
@@ -156,11 +120,7 @@ export function createButton(compose: ButtonClassComposer): ButtonOverloads {
     if (props.hotkey !== undefined || props.keyshortcuts?.length) {
       return <HotkeyButton {...props} forwardedRef={ref} compose={compose} />
     }
-    return isLinkProps(props)
-      ? renderLink(props, ref as Ref<HTMLAnchorElement> | null, undefined, compose)
-      : renderButton(props, ref as Ref<HTMLButtonElement> | null, undefined, compose)
-    // One implementation takes either form's ref, which a ref typed for one element cannot be
-    // assigned to; the overloads are what tie each form to its own element's ref.
+    return renderElement(props, ref, compose)
   }) as ButtonOverloads
 }
 
@@ -202,9 +162,7 @@ function HotkeyButton(
   const ref = useMergedRef(own, forwardedRef)
   const announced = hotkey === undefined ? keyshortcuts : [hotkey, ...keyshortcuts]
   const shortcuts = idle ? ariaKeyShortcutList(announced, apple) : undefined
-  const element = link
-    ? renderLink(props, ref as Ref<HTMLAnchorElement>, shortcuts, compose)
-    : renderButton(props as ButtonProps, ref as Ref<HTMLButtonElement>, shortcuts, compose)
+  const element = renderElement(props, ref, compose, shortcuts)
   if (announced.length === 0 || !(hotkeyHint ?? variant !== "icon")) return element
   return (
     <KeyTooltip keys={idle ? announced[0] : undefined} apple={apple} labels={kbdLabels}>

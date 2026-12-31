@@ -19,6 +19,22 @@ export const BADGE_FILLED_GRAY = "border-subtle bg-track text-foreground"
 /** A filled accent badge's colours, `purple` by default. */
 export const BADGE_FILLED_ACCENT = "border-transparent bg-selected text-selected-foreground"
 
+/** A button with no size leaves the gap to the caller. */
+export const BUTTON_LAYOUT = "inline-flex items-center justify-center"
+
+/** Every sized button spaces its icon and text alike. */
+export const BUTTON_SPACED_LAYOUT = `${BUTTON_LAYOUT} gap-2`
+
+/** Shape, focus and disabled states shared by every button variant. */
+export const BUTTON_LOOK =
+  "rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+
+/** The icon button's colours at rest and on hover. */
+export const BUTTON_ICON = "bg-transparent text-muted hover:bg-hover hover:text-foreground"
+
+/** The medium icon button's square target, also used by the modal dismiss control. */
+export const BUTTON_ICON_MD = "size-11 sm:size-9"
+
 /**
  * Every `ToggleChips` and `LinkChips` chip, laid over a badge's classes: a 44 px touch target on a
  * phone, at least 44 px wide and tall with its label centred, 32 px tall (`min-h-8`) from `sm` up,

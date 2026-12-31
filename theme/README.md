@@ -448,9 +448,8 @@ behind an `rtl:` or `ltr:` variant is not reported: it already says which direct
 `registerSpacingTests({ ..., logicalDirection: true })` registers a second test that fails on each
 one; it is off by default, because an app that only ever renders left to right loses nothing.
 
-This repository holds its own packages to it in `infra/scripts/spacing-scale.test.ts`, with a list
-of the UI guide's files that still have physical classes and a list of the exact classes that must
-not flip.
+This repository enforces logical sides in `infra/scripts/spacing-scale.test.ts`. Each exception
+lists the exact classes that must stay fixed and explains why.
 
 Leave test files out: they spell out classes to assert on. Comments are read, because Tailwind's
 own scanner reads them and emits CSS for a class it finds there; a word counts only when it has the
@@ -467,13 +466,16 @@ instead of taken from the app's translations:
 - a literal `aria-label`, `title`, `placeholder`, `alt` or `label` attribute with a letter in it,
   on an element or a component (`<Field label="Email" />`). `TRANSLATED_ATTRIBUTES` lists them.
 
-Spaces, punctuation, digits and symbols alone are never flagged, and neither is the code inside
+In both places the rule follows both results of a ternary and both sides of `+`, `??` and `||`,
+even when nested. It skips conditions, function arguments, text without letters and code inside
 `<style>` and `<script>`. A literal may stay in two cases only:
 
-- **`translate="no"`** on the element or an ancestor, for text no language changes: a brand, a
-  code, a key name. Browsers' page translators skip it too.
-- **An ignore comment** on the line before: `// deno-lint-ignore ui-text/no-literal`, or inside
-  JSX `{/* deno-lint-ignore ui-text/no-literal */}`, which also works earlier on the same line.
+- **`translate={false}`** on the element or an ancestor, for a brand, code or key name.
+  For example, use `<code translate={false}>src/file.ts</code>` in typed Preact JSX.
+  The rule also accepts `translate="no"` and `translate={"no"}`.
+- **An ignore comment** such as `// deno-lint-ignore ui-text/no-literal` on the line before.
+  In JSX, `{/* deno-lint-ignore ui-text/no-literal */}` covers the rest of its line or,
+  on a line by itself, the next line. The rule reports unused block comments.
 
 An app lists the subpath under `lint.plugins` in its `deno.json`, at the version its import of
 `@spy4x/preact-theme` uses. `deno lint` resolves a plugin by its full specifier and does not read

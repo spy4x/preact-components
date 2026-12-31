@@ -286,10 +286,14 @@ export function Field(
     ? null
     : (
       <label for={labelTarget(labelFor, id)} class={join("pc-label", disabled && "opacity-50")}>
-        {label}
-        {(required === true || asksRequired(control)) && (
-          <span aria-hidden="true" class="ms-1 text-danger">*</span>
-        )}
+        {required === true || asksRequired(control)
+          ? (
+            <span>
+              {label}
+              <span aria-hidden="true" class="ms-1 text-danger">*</span>
+            </span>
+          )
+          : label}
       </label>
     )
 

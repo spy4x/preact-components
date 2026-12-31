@@ -7,11 +7,10 @@
  * - a literal `aria-label`, `title`, `placeholder`, `alt` or `label` attribute with a letter in it,
  *   on an element or a component (`<Field label="Email" />`).
  *
- * Text with no letter (spaces, punctuation, digits, symbols) is never flagged. Two ways let a
- * literal stay: `translate="no"` on the element or an ancestor, for text no language changes (a
- * brand, a code, a key name), and a `deno-lint-ignore ui-text/no-literal` comment on the line
- * before or earlier on the same line, as a line comment or, inside JSX, a comment in braces. The
- * text of `<style>` and `<script>` is code, not UI text, and is not read.
+ * Both positions also check ternary results and both sides of `+`, `??` and `||`. The rule skips
+ * `<style>`, `<script>` and elements marked `translate={false}` or `translate="no"`, including
+ * descendants. A `deno-lint-ignore ui-text/no-literal` line comment skips the next line. In JSX,
+ * a block comment skips the rest of its line or, on a line by itself, the next line.
  *
  * An app lists `jsr:@spy4x/preact-theme@<version>/lint` under `lint.plugins` in its `deno.json`,
  * and starts each file it has yet to translate with a `deno-lint-ignore-file ui-text/no-literal`
@@ -129,20 +128,22 @@ function nameOf(node: unknown): string {
   return field(name, "type") === "JSXIdentifier" ? String(field(name, "name")) : ""
 }
 
-/** Whether a JSX element carries `translate="no"`. */
+/** Only a static translate marker exempts an element. */
 function markedUntranslated(element: DenoLintNode): boolean {
   const attributes = field(field(element, "openingElement"), "attributes")
   return Array.isArray(attributes) &&
-    attributes.some((attribute) =>
-      field(attribute, "type") === "JSXAttribute" && nameOf(attribute) === "translate" &&
-      literalText(field(attribute, "value")) === "no"
-    )
+    attributes.some((attribute) => {
+      if (field(attribute, "type") !== "JSXAttribute" || nameOf(attribute) !== "translate") {
+        return false
+      }
+      const value = field(attribute, "value")
+      const expression = field(value, "expression")
+      return literalText(value) === "no" ||
+        (field(expression, "type") === "Literal" && field(expression, "value") === false)
+    })
 }
 
-/**
- * Whether text is left alone, given its ancestors: an element it sits in, the one it belongs to
- * included, carries `translate="no"`, or is a `<style>` or `<script>`.
- */
+/** Skip marked elements and code, including their descendants. */
 function exempt(ancestors: readonly DenoLintNode[]): boolean {
   return ancestors.some((node) =>
     node.type === "JSXElement" &&
@@ -159,7 +160,7 @@ function quote(text: string): string {
 
 const HINT =
   `Take the text from the app's translations. For text no language changes (a brand, a ` +
-  `code, a key name), put translate="no" on the element.`
+  `code, a key name), put translate={false} on the element.`
 
 /** The text of the comment that lets the literal after it stay. */
 const IGNORE = "deno-lint-ignore ui-text/no-literal"
@@ -169,19 +170,18 @@ function createNoLiteral(
   context: DenoLintRuleContext,
 ): Record<string, (node: DenoLintNode) => void> {
   const source = context.sourceCode.text
-  /** The 0-based line of an offset in the source. */
-  const lineOf = (offset: number) => source.slice(0, offset).split("\n").length - 1
-  /**
-   * The lines whose literal an ignore comment in JSX braces lets stay: the line the comment ends on
-   * and the one after it. `deno lint` itself honours the comment only as a line comment, which JSX
-   * text cannot hold, so the rule reads block comments itself. Line comments stay with `deno lint`,
-   * which would otherwise call them unused.
-   */
-  const ignored = new Set(
-    context.sourceCode.getAllComments()
-      .filter((comment) => comment.type === "Block" && comment.value.trim() === IGNORE)
-      .flatMap((comment) => [lineOf(comment.range[1]), lineOf(comment.range[1]) + 1]),
-  )
+  // Deno handles line comments. Index block ignores by the newline ending their target line.
+  const ignored = new Map<number, { range: [number, number]; used: boolean }>()
+  for (const { type, value, range } of context.sourceCode.getAllComments()) {
+    if (type !== "Block" || value.trim() !== IGNORE) continue
+    const end = source.indexOf("\n", range[1])
+    const before = source.slice(source.lastIndexOf("\n", range[0]) + 1, range[0]).trim()
+    const after = source.slice(range[1], end === -1 ? source.length : end).trim()
+    const standalone = (before === "{" && after === "}") || (!before && !after)
+    const target = standalone && end !== -1 ? source.indexOf("\n", end + 1) : end
+    if (ignored.has(target)) context.report({ range, message: "Unused ui-text/no-literal ignore" })
+    else ignored.set(target, { range, used: false })
+  }
 
   /** Report `text` at `node` unless it has no letter, is ignored or sits in an exempt element. */
   function check(node: DenoLintNode, text: string | undefined, where: string): void {
@@ -189,7 +189,12 @@ function createNoLiteral(
     const raw = source.slice(node.range[0], node.range[1])
     const start = node.range[0] + (raw.length - raw.trimStart().length)
     const end = node.range[1] - (raw.length - raw.trimEnd().length)
-    if (ignored.has(lineOf(start)) || exempt(context.sourceCode.getAncestors(node))) return
+    if (exempt(context.sourceCode.getAncestors(node))) return
+    const ignore = ignored.size && ignored.get(source.indexOf("\n", start))
+    if (ignore && start >= ignore.range[1]) {
+      ignore.used = true
+      return
+    }
     context.report({
       range: [start, end],
       message: `${where} "${quote(text)}" is not translated`,
@@ -197,18 +202,40 @@ function createNoLiteral(
     })
   }
 
+  /** Follow only expressions that can contribute literal text to the displayed value. */
+  function checkValue(node: DenoLintNode, value: unknown, where: string): void {
+    const type = field(value, "type")
+    const operator = field(value, "operator")
+    const conditional = type === "ConditionalExpression"
+    const binary = type === "BinaryExpression" || type === "LogicalExpression"
+    if (conditional || (binary && (operator === "+" || operator === "??" || operator === "||"))) {
+      for (const key of conditional ? ["consequent", "alternate"] : ["left", "right"]) {
+        const child = field(value, key) as DenoLintNode
+        checkValue(child, child, where)
+      }
+    } else {
+      check(node, literalText(value), where)
+    }
+  }
+
   return {
+    "Program:exit"() {
+      for (const { range, used } of ignored.values()) {
+        if (!used) context.report({ range, message: "Unused ui-text/no-literal ignore" })
+      }
+    },
     JSXText(node) {
       check(node, String(field(node, "value")), "Text")
     },
     JSXExpressionContainer(node) {
       if (field(node.parent, "type") === "JSXAttribute") return
-      check(node, literalText(field(node, "expression")), "Text")
+      checkValue(node, field(node, "expression"), "Text")
     },
     JSXAttribute(node) {
       const name = nameOf(node)
       if (!TRANSLATED_ATTRIBUTES.includes(name)) return
-      check(node, literalText(field(node, "value")), `The ${name} attribute`)
+      const value = field(node, "value")
+      checkValue(node, field(value, "expression") ?? value, `The ${name} attribute`)
     },
   }
 }
