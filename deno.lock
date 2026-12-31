@@ -11,16 +11,16 @@
     "jsr:@iuioiua/redis@1.1.10": "1.1.10",
     "jsr:@libs/qrcode@3.1.0": "3.1.0",
     "jsr:@simplewebauthn/server@14.0.3": "14.0.3",
-    "jsr:@spy4x/email@^1.171.0": "1.171.0",
-    "jsr:@spy4x/net@^1.171.0": "1.171.0",
-    "jsr:@spy4x/platform@^1.159.0": "1.171.0",
-    "jsr:@spy4x/platform@^1.171.0": "1.171.0",
-    "jsr:@spy4x/search@^1.135.0": "1.171.0",
-    "jsr:@spy4x/server@^1.169.0": "1.171.0",
-    "jsr:@spy4x/time@^1.153.1": "1.171.0",
-    "jsr:@spy4x/time@^1.171.0": "1.171.0",
-    "jsr:@spy4x/validation@^1.126.0": "1.156.0",
-    "jsr:@spy4x/validation@^1.171.0": "1.171.0",
+    "jsr:@spy4x/email@^1.175.0": "1.175.0",
+    "jsr:@spy4x/net@^1.175.0": "1.175.0",
+    "jsr:@spy4x/platform@^1.159.0": "1.175.0",
+    "jsr:@spy4x/platform@^1.175.0": "1.175.0",
+    "jsr:@spy4x/search@^1.135.0": "1.175.0",
+    "jsr:@spy4x/server@^1.169.0": "1.175.0",
+    "jsr:@spy4x/time@^1.153.1": "1.175.0",
+    "jsr:@spy4x/time@^1.175.0": "1.175.0",
+    "jsr:@spy4x/validation@^1.126.0": "1.175.0",
+    "jsr:@spy4x/validation@^1.175.0": "1.175.0",
     "jsr:@std/assert@1.0.19": "1.0.19",
     "jsr:@std/assert@^1.0.19": "1.0.19",
     "jsr:@std/async@^1.5.0": "1.5.1",
@@ -87,7 +87,7 @@
     "npm:marked@18.1.1": "18.1.1",
     "npm:minisearch@7.2.0": "7.2.0",
     "npm:playwright-core@1.64.0": "1.64.0",
-    "npm:postgres@4.2.0": "4.2.0",
+    "npm:postgres@4.3.0": "4.3.0",
     "npm:preact-render-to-string@6.7.0": "6.7.0_preact@10.29.8",
     "npm:preact-render-to-string@^6.6.3": "6.7.0_preact@10.29.8",
     "npm:preact@^10.28.2": "10.29.8_preact-render-to-string@6.7.0",
@@ -98,7 +98,7 @@
     "npm:tailwindcss@4.1.18": "4.1.18",
     "npm:vite@7.3.8": "7.3.8",
     "npm:wouter-preact@3.9.0": "3.9.0_preact@10.29.8_preact-render-to-string@6.7.0",
-    "npm:ws@8.23.1": "8.23.1"
+    "npm:ws@8.23.4": "8.23.4"
   },
   "jsr": {
     "@age/age-encryption@0.3.1": {
@@ -180,26 +180,26 @@
         "npm:reflect-metadata"
       ]
     },
-    "@spy4x/email@1.171.0": {
-      "integrity": "d2101eb3a9f6f2688d170179fdd38d6fe2237b4359d3fb5e98fc329aebc7ec50",
+    "@spy4x/email@1.175.0": {
+      "integrity": "372ab1c6070246f7d1250845944bf5a4caa343aec8d23810940db067ce1305c7",
       "dependencies": [
-        "jsr:@spy4x/time@^1.171.0"
+        "jsr:@spy4x/time@^1.175.0"
       ]
     },
     "@spy4x/net@1.156.0": {
       "integrity": "178a2dc563ad404db5bbb2ded6a7d014eb3605fe544a0640f6db68f01090bcf8"
     },
-    "@spy4x/net@1.171.0": {
-      "integrity": "6b19bc1f2f2ce05cfbb39d4922cbb4a9c536d277eb2a1331aee0a6550aeb0ade"
+    "@spy4x/net@1.175.0": {
+      "integrity": "c10c7c02fa52248d7d76e812fc97c4be97a65f70907f67f8a46f24152852874e"
     },
-    "@spy4x/platform@1.171.0": {
-      "integrity": "2583e5ccf9054894117097dcd81cbe85e74cedb124f8e1032fe9668fd8beb7a8",
+    "@spy4x/platform@1.175.0": {
+      "integrity": "2624c28fc6238f40de3bbab8e4686a9ae2a1bd3cef05499c4867c0cce5fef5a1",
       "dependencies": [
         "jsr:@hono/hono",
         "jsr:@spy4x/email",
         "jsr:@spy4x/net",
-        "jsr:@spy4x/time@^1.171.0",
-        "jsr:@spy4x/validation@^1.171.0",
+        "jsr:@spy4x/time@^1.175.0",
+        "jsr:@spy4x/validation@^1.175.0",
         "jsr:@std/crypto",
         "jsr:@std/csv",
         "jsr:@std/encoding@1.0.11",
@@ -212,15 +212,15 @@
         "npm:ws"
       ]
     },
-    "@spy4x/search@1.171.0": {
-      "integrity": "c30013f521672640b2659942451de7838fa8a540d74fbb41b3d80c5e07521db0",
+    "@spy4x/search@1.175.0": {
+      "integrity": "2d4c6cfe151636eaf2606a46f319c02af7dabab6762505bbe9b8f9c7d9a4a041",
       "dependencies": [
-        "jsr:@spy4x/platform@^1.171.0",
+        "jsr:@spy4x/platform@^1.175.0",
         "npm:minisearch"
       ]
     },
-    "@spy4x/server@1.171.0": {
-      "integrity": "cb2b38d806e4cc6498673a31a3d52e2056d3f428cc8981cd83bbb38ca2c0ddfb",
+    "@spy4x/server@1.175.0": {
+      "integrity": "4bc15c6dbe4ff3bcbb2f9a1b157a76f248a2c2fd04dd5379c6a2917c3f2077db",
       "dependencies": [
         "jsr:@age/age-encryption",
         "jsr:@hectorm/otpauth",
@@ -230,9 +230,9 @@
         "jsr:@simplewebauthn/server",
         "jsr:@spy4x/email",
         "jsr:@spy4x/net",
-        "jsr:@spy4x/platform@^1.171.0",
-        "jsr:@spy4x/time@^1.171.0",
-        "jsr:@spy4x/validation@^1.171.0",
+        "jsr:@spy4x/platform@^1.175.0",
+        "jsr:@spy4x/time@^1.175.0",
+        "jsr:@spy4x/validation@^1.175.0",
         "jsr:@std/crypto",
         "jsr:@std/encoding@1.0.11",
         "jsr:@std/path@1.1.6",
@@ -240,8 +240,8 @@
         "npm:postgres"
       ]
     },
-    "@spy4x/time@1.171.0": {
-      "integrity": "b40f2429706d24cce1bb10a6320d00fe900477d1fe7e5ad22639872995ab5b8c"
+    "@spy4x/time@1.175.0": {
+      "integrity": "91283c5d235cbcf15a8a58c0f85d9d7753de97c735b230e94471a850fb9eefc0"
     },
     "@spy4x/validation@1.156.0": {
       "integrity": "a813539b2252cebeb2582ed7c36bcbc26f5e149f6e832cf787f0241dc213eecb",
@@ -249,8 +249,8 @@
         "npm:arktype"
       ]
     },
-    "@spy4x/validation@1.171.0": {
-      "integrity": "c1a5d7e1424fd59b3e3c8adebbc4cebd170896ce67b0bb95194f05ac026d0533",
+    "@spy4x/validation@1.175.0": {
+      "integrity": "4c8e218d9c34e8da773c35b22ede370825f0a71623553f35afa7325f94a5967e",
       "dependencies": [
         "npm:arktype"
       ]
@@ -1354,8 +1354,8 @@
         "source-map-js"
       ]
     },
-    "postgres@4.2.0": {
-      "integrity": "sha512-9/HKJPaDuY7bhg97y8aYcTaF9hNAXGu85Fo/TNGnPkVoTGZWLsJNcLmhjv291K4mxC4glRdsfsbV42986JbntQ=="
+    "postgres@4.3.0": {
+      "integrity": "sha512-szNqTXEd4J7oYteLv420B2uDz1dVciUuS15aLjiJUdLma3vRpgxXJgX6cbYiAK8BfLmSwhhdnqe8xgC5Dsuy2w=="
     },
     "preact-render-to-string@6.7.0_preact@10.29.8": {
       "integrity": "sha512-Z4WR8fmLMRpdYqJ9i7vrlXSsSrxVJydwrkEXHapexfARbWfGb7vGcnvNQnIzN0cXciMVOlz/XLoiMCi9gUsy9Q==",
@@ -1474,8 +1474,8 @@
         "regexparam"
       ]
     },
-    "ws@8.23.1": {
-      "integrity": "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA=="
+    "ws@8.23.4": {
+      "integrity": "sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw=="
     }
   },
   "workspace": {
