@@ -831,17 +831,17 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const positions = itemIndex(items)
   const selectedIndex = selectionIndex(positions, value)
   const hasSelection = selectedIndex >= 0
-  const content = needsVisible
-    ? listboxContent(visible, query, emptyMessage)
-    : { options: [], emptyMessage: undefined }
-  const { answersLoading, answersCreateOnly, answersEmpty, announcesCount } = comboboxStatus({
-    asked: needsVisible,
+  const message = needsVisible
+    ? listboxContent(visible, query, emptyMessage).emptyMessage
+    : undefined
+  const [answersLoading, answersCreateOnly, answersEmpty, announcesCount] = comboboxStatus(
+    visible.length,
     hasText,
+    needsVisible,
     loading,
     creates,
-    matches: visible.length,
-    hasEmptyMessage: content.emptyMessage !== undefined,
-  })
+    message,
+  )
   /**
    * The highlight, clamped to the list that is actually on screen.
    *
@@ -1490,7 +1490,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
               }
             }}
           >
-            {answersLoading ? text.loading : content.emptyMessage}
+            {answersLoading ? text.loading : message}
           </p>
         )}
         {announcesCount && <span class="sr-only">{text.count(visible.length)}</span>}

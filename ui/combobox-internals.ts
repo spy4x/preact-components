@@ -17,22 +17,18 @@ import type { ComboboxKey, ComboboxState } from "./combobox.tsx"
  * and while loading the visible rows still belong to the previous query.
  */
 export function comboboxStatus(
-  { asked, hasText, loading, creates, matches, hasEmptyMessage }: {
-    asked: boolean
-    hasText: boolean
-    loading: boolean
-    creates: boolean
-    matches: number
-    hasEmptyMessage: boolean
-  },
+  matches: number,
+  hasText: boolean,
+  asked: boolean,
+  loading: boolean,
+  creates: boolean,
+  emptyMessage: unknown,
 ) {
+  const answersLoading = loading && asked
   const answersCreateOnly = creates && matches === 0
-  return {
-    answersLoading: loading && asked,
-    answersCreateOnly,
-    answersEmpty: !loading && !answersCreateOnly && hasEmptyMessage && asked,
-    announcesCount: !loading && hasText && matches > 0,
-  }
+  const answersEmpty = asked && !loading && !answersCreateOnly && emptyMessage !== undefined
+  const announcesCount = !loading && hasText && matches > 0
+  return [answersLoading, answersCreateOnly, answersEmpty, announcesCount] as const
 }
 
 /**
