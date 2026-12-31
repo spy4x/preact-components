@@ -1,6 +1,7 @@
 import { expectNotCovered } from "@spy4x/preact-playwright"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 export const specs: readonly Spec[] = [
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
@@ -785,6 +786,50 @@ export const specs: readonly Spec[] = [
         await input.press("Escape")
         await input.blur()
       }
+    },
+  },
+  {
+    name:
+      "TagInput: text typed before hydration satisfies the required field and submits once (#2906)",
+    pageId: "ui",
+    run: async (page) => {
+      const form = page.locator(`[data-e2e="required-form"]`)
+      const input = form.locator("#guide-required-tags")
+      const chips = form.getByRole("button", { name: /^Remove tag / })
+      let typed = false
+      const { before, after } = await beforeAndAfterHydration(page, async () => {
+        if (!typed) {
+          typed = true
+          await input.fill("early")
+          // Focus left here would turn the draft into a tag when the next field takes it.
+          await input.blur()
+        }
+        return await input.inputValue()
+      })
+      if (before !== "early") throw new Error(`the field held "${before}" before hydration`)
+      if (after !== "early") throw new Error(`hydration left "${after}" in the field`)
+
+      // Picking a city needs the hydrated form, so the field has read its text by the check below.
+      await form.locator("#guide-required-price").fill("12")
+      await form.locator("#guide-required-city").click()
+      await form.getByRole("option", { name: "Lisbon", exact: true }).click()
+      await form.getByRole("radio", { name: "Express", exact: true }).check()
+      const value = await input.inputValue()
+      const valid = await input.evaluate((node) => (node as HTMLInputElement).checkValidity())
+      const early = await chips.count()
+      if (value !== "early" || !valid || early !== 0) {
+        throw new Error(`before submit: field "${value}", valid ${valid}, ${early} tags`)
+      }
+
+      await form.locator(`[data-e2e="required-submit"]`).click()
+      await form.getByRole("button", { name: "Remove tag early", exact: true }).waitFor()
+      // The reload started the count at 0.
+      await form.getByText("submits: 1", { exact: true }).waitFor()
+      const count = await chips.count()
+      const left = await input.inputValue()
+      if (count !== 1 || left !== "") throw new Error(`submit left ${count} tags and "${left}"`)
+
+      await form.locator(`[data-e2e="required-reset"]`).click()
     },
   },
 ]
