@@ -3725,7 +3725,8 @@ and render it once per page: Escape then closes the open menu that holds focus a
 summary. Escape does nothing while focus is outside the menu, and a dialog opened over a menu closes
 alone. The menu also closes when focus moves out of it, by Tab, Shift+Tab or a click on another
 control, and focus stays where it went. It stays open when the person switches to another window and
-while a dialog above it has focus. A hydrated menu closes on Escape and when focus leaves it by itself. `MenuEscape` adds no arrow keys and no close on an outside press.
+while a dialog above it has focus. A hydrated menu closes on Escape and when focus leaves it by
+itself. `MenuEscape` adds no arrow keys and no close on an outside press.
 
 ### Checklist (`./checklist`)
 
