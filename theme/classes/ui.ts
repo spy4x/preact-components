@@ -1002,7 +1002,11 @@ export const PACKAGE: LibraryPackage = {
     },
     "ui/command-palette-internals.ts": {
       "classes": [],
-      "imports": [],
+      "imports": [
+        "ui/combobox-internals.ts",
+        "ui/combobox.tsx",
+        "ui/ime.ts",
+      ],
     },
     "ui/command-palette.tsx": {
       "classes": [
@@ -1129,14 +1133,12 @@ export const PACKAGE: LibraryPackage = {
         "icons/+index.tsx",
         "ui/backdrop-press.ts",
         "ui/bdi.tsx",
-        "ui/combobox-internals.ts",
         "ui/combobox.tsx",
         "ui/command-palette-internals.ts",
         "ui/composed-query.ts",
         "ui/hotkey-hint.tsx",
         "ui/hotkeys.ts",
         "ui/i18n.tsx",
-        "ui/ime.ts",
         "ui/palette-focus.ts",
         "ui/palette-pins.ts",
         "ui/palette-trigger.tsx",
