@@ -154,13 +154,13 @@ Deno.test("only duplicate hourly runs skip every heavy step after checking histo
       }
       for (const name of steps) {
         // No external commands can run, even if a guard is removed.
-        const guards = woodpecker.steps[name].commands.slice(0, name === "check" ? 2 : 1)
+        const guards = woodpecker.steps[name].commands.slice(0, name === "check" ? 3 : 1)
         const script = `
           PATH=""
           deno() {
             if [[ "$1" == run && "\${!#}" == infra/scripts/hourly.ts ]]; then
               echo lookup
-            else
+            elif [[ "$1" != install ]]; then
               echo work
               exit 0
             fi

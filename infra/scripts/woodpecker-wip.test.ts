@@ -11,7 +11,7 @@ interface When {
 
 interface Workflow {
   when: When[]
-  steps: Record<string, { when?: When | When[]; depends_on?: string[] }>
+  steps: Record<string, { when?: When | When[]; depends_on?: string[]; commands?: string[] }>
 }
 
 const read = async (name: string) =>
@@ -67,6 +67,13 @@ describe("the [WIP] pull request workflows", () => {
     expect(Object.keys(wip.steps)).toEqual(["check"])
     expect(wip.steps.check).toEqual(full.steps.check)
   })
+})
+
+Deno.test("check installs the dependencies, with retries, before any other command", () => {
+  expect(
+    full.steps.check.commands?.[0],
+    "In woodpecker.yml, restore the retried `deno install --frozen || …` as check's first command",
+  ).toMatch(/^deno install --frozen \|\| /)
 })
 
 Deno.test("publish-dry waits for check and reuses its Deno cache", () => {
