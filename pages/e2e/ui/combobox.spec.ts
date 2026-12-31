@@ -1080,7 +1080,19 @@ export const specs: readonly Spec[] = [
         await coin.press("ArrowDown")
         await coin.fill("no match")
         await coin.fill("no match ".repeat(30))
-        await checkPanel(status.getByText(/No coin matches/), true)
+        const message = status.getByText(/No coin matches/)
+        await checkPanel(message, true)
+        await coin.press("Tab")
+        if (!await page.locator("#guide-combobox-coin-status p:focus").count()) {
+          throw new Error("Tab did not reach the overflowing message")
+        }
+        await axeCleanIn(page, "#guide-combobox-coin-status p")
+        await page.keyboard.press("PageDown")
+        await page.waitForFunction(() =>
+          document.querySelector("#guide-combobox-coin-status p:focus")!.scrollTop > 0
+        )
+        await page.keyboard.press("Escape")
+        await coin.and(page.locator(':focus[aria-expanded="false"]')).waitFor()
         await coin.fill("")
         if (
           await popup.evaluate((node) => {

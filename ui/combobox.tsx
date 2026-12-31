@@ -48,7 +48,7 @@ import { useLabels } from "./i18n.tsx"
  * | `Home` / `End`        | not consumed, so the caret keeps them      | activates the first / last option       |
  * | `Enter`               | consumed, no-op                           | selects the active option, closes       |
  * | `Escape`              | consumed, no-op, reaches a dialog         | closes, drops the query, stops there    |
- * | `Tab`                 | not consumed anywhere                     | list closes when focus leaves the input |
+ * | `Tab`                 | moves to the next control                 | visits an overflowing message or closes |
  *
  * "Option" in the table means an enabled one: the keys skip a disabled option, and `Enter` on one
  * changes nothing.
@@ -991,6 +991,11 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   }
 
   const close = () => apply({ isOpen: false, activeIndex: -1 })
+  const handleBlur = ({ relatedTarget }: FocusEvent) => {
+    const input = inputRef.current
+    if (!input || input.disabled || relatedTarget === messageRef.current) return
+    if (leavesCombobox(input, relatedTarget as Node | null)) close()
+  }
   // Disabling cancels the interaction without asking a search caller to fetch again.
   useLayoutEffect(() => {
     if (!disabled) return
@@ -1095,6 +1100,12 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const handleKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
     // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
     if (isImeKeyPress(event)) return
+    const message = messageRef.current
+    if (event.key === "Tab" && !event.shiftKey && message?.tabIndex === 0) {
+      event.preventDefault()
+      message.focus()
+      return
+    }
     // A closed field shows the chosen item's label, which is not a query. The first character
     // typed into it replaces that label, as in the native pattern, instead of appending to it.
     if (replacesLabel(event)) event.currentTarget.select()
@@ -1164,18 +1175,17 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       autoOpensUp.value = false
       return
     }
-    const cell = typeof panel.showPopover === "function" && field.closest("td, th")
+    const { style } = panel
+    const cell = "showPopover" in panel && field.closest("td, th")
     const lift = cell && /auto|scroll/.test(getComputedStyle(cell).overflow)
     if (lift) {
       // Keep the list and its live messages in the same DOM tree, outside the cell's clip.
-      panel.style.cssText = `position:fixed;inset:auto;margin:0;color:${
-        getComputedStyle(panel).color
-      }`
+      style.cssText = `position:fixed;inset:auto;margin:0;color:${getComputedStyle(panel).color}`
       panel.popover = "manual"
       panel.showPopover()
     }
     const anchor = field.getBoundingClientRect()
-    if (lift) panel.style.width = `${anchor.width}px`
+    if (lift) style.width = `${anchor.width}px`
     const bottom = viewportBottom()
     const height = panel.offsetHeight
     const below = bottom - anchor.bottom
@@ -1191,25 +1201,32 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
     // When neither side fits, scroll the roomier side.
     const room = Math.max(0, (up ? anchor.top : below) - gap)
     if (messageInPanel || height > room) {
-      panel.style.maxHeight = `${room}px`
-      panel.style.overflowY = "auto"
+      style.maxHeight = `${room}px`
+      style.overflowY = "auto"
     }
-    panel.style.left = `${anchor.left}px`
-    if (up) panel.style.bottom = `${innerHeight - anchor.top + gap}px`
-    else panel.style.top = `${anchor.bottom + gap}px`
+    style.left = `${anchor.left}px`
+    style[up ? "bottom" : "top"] = `${(up ? innerHeight - anchor.top : anchor.bottom) + gap}px`
     const dismissIfMoved = () => {
       const current = field.getBoundingClientRect()
       if (current.top !== anchor.top || current.left !== anchor.left) close()
     }
-    globalThis.addEventListener("scroll", dismissIfMoved, true)
-    globalThis.addEventListener("resize", close)
+    const viewport = globalThis
+    viewport.addEventListener("scroll", dismissIfMoved, true)
+    viewport.addEventListener("resize", close)
     return () => {
-      globalThis.removeEventListener("scroll", dismissIfMoved, true)
-      globalThis.removeEventListener("resize", close)
+      viewport.removeEventListener("scroll", dismissIfMoved, true)
+      viewport.removeEventListener("resize", close)
       panel.removeAttribute("popover")
       panel.removeAttribute("style")
     }
   }, [isOpen.value, messageInPanel, answersLoading, answersEmpty, rows.length, creates])
+
+  // The message can grow with each keystroke without changing the panel's position.
+  useLayoutEffect(() => {
+    const message = messageRef.current
+    if (message?.popover && message.scrollHeight > message.clientHeight) message.tabIndex = 0
+    else message?.removeAttribute("tabindex")
+  })
 
   const messageClass = join(
     "px-3 py-2 text-center text-sm text-muted",
@@ -1297,13 +1314,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
           // editable combobox examples and a native select.
           onClick={openList}
           onKeyDown={handleKeyDown}
-          // Only one thing counts as "still here": focus staying on the input. A `Tab` from the input
-          // can land on a descendant, the clear button, and that is a leave, not a stay.
-          onBlur={(event) => {
-            if (event.currentTarget.disabled) return
-            if (!leavesCombobox(event.currentTarget, event.relatedTarget as Node | null)) return
-            close()
-          }}
+          onBlur={handleBlur}
         />
         <div class="pointer-events-none absolute inset-y-0 end-1 flex items-center sm:end-3">
           {!disabled && showClearButton && (hasSelection || hasText) && (
@@ -1477,22 +1488,23 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       */
       }
       <div id={statusId} role="status" aria-live="polite" aria-atomic="true">
-        {answersLoading && (
+        {(answersLoading || answersEmpty) && (
           <p
             ref={messageRef}
             data-opens-up={autoOpensUp.value || undefined}
             class={messageClass}
+            onBlur={handleBlur}
+            onKeyDown={(event) => {
+              const escape = event.key === "Escape"
+              if (escape || (event.key === "Tab" && event.shiftKey)) {
+                event.preventDefault()
+                event.stopPropagation()
+                inputRef.current?.focus()
+                if (escape) close()
+              }
+            }}
           >
-            {text.loading}
-          </p>
-        )}
-        {answersEmpty && (
-          <p
-            ref={messageRef}
-            data-opens-up={autoOpensUp.value || undefined}
-            class={messageClass}
-          >
-            {content.emptyMessage}
+            {answersLoading ? text.loading : content.emptyMessage}
           </p>
         )}
         {announcesCount && <span class="sr-only">{text.count(visible.length)}</span>}
