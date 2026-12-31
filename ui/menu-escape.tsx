@@ -1,14 +1,16 @@
 import { useEffect } from "preact/hooks"
-import { MENU_GROUP } from "./menu-group.ts"
+import { focusLeavesMenu, MENU_GROUP } from "./menu-group.ts"
 import { isPlainEscape } from "./ime.ts"
 
 /**
  * Renders nothing; once mounted, Escape closes the open server-rendered menu that holds focus, a
  * `Dropdown`, a `LanguagePicker` with `mode="menu"` or `SiteHeader`'s phone menu, and moves focus
- * to the button that opened it.
+ * to the button that opened it. The menu also closes when focus moves out of it, as when Tab passes
+ * its last item, so it never hides the focused control; focus stays where it went.
  *
- * For a page that never hydrates those menus: a hydrated one closes on Escape by itself. Escape
- * does nothing while focus is outside the open menu, and a dialog opened over a menu closes alone.
+ * For a page that never hydrates those menus: a hydrated one does both by itself. Escape does
+ * nothing while focus is outside the open menu, and a dialog opened over a menu closes alone. The
+ * menu stays open while that dialog has focus and when the person switches to another window.
  *
  * Made to be a server-rendered page's tiny island under a strict Content Security Policy: it
  * emits no inline `<script>`. Re-export it from a file in `islands/` and render it once per page:
@@ -37,9 +39,18 @@ export function MenuEscape(): null {
       layer.open = false
       layer.querySelector<HTMLElement>(":scope > summary")?.focus()
     }
+    const onFocusOut = ({ target, relatedTarget }: FocusEvent) => {
+      if (!(target instanceof Element)) return
+      const menu = target.closest<HTMLDetailsElement>(`details[name="${MENU_GROUP}"][open]`)
+      if (menu && focusLeavesMenu(menu, relatedTarget)) menu.open = false
+    }
     // On `window`, after every `document` listener: a hydrated menu takes its own Escape first.
     globalThis.addEventListener("keydown", onKeyDown)
-    return () => globalThis.removeEventListener("keydown", onKeyDown)
+    globalThis.addEventListener("focusout", onFocusOut)
+    return () => {
+      globalThis.removeEventListener("keydown", onKeyDown)
+      globalThis.removeEventListener("focusout", onFocusOut)
+    }
   }, [])
   return null
 }

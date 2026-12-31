@@ -198,7 +198,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
-- `MenuEscape` (`menu-escape`): renders nothing; Escape closes the open server-rendered menu that holds focus, as a tiny island under a strict CSP
+- `MenuEscape` (`menu-escape`): renders nothing; Escape closes the open server-rendered menu that holds focus, and so does focus leaving it, as a tiny island under a strict CSP
 - `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `action?`, `error?`, `label?`, `loadError?`, `failedMessage?`, `expiredMessage?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`, `name?` (handed to the switch)
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`, `name?` (posts `name=on` through a hidden input while on and enabled, nothing otherwise, like a checkbox); no `required`: a switch is never empty
@@ -476,7 +476,8 @@ before then. Hydration puts the roles and the name back and takes the items out 
 An item a caller renders by hand keeps whatever role and `tabindex` it sets. For an item that
 posts, wrap a `DropdownItem` with `type="submit"` in a `<form role="none">`, as `Shell`'s form-post
 item does: it follows the same rule and posts with or without JavaScript. A page that never hydrates
-its menus gets Escape by rendering `MenuEscape` once (its section is below).
+its menus gets Escape, and menus that close when focus leaves them, by rendering `MenuEscape` once
+(its section is below).
 
 One menu is open at a time. The fallback `<details>` carries `name="pc-menu"`, `MENU_GROUP`, the
 exclusive group `SiteHeader`'s mobile menu joins too, so the browser closes the others as one
@@ -486,6 +487,9 @@ fallback joins no group. Once hydrated, a `Dropdown` also leaves open any member
 that mobile menu; its fallback there still closes that member. Pass `scrimClasses` when the panel acts as a sheet (such as a phone sheet
 below `sm`) to draw a backdrop element behind the open panel whose tap closes the menu without
 reaching the page underneath; left out, an outside press still reaches its target. `MENU_GROUP` is exported for any other `<details>` menu that should join.
+`focusLeavesMenu(menu, next)` tells such a menu, from a `focusout` event's `relatedTarget`, whether
+focus moved out of it and it should close. It is `false` when focus goes to no element (another
+window), to an element around the menu, or into a modal dialog above the menu.
 
 `vertical` defaults to `"auto"`, which prefers down. The menu flips up only when it does not fit
 below its trigger but fits above it, as for the last row of a long table. When it fits neither
@@ -3715,10 +3719,14 @@ and will be removed in the next major release.
 ### MenuEscape (`./menu-escape`)
 
 A page that renders `Dropdown`, `LanguagePicker` with `mode="menu"` or `SiteHeader` on the server and
-never hydrates them has menus Escape does not close. Re-export `MenuEscape` from a file in `islands/`
+never hydrates them has menus that Escape does not close and that stay open, over the page, when Tab
+moves past their last item. Re-export `MenuEscape` from a file in `islands/`
 and render it once per page: Escape then closes the open menu that holds focus and moves focus to its
-summary. It does nothing while focus is outside the menu, and a dialog opened over a menu closes
-alone. A hydrated menu keeps its own Escape. It adds no arrow keys and no close on an outside press.
+summary. Escape does nothing while focus is outside the menu, and a dialog opened over a menu closes
+alone. The menu also closes when focus moves out of it, by Tab, Shift+Tab or a click on another
+control, and focus stays where it went. It stays open when the person switches to another window and
+while a dialog above it has focus. A hydrated menu closes on Escape and when focus leaves it by
+itself. `MenuEscape` adds no arrow keys and no close on an outside press.
 
 ### Checklist (`./checklist`)
 

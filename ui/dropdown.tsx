@@ -7,7 +7,7 @@ import { readFallback } from "./dropdown-fallback.ts"
 import { dropdownOpensUp, scrollPaddingBottom, viewportBottom } from "./dropdown-flip.ts"
 import { dropdownKeyAction } from "./dropdown-internals.ts"
 export { dropdownOpensUp } from "./dropdown-flip.ts"
-export { MENU_GROUP } from "./menu-group.ts"
+export { focusLeavesMenu, MENU_GROUP } from "./menu-group.ts"
 import { buttonClasses } from "./button.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import {
@@ -587,7 +587,8 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
  * toggles it, and Tab walks its items. So it carries no menu roles either: no `role="menu"`,
  * `aria-orientation` or menu name on the panel and no `role="menuitem"` on its items, which a
  * screen reader would otherwise announce as a menu whose keys do nothing. A page that never
- * hydrates the menu gets Escape, and only Escape, by rendering `MenuEscape` once.
+ * hydrates the menu gets Escape, and a menu that closes when focus leaves it, by rendering
+ * `MenuEscape` once; it adds no arrow keys.
  *
  * **One menu open at a time.** The fallback joins the {@link MENU_GROUP} `<details>` group, so the
  * browser closes any other member, another fallback or `SiteHeader`'s mobile menu, as it opens. A

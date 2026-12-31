@@ -6,7 +6,13 @@ import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, holdTimer, paintedRgb, showArabic } from "./ui/shared.ts"
+import {
+  contrast,
+  expectClosesWhenFocusLeaves,
+  holdTimer,
+  paintedRgb,
+  showArabic,
+} from "./ui/shared.ts"
 
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
@@ -4763,6 +4769,53 @@ export const specs: readonly Spec[] = [
         await context.close()
       }
       return "modified clicks left the panel open, a plain click closed it"
+    },
+  },
+  {
+    name: "SiteHeader at 320 and 390 px: the phone menu closes when Tab or Shift+Tab leaves it, " +
+      "and the control Tab reaches is not covered",
+    pageId: "system",
+    run: async (page) => {
+      const header = page.locator(LANGUAGE_HEADER)
+      await expectClosesWhenFocusLeaves(page, {
+        menu: header.locator("details"),
+        before: header.getByRole("button", { name: "Try demo", exact: true }),
+        after: page.locator(`#demo-SiteHeader [data-e2e="site-header-bare-cta"]`),
+      })
+      return "closed at both ends, open in between"
+    },
+  },
+  {
+    name: "SiteHeader at 390 px: Escape in a modal dialog opened from the phone menu closes only " +
+      "the dialog, and focus returns to the control that opened it",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const header = page.locator(LANGUAGE_HEADER)
+      await header.locator(`[data-e2e="site-header-menu-button"]`).click()
+      await header.locator(`[data-e2e="site-header-panel"]`).evaluate((panel) => {
+        const trigger = document.createElement("button")
+        trigger.textContent = "Open a dialog"
+        const dialog = document.createElement("dialog")
+        dialog.dataset.e2e = "above-menu"
+        dialog.innerHTML = "<button>In the dialog</button>"
+        trigger.addEventListener("click", () => dialog.showModal())
+        panel.append(trigger)
+        document.body.append(dialog)
+      })
+      const trigger = header.getByRole("button", { name: "Open a dialog", exact: true })
+      const dialog = page.locator(`dialog[data-e2e="above-menu"]`)
+      await trigger.click()
+      await dialog.and(page.locator(":modal")).waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "hidden" })
+      if (!await header.locator("details").evaluate((menu) => (menu as HTMLDetailsElement).open)) {
+        throw new Error("the menu behind the dialog closed too")
+      }
+      if (!await trigger.evaluate((node) => node === document.activeElement)) {
+        throw new Error("focus is not on the control that opened the dialog")
+      }
+      return "only the dialog closed"
     },
   },
   {
