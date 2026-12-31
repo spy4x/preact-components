@@ -2457,7 +2457,7 @@ export const inputDemos = {
   },
   Combobox: {
     summary:
-      "A text field that filters a list as you type and picks one item from it, by keyboard or pointer.",
+      "Type to filter the options and pick one from a popup that can extend beyond a scrolling table cell.",
     wide: true,
     props: [
       { name: "items", type: "readonly T[]", description: "Everything that can be picked." },

@@ -586,7 +586,7 @@ export function UIGuide(
         </a>
 
         <header class="sticky top-0 z-30 h-14 border-b border-subtle bg-surface-overlay backdrop-blur">
-          <div class="mx-auto flex h-full max-w-screen-2xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
+          <div class="mx-auto flex h-full max-w-screen-2xl items-center px-4 max-[22.5rem]:ps-3 max-[22.5rem]:pe-1 min-[22.5rem]:gap-2 sm:gap-4 sm:px-6 lg:px-8">
             <button
               ref={trigger}
               type="button"
@@ -612,7 +612,9 @@ export function UIGuide(
               data-e2e="ui-guide-title"
             >
               {/* Never cut short: a name too long for the bar wraps at its hyphen instead. */}
-              <span class="text-sm leading-tight sm:text-base">{labels.title}</span>
+              <span class="text-xs leading-tight min-[22.5rem]:text-sm sm:text-base">
+                {labels.title}
+              </span>
               {version
                 ? (
                   <span class="hidden shrink-0 rounded-full bg-canvas px-2 text-xs font-medium text-muted lg:inline">
