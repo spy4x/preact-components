@@ -487,6 +487,7 @@ export default {
   "PlanCard.pastDue":
     "Deine letzte Zahlung ist fehlgeschlagen. Aktualisiere deine Zahlungsmethode, damit du deinen Tarif behältst.",
   "PlanCard.pending": "Einen Moment …",
+  "PlanCard.recommendation": "Empfohlen",
   "PlanCard.renews": "Verlängert sich am {date}",
   "PlanCard.status.active": "Aktiv",
   "PlanCard.status.canceled": "Gekündigt",
