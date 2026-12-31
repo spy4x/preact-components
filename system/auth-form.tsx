@@ -119,6 +119,7 @@ import { followLinkClick } from "@spy4x/preact-ui/link"
 import { type ComponentChildren, Fragment, type JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
+import { authFormFocus, type FocusState } from "./auth-form-focus.ts"
 
 /** Active screen of {@link AuthForm}: `"sign-in"` or `"sign-up"`. */
 export type AuthMode = "sign-in" | "sign-up"
@@ -375,50 +376,29 @@ export function AuthForm(
   const codeRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
-  const prevStep = useRef<AuthStep | null>(step === "one-time-code" ? null : step)
-  const wasBusy = useRef(busy)
-  const lateHandOff = useRef(false)
+  const previous = useRef<FocusState | null>(null)
 
-  // Moves focus on a step change, or hands on focus a disabled submit button dropped when `busy`
-  // ends (or when a late error arrives). When both happen in the same render, an error hand-off
-  // wins over the new step's first field; without an error, the step change wins over returning to
-  // submit — see the module doc. Every run spends a hand-off still due.
   useEffect(() => {
-    const stepChanged = prevStep.current !== step
-    prevStep.current = step
-    const ended = wasBusy.current && !busy
-    wasBusy.current = busy
-    const late = lateHandOff.current && problem !== null
-    lateHandOff.current = false
-
-    const focusStepField = () => {
-      if (step === "one-time-code") codeRef.current?.focus()
-      else loginRef.current?.focus()
-    }
-
-    if (ended || late) {
+    const { target, state } = authFormFocus<HTMLElement>(previous.current, {
+      step,
+      busy,
+      problem: problem !== null,
+      login: loginRef.current,
+      code: codeRef.current,
+      message: messageRef.current,
+    }, () => {
       const form = formRef.current
-      const submit = form?.querySelector<HTMLButtonElement>(`button[type="submit"]`) ?? null
-      const active = document.activeElement
-      const dropped = active === null || active === document.body || active === submit
-      if (dropped && form) {
-        if (problem !== null) {
-          const field = problem.field && form.elements.namedItem(fieldNames[problem.field])
-          const target = field instanceof HTMLElement ? field : messageRef.current
-          target?.focus()
-          return
-        }
-        if (stepChanged) {
-          focusStepField()
-          return
-        }
-        lateHandOff.current = submit !== null
-        submit?.focus()
-        return
+      if (!form) return null
+      const field = problem?.field && form.elements.namedItem(fieldNames[problem.field])
+      return {
+        active: document.activeElement,
+        body: document.body,
+        submit: form.querySelector<HTMLButtonElement>(`button[type="submit"]`),
+        field: field instanceof HTMLElement ? field : null,
       }
-    }
-
-    if (stepChanged) focusStepField()
+    })
+    previous.current = state
+    target?.focus()
   }, [step, busy, problem?.message, problem?.field])
 
   const handleSubmit = (event: JSX.TargetedEvent<HTMLFormElement, SubmitEvent>) => {
