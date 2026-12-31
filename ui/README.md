@@ -858,8 +858,13 @@ was pressed: focus can fall to the page itself with the panel still open — a s
 focused control that vanished — and pulling it onto the trigger from there would move the person
 somewhere they did not go.
 
-All eight of those close paths are driven in a real browser in `pages/checks/ui.ts` — the five that
-return focus and the three that must not — and so is the move that opens the panel.
+In a table cell that scrolls, the panel opens in the browser's top layer, so the cell cannot clip it.
+Scrolling the trigger away or resizing the window then closes the panel, and focus that was inside
+goes back to the trigger.
+
+All ten of those close paths are driven in a real browser: the five that return focus and the three
+that must not in `pages/checks/ui.ts`, with the move that opens the panel, and the scroll and the
+resize in `pages/e2e/ui/date-range-picker.spec.ts`.
 
 `Custom…` is marked pressed while the custom fields are the live choice — the button was activated,
 either field was typed into, or the caller's `selectedPreset` is `"custom"` — and stops being

@@ -2661,7 +2661,7 @@ export const inputDemos = {
   },
   DateRangePicker: {
     summary:
-      "A filter-bar control that picks a date range from presets such as Last 7 days, or from two date fields.",
+      "A filter-bar control that picks a date range from presets such as Last 7 days, or from two date fields, in a panel that opens above scrolling table cells.",
     wide: true,
     props: [
       {

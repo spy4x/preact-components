@@ -1399,6 +1399,7 @@ export const PACKAGE: LibraryPackage = {
         "px-2",
         "py-1",
         "relative",
+        "resize",
         "ring-1",
         "ring-subtle",
         "rounded-md",
