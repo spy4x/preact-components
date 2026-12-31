@@ -247,6 +247,8 @@ describe("staticFiles", () => {
 
     it("serves partial byte ranges with 206 and Content-Range", async () => {
       const cases = [
+        ["bytes=0-0", "bytes 0-0/4", "1", "b"],
+        ["bytes=1-1", "bytes 1-1/4", "1", "o"],
         ["bytes=0-1", "bytes 0-1/4", "2", "bo"],
         ["bytes=2-3", "bytes 2-3/4", "2", "dy"],
         ["bytes=2-", "bytes 2-3/4", "2", "dy"],
