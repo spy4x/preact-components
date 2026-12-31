@@ -964,6 +964,7 @@ export const PACKAGE: LibraryPackage = {
         "justify-between",
         "justify-center",
         "justify-end",
+        "lg:text-end",
         "max-sm:hidden",
         "max-w-48",
         "max-w-full",

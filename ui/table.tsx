@@ -49,8 +49,9 @@ export interface TableProps {
    * Below `sm`, draw each body row as a card of its own, its cells one under another, instead of
    * a table that scrolls sideways. The header is then read by screen readers only, so give each
    * cell its column's name with {@link TableCellLabel}. From `sm` up nothing changes. `"lg"` keeps
-   * the cards up to `lg`, for a table whose columns do not fit a tablet either; the cells' own
-   * responsive classes then switch at `lg` too. Default `false`.
+   * the cards up to `lg`, for a table whose columns do not fit a tablet either; write
+   * the cells' own responsive classes for `lg` too (`lg:text-end`, not `sm:text-end`). Default
+   * `false`.
    */
   stacked?: boolean | "lg"
   class?: string
