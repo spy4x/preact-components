@@ -305,7 +305,7 @@ describe("FilterBar", () => {
 
     expect(html).toMatch(/data-e2e="filter-sort"[^>]*><span[^>]*>Order by<\/span>/)
     expect(menuLabel).toBe("Order by")
-    expect(html).toMatch(/<div[^>]*sm:hidden[^>]*>Order by<\/div>/)
+    expect(html).toMatch(/<div[^>]*aria-hidden="true"[^>]*>Order by<\/div>/)
   })
 
   it("adds an Order group and the direction to the trigger when the order names its directions", () => {
