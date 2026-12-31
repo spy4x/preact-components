@@ -654,7 +654,7 @@ function DropdownDemo() {
               <IconCog6Tooth class="size-4" />
               Settings
             </DropdownItem>
-            <DropdownItem class="text-red-600 dark:text-red-400" onClick={() => {}}>
+            <DropdownItem danger onClick={() => {}}>
               <IconTrashBin class="size-4" />
               Delete
             </DropdownItem>

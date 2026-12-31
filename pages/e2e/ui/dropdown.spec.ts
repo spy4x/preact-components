@@ -116,6 +116,7 @@ function itemFocusRingSpecs(): Spec[] {
       await page.keyboard.press("ArrowDown")
       await page.keyboard.press("ArrowDown")
       const button = await ring("Delete")
+      await axeCleanIn(page, `#demo-Dropdown [role="menu"][aria-label="Row actions"]`)
       const seen = JSON.stringify({ link, button })
       for (const item of [link, button]) {
         const { style, width, offset, color, radius } = item.ring
