@@ -2002,6 +2002,7 @@ export const PACKAGE: LibraryPackage = {
     "ui/faq-list.tsx": {
       "classes": [
         "[&::-webkit-details-marker]:hidden",
+        "absolute",
         "border-subtle",
         "border-y",
         "cursor-pointer",
@@ -2016,6 +2017,7 @@ export const PACKAGE: LibraryPackage = {
         "font-medium",
         "gap-4",
         "group-open/faq:rotate-180",
+        "has-[:target]:bg-selected-soft",
         "items-center",
         "justify-between",
         "list-none",
@@ -2023,14 +2025,15 @@ export const PACKAGE: LibraryPackage = {
         "motion-safe:transition-transform",
         "pb-4",
         "py-4",
+        "relative",
         "rounded-md",
         "scroll-mt-16",
         "size-5",
-        "target:bg-selected-soft",
         "text-base",
         "text-foreground",
         "text-muted",
         "text-sm",
+        "top-0",
       ],
       "imports": [
         "cn/cn.ts",
