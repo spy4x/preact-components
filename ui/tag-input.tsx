@@ -20,10 +20,8 @@ import {
 } from "./tag-input-internals.ts"
 import { fieldErrorClass } from "./field-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
-import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
-import { listboxClass, listboxOptionClass } from "./listbox-parts.tsx"
-import { useDismiss } from "./use-dismiss.ts"
+import { listboxClass, listboxOptionClass, placeListbox } from "./listbox-parts.tsx"
 import { useLabels } from "./i18n.tsx"
 
 /**
@@ -439,7 +437,9 @@ export function TagInput({
     // `form.requestSubmit()` or `Ctrl+Enter` while focused) see the committed tag and empty input.
     const form = inputRef.current?.form
     const onFormSubmit = () => commitDraftRef.current()
-    form?.addEventListener("submit", onFormSubmit, true)
+    const listeners = new AbortController()
+    const options = { capture: true, signal: listeners.signal }
+    form?.addEventListener("submit", onFormSubmit, options)
 
     // Track active presses in the capture phase via `mousedown`/`mouseup` (not `pointerdown`/
     // `pointerup`, which finish before synthetic `mousedown`/`blur` on touchscreens) so blur caused
@@ -456,39 +456,24 @@ export function TagInput({
       }, 0)
     }
     const pointerEndEvents = ["mouseup", "pointercancel"] as const
-    globalThis.addEventListener("mousedown", onPointerDown, true)
-    for (const type of pointerEndEvents) globalThis.addEventListener(type, onPointerEnd, true)
+    const viewport = globalThis
+    // Dismiss on a bubbling press, after the capture listener has recorded it for blur.
+    document.addEventListener("mousedown", (event) => {
+      if (isOpen.peek() && leavesTagInput(rootRef.current, event.target as Node)) close()
+    }, { signal: listeners.signal })
+    viewport.addEventListener("mousedown", onPointerDown, options)
+    for (const type of pointerEndEvents) viewport.addEventListener(type, onPointerEnd, options)
     return () => {
-      form?.removeEventListener("submit", onFormSubmit, true)
-      globalThis.removeEventListener("mousedown", onPointerDown, true)
-      for (const type of pointerEndEvents) globalThis.removeEventListener(type, onPointerEnd, true)
+      listeners.abort()
       clearPendingBlurCommit()
     }
   }, [])
 
-  useDismiss(rootRef, isOpen.value, () => close())
-
   // Measured before the browser paints the opened list, so an upward list is never drawn downward
   // first.
   useLayoutEffect(() => {
-    if (!shown) {
-      autoOpensUp.value = false
-      listRef.current?.removeAttribute("data-opens-up")
-      return
-    }
-    const field = fieldRef.current
-    const list = listRef.current
-    if (!field || !list) {
-      autoOpensUp.value = false
-      return
-    }
-    const up = dropdownOpensUp(
-      field.getBoundingClientRect(),
-      list.offsetHeight,
-      viewportBottom(),
-    )
-    autoOpensUp.value = up
-    list.toggleAttribute("data-opens-up", up)
+    if (shown) return placeListbox(fieldRef.current!, listRef.current!, autoOpensUp, close)
+    autoOpensUp.value = false
   }, [shown, visible.length])
 
   // Keep the highlighted suggestion on screen, as `Combobox` does.
