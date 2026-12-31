@@ -2,7 +2,7 @@
  * Shared by tooltips and control hints. The dark edge sits inside the bubble to keep its size.
  *
  * A module with no imports lets `ThemeToggle` share it without loading `Tooltip`, whose
- * `cn` brings `tailwind-merge` into a bundle. The placement helper below is not exported either.
+ * `cn` brings `tailwind-merge` into a bundle. The placement helper below is not exported from the package.
  */
 export const hintBubbleClasses =
   "block rounded-md bg-foreground px-2 py-1 text-xs text-canvas shadow-raised dark:bg-hover dark:text-foreground dark:inset-ring dark:inset-ring-[color:var(--color-muted-foreground)]"
