@@ -1190,7 +1190,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
 
     // When neither side fits, scroll the roomier side.
     const room = Math.max(0, (up ? anchor.top : below) - gap)
-    if (height > room) {
+    if (messageInPanel || height > room) {
       panel.style.maxHeight = `${room}px`
       panel.style.overflowY = "auto"
     }

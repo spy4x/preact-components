@@ -1079,7 +1079,7 @@ export const specs: readonly Spec[] = [
         if (await popup.isVisible()) throw new Error("Resize left a detached popup")
         await coin.press("ArrowDown")
         await coin.fill("no match")
-        await coin.fill("no match ".repeat(8))
+        await coin.fill("no match ".repeat(30))
         await checkPanel(status.getByText(/No coin matches/), true)
         await coin.fill("")
         if (
