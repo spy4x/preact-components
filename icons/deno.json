@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-icons",
-  "version": "20.13.5",
+  "version": "20.13.6",
   "exports": {
     ".": "./+index.tsx",
     "./registry": "./registry.tsx"

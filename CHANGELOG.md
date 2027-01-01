@@ -4,6 +4,13 @@ Release notes per version. Only `deno task release:bump` writes this file: add a
 `changelog.d/<slug>.md` file with "- " bullets when a commit subject is not enough, such as a
 breaking change or upgrade step.
 
+## 20.13.6
+
+### Changes
+
+- test(pages): keep SiteHeader language panel spec under deadline (#2999)
+- fix(ui): skip hidden images in ZoomableImages (#2997)
+
 ## 20.13.5
 
 ### Changes
