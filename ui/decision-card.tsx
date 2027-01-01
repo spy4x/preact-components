@@ -2,7 +2,7 @@ import { useSignal } from "@preact/signals"
 import { join } from "@spy4x/preact-cn/join"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Badge } from "./badge.tsx"
 import { Button, type ButtonProps } from "./button.tsx"
 import { Field } from "./field.tsx"
@@ -72,6 +72,9 @@ const DECISION_CARD_LABELS: DecisionCardLabels = {
 /** The heading level of a {@link DecisionCard}'s question. */
 export type DecisionCardHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6
 
+/** Where a tick-off {@link DecisionCard} places its "Add a note" and "Mark done" actions. */
+export type DecisionCardActionsPlacement = "bottom" | "top"
+
 export interface DecisionCardProps {
   /** The question, drawn as the card's heading. */
   title: string
@@ -127,6 +130,19 @@ export interface DecisionCardProps {
    * reader turned single-key shortcuts off, or for a card that is not the one being answered.
    */
   hotkeys?: boolean
+  /**
+   * Where a tick-off card (no `options`, no `onSend`, with `onDone`) places "Add a note" and
+   * "Mark done". `"top"` puts them on the first line beside `kind`/`position` so "Mark done" never
+   * moves with text length or note state, while the opened note stays below the context. Defaults
+   * to `"bottom"`.
+   */
+  actionsPlacement?: DecisionCardActionsPlacement
+  /**
+   * Milliseconds after mount during which answer callbacks (`onChoose`, `onSend`, `onDone`) ignore
+   * clicks, taps and answer hotkeys (`1`–`9`, `e`, `mod+enter`), so a double-press cannot answer
+   * an unread item. Controls stay enabled, and `n` and "More"/"Less" keep working. Defaults to `0`.
+   */
+  guardMs?: number
   /** Replaces any of the English words. */
   labels?: Partial<DecisionCardLabels>
   class?: string
@@ -183,8 +199,8 @@ function DecisionContext(
   const folded = useSignal(true)
   const overflowing = useSignal((context ?? "").split("\n").length > FOLDED_LINES)
 
-  // Hard line breaks are counted during render; a long line that wraps is measured here.
-  useEffect(() => {
+  // Hard line breaks are counted during render; a long line that wraps is measured before paint.
+  useLayoutEffect(() => {
     const element = contextBox.current
     if (element === null || !folded.value) return
     const measure = () => {
@@ -245,8 +261,12 @@ function orderDecisionOptions(
  * One item of a queue a person answers: a decision with options, a question with an open answer,
  * or a to-do to mark done. The question takes focus when the card mounts with `autoFocus`; `1` to
  * `9` choose an option, `n` opens and focuses the note, `e` marks it done and `mod+enter` sends
- * the typed answer. The keys match the physical key, so they work on any layout, and do nothing
- * in a field (except `mod+enter`) or with a modifier.
+ * the typed answer (or marks it done while the note is open without `onSend`). The keys match the
+ * physical key, so they work on any layout, and do nothing in a field (except `mod+enter`) or with
+ * a modifier.
+ *
+ * Pass `actionsPlacement="top"` on a tick-off card to keep "Add a note" and "Mark done" on the
+ * first line, and `guardMs` to ignore accidental double-press answers briefly after mount.
  *
  * The card owns no queue, data or toast: the app wraps it (a `Modal` on a desktop, a page on a
  * phone), saves the answer through the ports and moves to the next item itself. It draws no
@@ -272,6 +292,8 @@ export function DecisionCard(
     headingLevel = 2,
     autoFocus = false,
     hotkeys = true,
+    actionsPlacement = "bottom",
+    guardMs = 0,
     labels,
     class: className,
   }: DecisionCardProps,
@@ -295,6 +317,8 @@ export function DecisionCard(
 
   // Without options and with `onSend`, the answer field is the card's main action, so it is open.
   const answering = !choosing && onSend !== undefined
+  const topActions = actionsPlacement === "top" && !choosing && !answering && onDone !== undefined
+  const guarded = useRef(guardMs > 0)
   const noteOpen = useSignal(answering || defaultNote !== "")
   const text = useSignal(defaultNote)
   const trimmed = text.value.trim()
@@ -304,6 +328,18 @@ export function DecisionCard(
   useEffect(() => {
     if (autoFocus) heading.current?.focus()
   }, [])
+
+  useEffect(() => {
+    if (!(guardMs > 0)) {
+      guarded.current = false
+      return
+    }
+    guarded.current = true
+    const timer = setTimeout(() => {
+      guarded.current = false
+    }, guardMs)
+    return () => clearTimeout(timer)
+  }, [guardMs])
 
   useEffect(() => {
     const field = noteField.current
@@ -328,6 +364,18 @@ export function DecisionCard(
     { enabled: hotkeys },
   )
 
+  useHotkeys(
+    onDone !== undefined && onSend === undefined
+      ? [hotkeyActionBinding("mod+enter", () => {
+        if (!guarded.current) onDone(text.peek().trim())
+      }, () => root.current)]
+      : [],
+    {
+      enabled: hotkeys && !pending && onDone !== undefined && onSend === undefined &&
+        noteOpen.value,
+    },
+  )
+
   const Heading = `h${headingLevel}` as "h2"
   const noteLabel = answering
     ? words.answer
@@ -335,6 +383,40 @@ export function DecisionCard(
     ? words.noteOrAnswer
     : words.note
   const sendKey = hotkeys ? "mod+enter" : undefined
+  const noteToggle = !answering
+    ? (
+      <DecisionButton
+        variant="ghost"
+        class={topActions ? "max-sm:min-h-11" : TOGGLE_CLASS}
+        aria-expanded={noteOpen.value}
+        aria-controls={noteOpen.value ? noteId : undefined}
+        keyshortcuts={hotkeys ? ["n"] : undefined}
+        onClick={() => {
+          focusNote.current = !noteOpen.value
+          noteOpen.value = !noteOpen.value
+        }}
+      >
+        {onSend !== undefined && choosing ? words.addNoteOrAnswer : words.addNote}
+        <Chevron open={noteOpen.value} />
+      </DecisionButton>
+    )
+    : undefined
+  const markDoneButton = onDone !== undefined
+    ? (
+      <DecisionButton
+        variant={choosing || onSend !== undefined ? "secondary" : "primary"}
+        class="max-sm:min-h-11"
+        disabled={pending}
+        hotkey={hotkeys ? "e" : undefined}
+        aria-describedby={noticeId}
+        onClick={() => {
+          if (!guarded.current) onDone(trimmed)
+        }}
+      >
+        {words.markDone}
+      </DecisionButton>
+    )
+    : undefined
 
   return (
     <section
@@ -343,10 +425,34 @@ export function DecisionCard(
       class={join("flex flex-col gap-6", className)}
     >
       <header class="flex flex-col gap-2">
-        {(kind !== undefined || position !== undefined) && (
-          <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
-            {kind !== undefined && <Badge text={kind} tone="neutral" />}
-            {position !== undefined && <span>{position}</span>}
+        {(kind !== undefined || position !== undefined || topActions) && (
+          <div
+            class={join(
+              "flex flex-wrap items-center gap-2 text-sm text-muted",
+              topActions && "justify-between",
+            )}
+          >
+            {(kind !== undefined || position !== undefined) && (
+              topActions
+                ? (
+                  <div class="flex flex-wrap items-center gap-2">
+                    {kind !== undefined && <Badge text={kind} tone="neutral" />}
+                    {position !== undefined && <span>{position}</span>}
+                  </div>
+                )
+                : (
+                  <>
+                    {kind !== undefined && <Badge text={kind} tone="neutral" />}
+                    {position !== undefined && <span>{position}</span>}
+                  </>
+                )
+            )}
+            {topActions && (
+              <div class="ms-auto flex flex-wrap items-center gap-2">
+                {noteToggle}
+                {markDoneButton}
+              </div>
+            )}
           </div>
         )}
         <Heading
@@ -374,7 +480,9 @@ export function DecisionCard(
               class={OPTION_CLASS}
               disabled={pending}
               hotkey={hotkeys && index < NUMBERED ? String(index + 1) : undefined}
-              onClick={() => onChoose?.(option, trimmed)}
+              onClick={() => {
+                if (!guarded.current) onChoose?.(option, trimmed)
+              }}
             >
               <span class="flex min-w-0 flex-1 flex-col gap-1">
                 <span class="flex flex-wrap items-baseline gap-2">
@@ -398,69 +506,47 @@ export function DecisionCard(
         </div>
       )}
 
-      <div class="flex flex-col gap-3">
-        {!answering && (
-          <DecisionButton
-            variant="ghost"
-            class={TOGGLE_CLASS}
-            aria-expanded={noteOpen.value}
-            aria-controls={noteOpen.value ? noteId : undefined}
-            keyshortcuts={hotkeys ? ["n"] : undefined}
-            onClick={() => {
-              focusNote.current = !noteOpen.value
-              noteOpen.value = !noteOpen.value
-            }}
-          >
-            {onSend !== undefined && choosing ? words.addNoteOrAnswer : words.addNote}
-            <Chevron open={noteOpen.value} />
-          </DecisionButton>
-        )}
-        {noteOpen.value && (
-          <Field id={noteId} label={noteLabel}>
-            <Textarea
-              ref={noteField}
-              rows={3}
-              // `defaultValue`, not `value`: Preact overwrites a hydrated `<textarea>`'s `value`
-              // before effects run, dropping text typed or cleared before hydration.
-              defaultValue={text.value}
-              onInput={(event) => {
-                const next = event.currentTarget.value
-                text.value = next
-                onNote?.(next)
-              }}
-            />
-          </Field>
-        )}
-        {(answering || (choosing && onSend !== undefined && noteOpen.value) ||
-          onDone !== undefined) && (
-          <div class="flex flex-wrap gap-2">
-            {onSend !== undefined && (answering || noteOpen.value) && (
-              <DecisionButton
-                variant={answering ? "primary" : "secondary"}
-                class="max-sm:min-h-11"
-                disabled={pending || trimmed === ""}
-                hotkey={sendKey}
-                aria-describedby={noticeId}
-                onClick={() => onSend(trimmed)}
-              >
-                {answering ? words.sendAnswer : words.sendOwnAnswer}
-              </DecisionButton>
-            )}
-            {onDone !== undefined && (
-              <DecisionButton
-                variant={choosing || onSend !== undefined ? "secondary" : "primary"}
-                class="max-sm:min-h-11"
-                disabled={pending}
-                hotkey={hotkeys ? "e" : undefined}
-                aria-describedby={noticeId}
-                onClick={() => onDone(trimmed)}
-              >
-                {words.markDone}
-              </DecisionButton>
-            )}
-          </div>
-        )}
-      </div>
+      {(!topActions || noteOpen.value) && (
+        <div class="flex flex-col gap-3">
+          {!topActions && noteToggle}
+          {noteOpen.value && (
+            <Field id={noteId} label={noteLabel}>
+              <Textarea
+                ref={noteField}
+                rows={3}
+                // `defaultValue`, not `value`: Preact overwrites a hydrated `<textarea>`'s `value`
+                // before effects run, dropping text typed or cleared before hydration.
+                defaultValue={text.value}
+                onInput={(event) => {
+                  const next = event.currentTarget.value
+                  text.value = next
+                  onNote?.(next)
+                }}
+              />
+            </Field>
+          )}
+          {(answering || (choosing && onSend !== undefined && noteOpen.value) ||
+            (markDoneButton !== undefined && !topActions)) && (
+            <div class="flex flex-wrap gap-2">
+              {onSend !== undefined && (answering || noteOpen.value) && (
+                <DecisionButton
+                  variant={answering ? "primary" : "secondary"}
+                  class="max-sm:min-h-11"
+                  disabled={pending || trimmed === ""}
+                  hotkey={sendKey}
+                  aria-describedby={noticeId}
+                  onClick={() => {
+                    if (!guarded.current) onSend(trimmed)
+                  }}
+                >
+                  {answering ? words.sendAnswer : words.sendOwnAnswer}
+                </DecisionButton>
+              )}
+              {!topActions && markDoneButton}
+            </div>
+          )}
+        </div>
+      )}
 
       {noticeId && <p id={noticeId} class="text-xs text-muted">{noticeLine}</p>}
     </section>

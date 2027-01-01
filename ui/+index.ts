@@ -167,6 +167,7 @@ export {
 } from "./date-range-picker.tsx"
 export {
   DecisionCard,
+  type DecisionCardActionsPlacement,
   type DecisionCardHeadingLevel,
   type DecisionCardLabels,
   type DecisionCardOption,
