@@ -18,6 +18,53 @@ interface WindowedTableProps<T> extends Omit<TableProps, "bodySlots" | "bodyKeys
   previousFocus: { current: string | number | undefined }
 }
 
+/** Convert a raw row key into the prefixed key Table uses so numbers and strings never collide. */
+export function windowedRowKey(key: string | number): string {
+  return typeof key === "string" ? `s:${key}` : String(key)
+}
+
+/**
+ * Return the new index of `heldKey` when `nextKeys` keeps the old order and inserts a single
+ * contiguous run above `heldKey` (prepend, batch prepend, or insert above the viewport), or `-1`
+ * when the list should not follow `heldKey`.
+ */
+export function anchorIndex(
+  prevKeys: readonly string[],
+  nextKeys: readonly string[],
+  heldKey: string,
+  parkedAtTop: boolean,
+): number {
+  const nextIndex = new Map<string, number>()
+  for (let i = 0; i < nextKeys.length; i++) nextIndex.set(nextKeys[i], i)
+
+  const newHeldIndex = nextIndex.get(heldKey)
+  if (newHeldIndex === undefined) return -1
+
+  let oldHeldIndex = -1
+  let lastNext = -1
+  let gaps = 0
+  for (let i = 0; i < prevKeys.length; i++) {
+    const pos = nextIndex.get(prevKeys[i])
+    if (pos === undefined) {
+      // Every key at or before held must survive in the new list (rejects narrowing/switching).
+      if (oldHeldIndex < 0) return -1
+      continue
+    }
+    if (pos <= lastNext) return -1
+    if (oldHeldIndex < 0) {
+      gaps += i === 0 ? (pos > 0 ? 1 : 0) : (pos > lastNext + 1 ? 1 : 0)
+      if (gaps > 1) return -1
+    }
+    lastNext = pos
+    if (prevKeys[i] === heldKey) {
+      oldHeldIndex = i
+      if (i === 0 && parkedAtTop) return -1
+      if (newHeldIndex === oldHeldIndex) return -1
+    }
+  }
+  return oldHeldIndex < 0 ? -1 : newHeldIndex
+}
+
 /** Keep the full ordered page outside the scroll path. Only construct cells for mounted rows. */
 export function WindowedTable<T>({
   rows,
@@ -38,11 +85,8 @@ export function WindowedTable<T>({
   const sizes = useSignal(new Map<string, number>())
   const measured = sizes.value
   // Prefix every text key so it cannot match a number or Table's "end" and "gap:" keys.
-  const items = useMemo(() =>
-    bodyKeys.map((key) => ({
-      key: typeof key === "string" ? `s:${key}` : String(key),
-      kind: "row" as const,
-    })), [bodyKeys])
+  const keys = useMemo(() => bodyKeys.map(windowedRowKey), [bodyKeys])
+  const items = useMemo(() => keys.map((key) => ({ key, kind: "row" as const })), [keys])
   const layout = useMemo(() => layoutList(items, { row: rowHeight, heading: 0 }, measured), [
     items,
     rowHeight,
@@ -123,9 +167,10 @@ export function WindowedTable<T>({
   // every row below. Read a row on screen before this commit changes the DOM, to hold it there.
   // The browser's scroll anchoring usually has, and then nothing is left to scroll.
   const scrollArea = useRef<HTMLElement | null>(null)
-  const committed = useRef(bodyKeys)
-  const same = committed.current === bodyKeys || (committed.current.length === bodyKeys.length &&
-    committed.current.every((key, i) => key === bodyKeys[i]))
+  const committed = useRef({ bodyKeys, keys })
+  const same = committed.current.bodyKeys === bodyKeys ||
+    (committed.current.bodyKeys.length === bodyKeys.length &&
+      committed.current.bodyKeys.every((key, i) => key === bodyKeys[i]))
   let held: { row: Element; top: number } | undefined
   // The temporary rows disappear before paint. Never anchor to them, even on the last pass.
   const scanning = useRef(false)
@@ -137,6 +182,21 @@ export function WindowedTable<T>({
       held = { row, top }
       break
     }
+  }
+  // Keep an anchored row mounted when a batch insertion above pushes it past the overscan window.
+  const anchor = !same && destination < 0 && held
+    ? anchorIndex(
+      committed.current.keys,
+      keys,
+      (held.row as HTMLElement).dataset.key!,
+      scrollArea.current
+        ? scrollArea.current.scrollTop <= 0
+        : (body.current?.closest("table")?.getBoundingClientRect().top ?? 0) >= 0,
+    )
+    : -1
+  if (anchor >= 0 && !visible.includes(anchor)) {
+    visible.push(anchor)
+    visible.sort((a, b) => a - b)
   }
 
   // Let native table layout size the headers and mounted sample once per data or frame change.
@@ -170,10 +230,10 @@ export function WindowedTable<T>({
   useLayoutEffect(() => {
     scanning.current = !!probe?.step
     previous.current = index
-    // A sorted, filtered or appended list is not followed.
-    committed.current = bodyKeys
+    // A sorted, filtered or appended list is not followed; an insertion above the reader is.
+    committed.current = { bodyKeys, keys }
     if (destination < 0) {
-      if (!same || !held?.row.isConnected) return
+      if ((!same && anchor < 0) || !held?.row.isConnected) return
       const moved = held.row.getBoundingClientRect().top - held.top
       if (Math.abs(moved) > 0.5) {
         ;(scrollArea.current ?? globalThis).scrollBy({ top: moved, behavior: "instant" })
@@ -232,7 +292,7 @@ export function WindowedTable<T>({
     })
     for (const row of body.current!.querySelectorAll("tr[data-key]")) observer.observe(row)
     return () => observer.disconnect()
-  }, [layout, windowKey, destination])
+  }, [layout, windowKey, destination, anchor])
 
   // Hidden spacer rows preserve native column sizing, including gaps around a focused row.
   const bodyWindow = {
