@@ -527,7 +527,8 @@ function prependAnchorSpecs(): Spec[] {
 
   return [
     ...([390, 1440] as const).map((width): Spec => ({
-      name: `DataTable prepend anchor: holds visible rows steady when rows arrive above at ${width}px`,
+      name:
+        `DataTable prepend anchor: holds visible rows steady when rows arrive above at ${width}px`,
       pageId: "ui",
       run: (page) => checkPrepends(page, width, 5),
     })),

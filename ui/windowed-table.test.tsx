@@ -268,7 +268,9 @@ function windowedHost(initialScrollTop: number, rowHeight = 64) {
       scrollTop += delta
     }
     scrollIntoView() {}
-    focus() {}
+    focus() {
+      doc.activeElement = this as unknown as null
+    }
   }
 
   class ResizeObserverStub {
@@ -424,5 +426,39 @@ describe("WindowedTable anchoring", () => {
     expect(tabDispatches).toBeGreaterThan(0)
     expect(reads).toBe(0)
     expect(host.scrollCalls).toEqual([])
+  })
+
+  it("lets focusKey win over prepend anchoring", () => {
+    using host = windowedHost(50 * 64)
+    const previousFocus = { current: undefined as string | number | undefined }
+    const draw = (ids: number[], focusKey?: number) => {
+      host.setRowCount(ids.length)
+      act(() => {
+        mountRender(
+          <WindowedTable
+            caption="Invoices"
+            headerSlot={<th>Invoice</th>}
+            rows={ids}
+            bodyKeys={ids}
+            columnKey="id"
+            rowHeight={64}
+            focusKey={focusKey}
+            previousFocus={previousFocus}
+            renderRow={(i) => <td>#{ids[i]}</td>}
+          />,
+          host.panel as unknown as Element,
+        )
+        previousFocus.current = focusKey
+      })
+    }
+    const initial = Array.from({ length: 100 }, (_, i) => i + 1)
+    draw(initial)
+    act(() => host.setScrollTop(50 * 64))
+    host.scrollCalls.length = 0
+
+    draw([0, ...initial], 90)
+    expect(host.scrollCalls).toEqual([])
+    expect((document.activeElement as unknown as { dataset?: { key?: string } })?.dataset?.key)
+      .toBe("90")
   })
 })
