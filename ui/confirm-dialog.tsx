@@ -1,6 +1,6 @@
 import { type ComponentChildren, Fragment, isValidElement, type JSX } from "preact"
 import { useId } from "preact/hooks"
-import { Button } from "./button.tsx"
+import { JoinedButton } from "./joined-button.tsx"
 import { type DialogTone, Modal } from "./modal.tsx"
 import { translate, useT } from "./i18n.tsx"
 
@@ -221,7 +221,7 @@ export function ConfirmDialog(
       class={className}
       footer={
         <>
-          <Button
+          <JoinedButton
             variant="outline"
             autofocus
             disabled={busy}
@@ -229,9 +229,9 @@ export function ConfirmDialog(
             onClick={() => onCancel()}
           >
             {cancelText}
-          </Button>
+          </JoinedButton>
           {second && (
-            <Button
+            <JoinedButton
               variant={second.variant ?? "secondary"}
               busy={secondBusy}
               busyLabel={busyLabel}
@@ -240,9 +240,9 @@ export function ConfirmDialog(
               onClick={(event) => second.onClick(event)}
             >
               {secondText}
-            </Button>
+            </JoinedButton>
           )}
-          <Button
+          <JoinedButton
             variant={confirmVariant(tone)}
             busy={confirmBusy}
             busyLabel={busyLabel}
@@ -251,7 +251,7 @@ export function ConfirmDialog(
             onClick={(event) => onConfirm(event)}
           >
             {confirmText}
-          </Button>
+          </JoinedButton>
         </>
       }
     >

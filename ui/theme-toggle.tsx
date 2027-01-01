@@ -2,7 +2,7 @@ import { join } from "@spy4x/preact-cn/join"
 import { IconMoon, IconSun, IconThemeAuto } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { useLayoutEffect, useRef, useState } from "preact/hooks"
-import { Button } from "./button.tsx"
+import { JoinedButton } from "./joined-button.tsx"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
 import type { HotkeyProps } from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
@@ -143,7 +143,7 @@ export function ThemeToggle(
 
   return (
     <span class={join("relative inline-flex", className)}>
-      <Button
+      <JoinedButton
         variant="icon"
         aria-label={label}
         title={label}
@@ -153,7 +153,7 @@ export function ThemeToggle(
         kbdLabels={kbdLabels}
       >
         {icon}
-      </Button>
+      </JoinedButton>
       <span
         ref={region}
         role="status"

@@ -90,6 +90,14 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // `Button`'s hotkey hint moved into `TooltipCore`, which brings signals and the hint bubble:
   // 29.6 KB to 40.3 KB (#2704).
   "island-copy-button.tsx": 42_000,
+  // `Modal`, `JoinedButton` (with hotkeys and `TooltipCore`), and signals, without
+  // `tailwind-merge`: 51,846 B (#2133).
+  "island-confirm-dialog.tsx": 54_000,
+  // `JoinedButton` (with hotkeys and `TooltipCore`), without `tailwind-merge`: 41,189 B (#2133).
+  "island-theme-toggle.tsx": 43_500,
+  // Icon registry, `searchEntries`, signals, and `buttonClassesJoined`, without `Button` or
+  // `tailwind-merge`: 50,563 B (#2133).
+  "island-icon-picker.tsx": 53_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
@@ -148,6 +156,9 @@ const JOINED_BUTTON_ISLANDS = [
   // 20.0 KB, its close button shown.
   "island-modal.tsx",
   "island-modal-combobox.tsx",
+  // #2133: neither reaches `button.tsx` or `cn`.
+  "island-icon-picker.tsx",
+  "island-order-bar.tsx",
 ]
 
 /**
@@ -248,6 +259,9 @@ describe("a browser bundle of a library component", () => {
       "island-tag-input.tsx",
       // A copy button with a hotkey, after it stopped rendering `Button`: 29.6 KB (#1490).
       "island-copy-button.tsx",
+      // Join-only `Button` users (#2133).
+      "island-confirm-dialog.tsx",
+      "island-theme-toggle.tsx",
       // An article with copy buttons, its icons written without a server renderer: 17.2 KB (#1174).
       "island-prose.tsx",
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).
