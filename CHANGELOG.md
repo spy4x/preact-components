@@ -4,6 +4,12 @@ Release notes per version. Only `deno task release:bump` writes this file: add a
 `changelog.d/<slug>.md` file with "- " bullets when a commit subject is not enough, such as a
 breaking change or upgrade step.
 
+## 20.13.4
+
+### Changes
+
+- fix(ui): copy controls — one icon, visible hover and success (#2987)
+
 ## 20.13.3
 
 ### Changes
