@@ -26,15 +26,21 @@ export interface FaqListProps {
   class?: string
 }
 
-const item = "group/faq relative has-[:target]:bg-selected-soft"
+const item = "group/faq relative"
+
+/**
+ * On the row and the answer: 8 px of room on each side for the focus ring and the highlight, which
+ * reach past the list so the text stays in line with what is around it.
+ */
+const part = "-mx-2 px-2 [details:has(:target)_&]:bg-selected-soft"
 
 /** At the top of the question, so the browser scrolls there and not to the answer. */
 const target = "absolute top-0 scroll-mt-16"
 
 const summary =
-  "flex cursor-pointer list-none items-center justify-between gap-4 rounded-md py-4 text-foreground " +
+  "flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-foreground " +
   "[&::-webkit-details-marker]:hidden focus-visible:outline-hidden focus-visible:ring-2 " +
-  "focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+  "focus-visible:ring-inset focus-visible:ring-focus"
 
 const chevron =
   "size-5 text-muted motion-safe:transition-transform motion-safe:duration-200 group-open/faq:rotate-180"
@@ -63,11 +69,11 @@ export function FaqList(
           class={item}
           {...(name ? { name } : {})}
         >
-          <summary class={summary}>
+          <summary class={cn(part, summary)}>
             <Heading class="text-base font-medium">{entry.question}</Heading>
             <IconChevronDown class={chevron} />
           </summary>
-          <div class="pb-4 text-sm text-muted">
+          <div class={cn(part, "pb-4 text-sm text-muted")}>
             {entry.id && <span id={entry.id} class={target} />}
             {entry.answer}
           </div>
