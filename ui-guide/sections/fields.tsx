@@ -1703,7 +1703,7 @@ export const fieldDemos = {
         name: "currencies",
         type: "CurrencyOption[]",
         description:
-          "Offers a searchable currency picker popover from the unit button when paired with `onCurrencyChange`.",
+          "Offers a searchable currency picker popover from the unit button when paired with `onCurrencyChange`. It opens above scrolling table cells.",
       },
       {
         name: "onCurrencyChange",

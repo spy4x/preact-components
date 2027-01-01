@@ -1401,7 +1401,6 @@ export const PACKAGE: LibraryPackage = {
         "px-2",
         "py-1",
         "relative",
-        "resize",
         "ring-1",
         "ring-subtle",
         "rounded-md",
@@ -1428,6 +1427,7 @@ export const PACKAGE: LibraryPackage = {
         "ui/hotkeys.ts",
         "ui/i18n.tsx",
         "ui/key-tooltip.tsx",
+        "ui/lift-panel.ts",
         "ui/touch-target.ts",
         "ui/use-dismiss.ts",
       ],
@@ -3268,6 +3268,14 @@ export const PACKAGE: LibraryPackage = {
         "ui/plain-classes.ts",
       ],
     },
+    "ui/lift-panel.ts": {
+      "classes": [
+        "resize",
+      ],
+      "imports": [
+        "ui/dropdown-flip.ts",
+      ],
+    },
     "ui/lightbox.tsx": {
       "classes": [
         "-translate-y-1/2",
@@ -3923,6 +3931,7 @@ export const PACKAGE: LibraryPackage = {
         "ui/format.tsx",
         "ui/i18n.tsx",
         "ui/ime.ts",
+        "ui/lift-panel.ts",
         "ui/use-dismiss.ts",
       ],
     },
