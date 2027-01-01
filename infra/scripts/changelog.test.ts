@@ -71,9 +71,11 @@ describe("readFragments", () => {
         { name: "-bad.md", isFile: true },
       ]
     ) {
-      const files = fakeFiles([entry], {})
+      const files = fakeFiles([entry], {
+        [`/repo/changelog.d/${entry.name}`]: "- Valid note.\n",
+      })
       await expect(readFragments(TEST_ROOT, files)).rejects.toThrow(
-        `changelog.d/${entry.name}`,
+        `changelog.d/${entry.name} must be a regular file named like`,
       )
     }
   })
