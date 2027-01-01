@@ -161,9 +161,9 @@ function pressedSpecs(): Spec[] {
 const TEXT_VARIANTS = ["primary", "secondary", "outline", "ghost", "danger", "danger-ghost"]
 
 /**
- * Specs proving every text variant is one height at each size: at least 44 px on a phone for
- * `md` and `lg`, and 32, 36 and 40 px for `sm`, `md` and `lg` from `sm` up, a secondary or outline
- * border included (#757, #825). The icon specs prove the `md` square.
+ * Specs proving every text variant is one height at each size: at least 44 px on a phone, and 32,
+ * 36 and 40 px for `sm`, `md` and `lg` from `sm` up, a secondary or outline border included (#757,
+ * #825). The icon specs prove the `sm` and `md` squares.
  *
  * @returns One spec per kind and width.
  */
@@ -189,6 +189,35 @@ function heightSpecs(): Spec[] {
           }
         }
         return heights.join(", ")
+      },
+    },
+    {
+      name: "Button sm at 390 px: every variant, a one-letter label too, is at least 44 by 44 px",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 900 })
+        await page.locator(`#demo-Button button[title="ghost sm"]`)
+          .evaluate((button) => button.textContent = "A")
+        const boxes = []
+        for (const variant of [...TEXT_VARIANTS, "icon"]) {
+          const title = `${variant} sm`
+          const { width, height } = await box(page, title)
+          if (width < 44 || height < 44) {
+            throw new Error(`"${title}" is ${width} by ${height} px; wanted 44 by 44 or more`)
+          }
+          boxes.push(`${title} ${width} by ${height} px`)
+        }
+        return boxes.join(", ")
+      },
+    },
+    {
+      name: "Button sm at 1024 px: an icon button is 32 by 32 px",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1024, height: 900 })
+        const { width, height } = await box(page, "icon sm")
+        if (width !== 32 || height !== 32) throw new Error(`"icon sm" is ${width} by ${height} px`)
+        return `icon sm ${width} by ${height} px`
       },
     },
     {

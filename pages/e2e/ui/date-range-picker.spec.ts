@@ -541,4 +541,26 @@ export const specs: readonly Spec[] = [
       }
     },
   },
+  {
+    name: "DateRangePicker: default trigger is at least 192 px wide and 44 px tall at 390 px",
+    pageId: "ui",
+    run: async (page) => {
+      const previous = page.viewportSize()
+      const trigger = page.locator(`[data-e2e="guide-date-range"]`)
+      try {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await trigger.scrollIntoViewIfNeeded()
+        const box = await trigger.boundingBox()
+        if (box === null) throw new Error("guide-date-range trigger has no bounding box")
+        if (box.width < 192 || box.height < 44) {
+          throw new Error(
+            `expected guide-date-range trigger >= 192 by 44 px at 390 px, got ${box.width} by ${box.height}`,
+          )
+        }
+        return `${box.width} by ${box.height} px`
+      } finally {
+        if (previous !== null) await page.setViewportSize(previous)
+      }
+    },
+  },
 ]

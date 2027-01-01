@@ -386,15 +386,17 @@ function steadyScrollSpecs(): Spec[] {
           const style = document.createElement("style")
           style.textContent = `${history} td br { display: none }`
           document.head.append(style)
-          panel.scrollTop = 300
+          // Keep the first row outside the overscan until the ascent starts.
+          panel.scrollTop = 2 * panel.clientHeight
           await settle()
           const scrollBy = panel.scrollBy.bind(panel)
           let writes = 0
           panel.scrollBy = (options?: ScrollToOptions | number) => {
-            writes++
+            const before = panel.scrollTop
             scrollBy(options as ScrollToOptions)
+            if (panel.scrollTop !== before) writes++
           }
-          for (let i = 0; i < 20; i++) {
+          for (let i = 0; i < 40; i++) {
             panel.scrollTop -= 20
             await settle()
           }
