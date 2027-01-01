@@ -113,6 +113,13 @@ describe("CopyBlock", () => {
     expect(control.copiedForMs).toBe(900)
   })
 
+  it("renders a copy control with visible hover fills in light and dark mode", () => {
+    const classes = controlOf({ text: command }).class?.split(/\s+/) ?? []
+    expect(classes).toContain("shrink-0")
+    expect(classes).toContain("hover:bg-track!")
+    expect(classes).toContain("dark:hover:bg-hover!")
+  })
+
   it("renders one empty polite live region on the server, the copy control's own", () => {
     const html = render(<CopyBlock text={command} />)
 

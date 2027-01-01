@@ -1,3 +1,4 @@
+import { IconCopy } from "@spy4x/preact-icons"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { options } from "preact"
@@ -55,8 +56,13 @@ describe("CopyButton", () => {
     expect(html).toContain('aria-label="Copy API key"')
   })
 
-  it("shows the clipboard glyph before anything is copied", () => {
-    expect(render(<CopyButton textToCopy="abc" />)).toContain("<rect")
+  it("draws the same clipboard icon as IconCopy before anything is copied", () => {
+    const html = render(<CopyButton textToCopy="abc" />)
+    const svg = /<svg\b[\s\S]*?<\/svg>/.exec(html)?.[0]
+    expect(svg).toBe(render(<IconCopy class="size-4" />))
+    expect(svg).toContain('width="13"')
+    expect(svg).toContain('height="13"')
+    expect(svg).toContain('stroke-width="2"')
   })
 
   it("defaults to type button", () => {
@@ -167,6 +173,18 @@ describe("CopyButton's confirmation", () => {
     expect(html).not.toContain("text-danger")
   })
 
+  it("draws the copied checkmark in the success colour", () => {
+    expect(body("copied")).toMatch(/<svg[^>]* class="[^"]*text-success[^"]*"/)
+  })
+
+  it("draws a copied confirmation in the primary button's own colour, not the success colour", () => {
+    const html = body("copied", { text: "Copy results", variant: "primary" })
+
+    expect(html).toContain(CHECK)
+    expect(html).toContain("Copied")
+    expect(html).not.toContain("text-success")
+  })
+
   it("shows the checkmark and announces the copy after a copy that worked", () => {
     const html = body("copied")
 
@@ -182,7 +200,7 @@ describe("CopyButton's confirmation", () => {
     expect(body("idle", { text: "Copy number" })).toContain("Copy number")
     const copied = body("copied", { text: "Copy number" })
     expect(copied).not.toContain("Copy number")
-    expect(copied).toMatch(/<\/svg>Copied<\/button>/)
+    expect(copied).toContain(`<span class="text-success">Copied</span></button>`)
     const failed = body("failed", { text: "Copy number" })
     expect(failed).not.toContain("Copy number")
     expect(failed).toContain(`<span class="text-danger">Couldn't copy</span></button>`)

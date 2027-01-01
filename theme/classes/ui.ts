@@ -1253,6 +1253,7 @@ export const PACKAGE: LibraryPackage = {
         "bg-canvas",
         "border",
         "border-control",
+        "dark:hover:bg-hover!",
         "flex",
         "flex-1",
         "focus-visible:outline-hidden",
@@ -1262,6 +1263,7 @@ export const PACKAGE: LibraryPackage = {
         "focus-visible:ring-offset-focus",
         "font-mono",
         "gap-3",
+        "hover:bg-track!",
         "inline-block",
         "items-start",
         "min-w-0",
@@ -1285,10 +1287,10 @@ export const PACKAGE: LibraryPackage = {
     "ui/copy-button-body.tsx": {
       "classes": [
         "outline",
-        "shrink-0",
         "size-4",
         "sr-only",
         "text-danger",
+        "text-success",
       ],
       "imports": [
         "icons/+index.tsx",

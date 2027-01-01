@@ -686,8 +686,9 @@ export const PRESET_CSS: string = `/*
     }
   }
   & [data-prose-copy] {
-    @apply absolute end-2 top-2 inline-flex size-8 cursor-pointer items-center justify-center
-      rounded-primary bg-surface text-muted hover:bg-hover hover:text-foreground;
+    @apply absolute end-1 top-1 inline-flex size-11 cursor-pointer items-center justify-center
+      rounded-md bg-surface text-muted transition-colors hover:bg-track hover:text-foreground
+      dark:hover:bg-hover sm:end-2 sm:top-2 sm:size-9;
   }
   & [data-prose-copy][hidden] {
     @apply hidden;
@@ -705,6 +706,9 @@ export const PRESET_CSS: string = `/*
   & [data-prose-copy][data-status="copied"] > svg:nth-child(2),
   & [data-prose-copy][data-status="failed"] > svg:nth-child(3) {
     @apply block;
+  }
+  & [data-prose-copy][data-status="copied"] {
+    @apply text-success;
   }
   & [data-prose-copy][data-status="failed"] {
     @apply text-danger;

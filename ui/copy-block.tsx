@@ -159,7 +159,7 @@ export function CopyBlock(
         copiedLabel={copiedLabel}
         failedLabel={failedLabel}
         copiedForMs={copiedForMs}
-        class="shrink-0"
+        class="shrink-0 hover:bg-track! dark:hover:bg-hover!"
       />
     </div>
   )
