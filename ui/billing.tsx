@@ -692,13 +692,19 @@ export interface PlanCardProps {
    * `bidiAmount`, which keep a symbol such as `US$` whole. Left out, the card shows none.
    */
   price?: PlanPrice | string
-  /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
+  /**
+   * A second price line under the price, such as `"or $40 a year, 2 months free"`. A right-to-left
+   * amount at the start gets `bidiAmount` and `<bdi>`; for an amount inside a sentence, pass the
+   * amount through `bidiAmount` before building the sentence.
+   */
   priceNote?: string
   /**
    * A second way to pay for the same plan, such as `{ price: "or $99 once" }`: the price as the
-   * caller formatted it, and muted lines under it. It needs `price`. It sits beside `price` on a
-   * card at least 28rem wide, and below `priceNote` on a narrower one (the query is on the price
-   * block, 23.5rem). One `action` serves both.
+   * caller formatted it, and muted lines under it. A right-to-left amount at the start gets
+   * `bidiAmount` and `<bdi>`; for an amount inside a sentence, pass the amount through `bidiAmount`
+   * before building the sentence. It needs `price`. It sits beside `price` on a card at least
+   * 28rem wide, and below `priceNote` on a narrower one (the query is on the price block, 23.5rem).
+   * One `action` serves both.
    */
   secondPrice?: { price: string; notes?: string[] }
   /**
@@ -915,10 +921,10 @@ export function PlanCard(
           {oldPriceNote
             ? (
               <span>
-                <bdi>{priceNote}</bdi>
+                <bdi>{bidiAmount(priceNote)}</bdi>
               </span>
             )
-            : priceNote}
+            : <bdi>{bidiAmount(priceNote)}</bdi>}
           {oldPriceNote && compare && (
             <StruckPrice
               amount={oldPriceNote}
@@ -964,7 +970,9 @@ export function PlanCard(
               <div class="grid gap-4 @min-[23.5rem]:grid-cols-2 @min-[23.5rem]:gap-x-6 @min-[23.5rem]:items-baseline">
                 <div class="flex flex-col gap-2">{mainPrice}</div>
                 <div class="flex flex-col gap-2">
-                  <p class="text-xl font-semibold">{secondPrice.price}</p>
+                  <p class="text-xl font-semibold">
+                    <bdi>{bidiAmount(secondPrice.price)}</bdi>
+                  </p>
                   {secondPrice.notes?.map((note, index) => (
                     <p key={index} class="text-sm text-muted">{note}</p>
                   ))}

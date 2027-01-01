@@ -566,13 +566,14 @@ export const billingDemos = {
       {
         name: "priceNote",
         type: "string",
-        description: 'A second price line, such as "or $40 a year".',
+        description:
+          'A second price line, such as "or $40 a year". A right-to-left amount at the start gets `bidiAmount` and `<bdi>`; pass an amount inside a sentence through `bidiAmount` first.',
       },
       {
         name: "secondPrice",
         type: "{ price: string; notes?: string[] }",
         description:
-          "A second way to pay for the same plan, such as once: beside the price on a wide card, below it on a narrow one.",
+          "A second way to pay for the same plan, such as once: beside the price on a wide card, below it on a narrow one. A right-to-left amount at the start of `price` gets `bidiAmount` and `<bdi>`; pass an amount inside a sentence through `bidiAmount` first.",
       },
       {
         name: "compare",

@@ -214,14 +214,20 @@ function dialogSpecs(): Spec[] {
 
 /** The element's visible characters, ordered by where they are painted from left to right. */
 function paintedText(element: Element): string {
-  const text = element.firstChild!
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
   const range = document.createRange()
-  return [...text.textContent!].map((character, index) => {
-    range.setStart(text, index)
-    range.setEnd(text, index + 1)
-    return { character, left: range.getBoundingClientRect().left }
-  }).filter(({ character }) => !/[\u200e\u200f\u2068\u2069]/.test(character))
-    .sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
+  const characters: { character: string; left: number }[] = []
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const value = node.textContent ?? ""
+    for (let index = 0; index < value.length; index++) {
+      const character = value[index]
+      if (/[\u200e\u200f\u2068\u2069]/.test(character)) continue
+      range.setStart(node, index)
+      range.setEnd(node, index + 1)
+      characters.push({ character, left: range.getBoundingClientRect().left })
+    }
+  }
+  return characters.sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
     .replaceAll("\u00a0", " ")
 }
 
@@ -339,6 +345,37 @@ function currencySpecs(): Spec[] {
         const beside = await amounts.first().evaluate(paintedText)
         if (beside !== "12% · US$ 1,234.50") throw new Error(`with text after it: "${beside}"`)
         return `${shown}; ${beside}; axe: ${axe}`
+      },
+    },
+    {
+      name: "MoneyDisplay in mixed direction at 390 px: -€84.20 keeps its minus on the left on " +
+        "an RTL page and Arabic EGP keeps trailing text on the right on an LTR page",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const egp = page.locator(`[data-e2e="money-display-egp-ltr"]`)
+        await egp.waitFor()
+        const egpShown = await egp.evaluate(paintedText)
+        if (!egpShown.endsWith("· 12%")) {
+          throw new Error(`Arabic EGP on LTR page paints "${egpShown}", not ending with "· 12%"`)
+        }
+        const axe = await axeCleanIn(page, `[data-e2e="money-display-egp-ltr"]`)
+        const eurCell = page.locator(`[data-e2e="money-display-table"] tbody tr`)
+          .filter({ has: page.locator("th", { hasText: "signed −" }) })
+          .locator("td").last().locator("span")
+        await eurCell.scrollIntoViewIfNeeded()
+        let eurShown: string
+        await page.evaluate(() => document.documentElement.dir = "rtl")
+        try {
+          await twoFrames(page)
+          eurShown = await eurCell.evaluate(paintedText)
+        } finally {
+          await page.evaluate(() => document.documentElement.dir = "ltr")
+        }
+        if (eurShown !== "-€84.20") {
+          throw new Error(`-€84.20 on RTL page paints "${eurShown}", not "-€84.20"`)
+        }
+        return `${eurShown}; ${egpShown}; axe: ${axe}`
       },
     },
     rewards(390, "light"),
