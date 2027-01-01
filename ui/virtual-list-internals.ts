@@ -35,16 +35,22 @@ export function layoutList(
       const index = positions.get(key)
       return index === undefined ? undefined : offsets[index]
     },
-    window(top: number, height: number, focused?: string) {
+    window(top: number, height: number, focused?: string, overscan = 0) {
       const indexes = new Set<number>()
       function include(i: number) {
         if (headings[i] >= 0) indexes.add(headings[i])
         indexes.add(i)
       }
-      const first = firstVisible(top)
+      const first = firstVisible(top - overscan)
       let end = first
-      while (end < items.length && offsets[end] < top + height) end++
-      for (let i = Math.max(0, first - 2); i < Math.min(items.length, end + 2); i++) include(i)
+      while (
+        end < items.length &&
+        (offsets[end] < top + height || offsets[end + 1] <= top + height + overscan)
+      ) end++
+      const spare = overscan ? 0 : 2
+      for (let i = Math.max(0, first - spare); i < Math.min(items.length, end + spare); i++) {
+        include(i)
+      }
       const current = focused === undefined ? undefined : positions.get(focused)
       if (current !== undefined) {
         include(current)

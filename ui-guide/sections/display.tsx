@@ -1356,6 +1356,7 @@ function InvoiceLink({ id, opened }: { id: number; opened: Signal<number | undef
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
+  const showAll = useSignal(false)
   // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
   const invoiceKey = (id: number) => id === 14 ? "01" : id
   const focusKey = useSignal<number | string>()
@@ -1397,7 +1398,16 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         >
           {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
         </Button>
+        <Button variant="ghost" onClick={() => count.value = 300}>Load 300 varied invoices</Button>
       </Cluster>
+      {count.value === 300 && (
+        <Checkbox
+          checked={showAll.value}
+          onChange={(event) => showAll.value = event.currentTarget.checked}
+        >
+          Render all 300 rows
+        </Checkbox>
+      )}
       <Input
         ref={input}
         aria-label="Filter by invoice number"
@@ -1434,7 +1444,13 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
               id: "details",
               header: "Details",
               render: (row) =>
-                row.id % 2
+                count.value === 300
+                  ? [
+                    "Delivery",
+                    "Delivery and setup",
+                    "Delivery and installation at the customer's preferred address",
+                  ][Math.floor((row.id - 1) / 9) % 3]
+                  : row.id % 2
                   ? (
                     <>
                       Delivery<br />and setup
@@ -1446,7 +1462,9 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
           sort={sort.value}
           onSortChange={(next) => sort.value = next}
           cursor={{ enabled, onOpen: (row) => opened.value = row.id }}
-          windowing={{ rowHeight: 64, focusKey: focusKey.value }}
+          windowing={count.value === 300 && showAll.value
+            ? undefined
+            : { rowHeight: 64, focusKey: focusKey.value }}
         />
       </div>
     </Stack>
@@ -2745,7 +2763,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "windowing",
         type: "{ rowHeight, focusKey? }",
         description:
-          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab reuse a window of rows to find the next control even after you scroll away. Change focusKey to focus a row by its key.",
+          "Estimate row height in pixels to render only nearby rows. The headers and initial rows set column widths, and longer text wraps as you scroll. Tab and Shift+Tab reuse a window of rows to find the next control even after you scroll away. Change focusKey to focus a row by its key.",
       },
       {
         name: "captionHidden",

@@ -10,6 +10,7 @@ import { layoutList } from "./virtual-list-internals.ts"
 interface WindowedTableProps<T> extends Omit<TableProps, "bodySlots" | "bodyKeys"> {
   rows: readonly T[]
   bodyKeys: (string | number)[]
+  columnKey: string
   renderRow: (index: number) => ComponentChildren
   cursor?: DataTableCursor<T>
   rowHeight: number
@@ -21,6 +22,7 @@ interface WindowedTableProps<T> extends Omit<TableProps, "bodySlots" | "bodyKeys
 export function WindowedTable<T>({
   rows,
   bodyKeys,
+  columnKey,
   renderRow,
   cursor,
   rowHeight,
@@ -53,7 +55,9 @@ export function WindowedTable<T>({
     onOpen: (i) => cursor?.onOpen(rows[i]),
   })
   const focused = useSignal<string>()
-  const visible = layout.window(viewport.value.top, viewport.value.height, focused.value)
+  const { top, height } = viewport.value
+  // Keep the server's initial sample until the viewport is measured.
+  const visible = layout.window(top, height, focused.value, body.current ? height * 0.8 : 0)
 
   // A cell can render any component. Inspect the live controls, one window at a time, before
   // the browser performs Tab's default action. Leave focus and both ends to the browser.
@@ -120,6 +124,8 @@ export function WindowedTable<T>({
   // The browser's scroll anchoring usually has, and then nothing is left to scroll.
   const scrollArea = useRef<HTMLElement | null>(null)
   const committed = useRef(bodyKeys)
+  const same = committed.current === bodyKeys || (committed.current.length === bodyKeys.length &&
+    committed.current.every((key, i) => key === bodyKeys[i]))
   let held: { row: Element; top: number } | undefined
   // The temporary rows disappear before paint. Never anchor to them, even on the last pass.
   const scanning = useRef(false)
@@ -133,12 +139,38 @@ export function WindowedTable<T>({
     }
   }
 
+  // Let native table layout size the headers and mounted sample once per data or frame change.
+  // Parent updates can recreate the header slot without changing the list or columns.
+  const sizing = useRef<{ width: number; columns: string }>()
+  useLayoutEffect(() => {
+    const grid = body.current!.closest("table")!
+    const frame = grid.parentElement!
+    const headers = Array.from(grid.tHead!.rows[0].cells)
+    if (!same) sizing.current = undefined
+    function measure() {
+      const width = frame.clientWidth
+      if (!width || (sizing.current?.width === width && sizing.current.columns === columnKey)) {
+        return
+      }
+      sizing.current = { width, columns: columnKey }
+      grid.style.tableLayout = ""
+      grid.style.width = ""
+      for (const cell of headers) cell.style.width = ""
+      const widths = headers.map((cell) => cell.getBoundingClientRect().width)
+      grid.style.width = `${grid.getBoundingClientRect().width}px`
+      grid.style.tableLayout = "fixed"
+      headers.forEach((cell, i) => cell.style.width = `${widths[i]}px`)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame)
+    return () => observer.disconnect()
+  }, [bodyKeys, columnKey])
+
   useLayoutEffect(() => {
     scanning.current = !!probe?.step
     previous.current = index
     // A sorted, filtered or appended list is not followed.
-    const same = committed.current === bodyKeys || committed.current.length === bodyKeys.length &&
-        committed.current.every((key, i) => key === bodyKeys[i])
     committed.current = bodyKeys
     if (destination < 0) {
       if (!same || !held?.row.isConnected) return

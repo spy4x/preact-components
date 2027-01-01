@@ -5601,6 +5601,9 @@ export const PACKAGE: LibraryPackage = {
         "*:py-3",
         "*:py-4",
         "*:whitespace-nowrap",
+        "*:wrap-anywhere",
+        "[&>td>:is(bdi,span).whitespace-nowrap]:whitespace-normal",
+        "[&>td]:overflow-auto",
         "bg-canvas",
         "bg-surface",
         "divide-subtle",
@@ -6448,6 +6451,8 @@ export const PACKAGE: LibraryPackage = {
     "ui/windowed-table.tsx": {
       "classes": [
         "block",
+        "fixed",
+        "grid",
         "resize",
         "table",
         "visible",

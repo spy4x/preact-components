@@ -258,7 +258,14 @@ export function Table(
                   key={!bodyWindow && typeof key === "string" ? `s:${key}` : key}
                   role={role("row")}
                   {...extra}
-                  class={cn("text-sm *:px-6 *:py-4 hover:bg-hover", phone("row"), extra?.class)}
+                  class={cn(
+                    "text-sm *:px-6 *:py-4 hover:bg-hover",
+                    bodyWindow &&
+                      "*:wrap-anywhere [&>td>:is(bdi,span).whitespace-nowrap]:whitespace-normal",
+                    bodyWindow && "[&>td]:overflow-auto",
+                    phone("row"),
+                    extra?.class,
+                  )}
                   data-e2e={rowDataE2E}
                 >
                   {bodySlot}

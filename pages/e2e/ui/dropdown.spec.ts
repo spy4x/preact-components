@@ -1207,6 +1207,47 @@ export const specs: readonly Spec[] = [
       },
     }))
   ),
+  {
+    name: "Dropdown above a scrolling cell keeps panelClasses overflow-y-auto scrollable",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const trigger = page.locator('#demo-FilterBar button[data-e2e="filter-event"]')
+      await trigger.evaluate((button) => {
+        const root = button.parentElement!
+        const table = document.createElement("table")
+        table.style.cssText =
+          "position:fixed;top:120px;left:32px;width:290px;table-layout:fixed;z-index:99"
+        root.before(table)
+        const cell = table.insertRow().insertCell()
+        cell.style.cssText = "overflow:auto"
+        cell.append(root)
+      })
+      await trigger.click()
+      const menu = page.locator('#demo-FilterBar [role="menu"][aria-label="Event"]')
+      await menu.waitFor()
+      const state = await menu.evaluate((inner) => {
+        const node = inner.parentElement!
+        node.scrollTop = node.scrollHeight
+        return {
+          layered: node.matches(":popover-open"),
+          overflowY: getComputedStyle(node).overflowY,
+          scrollHeight: node.scrollHeight,
+          clientHeight: node.clientHeight,
+          scrollTop: node.scrollTop,
+        }
+      })
+      if (
+        !state.layered || state.overflowY !== "auto" ||
+        state.scrollHeight <= state.clientHeight || state.scrollTop <= 0
+      ) {
+        throw new Error(
+          `Scrollable dropdown panel lost overflow scrolling: ${JSON.stringify(state)}`,
+        )
+      }
+      await page.keyboard.press("Escape")
+    },
+  },
   ...nestedSpecs,
   ...dropdownSheetSpecs(),
   ...bottomTabBarSpecs(),

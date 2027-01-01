@@ -1625,7 +1625,9 @@ attribute, choose keys that differ as text. The number `1` and the string `"1"` 
 state but both produce `data-row-key="1"`.
 
 **Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
-build cells only near the viewport, with two extra rows on either side. The table measures rows
+build cells only near the viewport. After measuring the viewport, the table buffers about 80% of
+its height beyond each edge. The headers and initial rows set the column widths. Longer text
+wraps as you scroll, and oversized content scrolls inside its cell. The table measures rows
 as they appear, using `rowHeight` (a positive pixel estimate) for unseen rows. It follows the
 nearest vertical scroll area or the page. Rows on screen stay in place while rows above them are
 measured. The cursor still covers the whole ordered page.
