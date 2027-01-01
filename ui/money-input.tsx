@@ -16,6 +16,7 @@ import { dropdownShiftX } from "./dropdown.tsx"
 import { useFormat } from "./format.tsx"
 import { ENGLISH, translate, useT } from "./i18n.tsx"
 import { isPlainEscape } from "./ime.ts"
+import { liftPanel } from "./lift-panel.ts"
 import { useDismiss } from "./use-dismiss.ts"
 
 /** The bounds a `MoneyInputRangeMessage` reports, in the currency's smallest unit. */
@@ -325,6 +326,11 @@ function currencyName(currency: string, language: string): string | undefined {
  * a screen reader when `Intl` knows it ("Currency: Euro", so the code is not read twice). It is
  * not a Tab stop; a click on it focuses the input.
  *
+ * With `currencies` and `onCurrencyChange` the code is a button that opens a currency picker. In a
+ * table cell that scrolls, the picker opens in the browser's top layer so the cell cannot clip it.
+ * Scrolling the field away or resizing the window then closes it, and focus that was inside goes
+ * back to the button.
+ *
  * **Typing something that does not parse — a letter, a second decimal mark, more fraction digits
  * than the currency allows — leaves `value` exactly where it was** and shows `invalidMessage`
  * (`decimalsMessage` for too many fraction digits, `tooLargeMessage` for an amount past
@@ -465,7 +471,16 @@ export function MoneyInput(
     const panel = panelRef.current
     if (!panel) return
     panel.style.translate = ""
-    if (!open) return
+    const trigger = triggerRef.current
+    if (!open || !trigger) return
+    // The button, not the field: the field grows when the cell loses the scrollbar the panel gave it,
+    // and the panel would then end short of the field's end.
+    const lifted = liftPanel(trigger, panel, undefined, () => {
+      // `preventScroll`: focus must not pull back the row the person is scrolling away.
+      if (panel.contains(document.activeElement)) trigger.focus({ preventScroll: true })
+      closePicker(false)
+    })
+    if (lifted) return lifted.lower
     const dx = dropdownShiftX(
       panel.getBoundingClientRect(),
       document.documentElement.clientWidth,

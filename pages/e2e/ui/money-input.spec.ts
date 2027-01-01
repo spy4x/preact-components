@@ -1,7 +1,240 @@
-import type { Route } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
+import type { Page, Route } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { showArabic } from "./shared.ts"
+
+/** The currency panel opened from a table cell that scrolls, which would clip it. */
+function moneyInputCellSpecs(): Spec[] {
+  /** Moves the guide field into a scrolling cell of a table fixed `top` px down the viewport. */
+  const placeInCell = async (page: Page, top: number, dir = "ltr", left = 32) => {
+    const trigger = page.locator(
+      `#demo-MoneyInput button[aria-controls="guide-money-picker-currency-panel"]`,
+    )
+    const rowHeight = await trigger.evaluate(async (node, { top, dir, left }) => {
+      await document.fonts.ready
+      const field = node.parentElement!
+      const scroller = document.createElement("div")
+      scroller.style.cssText =
+        `position:fixed;left:${left}px;top:${top}px;width:290px;height:60px;overflow:auto;z-index:99`
+      field.before(scroller)
+      const table = document.createElement("table")
+      table.dir = dir
+      table.style.cssText = "table-layout:fixed;width:100%;margin-bottom:100px"
+      scroller.append(table)
+      const cell = table.insertRow().insertCell()
+      cell.style.overflow = "auto"
+      cell.append(field)
+      return cell.offsetHeight
+    }, { top, dir, left })
+    return {
+      page,
+      trigger,
+      rowHeight,
+      panel: page.locator("#guide-money-picker-currency-panel"),
+      search: page.locator("#guide-money-picker-currency-picker"),
+      list: page.locator("#guide-money-picker-currency-picker-listbox"),
+      readout: page.locator(`#demo-MoneyInput [data-e2e="money-picker-value"]`),
+    }
+  }
+  type Placed = Awaited<ReturnType<typeof placeInCell>>
+
+  /** Opens the panel and throws unless it is on screen, in the top layer, by the field. */
+  const openAbove = async (
+    { trigger, panel, search, rowHeight, page }: Placed,
+    side: "down" | "up",
+  ) => {
+    await trigger.click()
+    await search.and(page.locator(":focus")).waitFor()
+    const layout = await panel.evaluate((node) => {
+      const cell = node.closest("td")!
+      const field = node.parentElement!.getBoundingClientRect()
+      const box = node.getBoundingClientRect()
+      const width = document.documentElement.clientWidth
+      return {
+        layered: node.matches(":popover-open"),
+        rowHeight: cell.offsetHeight,
+        cellScroll: cell.scrollTop,
+        down: box.top - field.bottom,
+        up: field.top - box.bottom,
+        onScreen: box.left >= 8 && box.right <= width - 8 && box.top >= 0 &&
+          box.bottom <= document.documentElement.clientHeight,
+        // The panel ends at the field's end edge, or as near as the screen allows.
+        end: getComputedStyle(cell).direction === "rtl"
+          ? box.left - field.left
+          : box.left - Math.max(8, field.right - box.width),
+      }
+    })
+    if (
+      !layout.layered || layout.rowHeight !== rowHeight || layout.cellScroll !== 0 ||
+      Math.abs(layout[side] - 7) >= 1 || !layout.onScreen || Math.abs(layout.end) >= 2
+    ) {
+      throw new Error(
+        `expected a ${side}ward panel over a ${rowHeight}px row, got ${JSON.stringify(layout)}`,
+      )
+    }
+    await expectNotCovered(panel)
+  }
+
+  /** Opens the currency list and throws unless it lies whole on screen, above the panel. */
+  const openList = async ({ page, list }: Placed) => {
+    await page.keyboard.press("ArrowDown")
+    await list.waitFor()
+    const layout = await list.evaluate((node) => {
+      const box = node.getBoundingClientRect()
+      return {
+        layered: node.closest(":popover-open")?.id !== "guide-money-picker-currency-panel",
+        height: box.height,
+        onScreen: box.left >= 0 && box.right <= document.documentElement.clientWidth &&
+          box.top >= 0 && box.bottom <= document.documentElement.clientHeight,
+      }
+    })
+    if (!layout.layered || !layout.onScreen || layout.height < 44) {
+      throw new Error(`expected a whole currency list on screen, got ${JSON.stringify(layout)}`)
+    }
+    await expectNotCovered(list)
+  }
+
+  /** Throws unless the panel closed with nothing left behind, by default with focus returned. */
+  const expectClosed = async (
+    { page, trigger, panel }: Placed,
+    how: string,
+    returnsFocus = true,
+  ) => {
+    const within = { timeout: 5000 }
+    await panel.waitFor({ state: "hidden", ...within }).catch(() => {
+      throw new Error(`${how} left the panel open`)
+    })
+    if (returnsFocus) {
+      await trigger.and(page.locator(":focus")).waitFor(within).catch(() => {
+        throw new Error(`${how} did not return focus to the trigger`)
+      })
+    }
+    const left = await panel.evaluate((node) => ({
+      popover: node.hasAttribute("popover") || document.querySelector(":popover-open") !== null,
+      style: node.getAttribute("style"),
+      focused: node.parentElement!.contains(document.activeElement),
+    }))
+    if (left.popover || left.style !== null || left.focused !== returnsFocus) {
+      throw new Error(`${how} left ${JSON.stringify(left)}`)
+    }
+  }
+
+  return [
+    ...[390, 1440].flatMap((width) =>
+      ["ltr", "rtl"].map((dir): Spec => ({
+        name:
+          `MoneyInput in a scrolling cell at ${width}px ${dir} opens its currencies above it, ` +
+          "keeps the amount, and closes both layers on Escape, a choice, a scroll and row removal",
+        pageId: "ui",
+        run: async (page) => {
+          await page.setViewportSize({ width, height: 820 })
+          // At 1440px the panel has room to reach the field's end; at 390px the screen stops it.
+          const picker = await placeInCell(page, 350, dir, width === 1440 ? 400 : 32)
+          const { trigger, panel, search, list, readout } = picker
+
+          await openAbove(picker, "down")
+          await axeCleanIn(page, "#guide-money-picker-currency-panel")
+          await openList(picker)
+          await list.evaluate(async (node) => {
+            node.scrollTop = 40
+            // A scroll event fires before the next frame; two frames leave time for a wrong close.
+            for (let frame = 0; frame < 2; frame++) {
+              await new Promise((resolve) => requestAnimationFrame(resolve))
+            }
+            if (node.scrollTop !== 40) throw new Error("the currency list does not scroll")
+            if (!node.checkVisibility()) throw new Error("scrolling the currency list closed it")
+          })
+          await page.keyboard.press("Escape")
+          await list.waitFor({ state: "hidden" })
+          if (!await search.and(page.locator(":focus")).isVisible()) {
+            throw new Error("the first Escape closed more than the currency list")
+          }
+          await page.keyboard.press("Escape")
+          await expectClosed(picker, "Escape")
+
+          await openAbove(picker, "down")
+          await search.fill("jpy")
+          await search.press("Enter")
+          await expectClosed(picker, "Enter on a currency")
+          await readout.filter({ hasText: "amount: 1250 · currency: JPY" }).waitFor()
+
+          await openAbove(picker, "down")
+          await openList(picker)
+          await list.getByRole("option", { name: "KWD" }).click()
+          await expectClosed(picker, "a click on a currency")
+          await readout.filter({ hasText: "amount: 1250 · currency: KWD" }).waitFor()
+
+          await openAbove(picker, "down")
+          await openList(picker)
+          const pageTop = await page.evaluate(() => scrollY)
+          await trigger.evaluate((node) => node.closest("table")!.parentElement!.scrollBy(0, 50))
+          await expectClosed(picker, "a scroll")
+          const scrolled = await trigger.evaluate((node) => ({
+            table: node.closest("table")!.parentElement!.scrollTop,
+            page: scrollY,
+          }))
+          if (scrolled.table !== 50 || scrolled.page !== pageTop) {
+            throw new Error(`returning focus moved the scroll: ${JSON.stringify(scrolled)}`)
+          }
+
+          await trigger.evaluate((node) => node.closest("table")!.parentElement!.scrollTo(0, 0))
+          await openAbove(picker, "down")
+          await openList(picker)
+          await panel.evaluate((node) => node.closest("tr")!.remove())
+          await page.locator(":popover-open").waitFor({ state: "detached" })
+        },
+      }))
+    ),
+    {
+      name:
+        "MoneyInput in a scrolling cell near the viewport bottom opens its currencies up, and " +
+        "closes on a resize, an outside press, Tab and being disabled",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 820 })
+        const picker = await placeInCell(page, 760)
+        await openAbove(picker, "up")
+        await openList(picker)
+        await page.setViewportSize({ width: 1400, height: 820 })
+        await expectClosed(picker, "a resize")
+
+        await openAbove(picker, "up")
+        await openList(picker)
+        await page.mouse.click(1200, 20)
+        await expectClosed(picker, "an outside press", false)
+
+        await openAbove(picker, "up")
+        await page.keyboard.press("Tab")
+        await expectClosed(picker, "Tab", false)
+
+        await openAbove(picker, "up")
+        // A scripted click: a real press would already close the panel as an outside one.
+        await page.locator(`#demo-MoneyInput [data-e2e="money-picker-lock"]`)
+          .evaluate((node) => (node as HTMLElement).click())
+        await expectClosed(picker, "disabling the field", false)
+      },
+    },
+    {
+      name: "MoneyInput in a scrolling cell with room on neither side scrolls inside its panel",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 220 })
+        const picker = await placeInCell(page, 80)
+        const { panel, search, readout } = picker
+        await openAbove(picker, "down")
+        if (!await panel.evaluate((node) => node.scrollHeight > node.clientHeight)) {
+          throw new Error("the panel fits, so this layout does not test a short screen")
+        }
+        await expectNotCovered(search)
+        await search.fill("jpy")
+        await search.press("Enter")
+        await expectClosed(picker, "Enter on a currency")
+        await readout.filter({ hasText: "amount: 1250 · currency: JPY" }).waitFor()
+      },
+    },
+  ]
+}
 
 /**
  * Specs proving `MoneyInput autoFocus` takes focus when the `Modal` around it opens: the native
@@ -750,4 +983,5 @@ export const specs: readonly Spec[] = [
       return `${at390}; ${at360}; ${at360Rtl}`
     },
   },
+  ...moneyInputCellSpecs(),
 ]
