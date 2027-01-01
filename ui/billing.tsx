@@ -5,7 +5,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { type ReadonlySignal, useSignal } from "@preact/signals"
-import { isolate } from "./bdi.tsx"
+import { bidiAmount, isolate } from "./bdi.tsx"
 import { Button, type ButtonLinkProps } from "./button.tsx"
 import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
@@ -226,11 +226,6 @@ export interface PricingTableProps {
 /** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
 const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
-/** Close a Latin currency symbol like US$ with a left-to-right mark so RTL keeps the $ last. */
-function displayPrice(price: string): string {
-  return /^\u200f\p{N}.*\s[A-Z]+\p{Sc}$/u.test(price) ? price + "\u200e" : price
-}
-
 /**
  * Formats a plan's price with {@link PRICE_FORMAT}.
  *
@@ -240,7 +235,7 @@ function displayPrice(price: string): string {
  */
 function formatPrice(plan: string, price: PlanPrice, locale: string): string {
   try {
-    return displayPrice(formatMoney(price.amount, price.currency, locale, PRICE_FORMAT))
+    return bidiAmount(formatMoney(price.amount, price.currency, locale, PRICE_FORMAT))
   } catch (cause) {
     throw new Error(`cannot format the price of plan ${plan}, amount ${price.amount}`, { cause })
   }
@@ -673,7 +668,7 @@ export function StruckPrice(
     <span class={join("relative font-normal wrap-anywhere text-muted", className)}>
       {showLabel ? `${label} ` : <span class="sr-only">{`, ${label} `}</span>}
       <s>
-        <bdi>{displayPrice(amount)}</bdi>
+        <bdi>{bidiAmount(amount)}</bdi>
       </s>
     </span>
   )
@@ -693,8 +688,8 @@ export interface PlanCardProps {
   /**
    * The plan's price, shown under its name: an amount formatted with `formatMoney`, a whole one
    * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`.
-   * It is shown as given, except that a right-to-left amount ending in a currency symbol such as
-   * `US$` gets a closing left-to-right mark. Left out, the card shows none.
+   * It is shown as given, except that a right-to-left amount gets the invisible marks of
+   * `bidiAmount`, which keep a symbol such as `US$` whole. Left out, the card shows none.
    */
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
@@ -891,7 +886,7 @@ export function PlanCard(
             {isolatedIf(
               oldPrice,
               typeof price === "string"
-                ? displayPrice(price)
+                ? bidiAmount(price)
                 : formatPrice(`"${planName}"`, price, formatLocale),
             )}
           </span>

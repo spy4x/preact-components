@@ -870,6 +870,20 @@ function MoneyDisplayDemo() {
   )
 }
 
+/** Dollars in Arabic, right to left: plain, negative and with a plus. */
+function MoneyDisplayArabicDemo() {
+  return (
+    <div class="flex flex-col gap-1">
+      <DemoNote>US dollars in Arabic, right to left</DemoNote>
+      <div class="flex flex-col gap-1 text-sm" dir="rtl" lang="ar" data-e2e="money-display-arabic">
+        <MoneyDisplay amount={123450} currency="USD" locale="ar" />
+        <MoneyDisplay amount={-5420} currency="USD" locale="ar" tone="negative" />
+        <MoneyDisplay amount={5420} currency="USD" locale="ar" tone="signed" />
+      </div>
+    </div>
+  )
+}
+
 /**
  * The date demos' fixed present and formatters. Fixed instants and explicit zones, so the card
  * prints the same text on the server, in every browser and on every day.
@@ -2337,7 +2351,12 @@ export const displayDemos = {
     snippet: `<MoneyDisplay amount={123456} currency="EUR" />
 <MoneyDisplay amount={-8420} currency="EUR" tone="signed" />
 <MoneyDisplay amount={1} currency="BTC" decimals={8} />`,
-    render: () => <MoneyDisplayDemo />,
+    render: () => (
+      <Stack>
+        <MoneyDisplayDemo />
+        <MoneyDisplayArabicDemo />
+      </Stack>
+    ),
   },
   I18nContext: {
     summary:

@@ -1,6 +1,7 @@
 import { cn } from "@spy4x/preact-cn"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { JSX } from "preact"
+import { bidiAmount } from "./bdi.tsx"
 import { useFormat } from "./format.tsx"
 
 /**
@@ -40,7 +41,8 @@ export interface MoneyDisplayProps {
  * in the person's region format: `<MoneyDisplay amount={123456} currency="EUR" />` is
  * `1.234,56 €` under a `FormatContext` for `de-DE` and `€1,234.56` for `en-US`, whatever language
  * the words around it are in. `currency="JPY"` has no decimals, `currency="KWD"` three, and
- * `decimals={8}` gives a coin its own.
+ * `decimals={8}` gives a coin its own. In a right-to-left region the text also carries the
+ * invisible marks of `bidiAmount`, so Arabic shows `US$` whole.
  *
  * A bare `<span>` with tabular figures, so a column of amounts lines up: this is text, not a
  * control, so it carries no role or label of its own. `tone` is the only styling decision it makes
@@ -61,10 +63,10 @@ export function MoneyDisplay(
 ): JSX.Element {
   const region = useFormat().locale
   const tone = toneProp ?? (colorNegative ? "negative" : "plain")
-  const text = formatMoney(amount, currency, locale ?? region, {
+  const text = bidiAmount(formatMoney(amount, currency, locale ?? region, {
     decimals,
     signDisplay: tone === "signed" ? "exceptZero" : "auto",
-  })
+  }))
   return <span class={cn("tabular-nums", toneClass(tone, amount), className)}>{text}</span>
 }
 

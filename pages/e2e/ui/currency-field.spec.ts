@@ -212,11 +212,24 @@ function dialogSpecs(): Spec[] {
   ]
 }
 
+/** The element's visible characters, ordered by where they are painted from left to right. */
+function paintedText(element: Element): string {
+  const text = element.firstChild!
+  const range = document.createRange()
+  return [...text.textContent!].map((character, index) => {
+    range.setStart(text, index)
+    range.setEnd(text, index + 1)
+    return { character, left: range.getBoundingClientRect().left }
+  }).filter(({ character }) => !/[\u200e\u200f\u2068\u2069]/.test(character))
+    .sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
+    .replaceAll("\u00a0", " ")
+}
+
 /**
  * `CurrencyField` finds a currency by its name, its code or its symbol and Enter picks the
  * highlighted match (the unit tests prove the order); `MoneyInput` reads a coin's own decimals and
  * refuses one decimal too many; `MoneyDisplay`'s signed amounts pass axe's contrast check in both
- * palettes, on a phone and on a desktop.
+ * palettes, on a phone and on a desktop, and its Arabic dollar amounts keep `US$` whole.
  */
 function currencySpecs(): Spec[] {
   const rewards = (width: number, colorScheme: "light" | "dark"): Spec => ({
@@ -298,20 +311,34 @@ function currencySpecs(): Spec[] {
           await field.fill(query)
           const row = card.getByRole("option").first().filter({ hasText: code })
           await row.waitFor()
-          // The symbol's characters, ordered by where they are painted from left to right.
-          const shown = await row.locator(`[aria-hidden="true"]`).last().evaluate((element) => {
-            const text = element.firstChild!
-            const range = document.createRange()
-            return [...text.textContent!].map((character, index) => {
-              range.setStart(text, index)
-              range.setEnd(text, index + 1)
-              return { character, left: range.getBoundingClientRect().left }
-            }).sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
-          })
+          const shown = await row.locator(`[aria-hidden="true"]`).last().evaluate(paintedText)
           if (shown !== symbol) throw new Error(`${code} paints "${shown}", not "${symbol}"`)
           painted.push(`${code} ${shown}`)
         }
         return painted.join(", ")
+      },
+    },
+    {
+      name: "MoneyDisplay in Arabic at 390 px: US$ is painted whole, with the sign on the number",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const selector = `[data-e2e="money-display-arabic"]`
+        const amounts = page.locator(`${selector} > span`)
+        await amounts.first().waitFor()
+        const painted: string[] = []
+        for (const amount of await amounts.all()) painted.push(await amount.evaluate(paintedText))
+        const shown = painted.join(", ")
+        const expected = "US$ 1,234.50, US$ -54.20, US$ +54.20"
+        if (shown !== expected) throw new Error(`painted "${shown}", not "${expected}"`)
+        const axe = await axeCleanIn(page, selector)
+        await amounts.first().evaluate((element) => {
+          element.append(" · 12%")
+          element.normalize()
+        })
+        const beside = await amounts.first().evaluate(paintedText)
+        if (beside !== "12% · US$ 1,234.50") throw new Error(`with text after it: "${beside}"`)
+        return `${shown}; ${beside}; axe: ${axe}`
       },
     },
     rewards(390, "light"),
