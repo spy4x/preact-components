@@ -286,11 +286,12 @@ export const specs: readonly Spec[] = [
           const box = (selector: string) =>
             document.querySelector(selector)!.getBoundingClientRect()
           const list = box("details[open]")
+          const root = document.documentElement
           return {
             left: [list.left, box("details[open] h3").left, box("#inside").left],
             right: [list.right, box("details[open] svg").right, box("#inside").right],
             text: [box("main > p").left, box("main > p").right],
-            overflow: document.documentElement.scrollWidth - innerWidth,
+            overflow: root.scrollWidth - root.clientWidth,
           }
         })
         const [left, right] = edges.text
