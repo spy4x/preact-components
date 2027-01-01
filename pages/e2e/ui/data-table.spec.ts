@@ -455,6 +455,302 @@ function steadyScrollSpecs(): Spec[] {
   ]
 }
 
+/** Rows stay put when new rows arrive above the viewport (#2984). */
+function prependAnchorSpecs(): Spec[] {
+  /** Click "Add at top" `times` times and verify every previously visible row stays within 1 px. */
+  async function checkPrepends(page: Page, width: number, rounds: number) {
+    const { demo, panel } = await jumpToMiddle(page, width, NO_ANCHORING)
+    const result = await panel.evaluate(async (panel, { rounds }) => {
+      const painted = () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => {
+            const channel = new MessageChannel()
+            channel.port1.onmessage = () => done()
+            channel.port2.postMessage(0)
+          })
+        )
+      const settle = async () => {
+        for (let i = 0; i < 6; i++) await painted()
+      }
+      const visible = () => {
+        const box = panel.getBoundingClientRect()
+        const places = new Map<string, number>()
+        for (const row of panel.querySelectorAll<HTMLElement>("tr[data-key]")) {
+          const rect = row.getBoundingClientRect()
+          if (rect.bottom > box.top && rect.top < box.bottom) places.set(row.dataset.key!, rect.top)
+        }
+        return places
+      }
+      const addAtTop = Array.from(
+        panel.closest('[data-e2e="windowed-invoices"]')!.querySelectorAll("button"),
+      ).find((button) => button.textContent?.trim() === "Add at top")!
+      if (!addAtTop) throw new Error("Missing Add at top button")
+
+      const shifts: number[] = []
+      for (let round = 1; round <= rounds; round++) {
+        const before = visible()
+        const beforeScroll = panel.scrollTop
+        if (!before.size) throw new Error(`Round ${round}: no visible rows before prepend`)
+        addAtTop.click()
+        let maxShift = 0
+        for (let frame = 1; frame <= 4; frame++) {
+          await painted()
+          const after = visible()
+          let compared = 0
+          for (const [key, was] of before) {
+            const now = after.get(key)
+            if (now === undefined) continue
+            compared++
+            const shift = Math.abs(now - was)
+            if (shift > maxShift) maxShift = shift
+            if (shift > 1) {
+              throw new Error(
+                `Round ${round}, frame ${frame}: row ${key} moved ${(now - was).toFixed(1)} px`,
+              )
+            }
+          }
+          if (!compared) throw new Error(`Round ${round}, frame ${frame}: no row stayed on screen`)
+        }
+        await settle()
+        if (panel.scrollTop <= beforeScroll) {
+          throw new Error(
+            `Round ${round}: scrollTop stayed at ${panel.scrollTop} px (before ${beforeScroll})`,
+          )
+        }
+        shifts.push(Number(maxShift.toFixed(2)))
+      }
+      return { shifts, scrollTop: panel.scrollTop }
+    }, { rounds })
+    await demo.getByText(`${103 + rounds} invoices`, { exact: false }).waitFor()
+    return `max shift per prepend: ${result.shifts.join(", ")} px (scrollTop ${result.scrollTop})`
+  }
+
+  return [
+    ...([390, 1440] as const).map((width): Spec => ({
+      name:
+        `DataTable prepend anchor: holds visible rows steady when rows arrive above at ${width}px`,
+      pageId: "ui",
+      run: (page) => checkPrepends(page, width, 5),
+    })),
+    {
+      name: "DataTable prepend anchor: holds the anchored row on a batch prepend past overscan",
+      pageId: "ui",
+      run: async (page) => {
+        const { demo, panel } = await jumpToMiddle(page, 1440, "/* default */")
+        const summary = await panel.evaluate(async (panel) => {
+          const painted = () =>
+            new Promise<void>((done) =>
+              requestAnimationFrame(() => {
+                const channel = new MessageChannel()
+                channel.port1.onmessage = () => done()
+                channel.port2.postMessage(0)
+              })
+            )
+          const box = panel.getBoundingClientRect()
+          const anchor = Array.from(panel.querySelectorAll<HTMLElement>("tr[data-key]"))
+            .find((row) => {
+              const rect = row.getBoundingClientRect()
+              return rect.bottom > box.top && rect.top < box.bottom
+            })!
+          const anchorKey = anchor.dataset.key!
+          const anchorTop = anchor.getBoundingClientRect().top
+          const beforeScroll = panel.scrollTop
+          const addAtTop = Array.from(
+            panel.closest('[data-e2e="windowed-invoices"]')!.querySelectorAll("button"),
+          ).find((button) => button.textContent?.trim() === "Add at top")!
+          // Synchronous clicks coalesce into one Preact commit, pushing the anchor past overscan.
+          for (let i = 0; i < 25; i++) addAtTop.click()
+          for (let frame = 1; frame <= 6; frame++) {
+            await painted()
+            const row = panel.querySelector<HTMLElement>(`tr[data-key="${anchorKey}"]`)
+            if (!row) {
+              throw new Error(`Frame ${frame}: anchored row ${anchorKey} unmounted`)
+            }
+            const moved = row.getBoundingClientRect().top - anchorTop
+            if (Math.abs(moved) > 1) {
+              throw new Error(
+                `Frame ${frame}: anchored row ${anchorKey} moved ${moved.toFixed(1)} px`,
+              )
+            }
+          }
+          if (panel.scrollTop <= beforeScroll + 1000) {
+            throw new Error(
+              `Batch prepend only moved scrollTop from ${beforeScroll} to ${panel.scrollTop} px`,
+            )
+          }
+          return `Row ${anchorKey} stayed mounted and within 1 px (scrollTop ${beforeScroll} -> ${panel.scrollTop})`
+        })
+        await demo.getByText("128 invoices", { exact: false }).waitFor()
+        return summary
+      },
+    },
+    {
+      name: "DataTable prepend anchor: reveals a prepended row at the top without scrolling down",
+      pageId: "ui",
+      run: async (page) => {
+        const { demo, panel } = await loadInvoices(page)
+        await panel.evaluate((node) => node.scrollTop = 0)
+        await demo.getByRole("button", { name: "Add at top", exact: true }).click()
+        await demo.getByText("1001 invoices", { exact: false }).waitFor()
+        return await panel.evaluate(async (panel) => {
+          for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+          if (panel.scrollTop !== 0) {
+            throw new Error(`Prepending at the top scrolled to ${panel.scrollTop} px`)
+          }
+          const first = panel.querySelector<HTMLElement>('tr[data-key="0"]')
+          if (!first) throw new Error("Row 0 was not rendered")
+          const box = panel.getBoundingClientRect()
+          const rect = first.getBoundingClientRect()
+          if (rect.top < box.top - 1 || rect.bottom > box.bottom + 1) {
+            throw new Error(
+              `Row 0 (${rect.top.toFixed(1)}..${rect.bottom.toFixed(1)}) is outside panel (${
+                box.top.toFixed(1)
+              }..${box.bottom.toFixed(1)})`,
+            )
+          }
+          return "Row 0 appeared at scrollTop 0"
+        })
+      },
+    },
+    {
+      name: "DataTable prepend anchor: holds row 1 when scrolled slightly into the header",
+      pageId: "ui",
+      run: async (page) => {
+        const { demo, panel } = await loadInvoices(page)
+        await page.addStyleTag({ content: NO_ANCHORING })
+        const summary = await panel.evaluate(async (panel) => {
+          const painted = () =>
+            new Promise<void>((done) =>
+              requestAnimationFrame(() => {
+                const channel = new MessageChannel()
+                channel.port1.onmessage = () => done()
+                channel.port2.postMessage(0)
+              })
+            )
+          panel.scrollTop = 20
+          for (let i = 0; i < 6; i++) await painted()
+          const box = panel.getBoundingClientRect()
+          const row1 = panel.querySelector<HTMLElement>('tr[data-key="1"]')
+          if (!row1) throw new Error("Row 1 was not rendered")
+          const before = row1.getBoundingClientRect().top
+          if (panel.scrollTop !== 20 || before <= box.top) {
+            throw new Error(
+              `Expected row 1 below panel top at scrollTop 20, got scrollTop ${panel.scrollTop}, ` +
+                `row1 ${before.toFixed(1)}, panel ${box.top.toFixed(1)}`,
+            )
+          }
+          const addAtTop = Array.from(
+            panel.closest('[data-e2e="windowed-invoices"]')!.querySelectorAll("button"),
+          ).find((button) => button.textContent?.trim() === "Add at top")!
+          addAtTop.click()
+          for (let frame = 1; frame <= 6; frame++) {
+            await painted()
+            const current = panel.querySelector<HTMLElement>('tr[data-key="1"]')
+            if (!current) throw new Error(`Frame ${frame}: row 1 unmounted`)
+            const moved = current.getBoundingClientRect().top - before
+            if (Math.abs(moved) > 1) {
+              throw new Error(`Frame ${frame}: row 1 moved ${moved.toFixed(1)} px`)
+            }
+          }
+          if (!panel.querySelector('tr[data-key="0"]')) {
+            throw new Error("Row 0 was not rendered after Add at top")
+          }
+          return `Row 1 stayed within 1 px at scrollTop ${panel.scrollTop} (before 20)`
+        })
+        await demo.getByText("1001 invoices", { exact: false }).waitFor()
+        return summary
+      },
+    },
+    {
+      name: "DataTable prepend anchor: resets prepended rows when loading 300 varied invoices",
+      pageId: "ui",
+      run: async (page) => {
+        const demo = page.locator('[data-e2e="windowed-invoices"]')
+        const panel = page.locator(HISTORY)
+        await demo.getByRole("button", { name: "Add at top", exact: true }).click()
+        await demo.getByText("4 invoices", { exact: false }).waitFor()
+        await demo.getByRole("button", { name: "Load 300 varied invoices", exact: true }).click()
+        await demo.getByText("300 invoices", { exact: false }).waitFor()
+        const initial = await panel.evaluate((panel) => {
+          const first = panel.querySelector<HTMLElement>("tr[data-key]")
+          if (!first) throw new Error("No rows rendered after loading 300 varied invoices")
+          const details = first.querySelectorAll("td")[1]?.textContent?.trim() ?? ""
+          if (first.dataset.key !== "1" || !details) {
+            throw new Error(
+              `Expected first row key "1" with non-empty Details, got key ${
+                JSON.stringify(first.dataset.key)
+              } and details ${JSON.stringify(details)}`,
+            )
+          }
+          return details
+        })
+        await demo.getByRole("button", { name: "Add at top", exact: true }).click()
+        await demo.getByText("301 invoices", { exact: false }).waitFor()
+        const prepended = await panel.evaluate((panel) => {
+          const first = panel.querySelector<HTMLElement>("tr[data-key]")
+          if (!first) throw new Error("No rows rendered after Add at top on 300 varied invoices")
+          const details = first.querySelectorAll("td")[1]?.textContent?.trim() ?? ""
+          if (first.dataset.key !== "0" || !details) {
+            throw new Error(
+              `Expected first row key "0" with non-empty Details, got key ${
+                JSON.stringify(first.dataset.key)
+              } and details ${JSON.stringify(details)}`,
+            )
+          }
+          return details
+        })
+        return `300 invoices (#1: ${initial}), then #0: ${prepended}`
+      },
+    },
+    {
+      name: "DataTable prepend anchor: does not scroll when rows are appended at the end",
+      pageId: "ui",
+      run: async (page) => {
+        const { demo, panel } = await jumpToMiddle(page, 1440, "/* default */")
+        const before = await panel.evaluate(async (panel) => {
+          for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+          return panel.scrollTop
+        })
+        await demo.getByRole("button", { name: "Add 10", exact: true }).click()
+        await demo.getByText("113 invoices", { exact: false }).waitFor()
+        const after = await panel.evaluate(async (panel) => {
+          for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+          return panel.scrollTop
+        })
+        if (after !== before) {
+          throw new Error(`Appending scrolled from ${before} to ${after} px`)
+        }
+        return `scrollTop stayed at ${after} px`
+      },
+    },
+    {
+      name: "DataTable prepend anchor: moves focus to focusKey when keys also prepend",
+      pageId: "ui",
+      run: async (page) => {
+        const { demo, panel } = await jumpToMiddle(page, 1440, "/* default */")
+        await panel.evaluate((panel) => {
+          const root = panel.closest('[data-e2e="windowed-invoices"]')!
+          const buttons = Array.from(root.querySelectorAll("button"))
+          const addAtTop = buttons.find((b) => b.textContent?.trim() === "Add at top")!
+          const addAndFocus = buttons.find((b) => b.textContent?.trim() === "Add 10 and focus")!
+          addAtTop.click()
+          addAndFocus.click()
+        })
+        await demo.getByText("114 invoices", { exact: false }).waitFor()
+        const target = panel.locator('td[data-row-key="104"] a:focus')
+        await target.waitFor()
+        const inView = await target.evaluate((link) => {
+          const rect = link.getBoundingClientRect()
+          const box = link.closest('[role="region"]')!.getBoundingClientRect()
+          return rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1
+        })
+        if (!inView) throw new Error("Row 104 was focused outside the viewport")
+        return "focusKey won over prepend anchoring"
+      },
+    },
+  ]
+}
+
 /** Look for a band taller than 30% of the panel without text in Chromium's painted frames. */
 async function paintedGaps(page: Page) {
   const panel = page.locator(HISTORY)
@@ -831,6 +1127,7 @@ export const specs: readonly Spec[] = [
   ...emptyStateSpecs(),
   ...scrollFocusSpecs(),
   ...steadyScrollSpecs(),
+  ...prependAnchorSpecs(),
   ...announcementSpecs(),
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `DataTable keeps numeric and text keys separate, ${colorScheme}`,
