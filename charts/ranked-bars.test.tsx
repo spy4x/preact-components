@@ -149,6 +149,19 @@ describe("RankedBars", () => {
     expect(chosen).toMatch(/<button type="button" class="[^"]*">Chosen<\/button>/)
   })
 
+  it("renders a row without href or onSelect as plain text, with neither a link nor a button", () => {
+    const html = render(
+      <RankedBars
+        data={[{ label: "Other items", value: 12, values: [1, 1] }]}
+        columns={columns}
+      />,
+    )
+    const [plain] = bodyRows(html)
+
+    expect(plain).toContain("Other items")
+    expect(plain).not.toMatch(/<(a|button)\b/)
+  })
+
   it("routes a plain click on a row link through navigate, as Link does", () => {
     const calls: string[] = []
     const links: VNode<{ href: string; navigate?: (href: string) => void }>[] = []

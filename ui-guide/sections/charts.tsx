@@ -168,7 +168,8 @@ function swatch(fill: string): string {
 
 /**
  * `RankedBars` two ways: sources whose rows are buttons that set a filter, and items with a photo
- * and a note whose rows are links. The filter line under the first says which source was chosen.
+ * and a note whose rows are links plus a plain-label row. The filter line under the first says
+ * which source was chosen.
  */
 function RankedBarsDemo() {
   const source = useSignal<string | null>(null)
@@ -216,6 +217,7 @@ function RankedBarsDemo() {
             href: "?item=cotton-dress",
             image: { src: swatch("#8fb3c9"), alt: "" },
           },
+          { label: "Other items", value: 2, values: [40] },
         ]}
         navigate={(href) => opened.value = href}
       />
