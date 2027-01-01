@@ -1,11 +1,12 @@
 /**
  * Drives each Vite plugin's hook with the arguments Vite would pass, faked in memory, so no Vite
- * install and no file on disk is needed. The one test of `npmSpecifiers`' default file access reads
- * the real disk, and only finds files absent there.
+ * install is needed. The linked checkout test reads this workspace's package manifest.
  */
 
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
+import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 import { memoryFileSystem } from "@spy4x/platform/server/testing"
 import { COMPONENT_CLASSES, INK_CSS, PRESET_CSS, THEME_PREVIEW_CSS, TOKENS_CSS } from "./+index.ts"
 import {
@@ -174,9 +175,9 @@ describe("preactThemeCss imports", () => {
 })
 
 /** Runs the theme plugin's generateBundle over a build of the modules `ids`. */
-function checkCoverage(ids: string[], imports?: readonly string[]): void {
+async function checkCoverage(ids: string[], imports?: readonly string[]): Promise<void> {
   const context = { ...pluginContext, getModuleIds: () => ids }
-  preactThemeCss({ imports }).generateBundle!.call(context, {}, {})
+  await preactThemeCss({ imports }).generateBundle!.call(context, {}, {})
 }
 
 /** The id `@deno/vite-plugin` and `denoModuleIds` give the library file `path`. */
@@ -186,23 +187,54 @@ function libraryId(path: string): string {
 }
 
 describe("preactThemeCss imports coverage", () => {
-  it("fails a build naming every library module with classes that no import reaches", () => {
+  it("names an unknown JSR module once across raw and wrapped ids", async () => {
+    const path = "preact-ui/21.0.0/future.tsx"
+    const raw = `https://jsr.io/@spy4x/${path}?v=1`
+    for (const ids of [[raw], [libraryId(path)], [raw, libraryId(path)]]) {
+      await expect(checkCoverage(ids, [])).rejects.toThrow(
+        "stylesheet lacks: @spy4x/preact-ui/future.tsx.",
+      )
+    }
+  })
+
+  it("checks a separately linked package by its manifest for plain and Deno ids", async () => {
+    const fs = memoryFileSystem({ "/other/ui/deno.json": '{"name":"@spy4x/preact-ui"}' })
+    using _read = stub(runtimeFileSystem, "readText", fs.readText)
+    const wrapped = "\0deno::TSX::./card.tsx::file:///other/ui/card.tsx#deno"
+    for (const id of ["/other/ui/card.tsx?x", wrapped]) {
+      await expect(checkCoverage([id], [])).rejects.toThrow("@spy4x/preact-ui/card.tsx")
+    }
+    await expect(checkCoverage(["/other/ui/sub/new.ts"], [])).rejects.toThrow(
+      "@spy4x/preact-ui/sub/new.ts",
+    )
+  })
+
+  it("fails when reading a linked manifest fails", async () => {
+    using _read = stub(
+      runtimeFileSystem,
+      "readText",
+      () => Promise.reject(new Error("read denied")),
+    )
+    await expect(checkCoverage(["/other/ui/card.tsx"], [])).rejects.toThrow("read denied")
+  })
+
+  it("fails a build naming every library module with classes that no import reaches", async () => {
     const ids = [
       libraryId("preact-ui/20.11.0/button-classes.ts"),
       libraryId("preact-ui/20.11.0/card.tsx"),
       libraryId("preact-system/20.11.0/shell.tsx"),
     ]
-    expect(() => checkCoverage(ids, ["@spy4x/preact-ui/button"])).toThrow(
+    await expect(checkCoverage(ids, ["@spy4x/preact-ui/button"])).rejects.toThrow(
       "library modules whose classes the stylesheet lacks: @spy4x/preact-system/shell.tsx, " +
         "@spy4x/preact-ui/card.tsx. Add the specifier",
     )
-    expect(() => checkCoverage(ids, [])).toThrow("@spy4x/preact-ui/button-classes.ts")
+    await expect(checkCoverage(ids, [])).rejects.toThrow("@spy4x/preact-ui/button-classes.ts")
   })
 
-  it("knows a module of a linked checkout by its path", () => {
+  it("knows a module of a linked checkout by its path", async () => {
     const card = new URL("../ui/card.tsx", import.meta.url)
     for (const id of [card.pathname, `\0deno::TSX::${card.href}::${card.href}#deno`]) {
-      expect(() => checkCoverage([id], [])).toThrow("@spy4x/preact-ui/card.tsx")
+      await expect(checkCoverage([id], [])).rejects.toThrow("@spy4x/preact-ui/card.tsx")
     }
   })
 
@@ -212,8 +244,8 @@ describe("preactThemeCss imports coverage", () => {
     expect(plugin.apply).toBeUndefined()
   })
 
-  it("passes a build whose library modules are all reached or render no class", () => {
-    checkCoverage([
+  it("passes a build whose library modules are all reached or render no class", async () => {
+    await checkCoverage([
       libraryId("preact-ui/20.11.0/button.tsx"),
       libraryId("preact-ui/20.11.0/button-classes.ts"),
       libraryId("preact-signals/20.11.0/i18n/de.ts"),
@@ -221,15 +253,29 @@ describe("preactThemeCss imports coverage", () => {
     ], ["@spy4x/preact-ui/button"])
   })
 
-  it("passes a build with no library module", () => {
-    checkCoverage(
-      ["/work/app/libs/ui/card.tsx", "\0vite/preload-helper.js", "/work/app/a.css?b"],
-      [],
-    )
+  it("ignores theme, unrelated packages, malformed ids, virtual ids and npm mirrors", async () => {
+    const fs = memoryFileSystem({
+      "/work/ui/deno.json": '{"name":"@example/ui"}',
+      "/work/theme/deno.json": '{"name":"@spy4x/preact-theme"}',
+      "/work/node_modules/@jsr/spy4x__preact-ui/deno.json": '{"name":"@spy4x/preact-ui"}',
+    })
+    using _read = stub(runtimeFileSystem, "readText", fs.readText)
+    await checkCoverage([
+      libraryId("preact-theme/20.11.0/vite.ts"),
+      "/work/theme/vite.ts",
+      "/work/ui/card.tsx",
+      "/work/ui/shell.tsx",
+      "/work/app/libs/ui/card.tsx",
+      "\0vite/preload-helper.js",
+      "\0deno::TSX::file:///work/ui/card.tsx",
+      "https://jsr.io/@spy4x/preact-ui/20.11.0/",
+      "/work/node_modules/@jsr/spy4x__preact-ui/card.tsx",
+    ], [])
+    expect(fs.calls.filter((call) => call.path === "/work/ui/deno.json")).toHaveLength(1)
   })
 
-  it("checks nothing without imports", () => {
-    checkCoverage([libraryId("preact-ui/20.11.0/card.tsx")])
+  it("checks nothing without imports", async () => {
+    await checkCoverage([libraryId("preact-ui/20.11.0/card.tsx")])
   })
 })
 

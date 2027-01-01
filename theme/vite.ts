@@ -18,7 +18,7 @@
  * The plugins are typed structurally ({@link VitePlugin}): this package takes no `vite`
  * dependency, and an object of this shape is accepted wherever Vite takes a plugin. Nothing here
  * calls a Deno-only API: a plugin that reads or writes files does it through the `FileSystemPort`
- * (`@spy4x/platform/server/ports`) its `fs` option names, by default `runtimeFileSystem`, which
+ * (`@spy4x/platform/server/ports`), by default `runtimeFileSystem`, which
  * runs on Deno, Node and Bun.
  *
  * @module
@@ -211,7 +211,7 @@ export interface VitePlugin {
     this: VitePluginContext,
     options: unknown,
     bundle: Record<string, ViteOutputFile>,
-  ) => void
+  ) => void | Promise<void>
 }
 
 /** The theme's `@import` lines, each with the text it stands for and whether it is required. */
@@ -237,7 +237,8 @@ export interface PreactThemeCssOptions {
    * The `@spy4x/preact-*` specifiers the app imports, such as `@spy4x/preact-ui/button`. The
    * stylesheet then carries only the classes of those modules and of the library modules they
    * import, and a build fails when it contains a library module with classes that none of them
-   * reaches. Omitted, it carries every component's classes and nothing is checked.
+   * reaches or a module absent from this theme's data. Omitted, it carries every component's
+   * classes and nothing is checked.
    */
   imports?: readonly string[]
 }
@@ -279,15 +280,15 @@ export function preactThemeCss(options: PreactThemeCssOptions = {}): VitePlugin 
       }
       return `${css}\n@source inline("${classes}");\n`
     },
-    generateBundle() {
+    async generateBundle() {
       if (!reached) return
-      const uncovered = uncoveredModules(this.getModuleIds!(), reached)
+      const uncovered = await uncoveredModules(this.getModuleIds!(), reached)
       if (uncovered.length > 0) {
         this.error(
           `The build contains library modules whose classes the stylesheet lacks: ` +
             `${uncovered.map((module) => `@spy4x/preact-${module}`).join(", ")}. Add the ` +
             `specifier the app imports each one through, such as @spy4x/preact-ui/button, to ` +
-            `\`imports\` in preactThemeCss().`,
+            `\`imports\` in preactThemeCss(). If a module is unknown, align the package versions.`,
         )
       }
     },
