@@ -1,0 +1,20 @@
+# Changelog
+
+Release notes per version. Only `deno task release:bump` writes this file: add a
+`changelog.d/<slug>.md` file with "- " bullets when a commit subject is not enough, such as a
+breaking change or upgrade step.
+
+## 20.13.2
+
+### Changes
+
+- fix(ui): steady windowed tables while scrolling (#2368)
+- ci: build CHANGELOG.md from note files at release (#2969)
+- fix(ui-guide): keep FaqList summary to one sentence
+- fix(ui): highlight one question in a nested faq
+- test(ui): measure sideways scroll without the scrollbar
+- fix(ui): isolate right-to-left amounts
+- fix(ui): keep the faq focus ring clear of the answer
+- fix(ui): mark right-to-left amounts so US$ stays whole
+- fix(ui): keep US$ together in Arabic amounts
+- chore: claim #2958

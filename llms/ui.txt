@@ -471,6 +471,7 @@ attachmentAnnouncement	helper	@spy4x/preact-ui	Builds the polite status message 
 attachmentImages	helper	@spy4x/preact-ui	The images of `items` the lightbox can show, in order: ready images with a `src`, named by their file name.
 avatarFace	helper	@spy4x/preact-ui	Pick an avatar's face: the image while it is usable, then the initials, then the generic icon.
 badgeClasses	helper	@spy4x/preact-ui	Compose a badge's class list without rendering one, so a pill that is not a `Badge` — a pressable chip, say — draws from the same palette.
+bidiAmount	helper	@spy4x/preact-ui	An amount already formatted as text, such as `formatMoney`'s result, with the invisible marks that keep it in order on a right-to-left page: Arabic shows `US$ -54.20`, not `$-54.20 US`.
 buttonClasses	helper	@spy4x/preact-ui	Compose the class list of a button without rendering one.
 buttonClassesJoined	helper	@spy4x/preact-ui	Compose the class list of a button with `join`, without `tailwind-merge`, so an island that styles a link or a button this way does not carry the ~28 KB it adds.
 clampProgress	helper	@spy4x/preact-ui	Clamp a progress reading into `0…max` and derive its completion fraction.
