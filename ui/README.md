@@ -2123,6 +2123,10 @@ clears any standing error. An amount with more decimals than the currency takes 
 An amount past `Number.MAX_SAFE_INTEGER` in the smallest unit is refused with "This amount is too
 large", even when `max` would refuse it too; `tooLargeMessage` replaces it.
 
+In a table cell that scrolls, the currency popover opens in the browser's top layer, so the cell
+cannot clip it. Scrolling the field away or resizing the window then closes the popover, and focus
+that was inside goes back to the unit button.
+
 `MoneyInput` keeps the typed text as local, purely visual state — the same allowance `Input`'s own
 draft state has — synced from `value`/`currency`/`locale`/`decimals` only while the field is not focused, so a
 value the caller pushes in from outside is reflected but a keystroke never races a stale render.
