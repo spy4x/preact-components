@@ -1,6 +1,6 @@
 import { type Signal, useSignal, useSignalEffect } from "@preact/signals"
 import { useEffect, useRef } from "preact/hooks"
-import { useSearchParams } from "wouter-preact"
+import { useLocation, useRouter } from "wouter-preact"
 import {
   clearFilterFields,
   filterSearch,
@@ -187,7 +187,9 @@ export function shouldPersistFilter<T>(field: FilterField<T>, value: T): boolean
  * within the last frame.
  */
 export function useUrlFilters<T extends Record<string, FilterField>>(fields: T): UrlFilters<T> {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const router = useRouter()
+  const [location, navigate] = useLocation()
+  const rawSearch = router.searchHook(router)
   const isInitializing = useSignal(true)
 
   // URL → signals, re-read whenever the router's search string changes.
@@ -199,17 +201,22 @@ export function useUrlFilters<T extends Record<string, FilterField>>(fields: T):
   // address once, at mount, and a route pushed afterwards left them showing the previous route's
   // values while the address bar showed the new one.
   //
-  // `searchParams` is the router's own `useMemo(() => new URLSearchParams(search), [search])`, so
-  // its `toString()` moves exactly when the router's search string does. Two spellings of the same
-  // parameters — `?q=a%20b` and `?q=a+b` — normalise to one string and do not re-run the effect,
-  // which is correct: they resolve to the same filter values.
-  const search = searchParams.toString()
+  // Read from `router.searchHook(router)` rather than `useSearchParams()` because wouter's
+  // `useSearch()` runs `decodeURI` before `URLSearchParams`, double-decoding values like
+  // `?q=50%2520off` into `"50 off"` and `?q=a%2526b` into `"a&b"`. Passing `rawSearch` through
+  // `new URLSearchParams(...).toString()` still collapses equivalent spellings (`?q=a%20b` and
+  // `?q=a+b`) to one string so the effect does not re-run needlessly.
+  const search = new URLSearchParams(rawSearch).toString()
+
+  // `useSignalEffect` captures its initial closure, so keep the latest pathname in a ref or a
+  // filter write after a route change would navigate back to the mount pathname.
+  const latestLocation = useRef(location)
+  latestLocation.current = location
 
   // Two strings the effects below need and a render is the only place to catch.
   //
   // `latestSearch` is the address as the router last reported it: what a write starts from, so that
-  // a parameter this hook does not own is carried across it. The callback form of `setSearchParams`
-  // would hand the same thing over, but only once the decision to navigate has already been taken.
+  // a parameter this hook does not own is carried across it.
   //
   // `agreed` is the query string the filters implied the last time they read the address — the
   // canonical spelling of what they now hold. The write compares against *that* rather than against
@@ -309,7 +316,7 @@ export function useUrlFilters<T extends Record<string, FilterField>>(fields: T):
     // A page that keeps its route in the fragment moves it while this hook stays mounted, and the
     // one that has to survive is the one the address is carrying now.
     const fragment = globalThis.location.hash
-    setSearchParams(new URLSearchParams(next), { replace: typing })
+    navigate(`${latestLocation.current}?${next}`, { replace: typing })
     // The router's write is `history.pushState(state, "", pathname + "?" + search)`, or the same
     // call to `replaceState` while the person types, which is a
     // target with no `#` — therefore an address with no fragment — and one ending in a bare `?`
