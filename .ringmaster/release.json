@@ -1,4 +1,8 @@
 {
+  "batch": {
+    "everyHours": 3,
+    "ignore": ["infra", "pages", "deno.lock", ".github", ".woodpecker", "docs"]
+  },
   "bump": ["deno", "task", "release:bump", "{version}"],
   "checks": [
     ["deno", "task", "check"],

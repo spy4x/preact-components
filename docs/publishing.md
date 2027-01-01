@@ -44,6 +44,17 @@ break an app that uses the packages — a removed or renamed export, a prop or t
 accepts what it did, a changed default — bumps the major number; a new export or prop bumps the
 minor; a fix alone bumps the patch. The whole set takes the largest bump any of its packages needs.
 
+## Scheduled releases
+
+The next batch can start three hours after the last tagged commit's timestamp. The scheduler
+skips commits that touch only paths in `batch.ignore` in `.ringmaster/release.json`. Of the
+remaining commits since that tag, a breaking change requests a major bump, `feat` a minor bump,
+and `fix` or `perf` a patch. The largest bump wins. If no commit requests a bump, there is no
+scheduled release.
+
+If a release pull request is already open, the scheduler follows it for the same version or
+waits for it to close for a different version.
+
 ## Steps
 
 The background lead releases from the recipe in `.ringmaster/release.json`,
@@ -122,9 +133,12 @@ subset of the packages: a package published alone at a new version breaks the ru
 
 ## Hotfix
 
-A hotfix is released like any other version and needs the same checks. No daily schedule is added:
-a daily release and a hotfix take the same path. Once the version bump is on `main` and steps 2 and
-3 pass, the one command is:
+For an urgent fix, follow the steps above by hand without waiting for the next batch. First check
+for an open bump pull request. Reuse it for the same version or wait for it to close before
+opening another. Title a new one `chore: release <version>` or `[WIP] chore: release <version>`
+so the scheduler recognizes it.
+
+The same checks apply. Once the version bump is on `main` and steps 2 and 3 pass, run:
 
 ```bash
 git tag v<version> <commit> && git push origin v<version>
