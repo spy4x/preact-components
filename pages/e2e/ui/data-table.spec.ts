@@ -464,18 +464,30 @@ async function paintedGaps(page: Page) {
   await page.mouse.move(x + 10, y + 100)
   const client = await page.context().newCDPSession(page)
   const frames: string[] = []
-  client.on("Page.screencastFrame", ({ data, sessionId }) => {
+  const acks: Promise<unknown>[] = []
+  const errors: unknown[] = []
+  function onFrame({ data, sessionId }: { data: string; sessionId: number }) {
     frames.push(data)
-    void client.send("Page.screencastFrameAck", { sessionId })
-  })
-  await client.send("Page.startScreencast", { format: "jpeg" })
-  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 600)
-  await page.waitForFunction(
-    (selector) => document.querySelector(selector)!.scrollTop > 11000,
-    HISTORY,
-  )
-  await client.send("Page.stopScreencast")
-  await client.detach()
+    acks.push(client.send("Page.screencastFrameAck", { sessionId }).catch((e) => errors.push(e)))
+  }
+  client.on("Page.screencastFrame", onFrame)
+  try {
+    await client.send("Page.startScreencast", { format: "jpeg" })
+    try {
+      for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 600)
+      await page.waitForFunction(
+        (selector) => document.querySelector(selector)!.scrollTop > 11000,
+        HISTORY,
+      )
+    } finally {
+      await client.send("Page.stopScreencast")
+    }
+  } finally {
+    client.off("Page.screencastFrame", onFrame)
+    await Promise.all(acks)
+    await client.detach()
+  }
+  if (errors.length) throw errors[0]
   if (frames.length < 10) throw new Error(`Only ${frames.length} frames captured`)
   const blank = await page.evaluate(async ({ frames, box: { x, y, width, height } }) => {
     const context = new OffscreenCanvas(width, height).getContext("2d")!
