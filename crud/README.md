@@ -14,18 +14,22 @@ import { search } from "@spy4x/platform/universal/text"
 
 ## Components
 
-| Component            | Subpath               | Ports / key props                                                                               |
-| -------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
-| `AssociationEditor`  | `association-editor`  | a junction-row editor: `CrudEditor` with a `conflict` port instead of a schema                  |
-| `CheckboxField`      | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `span?`, `renderIssue?`                                   |
-| `CrudEditor`         | `crud-editor`         | `mode`, `store`, `editId?`, `validate?`, `archive?`, `canChange?`, `onCreated?`, `onSaveError?` |
-| `CrudList`           | `crud-list`           | `store` or `rows`, `title`, `match`, `header`, `row`, `actions?`, `addHref?`                    |
-| `DeletionValidation` | `deletion-validation` | `dependencies`, `model`, `label?`, `headingLevel?` — what blocks an archive                     |
-| `FieldIssues`        | `field`               | `vl`, `name`, `renderIssue?` — one field's issues                                               |
-| `NumberField`        | `field`               | as `TextField`; commits `0` for an empty box                                                    |
-| `SelectField`        | `field`               | as `TextField`, plus `options`                                                                  |
-| `TextField`          | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `placeholder?`, `span?`, `renderIssue?`                   |
-| `TextareaField`      | `field`               | as `TextField`                                                                                  |
+Each line: the component, its subpath, then its ports and key props.
+
+<!-- generated:components:start -->
+
+- `AssociationEditor` (`association-editor`): a junction-row editor: `CrudEditor` with a `conflict` port instead of a schema
+- `CheckboxField` (`field`): `vm`, `vl`, `name`, `label`, `hint?`, `span?`, `renderIssue?`
+- `CrudEditor` (`crud-editor`): `mode`, `store`, `editId?`, `validate?`, `archive?`, `canChange?`, `onCreated?`, `onSaveError?`
+- `CrudList` (`crud-list`): `store` or `rows`, `title`, `match`, `header`, `row`, `actions?`, `addHref?`
+- `DeletionValidation` (`deletion-validation`): `dependencies`, `model`, `label?`, `headingLevel?` — what blocks an archive
+- `FieldIssues` (`field`): `vl`, `name`, `renderIssue?` — one field's issues
+- `NumberField` (`field`): as `TextField`; commits `0` for an empty box
+- `SelectField` (`field`): as `TextField`, plus `options`
+- `TextField` (`field`): `vm`, `vl`, `name`, `label`, `hint?`, `placeholder?`, `span?`, `renderIssue?`
+- `TextareaField` (`field`): as `TextField`
+
+<!-- generated:components:end -->
 
 The sections below give each one's full contract.
 

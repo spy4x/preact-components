@@ -65,16 +65,21 @@ the axis and data helpers behind them.
 
 ## Components
 
-| Component         | Subpath            | Interactive in a browser               | Key props / ports                                                                                                                                   |
-| ----------------- | ------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LineChart`       | `line-chart`       | crosshair, tooltip, arrow-key stepping | `series`, `xAxis`, `height`, `valueFormat`, `xFormat`, `yDomain`, `referenceValue`, `ignoreZeroes`, `dataTable`, `xLabel`                           |
-| `Bars`            | `bars`             | no                                     | `data` (a value or stacked `segments` per row), `max`, `valueFormat`, `labelWidth`, `colors`, `reference`                                           |
-| `RankedBars`      | `ranked-bars`      | no                                     | `data` (`values`, `href` or `onSelect`, `lowSample`, `image`, `note` per row), `columns` (`label`, `value`, 1–3 `extra`), `valueFormat`, `navigate` |
-| `DotPlot`         | `dot-plot`         | no                                     | `rows`, `summary`, `domain`, `zero`, `bands`, `valueFormat`, `ariaLabel`, `missingLabel`                                                            |
-| `DonutChart`      | `donut-chart`      | slice tooltip, arrow-key stepping      | `data`, `centerValue`, `centerLabel`, `valueFormat`, `showLegend`, `colors`, `axisColor`                                                            |
-| `Kpi`             | `kpi`              | no                                     | `label`, `value`, `sub`, `tone`, `change` (`{ text, direction, tone? }`: icon and words, the only toned line)                                       |
-| `KpiGrid`         | `kpi`              | no                                     | `children`, `minWidth`                                                                                                                              |
-| `DependencyGraph` | `dependency-graph` | chain highlight, CSS only              | `nodes` (`href`, `tone`, `emphasis`, `badge`, `description`), `edges` (`style`, `tone`), `label`, `emptyLabel`, `dependsOnLabel`, `neededByLabel`   |
+Each line: the component, its subpath, its key props and ports, then what is interactive in a
+browser.
+
+<!-- generated:components:start -->
+
+- `LineChart` (`line-chart`): `series`, `xAxis`, `height`, `valueFormat`, `xFormat`, `yDomain`, `referenceValue`, `ignoreZeroes`, `dataTable`, `xLabel`; interactive: crosshair, tooltip, arrow-key stepping
+- `Bars` (`bars`): `data` (a value or stacked `segments` per row), `max`, `valueFormat`, `labelWidth`, `colors`, `reference`; not interactive
+- `RankedBars` (`ranked-bars`): `data` (`values`, `href` or `onSelect`, `lowSample`, `image`, `note` per row), `columns` (`label`, `value`, 1–3 `extra`), `valueFormat`, `navigate`; not interactive
+- `DotPlot` (`dot-plot`): `rows`, `summary`, `domain`, `zero`, `bands`, `valueFormat`, `ariaLabel`, `missingLabel`; not interactive
+- `DonutChart` (`donut-chart`): `data`, `centerValue`, `centerLabel`, `valueFormat`, `showLegend`, `colors`, `axisColor`; interactive: slice tooltip, arrow-key stepping
+- `Kpi` (`kpi`): `label`, `value`, `sub`, `tone`, `change` (`{ text, direction, tone? }`: icon and words, the only toned line); not interactive
+- `KpiGrid` (`kpi`): `children`, `minWidth`; not interactive
+- `DependencyGraph` (`dependency-graph`): `nodes` (`href`, `tone`, `emphasis`, `badge`, `description`), `edges` (`style`, `tone`), `label`, `emptyLabel`, `dependsOnLabel`, `neededByLabel`; interactive: chain highlight, CSS only
+
+<!-- generated:components:end -->
 
 Every chart prints its values through `valueFormat`. The older names, `format` on `Bars`,
 `RankedBars` and `DotPlot` and `yFormat` on `LineChart`, still work the same way and are deprecated;
