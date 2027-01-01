@@ -1,14 +1,12 @@
 import type { Locator, Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
+import { poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
 
-/**
- * How far, in px, the text of `card`'s code block stays from its copy button when the block is
- * scrolled all the way towards the button, with the block's wrapper set to `dir`. Negative means
- * the button covers the end of a line. The wrapper's `dir` is restored afterwards.
- */
+/** Minimum gap between visible text and the button at the start, middle and end of a scroll. */
 function clearance(card: Locator, dir: "ltr" | "rtl") {
   return card.evaluate((node, dir) => {
     const wrap = node.querySelector<HTMLElement>("[data-prose-code]")
@@ -19,16 +17,28 @@ function clearance(card: Locator, dir: "ltr" | "rtl") {
     wrap.dir = dir
     const button = control.getBoundingClientRect()
     const box = pre.getBoundingClientRect()
-    const onRight = button.left + button.width / 2 > box.left + box.width / 2
-    // Out-of-range values clamp, so this reaches the button's side whatever the block's direction.
-    pre.scrollTo({ left: onRight ? pre.scrollWidth : -pre.scrollWidth })
+    const end = pre.scrollWidth - pre.clientWidth
+    const style = getComputedStyle(pre)
+    if (end <= 0 || style.overflowX !== "auto" || style.direction !== "ltr" || !button.width) {
+      throw new Error("expected scrolling LTR code and a visible button")
+    }
+    // A line that just fit with 16 px of start padding and 48 px for Copy must still fit.
+    const available = pre.clientWidth - parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight)
+    if (available !== wrap.offsetWidth - 2 - 16 - 48) {
+      throw new Error(`${dir} code has ${available}px inside a ${wrap.offsetWidth}px block`)
+    }
     const text = document.createRange()
     text.selectNodeContents(pre)
-    const lines = [...text.getClientRects()].filter((line) => line.width > 0)
-    const gap = onRight
-      ? button.left - Math.max(...lines.map((line) => line.right))
-      : Math.min(...lines.map((line) => line.left)) - button.right
-    pre.scrollTo({ left: 0 })
+    const gap = Math.min(...[0, end / 2, end].map((left) => {
+      pre.scrollLeft = left
+      // A range extends beyond the scrollport. Only its visible part can meet the button.
+      const line = text.getBoundingClientRect()
+      return dir === "ltr"
+        ? button.left - Math.min(box.right, line.right)
+        : Math.max(box.left, line.left) - button.right
+    }))
+    pre.scrollLeft = 0
     if (before === null) wrap.removeAttribute("dir")
     else wrap.setAttribute("dir", before)
     return Math.round(gap)
@@ -43,7 +53,8 @@ function codeBlock(page: Page) {
       const button = wrap.querySelector("[data-prose-copy]")
       if (!pre || !button) throw new Error("the copy demo has no code block or no button")
       return {
-        height: Math.round(pre.getBoundingClientRect().height),
+        height: Math.round(wrap.getBoundingClientRect().height),
+        reserved: wrap.clientWidth - pre.offsetWidth,
         paddingTop: getComputedStyle(pre).paddingTop,
         padding: getComputedStyle(pre).padding,
         hidden: button.hasAttribute("hidden"),
@@ -66,6 +77,9 @@ const noGrowthSpecs: Spec[] = [
       await page.locator(`[data-e2e="prose-code-copy"] [data-prose-copy]:not([hidden])`).first()
         .waitFor()
       const after = await codeBlock(page)
+      if (before.reserved !== 48 || after.reserved !== before.reserved) {
+        throw new Error(`space for Copy before and after: ${before.reserved}, ${after.reserved}`)
+      }
       if (after.height !== before.height || after.padding !== before.padding) {
         throw new Error(
           `the block went from ${before.height} px (padding ${before.padding}) to ` +
@@ -94,8 +108,267 @@ const noGrowthSpecs: Spec[] = [
   },
 ]
 
+/** The two scrolling tables of the Prose card. */
+const WIDE_TABLES = ["Limits", "Runs per month"]
+
+/** One table region of the Prose card, by its name. */
+function tableRegion(page: Page, name: string) {
+  return page.locator("#demo-Prose [data-prose-table]")
+    .and(page.getByRole("region", { name, exact: true }))
+}
+
+/** Scroll a table region in `dir` to a share of its range: 0 is its start and 1 its end. */
+function scrollTable(region: Locator, dir: "ltr" | "rtl", share: number) {
+  return region.evaluate((box, { dir, share }) => {
+    box.setAttribute("dir", dir)
+    const end = box.scrollWidth - box.clientWidth
+    box.scrollLeft = end * share * (dir === "rtl" ? -1 : 1)
+    if (share > 0 && Math.abs(box.scrollLeft) < 14) throw new Error(`only ${end}px to scroll`)
+  }, { dir, share })
+}
+
+/**
+ * Colours along the header row's top padding, above its text: three points of the first column,
+ * then the pixel just past it and one clear of its shade.
+ */
+async function headerColours(region: Locator) {
+  await region.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }))
+  const png = (await region.screenshot({ animations: "allow" })).toString("base64")
+  return await region.evaluate(async (box, png) => {
+    const image = new Image()
+    image.src = "data:image/png;base64," + png
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.width
+    canvas.height = 1
+    const ctx = canvas.getContext("2d")
+    const cell = box.querySelector("th:first-child")
+    if (!ctx || !cell) throw new Error("no canvas or no header cell")
+    ctx.drawImage(image, 0, -6)
+    const width = Math.round(cell.getBoundingClientRect().width)
+    return [3, width >> 1, width - 3, width + 1, width + 24].map((x) => {
+      const at = getComputedStyle(box).direction === "rtl" ? image.width - 1 - x : x
+      return [...ctx.getImageData(at, 0, 1, 1).data.slice(0, 3)]
+    })
+  }, png)
+}
+
+/** The largest difference of two colours in one RGB channel. */
+function colourGap(a: readonly number[], b: readonly number[]) {
+  return Math.max(...a.map((value, i) => Math.abs(value - b[i])))
+}
+
+const firstColumnSpecs: Spec[] = [
+  {
+    name: "Prose wide tables at 390 px: every first cell stays at the region's start edge at the " +
+      "start, middle and end of the scroll, in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      for (const name of WIDE_TABLES) {
+        const region = tableRegion(page, name)
+        for (const dir of ["ltr", "rtl"] as const) {
+          for (const share of [0, 0.5, 1]) {
+            await scrollTable(region, dir, share)
+            const gaps = await region.evaluate((box, dir) => {
+              const edge = box.getBoundingClientRect()
+              return Array.from(box.querySelectorAll("tr > :first-child"), (cell) => {
+                const at = cell.getBoundingClientRect()
+                return Math.round(dir === "rtl" ? edge.right - at.right : at.left - edge.left)
+              })
+            }, dir)
+            if (gaps.length < 3 || gaps.some((gap) => gap !== 0)) {
+              throw new Error(`${name}, ${dir}, scrolled ${share}: first cells at ${gaps}px`)
+            }
+          }
+        }
+      }
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `Prose tables at 390 px, ${colorScheme}: nothing shows through the first column, and it ` +
+      "has a shade only while the table is scrolled, in LTR and RTL",
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const wide = tableRegion(page, "Limits")
+      const fit = tableRegion(page, "Files")
+      await page.evaluate(() => document.fonts.ready)
+      // A strong colour in the other columns shows wherever they pass behind the first one.
+      for (const region of [wide, fit]) {
+        await region.locator("th:not(:first-child)").evaluateAll((cells) => {
+          for (const cell of cells) cell.style.backgroundColor = "rgb(0 160 0)"
+        })
+      }
+      for (const dir of ["ltr", "rtl"] as const) {
+        await scrollTable(fit, dir, 0)
+        await scrollTable(wide, dir, 0)
+        const [ground, , , ...rest] = await headerColours(wide)
+        const [, , , ...fitting] = await headerColours(fit)
+        for (const [what, [near, far]] of [["unscrolled", rest], ["fitting", fitting]] as const) {
+          if (colourGap(near, far) > 5) {
+            throw new Error(`${dir}: the ${what} table has a shade, ${near} beside ${far}`)
+          }
+        }
+        for (const share of [0.5, 1]) {
+          await scrollTable(wide, dir, share)
+          const [start, middle, end, near, far] = await headerColours(wide)
+          for (const colour of [start, middle, end]) {
+            if (colourGap(colour, ground) > 2) {
+              throw new Error(`${dir}, scrolled ${share}: ${colour} on the ${ground} column`)
+            }
+          }
+          if (colourGap(near, far) <= 5) {
+            throw new Error(`${dir}, scrolled ${share}: no shade, ${near} beside ${far}`)
+          }
+        }
+      }
+    },
+  })),
+  {
+    name: "Prose wide tables at 390, 320 and 1440 px: an 84-character unbroken name in the first " +
+      "column leaves at least 25% of the region to the other columns",
+    pageId: "ui",
+    run: async (page) => {
+      const seen: string[] = []
+      for (const width of [390, 320, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        for (const name of WIDE_TABLES) {
+          const [column, region] = await tableRegion(page, name).evaluate((box) => {
+            const cell = box.querySelector("tbody td")
+            if (!cell) throw new Error("the table has no cell")
+            cell.textContent = "averylongunbrokenname".repeat(4)
+            return [cell.getBoundingClientRect().width, box.clientWidth]
+          })
+          const left = Math.round((1 - column / region) * 100)
+          seen.push(`${name} at ${width}px: ${Math.round(column)} of ${region}px, ${left}% left`)
+          if (column > region * 0.75) throw new Error(seen.join("; "))
+        }
+      }
+      return seen.join("; ")
+    },
+  },
+  {
+    name: "Prose wide table alone in a shrink-to-fit parent at 320 px stays usable on the page",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 320, height: 844 })
+      const region = tableRegion(page, "Limits")
+      const [width, available, overflow] = await region.evaluate((box) => {
+        const available = box.clientWidth
+        const parent = document.createElement("div")
+        parent.style.width = "fit-content"
+        box.replaceWith(parent)
+        parent.append(box)
+        const root = document.documentElement
+        return [box.clientWidth, available, root.scrollWidth - root.clientWidth]
+      })
+      if (width < 160 || width > available || overflow > 0) {
+        throw new Error(`table occupies ${width}px of ${available}px, page overflow ${overflow}px`)
+      }
+    },
+  },
+  ...[390, 1440].map((width): Spec => ({
+    name:
+      `Prose wide table at ${width} px: Tab from the end of the scroll brings a link in the second ` +
+      "column out from under the first, in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 844 })
+      const region = tableRegion(page, "Limits")
+      if (width === 1440) {
+        await region.evaluate((box) => {
+          box.style.width = "384px"
+          const first = box.querySelector("tbody td")
+          if (!first) throw new Error("the table has no cell")
+          first.textContent = "averylongunbrokenname".repeat(4)
+        })
+      }
+      await region.locator("tbody td:nth-child(2)").first().evaluate((cell) => {
+        // At the column's start, so the end of the scroll puts the link under the first column.
+        cell.removeAttribute("align")
+        cell.innerHTML = '<a href="#guide-prose-limits">20 attempts</a>'
+      })
+      await page.evaluate(() => document.fonts.ready)
+      const link = region.getByRole("link", { name: "20 attempts", exact: true })
+      // `expectNotCovered` scrolls its target into view first, which would hide a failure here.
+      const reachable = () =>
+        link.evaluate((node) => {
+          const box = node.getBoundingClientRect()
+          const y = box.y + box.height / 2
+          return [box.left + 1, box.right - 1].every((x) =>
+            document.elementFromPoint(x, y) === node
+          )
+        })
+      for (const dir of ["ltr", "rtl"] as const) {
+        // A plain focus starts the guide's smooth page scroll. It can outlast the centring below and
+        // leave the link under the page header.
+        await region.evaluate((box) => box.focus({ preventScroll: true }))
+        await scrollTable(region, dir, 1)
+        if (width === 1440) {
+          const column = await region.locator("tbody td").first().evaluate((cell) =>
+            cell.getBoundingClientRect().width
+          )
+          if (column > 384 * 0.75) throw new Error(`${dir}: first column takes ${column} of 384px`)
+        }
+        await region.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }))
+        if (await reachable()) throw new Error(`${dir}: the link is not under the first column`)
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus")).waitFor()
+        // Focus can arrive before the browser finishes scrolling the link into view.
+        if (!await poll(reachable, 2_000)) {
+          throw new Error(`${dir}: the first column covers the focused link`)
+        }
+        await expectNotCovered(link)
+      }
+    },
+  })),
+  {
+    name: "Prose tables with a spanning cell or a single column keep their first cells in the flow",
+    pageId: "ui",
+    run: async (page) => {
+      const region = tableRegion(page, "Limits")
+      await region.waitFor()
+      const seen = await region.evaluate((box) => {
+        const original = box.innerHTML
+        const positions = (change: (table: HTMLTableElement) => void) => {
+          box.innerHTML = original
+          const table = box.querySelector("table")
+          if (!table) throw new Error("the region has no table")
+          change(table)
+          const cells = Array.from(table.rows, (row) => getComputedStyle(row.cells[0]).position)
+          return [...new Set(cells)].join()
+        }
+        return {
+          plain: positions(() => {}),
+          colspan: positions((table) => {
+            table.rows[1].deleteCell(1)
+            table.rows[1].cells[0].colSpan = 2
+          }),
+          rowspan: positions((table) => {
+            table.rows[2].deleteCell(0)
+            table.rows[1].cells[0].rowSpan = 2
+          }),
+          single: positions((table) => {
+            for (const row of table.rows) while (row.cells.length > 1) row.deleteCell(1)
+          }),
+        }
+      })
+      const text = JSON.stringify(seen)
+      if (
+        text !== '{"plain":"sticky","colspan":"static","rowspan":"static","single":"static"}'
+      ) {
+        throw new Error(`first cells: ${text}`)
+      }
+    },
+  },
+]
+
 export const specs: readonly Spec[] = [
   ...noGrowthSpecs,
+  ...firstColumnSpecs,
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name:
       `Prose picture links, ${colorScheme}: Tab rings the image, hover dims it, text stays inline`,
@@ -159,6 +432,26 @@ export const specs: readonly Spec[] = [
       await axeCleanIn(page, "#demo-Prose .pc-prose p")
     },
   })),
+  {
+    name: "Prose at 390 px honors right and center column alignment in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const table = page.getByRole("region", { name: "Limits", exact: true }).locator("table")
+      for (const dir of ["ltr", "rtl"]) {
+        const rows = await table.evaluate((table, dir) => {
+          table.setAttribute("dir", dir)
+          return Array.from(
+            table.querySelectorAll("tr"),
+            (row) => Array.from(row.cells, (cell) => getComputedStyle(cell).textAlign).join(","),
+          )
+        }, dir)
+        if (rows.length < 2 || rows.some((row) => row !== "start,right,center,start")) {
+          throw new Error(`${dir} column alignment: ${rows.join(" / ")}`)
+        }
+      }
+    },
+  },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name:
       `Prose tables at 390 px, ${colorScheme}: only edges hiding columns are shaded in LTR and RTL`,
@@ -260,7 +553,7 @@ export const specs: readonly Spec[] = [
       const seen = await article.evaluate((node) => {
         const pre = node.querySelector("pre")
         const code = node.querySelector("p > code")
-        if (!pre || !code) return null
+        if (!pre?.parentElement || !code) return null
         const probe = document.createElement("span")
         probe.style.backgroundColor = "var(--color-canvas)"
         node.append(probe)
@@ -274,7 +567,7 @@ export const specs: readonly Spec[] = [
           whiteSpace: style.whiteSpace,
           scrolls: pre.scrollWidth > pre.clientWidth,
           lines: Math.round(content / parseFloat(style.lineHeight)),
-          block: style.backgroundColor,
+          block: getComputedStyle(pre.parentElement).backgroundColor,
           chip: getComputedStyle(code).backgroundColor,
           chipBorder: getComputedStyle(code).borderTopWidth,
         }
@@ -286,8 +579,8 @@ export const specs: readonly Spec[] = [
         )
       }
       if (!seen.scrolls) throw new Error("the long line does not scroll inside its block")
-      if (seen.block === seen.canvas) {
-        throw new Error(`the block is the canvas colour ${seen.canvas}`)
+      if (seen.block === seen.canvas || seen.block !== seen.chip) {
+        throw new Error(`block ${seen.block}, chip ${seen.chip}, canvas ${seen.canvas}`)
       }
       if (seen.chip === seen.canvas || seen.chipBorder === "0px") {
         throw new Error(
@@ -304,7 +597,7 @@ export const specs: readonly Spec[] = [
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose with copyCode, ${palette}: Tab goes from a code block to its named copy button, ` +
       "which shows a focus ring, copies the block's text without its final newline and " +
-      "announces it, and a long line scrolls inside the block and ends clear of the button",
+      "announces it, and a long line scrolls inside the block and stays clear of the button",
     pageId: "ui",
     colorScheme: palette,
     run: async (page) => {
@@ -345,13 +638,11 @@ export const specs: readonly Spec[] = [
       })
       if (!wide.scrolls) throw new Error("the long line does not scroll inside its block")
       if (wide.lines !== 2) throw new Error(`two commands take ${wide.lines} lines: one wrapped`)
-      // The button sits beside the first line. A long line may scroll under it, but scrolled all
-      // the way towards the button, its text ends clear of it, on a left-to-right page and on a
-      // right-to-left one, where the button moves to the left while the code still reads left
-      // to right.
+      await page.setViewportSize({ width: 390, height: 844 })
+      const article = page.locator("#demo-Prose .pc-prose").first()
       const gaps = {
-        "left-to-right": await clearance(card, "ltr"),
-        "right-to-left": await clearance(card, "rtl"),
+        "left-to-right": Math.min(await clearance(article, "ltr"), await clearance(card, "ltr")),
+        "right-to-left": Math.min(await clearance(article, "rtl"), await clearance(card, "rtl")),
       }
       for (const [dir, gap] of Object.entries(gaps)) {
         if (!(gap >= 0)) {

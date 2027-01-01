@@ -26,7 +26,7 @@ import { type IconProps, IconXMark } from "@spy4x/preact-icons"
 import type { KbdLabels } from "@spy4x/preact-ui/kbd"
 import { isPlainClick } from "@spy4x/preact-ui/link"
 import type { ComponentChildren, ComponentType, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import {
   countedName,
   CounterBadge,
@@ -37,6 +37,7 @@ import {
   entryIdle,
   focusRing,
   hasCount,
+  isEmptySlot,
   MoreDots,
   placeTip,
   RailVariantContext,
@@ -56,7 +57,10 @@ export { RailCell, type RailCellProps } from "./rail-parts.tsx"
  */
 export const railFocusRing: string = focusRing
 
-/** {@link RailProps.variant}: icon cells with tooltips, or cells with a label under the icon. */
+/**
+ * {@link RailProps.variant}: `"icons"` (48 px icon cells with tooltips) or `"labels"` (80 px
+ * cells with a label under the icon).
+ */
 export type RailVariant = "icons" | "labels"
 
 /**
@@ -65,7 +69,10 @@ export type RailVariant = "icons" | "labels"
  */
 export type RailCurrent = "page" | "true"
 
-/** One destination in {@link RailProps.items}, or the {@link RailProps.primary} action. */
+/**
+ * One `Rail` destination or primary action: `key`, `label`, optional `href` (renders a link;
+ * else a button), `Icon`, `counter`, `ariaLabel`, `attributes`, `sheetOnly`, and `keyshortcuts`.
+ */
 export interface RailItem {
   /** Stable identity: compared with {@link RailProps.currentKey} and handed to the ports. */
   key: string
@@ -121,8 +128,8 @@ export interface RailItem {
 }
 
 /**
- * Where a caller slot is being drawn: the desktop column, or the phone sheet. Each slot is called
- * once per place, because one element can only be mounted once.
+ * Where a `Rail` caller slot is drawn: `"rail"` (desktop column) or `"sheet"` (phone modal
+ * sheet). Each slot is called once per place, because one element can only be mounted once.
  */
 export type RailPlace = "rail" | "sheet"
 
@@ -140,7 +147,10 @@ export interface RailMoreTab {
   counter?: number
 }
 
-/** Every string `Rail` prints that is not data the caller supplied. */
+/**
+ * Optional `Rail` copy overrides: `nav`, `sidebar`, `more`, `moreDialog`, `close`,
+ * `skipToContent`, `counter`, and `kbd`.
+ */
 export interface RailLabels {
   /** `aria-label` of the column's and the tab bar's `<nav>`. Defaults to `"Main navigation"`. */
   nav?: string
@@ -243,10 +253,13 @@ export interface RailProps {
   class?: string
 }
 
-/** The tab bar's slot count, the sheet's slot included. */
+/** Maximum slot count in `Rail`'s phone tab bar (`5`), including the sheet trigger slot. */
 export const TAB_BAR_SLOTS = 5
 
-/** What {@link tabBarSlots} decides for the phone bar. */
+/**
+ * Result of {@link tabBarSlots} for `Rail`'s phone tab bar: visible `tabs` (primary action
+ * centred) and overflow `more` items.
+ */
 export interface TabBarSplit {
   /** Entries drawn as tabs, in order, the primary action among them in the centre. */
   tabs: RailItem[]
@@ -255,7 +268,9 @@ export interface TabBarSplit {
 }
 
 /**
- * Split the entries between the phone tab bar and its sheet.
+ * Split `Rail` entries into visible phone `tabs` and overflow `more` items within
+ * {@link TAB_BAR_SLOTS} (5), reserving the last slot when `reserveMore` is true or entries exceed
+ * the limit.
  *
  * Every entry is a tab when the items plus the primary action number {@link TAB_BAR_SLOTS} or
  * fewer and `reserveMore` is off; then there is no sheet slot. Otherwise the last slot opens the
@@ -284,6 +299,17 @@ export function tabBarSlots(
     tabs.splice(Math.floor((bar - 1) / 2), 0, primary)
   }
   return { tabs, more }
+}
+
+/** Partition the caller's items without losing their order or repeated references in the sheet. */
+function railLayout({ items, primary, top, bottom }: RailProps) {
+  const hasSlots = top !== undefined || bottom !== undefined
+  const columnItems = items.filter((item) => !item.sheetOnly)
+  const hasSheetOnly = columnItems.length < items.length
+  const { tabs, more } = tabBarSlots(columnItems, primary, hasSlots || hasSheetOnly)
+  const overflow = new Set(more)
+  const sheetItems = items.filter((item) => item.sheetOnly || overflow.has(item))
+  return { columnItems, tabs, sheetItems, hasSheet: sheetItems.length > 0 || hasSlots }
 }
 
 /** {@link RailEntry}'s props. */
@@ -341,18 +367,6 @@ export function RailEntry(props: RailEntryProps): JSX.Element {
 }
 
 /**
- * Whether a slot's render left nothing to draw: `null`, `undefined`, a boolean, an empty string,
- * or a list of those. A component that renders `null` is not detected, since that needs a render.
- */
-function isEmptySlot(node: ComponentChildren): boolean {
-  if (node === null || node === undefined || typeof node === "boolean" || node === "") return true
-  return Array.isArray(node) && node.every((child) => isEmptySlot(child))
-}
-
-/** The attribute that hides the column's tooltips after Escape, until the next hover or focus. */
-const TIPS_HIDDEN = "data-tips-hidden"
-
-/**
  * A tab's `<li>`, More's included. Tabs share the bar equally while every label fits; with no
  * `min-w-0`, a tab is never narrower than its label's word, so a long word such as "Transactions"
  * widens its tab and takes the room from its neighbours. `max-w-2/5` caps that minimum, so a
@@ -364,8 +378,9 @@ const tabSlot =
   "flex-1 max-w-2/5 first:nth-last-2:max-w-1/2 last:nth-2:max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
 
 /**
- * The frame: a skip link, the desktop column from `md` up, the page in `<main>`, the phone tab bar
- * below `md`, and the sheet.
+ * Apps draw `AppShell`; this is its building block (personal sites draw it directly with
+ * `variant="labels"`): a skip link, desktop rail column from `md` up, `<main>` page, phone tab bar
+ * below `md`, and modal sheet.
  *
  * **The column has three zones** inside an `<aside>` named by `labels.sidebar`: `top`, then the
  * primary action and the items in the `<nav>`, then `bottom`. Only the `<nav>` scrolls, on its own,
@@ -444,44 +459,37 @@ export function Rail(props: RailProps): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const columnRef = useRef<HTMLElement>(null)
+  const navRef = useRef<HTMLElement>(null)
 
-  // Escape hides the column's tooltip while the pointer or focus is on the column; the key is not
-  // consumed, so whatever else Escape does on the page still happens. One listener on `document`,
-  // because a hovered hint is up while focus is anywhere.
+  // Hover can show a hint while focus is anywhere on the page. Leave Escape to other handlers too.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const column = columnRef.current
-      if (event.key !== "Escape" || !column) return
-      if (column.matches(":hover") || column.contains(document.activeElement)) {
-        column.setAttribute(TIPS_HIDDEN, "")
+      if (event.key === "Escape") {
+        columnRef.current?.querySelector("[data-rail-tip][data-active]")?.removeAttribute(
+          "data-active",
+        )
       }
     }
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
   }, [])
-  const showTips = () => columnRef.current?.removeAttribute(TIPS_HIDDEN)
 
-  // Every tooltip is placed once the column is on screen, not first on hover: an unplaced tooltip
-  // is not drawn (`display: none`), and a transition does not run out of that, so the first hover
-  // of a cell would skip the 300 ms delay and a quick sweep down the rail would flash its hints.
-  // Hover and focus place a tooltip again before it shows, so a later layout change is caught.
-  // After each render only a tooltip not placed yet is measured, such as one of a cell just added.
-  useEffect(() => {
-    const column = columnRef.current
-    column?.querySelectorAll("[data-rail-tip]:not([data-placed])").forEach((tip) =>
-      placeTip(tip, column)
-    )
-  })
-
-  const hasSlots = top !== undefined || bottom !== undefined
-  const columnItems = items.filter((item) => !item.sheetOnly)
-  const hasSheetOnly = columnItems.length < items.length
-  const { tabs, more } = tabBarSlots(columnItems, primary, hasSlots || hasSheetOnly)
-  // The sheet's rows keep the caller's order: the items that did not fit and the sheet-only ones.
-  const sheetItems = items.filter((item) => item.sheetOnly || more.includes(item))
-  const hasSheet = sheetItems.length > 0 || hasSlots
+  const { columnItems, tabs, sheetItems, hasSheet } = railLayout(props)
   const states = currentStates(primary ? [primary, ...items] : items, currentKey, currentPath)
   const moreHoldsCurrent = sheetItems.some((item) => states.has(item))
+  const selected = primary && states.has(primary)
+    ? primary
+    : columnItems.find((item) => states.has(item))
+  // Move only this list. scrollIntoView would also scroll the page and any enclosing frame.
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    const entry = nav?.querySelector('[aria-current="page"], [aria-current="true"]')
+    if (!nav || !entry) return
+    const bounds = nav.getBoundingClientRect()
+    const box = entry.getBoundingClientRect()
+    if (box.top < bounds.top) nav.scrollTop += box.top - bounds.top
+    else if (box.bottom > bounds.bottom) nav.scrollTop += box.bottom - bounds.bottom
+  }, [selected?.key, variant])
   const railTop = top?.("rail")
   const railBottom = bottom?.("rail")
   const sheetTop = hasSheet ? top?.("sheet") : undefined
@@ -529,16 +537,17 @@ export function Rail(props: RailProps): JSX.Element {
       <aside
         ref={columnRef}
         aria-label={sidebarLabel}
-        class={cn("group/rail hidden shrink-0 border-e ps-safe md:block", rule, surface)}
+        class={cn("hidden shrink-0 border-e ps-safe md:block", rule, surface)}
         onFocusIn={(event) => {
-          placeTip(event.target, columnRef.current)
-          showTips()
+          if (event.target instanceof Element && event.target.matches(":focus-visible")) {
+            placeTip(event.target, columnRef.current)
+          }
         }}
-        onPointerOver={(event) => placeTip(event.target, columnRef.current)}
-        onPointerOut={(event) => {
-          // Leaving a cell, not moving between the parts inside it, makes the next hover fresh.
-          const cell = (event.target as Element).closest?.("[data-rail-cell]")
-          if (cell && !cell.contains(event.relatedTarget as Node | null)) showTips()
+        onPointerOver={(event) => {
+          const cell = (event.target as Element).closest("[data-rail-cell]")
+          if (cell && !cell.contains(event.relatedTarget as Node | null)) {
+            placeTip(cell, columnRef.current)
+          }
         }}
         data-e2e="rail-shell-column"
       >
@@ -567,12 +576,12 @@ export function Rail(props: RailProps): JSX.Element {
               "-mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:thin]",
               zonePad,
             )}
-            // A shown tooltip follows its cell when the list scrolls, as it does when focus moves
-            // to a cell out of view.
+            ref={navRef}
             onScroll={(event) =>
-              event.currentTarget.querySelectorAll("[data-rail-tip][data-placed]").forEach((
-                tip,
-              ) => placeTip(tip, columnRef.current))}
+              placeTip(
+                event.currentTarget.querySelector("[data-rail-tip][data-active]"),
+                columnRef.current,
+              )}
             data-e2e="rail-shell-rail"
           >
             {primary && (
@@ -688,7 +697,7 @@ export function Rail(props: RailProps): JSX.Element {
                       {moreTab.icon}
                     </span>
                   )}
-                  <span class={tabLabel}>{moreLabel}</span>
+                  <span class={tabLabel} dir="auto">{moreLabel}</span>
                   {hasCount(moreTab?.counter) && (
                     <CounterBadge count={moreTab.counter} place="tab" />
                   )}

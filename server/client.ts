@@ -20,7 +20,8 @@ type Loaders = Record<string, () => Promise<Record<string, unknown>>>
 
 /** Hydrates every island of the page, from `loaders` (`import.meta.glob("./islands/**\/*.tsx")`). */
 export function hydrateIslands(loaders: Loaders): Promise<void[]> {
-  const data = document.getElementById("__islands")
+  const scripts = document.querySelectorAll('script#__islands[type="application/json"]')
+  const data = scripts[scripts.length - 1]
   if (!data?.textContent) return Promise.resolve([])
   const islands: Island[] = JSON.parse(data.textContent)
   const starts = new Map<number, Comment>()

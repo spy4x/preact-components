@@ -1,5 +1,6 @@
 /** Playwright specs for `crud/` components, on the guide's CRUD page. */
 import type { Locator, Page } from "playwright-core"
+import { settledScroll } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { beforeAndAfterHydration, contrast, paintedRgb, showArabic } from "./ui/shared.ts"
@@ -138,7 +139,362 @@ export const specs: readonly Spec[] = [
         throw new Error(`the demo said ${said}`)
       }
       await waitForValue(page, name, "Design")
+
+      // Repeat the save, this time returning to Add before the answer arrives.
+      const edit = card.locator(`[data-e2e="edit-instead"]`)
+      await edit.click()
+      await waitForValue(page, name, "")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Weekend")
+      await form.getByRole("button", { name: "Save" }).click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await edit.click()
+      await waitForValue(page, name, "Design")
+      await edit.click()
+      await waitForValue(page, name, "")
+      await name.fill("Fresh draft")
+      await hold.click()
+      await model.filter({ hasText: `create #101 "Weekend"` }).waitFor()
+      if ((await model.locator("p").first().textContent())?.trim() !== said) {
+        throw new Error("the earlier create called onCreated on a fresh Add form")
+      }
+      if (await name.inputValue() !== "Fresh draft") throw new Error("lost the new Add draft")
+      return await axeCleanIn(page, `#demo-CrudEditor [data-e2e="add-demo"]`)
+    },
+  },
+  {
+    name: "CrudEditor: a create that answers after the editor unmounts does not call onCreated",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const form = card.locator(`[data-e2e="add-demo"] form`)
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await page.keyboard.press("Tab")
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="unmount-editor"]`).click()
+      await form.waitFor({ state: "detached" })
+
+      await hold.click()
+      await model.filter({ hasText: `the create port logged: create #100 "Night shift"` })
+        .waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const said = (await model.locator("p").first().textContent())?.trim()
+      if (said !== "onCreated received: nothing created yet") {
+        throw new Error(`the demo said ${said}`)
+      }
       return said
+    },
+  },
+  {
+    name:
+      "CrudEditor: text typed while a create is in flight stays in the edit form and reaches onCreated",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const demo = card.locator(`[data-e2e="add-demo"]`)
+      const form = demo.locator("form")
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+      const switchCreated = card.locator(`[data-e2e="switch-to-created"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await switchCreated.click()
+      await switchCreated.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      // Enter cannot submit until validation enables the form's default button.
+      await form.getByRole("button", { name: "Save", disabled: false }).waitFor()
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Night shift v2")
+
+      await hold.dispatchEvent("click")
+      await model.filter({
+        hasText: `onCreated received: #100 "Night shift" (draft: "Night shift v2")`,
+      }).waitFor()
+      await demo.getByRole("heading", { name: "Edit a team", level: 4 }).waitFor()
+      await waitForValue(page, name, "Night shift v2")
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await waitForValue(page, name, "Night shift v2")
+    },
+  },
+  {
+    name:
+      "CrudEditor: ticking Archived before children load blocks Save when they arrive, and archiving the last child unblocks it",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const loadingChildren = demo.locator(`[data-e2e="children-loading"]`)
+      const block = demo.getByRole("alert")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await loadingChildren.click()
+      await loadingChildren.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await demo.getByRole("checkbox").check()
+      await save.and(page.locator(":enabled")).waitFor()
+
+      await loadingChildren.click()
+      await save.and(page.locator(":disabled")).waitFor()
+      await block.filter({ hasText: "Archive these first, then you can archive this Team:" })
+        .filter({ hasText: "Support" }).waitFor()
+
+      await demo.locator(`[data-e2e="archive-child"]`).click()
+      await save.and(page.locator(":enabled")).waitFor()
+      await block.filter({ hasText: "Support" }).waitFor({ state: "detached" })
+    },
+  },
+  {
+    name:
+      "AssociationEditor: moving from record A to record B closes A's dialog, and a late answer to A's delete or restore never changes B's form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const rows = card.locator(`[data-e2e="association-rows"]`)
+      const hold = card.locator(`[data-e2e="hold-answers"]`)
+      const other = card.locator(`[data-e2e="other-association"]`)
+      const field = card.getByLabel("Supplier name")
+      const remove = card.getByRole("button", { name: "Delete", exact: true })
+      const restore = card.getByRole("button", { name: "Restore", exact: true })
+      const deleteDialog = page.getByRole("alertdialog", { name: "Detach this supplier?" })
+      const restoreDialog = page.getByRole("alertdialog", { name: "Attach this supplier again?" })
+
+      // Start deleting row 102 (Print supplier), then move to row 101 (Paper supplier).
+      await card.locator(`[data-e2e="edit-association"]`).click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await remove.click()
+      await deleteDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await deleteDialog.locator(`[aria-busy="true"]`).waitFor()
+
+      await other.dispatchEvent("click")
+      await deleteDialog.waitFor({ state: "detached" })
+      await waitForValue(page, field, "Paper supplier")
+      await hold.dispatchEvent("click")
+      await rows.filter({ hasText: "2 of them removed" }).waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await remove.waitFor()
+      if (await card.getByText(/^Detached /).count() !== 0) {
+        throw new Error("row 102's late delete changed row 101's form")
+      }
+
+      // Remove row 101, switch back to the removed row 102, start restoring 102, then return to 101.
+      await remove.click()
+      await deleteDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await rows.filter({ hasText: "3 of them removed" }).waitFor()
+      await restore.waitFor()
+
+      await other.click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await restore.click()
+      await restoreDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await restoreDialog.locator(`[aria-busy="true"]`).waitFor()
+
+      await other.dispatchEvent("click")
+      await restoreDialog.waitFor({ state: "detached" })
+      await waitForValue(page, field, "Paper supplier")
+      await hold.dispatchEvent("click")
+      await rows.filter({ hasText: "2 of them removed" }).waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await restore.waitFor()
+    },
+  },
+  {
+    name: "AssociationEditor demo: held rename keeps a deleted supplier detached after reopening",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const field = card.getByLabel("Supplier name")
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+      await card.locator('[data-e2e="edit-association"]').click()
+      await hold.click()
+      await field.fill("Print workshop")
+      await card.getByRole("button", { name: "Save", exact: true }).click()
+      await card.getByRole("button", { name: "Delete", exact: true }).click()
+      await page.locator('[data-e2e="confirm-dialog-confirm"]').click()
+      await page.getByRole("alertdialog").waitFor({ state: "hidden" })
+      await hold.click()
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      await other.click()
+      await waitForValue(page, field, "Print workshop")
+      if (!await card.getByRole("button", { name: "Restore", exact: true }).isVisible()) {
+        throw new Error("Releasing the rename reattached the deleted supplier")
+      }
+      await axeCleanIn(page, "#demo-AssociationEditor form")
+    },
+  },
+  {
+    name: "AssociationEditor demo: held refusals stay visible until each supplier saves",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const field = card.getByLabel("Supplier name")
+      const save = card.getByRole("button", { name: "Save", exact: true })
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+      const refuse = card.locator('[data-e2e="refuse-association-saves"]')
+      const log = card.locator('[data-e2e="association-save-error"]')
+      await card.locator('[data-e2e="edit-association"]').click()
+      await hold.click()
+      await field.fill("Print workshop")
+      await save.click()
+      await other.click()
+      await field.fill("Paper workshop")
+      await save.click()
+      await other.click()
+      await refuse.click()
+      await hold.click()
+      await log.filter({ hasText: '#101 "Paper workshop"' }).waitFor()
+      if (!(await log.innerText()).includes('#102 "Print workshop"')) {
+        throw new Error("The second refusal erased the first supplier's name")
+      }
+      await axeCleanIn(page, '#demo-AssociationEditor [data-e2e="association-save-error"]')
+      await field.fill("Print workshop")
+      await save.click()
+      await card.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      if (!(await log.innerText()).includes("Print workshop")) {
+        throw new Error("A failed retry cleared the refused name")
+      }
+      await refuse.click()
+      await save.click()
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      const remaining = await log.innerText()
+      if (remaining.includes("Print workshop") || !remaining.includes('#101 "Paper workshop"')) {
+        throw new Error(`Expected only the paper supplier's refusal after retry, got ${remaining}`)
+      }
+    },
+  },
+  {
+    name: "AssociationEditor: a held correction after refusal saves once and survives reopening",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      const save = form.getByRole("button", { name: "Save" })
+      const hold = card.locator('[data-e2e="hold-association-saves"]')
+      const refuse = card.locator('[data-e2e="refuse-association-saves"]')
+      const other = card.locator('[data-e2e="other-association"]')
+
+      await card.locator('[data-e2e="edit-association"]').click()
+      await waitForValue(page, field, "Print supplier")
+      await refuse.click()
+      await field.fill("Print works")
+      await save.click()
+      await form.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      await refuse.click()
+      await hold.click()
+      await field.fill("Print and binding")
+      await save.focus()
+      await page.keyboard.press("Enter")
+      await page.keyboard.press("Enter")
+      if (await form.getAttribute("aria-busy") !== "true") {
+        throw new Error("The held correction left the supplier form idle")
+      }
+      if (!await save.and(page.locator(':focus[aria-busy="true"][aria-disabled="true"]')).count()) {
+        throw new Error("Save lost focus or did not announce the pending update")
+      }
+      const queued = await hold.getAttribute("data-pending")
+      if (queued !== "1") throw new Error(`Expected one held correction, got ${queued}`)
+      if (await form.getByRole("alert").count()) throw new Error("Retry kept the refusal visible")
+      await axeCleanIn(page, "#demo-AssociationEditor form")
+
+      await other.click()
+      await waitForValue(page, field, "Paper supplier")
+      await field.fill("Paper mill")
+      await save.click()
+      if (await hold.getAttribute("data-pending") !== "2") {
+        throw new Error("The second supplier's save was not held alongside the first")
+      }
+      await other.click()
+      await waitForValue(page, field, "Print supplier")
+      if (await form.getAttribute("aria-busy") !== "true") {
+        throw new Error("Holding another supplier's save cleared the first supplier's busy state")
+      }
+      await hold.click()
+      await form.and(page.locator(":not([aria-busy])")).waitFor()
+      await other.click()
+      await waitForValue(page, field, "Paper mill")
+      await other.click()
+      // The editor clears the previous draft before loading the selected row.
+      await page.waitForFunction(
+        (input) => input instanceof HTMLInputElement && input.value && input.value !== "Paper mill",
+        await field.elementHandle(),
+      )
+      const reopened = await field.inputValue()
+      if (reopened !== "Print and binding") throw new Error(`Reopened supplier: ${reopened}`)
+    },
+  },
+  {
+    name: "AssociationEditor: switching suppliers clears a visible save refusal",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      await card.locator('[data-e2e="edit-association"]').click()
+      await waitForValue(page, field, "Print supplier")
+      await card.locator('[data-e2e="refuse-association-saves"]').click()
+      await form.getByRole("button", { name: "Save" }).click()
+      await form.getByRole("alert").filter({ hasText: "the server refused the change" }).waitFor()
+      await card.locator('[data-e2e="other-association"]').click()
+      await waitForValue(page, field, "Paper supplier")
+      if (await form.getByRole("alert").count()) {
+        throw new Error("The second supplier shows the first supplier's refusal")
+      }
+    },
+  },
+  {
+    name:
+      "AssociationEditor: a save refused after switching rows reaches onSaveError, not the new row's form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      const hold = card.locator(`[data-e2e="hold-association-saves"]`)
+      const refuse = card.locator(`[data-e2e="refuse-association-saves"]`)
+      const log = card.locator(`[data-e2e="association-save-error"]`)
+
+      await card.locator(`[data-e2e="edit-association"]`).click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await refuse.click()
+      await refuse.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="other-association"]`).click()
+      await waitForValue(page, field, "Paper supplier")
+
+      await hold.click()
+      await log.filter({
+        hasText: `onSaveError received: #102 "Print supplier" — the server refused the change`,
+      }).waitFor()
+      const alerts = await form.getByRole("alert").count()
+      if (alerts !== 0) throw new Error(`row 101's form shows ${alerts} error alert(s)`)
+      await waitForValue(page, field, "Paper supplier")
     },
   },
   {
@@ -179,7 +535,7 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
-      const save = demo.getByRole("button", { name: "Save" })
+      const save = demo.getByRole("button", { name: "Save the team", exact: true })
       const archive = demo.getByRole("checkbox")
       const cancel = demo.getByRole("link", { name: "Cancel" })
 
@@ -216,7 +572,6 @@ export const specs: readonly Spec[] = [
       await remove.and(focused).waitFor()
       await page.keyboard.press("Enter")
       await dialog.filter({ hasText: "It can be attached again later." }).waitFor()
-      await page.keyboard.press("Tab")
       await dialog.locator(`[data-e2e="confirm-dialog-cancel"]`).and(focused)
         .and(page.getByRole("button", { name: "Keep it as it is", exact: true })).waitFor()
       await page.keyboard.press("Enter")
@@ -235,7 +590,6 @@ export const specs: readonly Spec[] = [
       await remove.and(focused).waitFor()
       await page.keyboard.press("Enter")
       await dialog.waitFor()
-      await page.keyboard.press("Tab")
       await page.keyboard.press("Tab")
       await dialog.locator(`[data-e2e="confirm-dialog-confirm"]`).and(focused).waitFor()
       await page.keyboard.press("Enter")
@@ -648,9 +1002,11 @@ export const specs: readonly Spec[] = [
 
       await remove.click()
       await confirm.click()
-      await dialog.getByRole("alert")
-        .filter({ hasText: "Couldn't delete: the server refused the change" })
-        .and(focused).waitFor()
+      const alert = dialog.getByRole("alert")
+      await alert.and(focused).waitFor()
+      if (await alert.textContent() !== "Couldn't delete: the server refused the change") {
+        throw new Error("Delete did not show the store's refusal")
+      }
       await dialog.filter({ hasText: "It can be attached again later." }).waitFor()
       await rows.filter({ hasText: "1 of them removed" }).waitFor()
 
@@ -884,32 +1240,73 @@ export const specs: readonly Spec[] = [
       await refusal.waitFor()
     },
   },
-  {
+  ...(["Delete", "Restore", "Restore duplicate"] as const).map((operation): Spec => ({
     name:
-      "AssociationEditor: a store that throws on Delete leaves the dialog open with what went wrong, and the row as it was",
+      `AssociationEditor: a store that throws on ${operation} shows only the failure label and allows recovery`,
     pageId: "crud",
     expectedConsoleError: (message) =>
       message.args().length === 2 &&
-      /^Delete failed Error: the connection dropped(?:\n\s+at |$)/.test(message.text()),
+      (operation === "Delete"
+        ? /^Delete failed Error: the connection dropped(?:\n\s+at |$)/.test(message.text())
+        : message.text() === "Restore failed the connection dropped"),
     run: async (page) => {
       const card = page.locator("#demo-AssociationEditor")
       const rows = card.locator(`[data-e2e="association-rows"]`)
-      const calls = card.locator(`[data-e2e="association-calls"]`)
       const throwing = card.locator(`[data-e2e="throw-endings"]`)
-      const dialog = page.getByRole("alertdialog", { name: "Detach this supplier?" })
+      const dialog = page.getByRole("alertdialog")
+      const confirm = dialog.locator(`[data-e2e="confirm-dialog-confirm"]`)
+      const remove = card.getByRole("button", { name: "Delete", exact: true })
+      const action = operation === "Delete"
+        ? remove
+        : card.getByRole("button", { name: "Restore", exact: true })
 
-      await card.locator(`[data-e2e="edit-association"]`).click()
+      if (operation === "Restore duplicate") {
+        await card.getByLabel("Supplier name").fill("Ink supplier")
+        await page.keyboard.press("Tab")
+      } else {
+        await card.locator(`[data-e2e="edit-association"]`).click()
+        if (operation === "Restore") {
+          await remove.click()
+          await confirm.click()
+          await action.waitFor()
+        }
+      }
       await throwing.click()
       await throwing.and(page.locator(`[aria-pressed="true"]`)).waitFor()
-      await card.getByRole("button", { name: "Delete", exact: true }).click()
-      await dialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
-      await calls.filter({ hasText: "asked to delete 1 times" }).waitFor()
-      await dialog.getByRole("alert")
-        .filter({ hasText: "Couldn't delete: the connection dropped" })
-        .and(page.locator(":focus")).waitFor()
-      await rows.filter({ hasText: "1 of them removed" }).waitFor()
+      await action.click()
+      await confirm.click()
+      const alert = dialog.getByRole("alert")
+      await alert.and(page.locator(":focus")).waitFor()
+      const label = {
+        Delete: "Couldn't delete",
+        Restore: "The supplier was not attached again",
+        "Restore duplicate": "Couldn't restore",
+      }[operation]
+      const message = await alert.textContent()
+      if (message !== label) throw new Error(`Expected "${label}", got "${message}"`)
+      const calls = card.locator(`[data-e2e="association-calls"]`)
+      await calls.filter({
+        hasText: operation === "Delete" ? "asked to delete 1 times" : "to restore 1 times",
+      }).waitFor()
+      if (!await confirm.isEnabled()) throw new Error("Retry is disabled")
+      const cancel = dialog.locator(`[data-e2e="confirm-dialog-cancel"]`)
+      if (!await cancel.isEnabled()) throw new Error("Cancel is disabled")
+      await axeCleanIn(page, `[role="alertdialog"]`)
+      await rows.filter({
+        hasText: operation === "Restore" ? "2 of them removed" : "1 of them removed",
+      }).waitFor()
+      if (operation === "Delete") {
+        await throwing.dispatchEvent("click")
+        await throwing.and(page.locator(`[aria-pressed="false"]`)).waitFor()
+        await confirm.click()
+        await rows.filter({ hasText: "2 of them removed" }).waitFor()
+      } else {
+        await cancel.click()
+        await action.and(page.locator(":focus")).waitFor()
+      }
+      await dialog.waitFor({ state: "detached" })
     },
-  },
+  })),
   {
     name:
       "CrudEditor: the sentence above what blocks an archive is the app's own when it gives one, " +
@@ -1123,6 +1520,165 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "CrudEditor: retry stays focused after another failure and respects Tab while waiting",
+    pageId: "crud",
+    colorScheme: "light",
+    run: async (page) => {
+      const selector = '#demo-CrudEditor [data-e2e="archive-demo"]'
+      const demo = page.locator(selector)
+      const fail = demo.locator('[data-e2e="fail-load"]')
+      const hold = demo.locator('[data-e2e="hold-list"]')
+      const retry = demo.getByRole("button", { name: "Try loading the team again" })
+      const name = demo.getByLabel("Name", { exact: true })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await demo.evaluate((root) => root.setAttribute("dir", "rtl"))
+      await waitForValue(page, name, "Design")
+      await fail.click()
+      await hold.click()
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await retry.isEnabled() || !await retry.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Another failure left Retry without visible focus or disabled")
+      }
+      await page.keyboard.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      const cancel = demo.getByRole("link", { name: "Cancel" })
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Tab from pending Retry did not reach Cancel")
+      }
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Another failure lost visible focus on Cancel")
+      }
+      await page.keyboard.press("Shift+Tab")
+      if (!await retry.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("Shift+Tab from Cancel did not return to Retry")
+      }
+      await page.keyboard.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      await hold.focus()
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (!await hold.evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Another failure took focus from outside the editor")
+      }
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      // Release the load with Cancel at the bottom before the delayed skeleton moves it.
+      await demo.evaluate((root) => {
+        const link = root.querySelector("a:focus-visible")
+        if (!link) throw new Error("Cancel lost focus before the retry succeeded")
+        link.scrollIntoView({ block: "end", behavior: "instant" })
+        const rect = link.getBoundingClientRect()
+        if (rect.top < 0 || rect.bottom > innerHeight) throw new Error("Cancel is out of view")
+        root.querySelector<HTMLButtonElement>('[data-e2e="hold-list"]')!.click()
+      })
+      await waitForValue(page, name, "Support")
+      if (!await cancel.evaluate((n) => n.matches(":focus-visible"))) {
+        throw new Error("The delayed retry took focus from Cancel")
+      }
+      if (!await settledScroll(page)) throw new Error("The retry scroll did not settle")
+      const box = await cancel.boundingBox()
+      if (!box || box.y < 0 || box.y + box.height > 844) {
+        throw new Error("The delayed retry pushed focused Cancel out of view")
+      }
+      await axeCleanIn(page, selector + " form")
+      await fail.click()
+      await hold.click()
+      await retry.press("Enter")
+      await demo.locator('form[aria-busy="true"]').waitFor()
+      await page.keyboard.press("Tab")
+      await demo.locator('[data-e2e="other-row"]').dispatchEvent("click")
+      await fail.dispatchEvent("click")
+      await demo.getByText("Couldn't load this record.").waitFor()
+      if (await cancel.evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Cancel took focus for a different record")
+      }
+    },
+  },
+  {
+    name:
+      "CrudEditor: retry a failed load, keep an unavailable draft and recover from a save exception",
+    pageId: "crud",
+    run: async (page) => {
+      const selector = '#demo-CrudEditor [data-e2e="archive-demo"]'
+      const demo = page.locator(selector)
+      const name = demo.getByLabel("Name", { exact: true })
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const hold = demo.locator('[data-e2e="hold-list"]')
+      await waitForValue(page, name, "Design")
+      await demo.locator('[data-e2e="missing-row"]').click()
+      await demo.getByText("That team is no longer here").waitFor()
+      await demo.locator('[data-e2e="fail-load"]').click()
+      const stored = demo.locator('[data-e2e="stored"]')
+      await stored.filter({ hasText: 'team #2 in the store: "Support"' }).waitFor()
+      await demo.locator("form").waitFor({ state: "detached" })
+      if (!(await demo.innerText()).includes("Couldn't load this record.")) {
+        throw new Error("failed load did not explain that the record could not load")
+      }
+      const retry = demo.getByRole("button", { name: "Try loading the team again" })
+      for (const width of [360, 390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        for (const dir of ["ltr", "rtl"]) {
+          await demo.evaluate((root, dir) => root.setAttribute("dir", dir), dir)
+          for (const item of [retry, demo.getByText("Couldn't load this record.")]) {
+            const clipped = await item.evaluate((node) => {
+              const rect = node.getBoundingClientRect()
+              return rect.left < 0 || rect.right > innerWidth ||
+                node.scrollWidth > node.clientWidth ||
+                node.scrollHeight > node.clientHeight
+            })
+            if (clipped) throw new Error(`Clipped recovery controls at ${width}px in ${dir}`)
+          }
+        }
+      }
+      await demo.evaluate((root) => root.removeAttribute("dir"))
+      await axeCleanIn(page, selector + " section")
+      await retry.press("Enter")
+      await waitForValue(page, name, "Support")
+      if (!await name.isEditable()) throw new Error("Support is still read-only after retry")
+      if (!await name.evaluate((node) => node.matches(":focus-visible"))) {
+        throw new Error("Name lost visible focus after keyboard retry")
+      }
+      await page.keyboard.press("Tab")
+      if (!await demo.getByLabel("Members", { exact: true }).evaluate((n) => n.matches(":focus"))) {
+        throw new Error("Tab from Name did not reach Members")
+      }
+      await axeCleanIn(page, selector + " form")
+      await name.fill("Support draft")
+      await hold.click()
+      await demo.getByText(/Copy your changes/).waitFor()
+      if (!await save.isDisabled() || !await name.isEditable()) {
+        throw new Error("an unavailable row needs a copyable draft and disabled Save")
+      }
+      await name.press("Enter")
+      await demo.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit())
+      if (!(await stored.innerText()).includes("nothing yet")) throw new Error("saved absent row")
+      await hold.click()
+      await waitForValue(page, name, "Support draft")
+      const fail = demo.locator('[data-e2e="throw-save"]')
+      await fail.click()
+      await save.click()
+      await demo.getByRole("alert").filter({ hasText: "Couldn't save: Try again." }).waitFor()
+      if ((await demo.innerText()).includes("internal details")) {
+        throw new Error("exposed exception")
+      }
+      await axeCleanIn(page, selector + " form")
+      await fail.click()
+      await save.click()
+      await stored.filter({ hasText: 'team #2 in the store: "Support draft"' }).waitFor()
+      await stored.getByText('the update port logged: update #2 ("Support" → "Support draft")', {
+        exact: true,
+      }).waitFor()
+    },
+  },
+  {
     name: "CrudEditor: an edit link opened while the list loads says nothing is missing",
     pageId: "crud",
     run: async (page) => {
@@ -1144,8 +1700,298 @@ export const specs: readonly Spec[] = [
       if (await notFound.count() !== 0) throw new Error(`"Team not found" shown after the load`)
     },
   },
+  {
+    name:
+      "CrudEditor: remote changes update untouched fields, preserve remote archive, and warn on conflicts without replacing typed text",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const name = demo.getByLabel("Name", { exact: true })
+      const notes = demo.getByLabel("Notes", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const notice = demo.getByRole("alert").filter({
+        hasText: "This record was changed elsewhere. Your edits were kept.",
+      })
+
+      await waitForValue(page, name, "Design")
+      await waitForValue(page, notes, "Owns the design system.")
+
+      await name.fill("Design local")
+      await demo.locator(`[data-e2e="remote-notes"]`).click()
+      await waitForValue(page, notes, "Updated by a colleague.")
+      await waitForValue(page, name, "Design local")
+      if (await notice.count() !== 0) {
+        throw new Error("conflict notice appeared for an untouched field change")
+      }
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design local", 4 members, notes "Updated by a colleague.", active`,
+      }).waitFor()
+
+      await demo.locator(`[data-e2e="remote-archive"]`).click()
+      await stored.filter({ hasText: ", archived" }).waitFor()
+      await demo.getByRole("checkbox").and(page.locator(":checked")).waitFor()
+      await name.fill("Design archived")
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design archived", 4 members, notes "Updated by a colleague.", archived`,
+      }).waitFor()
+
+      await name.fill("Design mine")
+      await demo.locator(`[data-e2e="remote-name"]`).click()
+      await stored.filter({ hasText: `team #1 in the store: "Renamed elsewhere"` }).waitFor()
+      await notice.waitFor()
+      await waitForValue(page, name, "Design mine")
+      const violations = await axeCleanIn(page, "#demo-CrudEditor")
+
+      await demo.locator(`[data-e2e="word-conflict"]`).click()
+      await demo.getByRole("alert").filter({
+        hasText: "Another person edited this team. Your draft stays here.",
+      }).waitFor()
+      await notice.waitFor({ state: "detached" })
+
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design mine", 4 members, notes "Updated by a colleague.", archived`,
+      }).waitFor()
+      await demo.getByRole("alert").filter({
+        hasText: "Another person edited this team. Your draft stays here.",
+      }).waitFor({ state: "detached" })
+
+      return violations
+    },
+  },
+  {
+    name:
+      "CrudEditor: remote changes during an in-flight save keep continued edits, reverted edits, and unticked archive without a warning",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const archive = demo.getByRole("checkbox")
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const waitFrames = () =>
+        page.evaluate(() =>
+          new Promise((done) =>
+            setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 0)
+          )
+        )
+      const expectNoAlert = async (step: string) => {
+        const count = await form.getByRole("alert").count()
+        if (count !== 0) throw new Error(`${step}: expected no alert, saw ${count}`)
+      }
+
+      // 1. Continue typing while a save is in flight: keep "Draft 2" with no false warning.
+      await waitForValue(page, name, "Design")
+      await name.fill("Draft 1")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Draft 2")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Draft 1")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Draft 2")
+      await expectNoAlert("continued typing mid-save")
+
+      // Commit "Draft 2" so the next case starts with store and baseline both at "Draft 2".
+      await save.click()
+      await stored.filter({ hasText: `team #1 in the store: "Draft 2"` }).waitFor()
+
+      // 2. Undo a text edit while a save is in flight: keep "Draft 2" instead of reverting to "Temp".
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Temp")
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Draft 2")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Draft 2" → "Temp")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Draft 2")
+      await expectNoAlert("reverted text edit mid-save")
+
+      // 3. Switch to Support (#2, no archive blockers), tick Archive, save, then untick mid-save.
+      await demo.locator(`[data-e2e="other-row"]`).click()
+      await waitForValue(page, name, "Support")
+      await archive.check()
+      await archive.and(page.locator(":checked")).waitFor()
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await archive.uncheck()
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `team #2 in the store: "Support"` }).filter({
+        hasText: ", archived",
+      }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      if (await archive.isChecked()) {
+        throw new Error("unticked archive mid-save: checkbox was re-ticked after save resolved")
+      }
+      await expectNoAlert("unticked archive mid-save")
+
+      // 4. Leave the row and come back before a held save settles: the fresh load adopts the
+      // saved Name once the save resolves, so a follow-up Notes edit does not revert it.
+      const other = demo.locator(`[data-e2e="other-row"]`)
+      const notes = demo.getByLabel("Notes", { exact: true })
+      await other.click()
+      await waitForValue(page, name, "Temp")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Returned")
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await other.click()
+      await waitForValue(page, name, "Support")
+      await other.click()
+      await waitForValue(page, name, "Temp")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Temp" → "Returned")` }).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Returned")
+      await notes.fill("After return")
+      await save.click()
+      await stored.filter({ hasText: `team #1 in the store: "Returned"` }).filter({
+        hasText: `notes "After return"`,
+      }).waitFor()
+      await expectNoAlert("leave and return mid-save")
+    },
+  },
   ...loadingAndNarrowSpecs(),
   ...stringIdAndNumberSpecs(),
+  {
+    name: "DeletionValidation: jumps into view under reduced motion, scrolls smoothly otherwise, " +
+      "and skips unrelated re-renders",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-DeletionValidation")
+      const alert = card.getByRole("alert")
+      const restore = card.getByRole("button", { name: "Restore the dependency list" })
+      const empty = card.getByRole("button", { name: "Empty the dependency list" })
+      const rerender = card.getByRole("button", { name: "Re-render for an unrelated reason" })
+
+      const installSpy = () =>
+        page.evaluate(() => {
+          const probe = globalThis as {
+            e2eDeletionScrolls?: string[]
+            e2eRealScrollIntoView?: typeof Element.prototype.scrollIntoView
+          }
+          if (!probe.e2eRealScrollIntoView) {
+            probe.e2eRealScrollIntoView = Element.prototype.scrollIntoView
+            Element.prototype.scrollIntoView = function (
+              options?: boolean | ScrollIntoViewOptions,
+            ) {
+              if (
+                this.closest("#demo-DeletionValidation") && this.getAttribute("role") === "alert"
+              ) {
+                probe.e2eDeletionScrolls?.push(
+                  typeof options === "object" ? options.behavior ?? "" : "",
+                )
+              }
+              return probe.e2eRealScrollIntoView!.call(this, options)
+            }
+          }
+          probe.e2eDeletionScrolls = []
+        })
+
+      const readScrolls = () =>
+        page.evaluate(() =>
+          (globalThis as { e2eDeletionScrolls?: string[] }).e2eDeletionScrolls ?? []
+        )
+
+      const waitForScroll = () =>
+        page.waitForFunction(
+          () =>
+            ((globalThis as { e2eDeletionScrolls?: string[] }).e2eDeletionScrolls?.length ?? 0) > 0,
+          undefined,
+          { timeout: 10_000 },
+        )
+
+      const assertScrolls = (label: string, got: string[], expected: string[]) => {
+        if (JSON.stringify(got) !== JSON.stringify(expected)) {
+          throw new Error(
+            `${label}: got ${JSON.stringify(got)}, expected ${JSON.stringify(expected)}`,
+          )
+        }
+      }
+
+      try {
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        await restore.waitFor()
+        await installSpy()
+        await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: "instant" }))
+        await restore.dispatchEvent("click")
+        await alert.filter({ hasText: "Archive these first" }).waitFor()
+        await waitForScroll()
+        assertScrolls(
+          "scrollIntoView behavior under reduced motion",
+          await readScrolls(),
+          ["instant"],
+        )
+        const rect = await alert.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return { top: box.top, bottom: box.bottom, innerHeight: globalThis.innerHeight }
+        })
+        if (!(rect.top >= 0 && rect.bottom <= rect.innerHeight)) {
+          throw new Error(
+            `expected alert to be in the viewport immediately, ` +
+              `got top=${rect.top} bottom=${rect.bottom} height=${rect.innerHeight}`,
+          )
+        }
+        const axe = await axeCleanIn(page, "#demo-DeletionValidation")
+
+        await rerender.dispatchEvent("click")
+        await card.getByText("Re-rendered 1 time for an unrelated reason.").waitFor()
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        assertScrolls(
+          "scrollIntoView behavior after unrelated re-render",
+          await readScrolls(),
+          ["instant"],
+        )
+
+        await page.emulateMedia({ reducedMotion: "no-preference" })
+        await empty.dispatchEvent("click")
+        await alert.and(page.locator(":empty")).waitFor({ state: "attached" })
+        await installSpy()
+        await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: "instant" }))
+        await restore.dispatchEvent("click")
+        await alert.filter({ hasText: "Archive these first" }).waitFor()
+        await waitForScroll()
+        assertScrolls(
+          "scrollIntoView behavior without reduced motion",
+          await readScrolls(),
+          ["smooth"],
+        )
+        return axe
+      } finally {
+        await page.evaluate(() => {
+          const probe = globalThis as {
+            e2eDeletionScrolls?: string[]
+            e2eRealScrollIntoView?: typeof Element.prototype.scrollIntoView
+          }
+          if (probe.e2eRealScrollIntoView) {
+            Element.prototype.scrollIntoView = probe.e2eRealScrollIntoView
+            delete probe.e2eRealScrollIntoView
+          }
+          delete probe.e2eDeletionScrolls
+        })
+      }
+    },
+  },
   {
     name: "CrudList right to left: the Search button sits at the search box's left end, inside " +
       "its padding",
@@ -1245,7 +2091,7 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
-      const save = demo.getByRole("button", { name: "Save" })
+      const save = demo.getByRole("button", { name: "Save the team", exact: true })
       const cancel = demo.getByRole("link", { name: "Cancel" })
       const archive = demo.locator("label").filter({ has: page.getByRole("checkbox") })
       const footer = save.locator("xpath=..")
@@ -1331,10 +2177,10 @@ function loadingAndNarrowSpecs(): Spec[] {
         await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
         const fields = await form.locator("input:not([type=checkbox]), select, textarea").count()
         if (fields !== 0) throw new Error(`${fields} fields are on the loading form`)
-        // Shaped like the form it stands in for: one field bar per field row (Name and Members),
-        // and no card of its own inside the form's card.
+        // Shaped like the form it stands in for: one field bar per field row (Name, Members and
+        // Notes), and no card of its own inside the form's card.
         const bars = await skeleton.first().locator(".h-12").count()
-        if (bars !== 2) throw new Error(`the skeleton draws ${bars} field bars for 2 fields`)
+        if (bars !== 3) throw new Error(`the skeleton draws ${bars} field bars for 3 fields`)
         const boxes = await skeleton.first().locator("[class*=border]").count()
         if (boxes !== 0) {
           throw new Error(`the skeleton draws ${boxes} bordered boxes inside the card`)

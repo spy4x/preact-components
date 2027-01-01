@@ -1,11 +1,17 @@
 import { useSignal } from "@preact/signals"
-import { useRef } from "preact/hooks"
+import { useEffect, useRef } from "preact/hooks"
 import { useHotkeys } from "./hotkeys.ts"
 
 /** Options of {@link useRowCursor}. */
 export interface RowCursorOptions {
   /** How many rows the list shows now. */
   count: number
+  /**
+   * Each row's stable, distinct key, in list order: one per row. With it the highlight follows its
+   * row when rows are added, removed or reordered, and clears when that row leaves the list. Left
+   * out, the highlight keeps its position instead.
+   */
+  rowKeys?: readonly (string | number)[]
   /** Runs when Enter is pressed while a row is highlighted, with that row's index. */
   onOpen: (index: number) => void
   /** Whether the keys listen. Defaults to `true`; turn it off for every list but one on a page. */
@@ -24,7 +30,7 @@ export interface RowCursorRowProps {
 
 /** The cursor {@link useRowCursor} returns. */
 export interface RowCursor {
-  /** The highlighted row's index, or `-1` before the first move. */
+  /** The highlighted row's index, or `-1` for none. */
   index: number
   /** Highlight and scroll to a row without opening or focusing it. Ignores invalid indexes. */
   moveTo: (index: number) => void
@@ -66,6 +72,10 @@ export function stepRowCursor(from: number, step: number, count: number): number
  * on the first row. The cursor stops at either end, and an empty list ignores every key. When
  * the list shrinks, the cursor moves up to its new last row.
  *
+ * Give a list that changes by itself `rowKeys`: the highlight then follows its row without
+ * scrolling. When that row leaves the list, nothing is highlighted, even if the row comes back, and
+ * Enter opens nothing until a row is picked again.
+ *
  * The keys go through `useHotkeys`, so they match the physical key too (`j` on a Cyrillic layout is
  * `о`), and a press with Control, Command, Alt or Shift, a press in a text field, a select or
  * editable content, and a press inside a dialog or a menu do nothing. Enter on a link, a button or
@@ -74,25 +84,42 @@ export function stepRowCursor(from: number, step: number, count: number): number
  *
  * @param options See {@link RowCursorOptions}.
  */
-export function useRowCursor({ count, onOpen, enabled = true }: RowCursorOptions): RowCursor {
+export function useRowCursor(
+  { count, rowKeys, onOpen, enabled = true }: RowCursorOptions,
+): RowCursor {
   const cursor = useSignal(-1)
+  const cursorKey = useSignal<string | number>()
   const rows = useRef<(HTMLElement | null)[]>([])
-  const index = Math.min(cursor.value, count - 1)
+  /** The picked row's index now, or `-1` for none. */
+  const current = () =>
+    rowKeys
+      ? rowKeys.findIndex((key) => key === cursorKey.value)
+      : Math.min(cursor.value, count - 1)
+  const index = current()
+
+  // Forget a row that left the list, so it is not highlighted again if it comes back. The position
+  // follows the key, so a list that stops giving `rowKeys` keeps its row, or none.
+  useEffect(() => {
+    if (!rowKeys) return
+    cursor.value = current()
+    if (cursor.value < 0) cursorKey.value = undefined
+  })
 
   const moveTo = (next: number) => {
     if (!Number.isInteger(next) || next < 0 || next >= count) return
     cursor.value = next
+    cursorKey.value = rowKeys?.[next]
     rows.current[next]?.scrollIntoView({ block: "nearest" })
   }
 
   useHotkeys([
-    { keys: "j", handler: () => moveTo(stepRowCursor(cursor.peek(), 1, count)) },
-    { keys: "k", handler: () => moveTo(stepRowCursor(cursor.peek(), -1, count)) },
+    { keys: "j", handler: () => moveTo(stepRowCursor(current(), 1, count)) },
+    { keys: "k", handler: () => moveTo(stepRowCursor(current(), -1, count)) },
     {
       keys: "enter",
       preventDefault: false,
       handler: (event) => {
-        const open = Math.min(cursor.peek(), count - 1)
+        const open = current()
         const target = event.target as Partial<Element> | null
         if (open < 0 || target?.closest?.(CONTROLS)) return
         event.preventDefault()

@@ -129,7 +129,14 @@ export const documentedClasses: Record<string, string[]> = {
   ],
   Forms: ["pc-input", "pc-select", "pc-textarea", "pc-label", "pc-checkbox", "pc-radio"],
   Surfaces: ["pc-card", "pc-card-header", "pc-card-body", "pc-card-footer", "pc-scrollbar"],
-  "Data display": ["pc-num", "pc-kpi", "pc-kpi-label", "pc-kpi-value", "pc-bar"],
+  "Data display": [
+    "pc-num",
+    "pc-kpi",
+    "pc-kpi-label",
+    "pc-kpi-value",
+    "pc-bar",
+    "pc-progress-indeterminate",
+  ],
   Map: ["map-marker", "status-on", "status-off", "status-unknown"],
   Spacing: ["pb-safe", "pb-safe-3", "pb-dock", "ps-safe"],
 }
@@ -328,7 +335,7 @@ export function CatalogInstructions() {
             class="border-t border-subtle pt-4"
           >
             <p class="font-medium text-foreground">Removed, and not coming back</p>
-            <ul class="list-disc pl-6">
+            <ul class="list-disc ps-6">
               {Object.entries(removedClasses).map(([name, replacement]) => (
                 <li key={name}>
                   <ClassChip name={name} /> — <MarkdownText inline text={replacement} />

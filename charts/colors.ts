@@ -2,18 +2,16 @@
  * Colour defaults shared by every chart.
  *
  * The values are CSS custom-property references with an inline fallback, so a chart picks up the
- * host app's tokens when they exist and still renders standalone when they do not. Because of that
- * they are applied through `style` rather than SVG presentation attributes: `var()` does not resolve
- * inside `fill="…"`, only inside a style declaration.
+ * host app's tokens when they exist and still renders standalone when they do not.
  *
  * Callers may pass their own array or string for any of these — nothing here is required.
  */
 
 /**
- * The eight series colours, light and dark, in draw order: blue, orange, green, violet, magenta,
+ * The eight light fallback colours in draw order: blue, orange, green, violet, magenta,
  * amber, teal, olive.
  *
- * Each pair was chosen with a palette validator, not by eye. Every colour reaches 3:1 against its
+ * A palette validator checked both the light and dark steps. Every colour reaches 3:1 against its
  * page — white and gray-50 for the light steps; gray-800, gray-900 and the ink palette's card and
  * page for the dark steps — and neighbours in this order, the last one next to the first, stay apart
  * under the common kinds of colour blindness: the smaller OKLab distance ×100 under simulated
@@ -22,16 +20,8 @@
  * amber (10.7 light, 13.3 dark). The order matters: green next to magenta was the pair colour-blind
  * readers could not tell apart.
  */
-const SERIES_STEPS: readonly (readonly [light: string, dark: string])[] = [
-  ["#2a78d6", "#3987e5"],
-  ["#d95926", "#d95926"],
-  ["#15935f", "#199e70"],
-  ["#4a3aa7", "#9085e9"],
-  ["#c93f75", "#d55181"],
-  ["#9a5b00", "#cc8300"],
-  ["#0b8aa0", "#1a9fb5"],
-  ["#6b7a00", "#8a9a1e"],
-]
+const SERIES_STEPS: readonly string[] = "2a78d6 d95926 15935f 4a3aa7 c93f75 9a5b00 0b8aa0 6b7a00"
+  .split(" ")
 
 /**
  * Classes a chart puts on its root so {@link DEFAULT_CHART_PALETTE} resolves to the light steps, or
@@ -48,12 +38,13 @@ export const CHART_PALETTE_CLASS =
  * Series colours, in draw order. Consumed through {@link seriesColor}.
  *
  * An app recolours a slot by setting `--color-chart-1` … `--color-chart-8`, in both of its palettes.
- * Without that, a chart's root sets `--chart-N` ({@link CHART_PALETTE_CLASS}); outside a chart the
- * light step is the last fallback.
+ * The first slot then uses the app's accent tone (`--color-primary-muted`). Each slot falls back
+ * to the chart's `--chart-N` ({@link CHART_PALETTE_CLASS}), then to its standalone light step.
  */
-export const DEFAULT_CHART_PALETTE: readonly string[] = SERIES_STEPS.map(([light], index) =>
-  `var(--color-chart-${index + 1}, var(--chart-${index + 1}, ${light}))`
-)
+export const DEFAULT_CHART_PALETTE: readonly string[] = SERIES_STEPS.map((light, index) => {
+  const step = `var(--chart-${index + 1}, #${light})`
+  return `var(--color-chart-${index + 1}, ${index ? step : `var(--color-primary-muted, ${step})`})`
+})
 
 /** Axis and frame line colour. */
 export const DEFAULT_AXIS_COLOR = "var(--color-border-control, oklch(0.872 0.01 258.338))"

@@ -3,7 +3,9 @@ import { IconAlertTriangle, IconCheck, IconLockClosed } from "@spy4x/preact-icon
 import { formatMoney, type MoneyOptions } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef, useState } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
+import { type ReadonlySignal, useSignal } from "@preact/signals"
+import { isolate } from "./bdi.tsx"
 import { Button, type ButtonLinkProps } from "./button.tsx"
 import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
@@ -14,6 +16,7 @@ import {
   BADGE_OUTLINE_GRAY,
   GRID_COLUMNS_MD,
 } from "./plain-classes.ts"
+import { TOUCH_HEIGHT } from "./touch-target.ts"
 
 /** How often a plan bills. */
 export enum BillingInterval {
@@ -119,8 +122,9 @@ export interface PricingTableLabels {
    */
   pending: string
   /**
-   * Shown and announced under a plan's "Choose" when `onChoose` threw or its promise rejected,
-   * until any plan's "Choose" is pressed again.
+   * Shown and announced with the plan and its period, if any, after `onChoose` throws or rejects.
+   * Appears under the button or, while that plan is hidden, below the billing switch. The next
+   * choice clears it.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -129,9 +133,9 @@ export interface PricingTableLabels {
 /** The English words {@link PricingTable} uses when a caller passes none. */
 export const defaultPricingTableLabels: PricingTableLabels = {
   intervalLegend: "Billing period",
-  intervals: intervalWords(ENGLISH, "PricingTable.intervals"),
-  per: intervalWords(ENGLISH, "PricingTable.per"),
-  perUnit: (unit, interval) => perUnitWords(ENGLISH, unit, interval),
+  intervals: intervalWords(ENGLISH, "intervals"),
+  per: intervalWords(ENGLISH, "per"),
+  perUnit: perUnitWords(ENGLISH),
   highlighted: "Most popular",
   choose: "Choose",
   chooseName: (planName) => `Choose ${planName}`,
@@ -139,37 +143,30 @@ export const defaultPricingTableLabels: PricingTableLabels = {
   failed: "Something went wrong. Try again.",
 }
 
-/** One word per interval, from the catalog keys `<prefix>.month` and `<prefix>.year`. */
+/** One word per interval, from the catalog keys under `PricingTable.<field>`. */
 function intervalWords(
   translator: Translator<string>,
-  prefix: "PricingTable.intervals" | "PricingTable.per",
+  field: "intervals" | "per",
 ): Partial<Record<1 | 2, string>> {
+  const key = `PricingTable.${field}` as const
+  const per = field === "per"
   return {
-    [BillingInterval.Month]: translate(
-      translator,
-      `${prefix}.month`,
-      prefix === "PricingTable.per" ? "per month" : "Monthly",
-    ),
-    [BillingInterval.Year]: translate(
-      translator,
-      `${prefix}.year`,
-      prefix === "PricingTable.per" ? "per year" : "Yearly",
-    ),
+    [BillingInterval.Month]: translate(translator, `${key}.month`, per ? "per month" : "Monthly"),
+    [BillingInterval.Year]: translate(translator, `${key}.year`, per ? "per year" : "Yearly"),
   }
 }
 
 /** The text after a price with a unit, per interval: `per seat / month`. */
-function perUnitWords(
-  translator: Translator<string>,
-  unit: string,
-  interval: BillingIntervalValue | undefined,
-): string {
-  if (interval === undefined) {
-    return translate(translator, "PricingTable.perUnit", `per ${unit}`, { unit })
+function perUnitWords(translator: Translator<string>): PricingTableLabels["perUnit"] {
+  return (unit, interval) => {
+    const period = interval === undefined
+      ? ""
+      : interval === BillingInterval.Month
+      ? "Month"
+      : "Year"
+    const fallback = period ? `per ${unit} / ${period.toLowerCase()}` : `per ${unit}`
+    return translate(translator, `PricingTable.perUnit${period}`, fallback, { unit })
   }
-  return interval === BillingInterval.Month
-    ? translate(translator, "PricingTable.perUnitMonth", `per ${unit} / month`, { unit })
-    : translate(translator, "PricingTable.perUnitYear", `per ${unit} / year`, { unit })
 }
 
 /** Heading level of a billing component's own heading. */
@@ -187,7 +184,7 @@ export interface PricingTableProps {
    * Called with the chosen plan instead of posting its form: the table's submit port. Left out,
    * "Choose" posts the form to `action`, which also happens whenever the page runs no script. While
    * a promise it returns is outstanding, that plan's form refuses another submit. A throw or a
-   * rejection goes to the global `reportError` and shows the `failed` label under that plan. Typed
+   * rejection goes to the global `reportError` and shows the `failed` label for the last choice. Typed
    * `unknown` rather than `Promise<void> | void` so a callback written for the older `void` type,
    * such as an arrow that returns an assignment, still type-checks.
    */
@@ -229,6 +226,11 @@ export interface PricingTableProps {
 /** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
 const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
+/** Close a Latin currency symbol like US$ with a left-to-right mark so RTL keeps the $ last. */
+function displayPrice(price: string): string {
+  return /^\u200f\p{N}.*\s[A-Z]+\p{Sc}$/u.test(price) ? price + "\u200e" : price
+}
+
 /**
  * Formats a plan's price with {@link PRICE_FORMAT}.
  *
@@ -238,7 +240,7 @@ const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
  */
 function formatPrice(plan: string, price: PlanPrice, locale: string): string {
   try {
-    return formatMoney(price.amount, price.currency, locale, PRICE_FORMAT)
+    return displayPrice(formatMoney(price.amount, price.currency, locale, PRICE_FORMAT))
   } catch (cause) {
     throw new Error(`cannot format the price of plan ${plan}, amount ${price.amount}`, { cause })
   }
@@ -268,6 +270,8 @@ interface BillingFormProps {
   pending: boolean
   /** Whether this form's submit started the work last; a failure shows only while it holds. */
   current?: boolean
+  /** Let the table follow this form's failure while another period hides the form. */
+  onStart?: (failed: ReadonlySignal<boolean>) => void
   /** Announced while `pending`; `""` keeps the region silent. */
   pendingLabel: string
   /** Shown and announced after `onSubmit` threw or rejected. */
@@ -287,15 +291,16 @@ interface BillingFormProps {
  * While `pending`, the disabled fieldset drops focus to `<body>`: the live region is off screen
  * here, so `EnhancedForm` does not focus it, and the busy button's spinner is what a sighted
  * visitor sees. When `pending` ends, focus goes back to the submit button, provided it was inside
- * this form when the visitor submitted and is still on `<body>` or the region.
+ * this form when the visitor submitted, this is still the latest choice and focus is still on
+ * `<body>` or the region.
  *
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
 function BillingForm(
-  { action, onSubmit, pending, current = true, pendingLabel, failedLabel, children }:
+  { action, onSubmit, pending, current = true, onStart, pendingLabel, failedLabel, children }:
     BillingFormProps,
 ): JSX.Element {
-  const [failed, setFailed] = useState(false)
+  const failed = useSignal(false)
   const boxRef = useRef<HTMLDivElement>(null)
   // Focus was inside this form when the visitor last submitted, and no return has used that yet.
   const inFormAtSubmitRef = useRef(false)
@@ -306,13 +311,13 @@ function BillingForm(
     const active = globalThis.document?.activeElement
     const armed = inFormAtSubmitRef.current
     inFormAtSubmitRef.current = false
-    if (!box || !active || !armed) return
+    if (!box || !active || !armed || !current) return
     const dropped = active === globalThis.document?.body ||
       (active.getAttribute("role") === "status" && box.contains(active))
     if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
   }, [pending])
 
-  const shownFailure = failed && !pending && current
+  const shownFailure = failed.value && !pending && current
   return (
     <div
       ref={boxRef}
@@ -326,11 +331,14 @@ function BillingForm(
         status={pending ? "sending" : shownFailure ? "failed" : "idle"}
         onSubmit={onSubmit &&
           (async () => {
-            setFailed(false)
+            failed.value = false
+            onStart?.(failed)
             try {
               await onSubmit()
             } catch (error) {
-              setFailed(true)
+              // Let the cleared live region render even when a retry throws synchronously.
+              await Promise.resolve()
+              failed.value = true
               // Safari before 15.4 has no `reportError`.
               if (typeof globalThis.reportError === "function") globalThis.reportError(error)
               else console.error(error)
@@ -383,35 +391,50 @@ export function PricingTable(
   })
   const words = {
     ...base,
-    intervals: { ...intervalWords(translator, "PricingTable.intervals"), ...labels?.intervals },
-    per: { ...intervalWords(translator, "PricingTable.per"), ...labels?.per },
-    perUnit: labels?.perUnit ??
-      ((unit: string, interval?: BillingIntervalValue) => perUnitWords(translator, unit, interval)),
+    intervals: { ...intervalWords(translator, "intervals"), ...labels?.intervals },
+    per: { ...intervalWords(translator, "per"), ...labels?.per },
+    perUnit: labels?.perUnit ?? perUnitWords(translator),
   }
   // A caller that renamed "Choose" alone renames the button's accessible name with it.
   const chooseName = labels?.chooseName ??
     (labels?.choose === undefined ? base.chooseName : (name: string) => `${words.choose} ${name}`)
   const groupName = useId()
-  const [interval, setInterval] = useState<BillingIntervalValue>(defaultInterval)
+  const interval = useSignal<BillingIntervalValue>(defaultInterval)
+  const switchRef = useRef<HTMLFieldSetElement>(null)
   // The plan whose "Choose" started the current work: only its form announces `pending`, so a
   // screen reader hears it once rather than once per plan.
-  const [chosenId, setChosenId] = useState<string | null>(null)
+  const choice = useSignal<{ plan: PricingPlan; failed: ReadonlySignal<boolean> }>()
+  const chosen = choice.value?.plan
   const intervals = [BillingInterval.Month, BillingInterval.Year].filter((each) =>
     plans.some((plan) => plan.interval === each)
   )
   const toggled = intervals.length > 1
+  const period = chosen?.interval
+  const hidden = toggled && period !== undefined && period !== interval.value
+  const visibleChoice = hidden ? undefined : chosen?.id
+  const periodLabel = period === undefined ? undefined : words.intervals[period]
+  const failure = chosen && !pending && choice.value?.failed.value && words.failed
+    ? `${isolate(chosen.name)}${periodLabel ? ` (${periodLabel})` : ""} — ${words.failed}`
+    : ""
+  const hiddenFailure = hidden && failure
+  // Read a native choice made before hydration before another render restores the default.
+  useLayoutEffect(() => {
+    const checked = switchRef.current?.querySelector<HTMLInputElement>("input:checked")
+    const selected = intervals.find((each) => INTERVAL_KEYS[each] === checked?.value)
+    if (selected !== undefined) interval.value = selected
+  }, [])
   const Heading = `h${headingLevel}` as "h3"
 
   return (
     <div {...dataAttributes(rest)} class={join("group/pricing flex flex-col gap-6", className)}>
       {toggled && (
-        <fieldset class="flex justify-center">
+        <fieldset ref={switchRef} class="flex justify-center">
           <legend class="sr-only">{words.intervalLegend}</legend>
-          <div class="inline-flex gap-1 rounded-lg border border-control bg-surface p-1">
+          <div class="inline-flex flex-wrap gap-1 rounded-lg border border-control bg-surface p-1">
             {intervals.map((each) => (
               <label
                 key={each}
-                class="group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus"
+                class={`group/option inline-flex grow cursor-pointer items-center justify-center gap-1 rounded-sm px-3 py-1 text-center text-sm wrap-anywhere font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus ${TOUCH_HEIGHT}`}
               >
                 <input
                   type="radio"
@@ -419,15 +442,27 @@ export function PricingTable(
                   name={groupName}
                   value={INTERVAL_KEYS[each]}
                   data-pricing-interval={INTERVAL_KEYS[each]}
-                  checked={interval === each}
-                  onChange={() => setInterval(each)}
+                  checked={interval.value === each}
+                  onChange={() => interval.value = each}
                 />
-                <IconCheck class="hidden size-4 group-has-[:checked]/option:block" />
+                <IconCheck class="hidden size-4 group-has-[:checked]/option:block shrink-0" />
                 {words.intervals[each]}
               </label>
             ))}
           </div>
         </fieldset>
+      )}
+      {toggled && (
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          class={hiddenFailure
+            ? "max-w-lg self-center text-center text-base text-pretty wrap-anywhere text-danger"
+            : "sr-only"}
+        >
+          {hiddenFailure}
+        </p>
       )}
       <ul class={join("grid gap-4", GRID_COLUMNS_MD)}>
         {plans.map((plan) => (
@@ -476,18 +511,17 @@ export function PricingTable(
                 </ul>
               )}
             </div>
-            <div class="pc-card-footer">
+            <div class="pc-card-footer wrap-anywhere">
               <BillingForm
                 action={action}
                 pending={pending}
-                current={chosenId === plan.id}
-                onSubmit={onChoose &&
-                  (() => {
-                    setChosenId(plan.id)
-                    return onChoose(plan)
-                  })}
-                pendingLabel={chosenId === plan.id ? words.pending : ""}
-                failedLabel={words.failed}
+                current={visibleChoice === plan.id}
+                onStart={(failed) => choice.value = { plan, failed }}
+                onSubmit={onChoose
+                  ? () => onChoose(plan)
+                  : undefined}
+                pendingLabel={chosen?.id === plan.id ? words.pending : ""}
+                failedLabel={failure}
               >
                 <input type="hidden" name={fieldName} value={plan.id} />
                 <Button
@@ -496,6 +530,7 @@ export function PricingTable(
                   variant={plan.highlighted ? "primary" : "outline"}
                   class="w-full"
                   aria-label={chooseName(plan.name)}
+                  aria-description={visibleChoice === plan.id && failure || undefined}
                   busy={pending}
                 >
                   {words.choose}
@@ -511,6 +546,8 @@ export function PricingTable(
 
 /** Words {@link PlanCard} shows. Each one has an English default. */
 export interface PlanCardLabels {
+  /** Badge under a highlighted plan's name. Defaults to "Recommended". */
+  recommendation?: string
   /**
    * Each status, in words. Defaults to `"Trial"`, `"Active"`, `"Past due"`, `"Cancelled"`,
    * `"Incomplete"` and `"Paused"`, merged key by key, so a caller may pass some alone. A status with
@@ -544,6 +581,7 @@ export interface PlanCardLabels {
 
 /** The English words {@link PlanCard} uses when a caller passes none. */
 export const defaultPlanCardLabels: PlanCardLabels = {
+  recommendation: "Recommended",
   status: statusWords(ENGLISH),
   per: defaultPricingTableLabels.per,
   trialEnds: (date) => `Trial ends on ${date}`,
@@ -581,6 +619,66 @@ function statusWords(translator: Translator<string>): PlanCardLabels["status"] {
   }
 }
 
+/**
+ * The amounts {@link PlanCard} strikes out beside its prices, for a real offer. `label` and `note`
+ * are required because only the caller knows whether a struck amount was charged before or applies
+ * once the offer ends. A later price: `note: "Launch offer. The standard price applies once it
+ * ends."`. An earlier one: `note: "Was $149 until 1 March."`.
+ */
+export interface PlanComparison {
+  /** A formatted amount struck out after `price`, such as `"$149"`. */
+  price?: string
+  /** A formatted amount struck out after `priceNote`, such as `"$40"`. */
+  priceNote?: string
+  /** Spoken before each struck amount, such as `"standard price"`. */
+  label: string
+  /** Show the label before each struck amount instead of only reading it aloud. */
+  showLabel?: boolean
+  /** The visible line under the prices saying what the struck amounts are. */
+  note: string
+}
+
+/** Props of {@link StruckPrice}. */
+export interface StruckPriceProps {
+  /** A formatted amount to strike out, such as `"$4"`. */
+  amount: string
+  /** Spoken before the amount, such as `"regular price"`. */
+  label: string
+  /** Show the label before the amount instead of only reading it aloud. */
+  showLabel?: boolean
+  /** Extra classes, usually the text size. */
+  class?: string
+}
+
+/**
+ * The regular amount struck out after a lower current one, as `PlanCard`'s `compare` draws it, for
+ * a price outside that card. A screen reader hears `label` before the amount, because a struck
+ * line is not spoken. Put it after the current price in a `flex flex-wrap items-baseline gap-x-2`
+ * row, so a long sum moves to its own line before it breaks. Put the current price in a `<bdi>`
+ * inside a `<span>`: a `<bdi>` that is itself the flex item aligns its wrapped lines by the price's
+ * own direction, not the page's.
+ *
+ * @example
+ * ```tsx
+ * <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+ *   <span class="text-3xl font-semibold"><bdi>$3 a month</bdi></span>
+ *   <StruckPrice amount="$4" label="regular price" class="text-xl" />
+ * </p>
+ * ```
+ */
+export function StruckPrice(
+  { amount, label, showLabel, class: className }: StruckPriceProps,
+): JSX.Element {
+  return (
+    <span class={join("relative font-normal wrap-anywhere text-muted", className)}>
+      {showLabel ? `${label} ` : <span class="sr-only">{`, ${label} `}</span>}
+      <s>
+        <bdi>{displayPrice(amount)}</bdi>
+      </s>
+    </span>
+  )
+}
+
 export interface PlanCardProps {
   /** The plan's name, shown as the card's heading. */
   planName: string
@@ -594,12 +692,25 @@ export interface PlanCardProps {
   description?: string
   /**
    * The plan's price, shown under its name: an amount formatted with `formatMoney`, a whole one
-   * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`,
-   * shown as given. Left out, the card shows none.
+   * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`.
+   * It is shown as given, except that a right-to-left amount ending in a currency symbol such as
+   * `US$` gets a closing left-to-right mark. Left out, the card shows none.
    */
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
   priceNote?: string
+  /**
+   * A second way to pay for the same plan, such as `{ price: "or $99 once" }`: the price as the
+   * caller formatted it, and muted lines under it. It needs `price`. It sits beside `price` on a
+   * card at least 28rem wide, and below `priceNote` on a narrower one (the query is on the price
+   * block, 23.5rem). One `action` serves both.
+   */
+  secondPrice?: { price: string; notes?: string[] }
+  /**
+   * Amounts struck out after `price` and `priceNote`, with a line saying what they are. An amount
+   * is drawn only when its line is, and the `note` only when an amount is.
+   */
+  compare?: PlanComparison
   /** What the plan includes, one item per line, each after a check mark, as a list. */
   features?: string[]
   /**
@@ -616,6 +727,8 @@ export interface PlanCardProps {
   notes?: ComponentChildren
   /** Draws the card with a stronger border, to set it apart from the cards beside it. */
   highlighted?: boolean
+  /** Show `labels.recommendation` under the name when the card is highlighted. */
+  showRecommendation?: boolean
   /**
    * Joins the rows of the parent grid, so the headers, bodies and footers of the cards in one row
    * line up, their titles and status pills sit at the top of the header and their actions start at
@@ -723,10 +836,13 @@ export function PlanCard(
     description,
     price,
     priceNote,
+    secondPrice,
+    compare,
     features,
     action,
     notes,
     highlighted = false,
+    showRecommendation,
     subgrid = false,
     periodEnd,
     cancelAtPeriodEnd = false,
@@ -745,7 +861,7 @@ export function PlanCard(
   const words = {
     ...useLabels("PlanCard", defaultPlanCardLabels, labels, PLAN_CARD_PARAMS),
     status: { ...statusWords(translator), ...labels?.status },
-    per: { ...intervalWords(translator, "PricingTable.per"), ...labels?.per },
+    per: { ...intervalWords(translator, "per"), ...labels?.per },
   }
   const Heading = `h${headingLevel}` as "h2"
   // An empty string draws no price, as `undefined` does, rather than an empty large line.
@@ -763,6 +879,63 @@ export function PlanCard(
     : status === SubscriptionStatus.Incomplete
     ? words.incomplete
     : null
+  const oldPrice = hasPrice && compare?.price
+  const oldPriceNote = priceNote && compare?.priceNote
+  /** A current price, kept in its own direction when a struck amount follows it. */
+  const isolatedIf = (compared: unknown, text: string) => compared ? <bdi>{text}</bdi> : text
+  const mainPrice = (
+    <>
+      {hasPrice && (
+        <p class={join("flex flex-wrap items-baseline", oldPrice ? "gap-x-2 gap-y-1" : "gap-1")}>
+          <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
+            {isolatedIf(
+              oldPrice,
+              typeof price === "string"
+                ? displayPrice(price)
+                : formatPrice(`"${planName}"`, price, formatLocale),
+            )}
+          </span>
+          {typeof price !== "string" && price.interval !== undefined &&
+            words.per[price.interval] && (
+            <span class="text-sm text-muted">{words.per[price.interval]}</span>
+          )}
+          {oldPrice && compare && (
+            <StruckPrice
+              amount={oldPrice}
+              label={compare.label}
+              showLabel={compare.showLabel}
+              class={status === undefined ? "text-xl" : "text-sm"}
+            />
+          )}
+        </p>
+      )}
+      {priceNote && (
+        <p
+          class={join(
+            "text-sm",
+            oldPriceNote ? "flex flex-wrap items-baseline gap-x-2 text-foreground" : "text-muted",
+          )}
+        >
+          {/* A bare `<bdi>` as the flex item would align its wrapped lines by its own direction. */}
+          {oldPriceNote
+            ? (
+              <span>
+                <bdi>{priceNote}</bdi>
+              </span>
+            )
+            : priceNote}
+          {oldPriceNote && compare && (
+            <StruckPrice
+              amount={oldPriceNote}
+              label={compare.label}
+              showLabel={compare.showLabel}
+              class="text-sm"
+            />
+          )}
+        </p>
+      )}
+    </>
+  )
 
   return (
     <div
@@ -780,25 +953,32 @@ export function PlanCard(
       <div class={join("pc-card-header gap-2", subgrid && "items-start")}>
         <div class="flex flex-col gap-1">
           <Heading class="text-lg font-semibold">{planName}</Heading>
+          {highlighted && showRecommendation && words.recommendation && (
+            <span class={join(pillClasses, BADGE_FILLED_ACCENT)}>{words.recommendation}</span>
+          )}
           {description && <p class="text-sm text-muted">{description}</p>}
         </div>
         {statusWord && <span class={join(pillClasses, BADGE_OUTLINE_GRAY)}>{statusWord}</span>}
       </div>
       <div class="pc-card-body flex flex-1 flex-col gap-2">
-        {hasPrice && (
-          <p class="flex flex-wrap items-baseline gap-1">
-            <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
-              {typeof price === "string"
-                ? price
-                : formatPrice(`"${planName}"`, price, formatLocale)}
-            </span>
-            {typeof price !== "string" && price.interval !== undefined &&
-              words.per[price.interval] && (
-              <span class="text-sm text-muted">{words.per[price.interval]}</span>
-            )}
-          </p>
-        )}
-        {priceNote && <p class="text-sm text-muted">{priceNote}</p>}
+        {secondPrice
+          ? (
+            // The container is this block, not the card: containment on a subgrid item would cut
+            // the card off from its parent's rows.
+            <div class="@container">
+              <div class="grid gap-4 @min-[23.5rem]:grid-cols-2 @min-[23.5rem]:gap-x-6 @min-[23.5rem]:items-baseline">
+                <div class="flex flex-col gap-2">{mainPrice}</div>
+                <div class="flex flex-col gap-2">
+                  <p class="text-xl font-semibold">{secondPrice.price}</p>
+                  {secondPrice.notes?.map((note, index) => (
+                    <p key={index} class="text-sm text-muted">{note}</p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )
+          : mainPrice}
+        {(oldPrice || oldPriceNote) && <p class="text-sm text-muted">{compare?.note}</p>}
         {date && <p class="text-sm text-muted">{date}</p>}
         {warning && (
           <p

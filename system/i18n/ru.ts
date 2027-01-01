@@ -21,6 +21,7 @@ export default {
     "other": "{count} непрочитанного",
   },
   "AppShell.notifications": "Уведомления",
+  "AppShell.switcher": "Рабочее пространство",
   "AuthForm.busy": "Секунду…",
   "AuthForm.code": "Одноразовый код",
   "AuthForm.codeHint": "Введите код из нашего сообщения.",
@@ -151,6 +152,12 @@ export default {
     "few": "{count} изменения ждут синхронизации",
     "many": "{count} изменений ждут синхронизации",
     "other": "{count} изменения ждут синхронизации",
+  },
+  "UnsentChangesDialog.batchTitle": {
+    "one": "Всего {count} изменение",
+    "few": "Всего {count} изменения",
+    "many": "Всего {count} изменений",
+    "other": "Всего {count} изменения",
   },
   "UnsentChangesDialog.body":
     "Вы сделали их без сети или при медленном интернете, и до сервера они ещё не дошли.",

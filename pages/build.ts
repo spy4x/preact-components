@@ -60,7 +60,7 @@ const REPO_ROOT = dirname(PAGES_DIRECTORY)
 /** What the artefact is built into. Gitignored, and excluded from the repo's own checks. */
 const DIST_DIRECTORY = join(PAGES_DIRECTORY, "dist")
 
-/** GitHub Pages serves a project site from `/<repo>/`; `PAGES_BASE` overrides it for a custom domain. */
+/** The live guide is served at the root `/`; `PAGES_BASE` overrides it for a subpath. */
 const BASE = normalizeBase(Deno.env.get("PAGES_BASE") ?? DEFAULT_BASE)
 /** Origin written into the canonical and Open Graph URLs. */
 const ORIGIN = Deno.env.get("PAGES_ORIGIN") ?? DEFAULT_ORIGIN
@@ -484,8 +484,8 @@ async function main(): Promise<void> {
   )
 
   // The plain-text maps of the library, served at the site root: the committed per-package
-  // `llms/<package>.txt` (`deno task llms`) joined with the package READMEs. A missing package file
-  // throws here rather than shipping a site whose `llms.txt` lacks that package.
+  // `llms/<package>.txt` of the last release (`deno task release:bump`) joined with the package
+  // READMEs. A package added since then has no file yet, so only its README is served.
   const llms = await readLlms(pathToFileURL(`${REPO_ROOT}/`))
   await Deno.writeTextFile(join(DIST_DIRECTORY, "llms.txt"), llms.llms)
   await Deno.writeTextFile(join(DIST_DIRECTORY, "llms-full.txt"), llms.full)

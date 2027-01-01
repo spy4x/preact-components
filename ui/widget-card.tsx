@@ -28,7 +28,7 @@ export interface WidgetCardProps {
   href?: string
   /** Follows `href` without a page load: the app's router. */
   navigate?: (href: string) => void
-  /** One muted line under the title: what the number counts, or "As of 14:02" for a saved copy. */
+  /** Muted text below the title. Use a newline to put "As of 14:02" on its own line. */
   caption?: ComponentChildren
   /** The card's own menu: `DropdownItem`s, such as "Hide widget". Omitted, the card has no menu. */
   menu?: ComponentChildren
@@ -147,7 +147,7 @@ export function WidgetCard(
     >
       <div class="flex items-start justify-between gap-2">
         <div class="flex min-w-0 flex-col gap-1">
-          <Heading id={headingId} class="line-clamp-2 text-sm font-medium text-foreground">
+          <Heading id={headingId} class="wrap-anywhere text-sm font-medium text-foreground">
             {href
               ? (
                 <a
@@ -160,7 +160,9 @@ export function WidgetCard(
               )
               : title}
           </Heading>
-          {caption ? <p class="text-sm text-muted">{caption}</p> : null}
+          {caption
+            ? <p class="text-sm text-muted wrap-anywhere whitespace-pre-line">{caption}</p>
+            : null}
         </div>
         {menu
           ? (
@@ -250,6 +252,13 @@ export interface WidgetStatProps {
    * "1,234,567" for "1.2M". The printed value is then hidden from it.
    */
   valueLabel?: string
+  /**
+   * The text whose length picks the size, when `value` holds more than the number, such as
+   * "₫1,234,567,890" for "about ₫1,234,567,890". The value then draws as large as the number alone
+   * would, and its words take a line of their own where the card is too narrow for both. Put an
+   * ordinary space between them: a no-break space would make the number itself break.
+   */
+  sizeBy?: string
   /** Muted lines under the number: what it counts, and its change against the period before. */
   lines?: readonly ComponentChildren[]
 }
@@ -257,9 +266,10 @@ export interface WidgetStatProps {
 /**
  * The value's size steps, by its estimated width: the most character units the step takes (a
  * separator such as "," counts half), and the size at each width of the stat's box. A unit is taken
- * as 0.6 em wide, so a step switches up once the box holds `units × 0.6 × size`: "₫1,234,567,890"
- * (12.5 units) draws at `text-base` in a 10 rem card, `text-3xl` from a 14.75 rem box. Class names
- * stay literal so Tailwind's scan finds them.
+ * as about 0.6 em wide, and a step switches up once the box holds that width at the next size, or a
+ * little more (the last step allows 8.5 em): "₫1,234,567,890" (12.5 units) draws at `text-base` in
+ * a 10 rem card, `text-3xl` from a 14.75 rem box. Class names stay literal so Tailwind's scan finds
+ * them.
  */
 const VALUE_SIZES: readonly { units: number; class: string }[] = [
   { units: 4, class: "text-3xl" },
@@ -269,16 +279,27 @@ const VALUE_SIZES: readonly { units: number; class: string }[] = [
     class: "text-lg @min-[7.5rem]:text-xl @min-[9rem]:text-2xl @min-[11.25rem]:text-3xl",
   },
   {
-    units: 13,
+    units: 12.5,
     class:
       "text-base @min-[8.875rem]:text-lg @min-[9.75rem]:text-xl @min-[11.75rem]:text-2xl @min-[14.75rem]:text-3xl",
   },
+  {
+    // Allow 8.5 em for a sign or a currency space with wide tabular figures at tighter tracking.
+    units: 13.5,
+    class:
+      "text-sm tracking-[-0.05em] @min-[8.5rem]:text-base @min-[9.625rem]:text-lg @min-[10.625rem]:text-xl @min-[12.75rem]:text-2xl @min-[15.875rem]:text-3xl",
+  },
 ]
 
-/** The size classes for a value of this text: the first step of {@link VALUE_SIZES} it fits. */
-function valueSize(text: string): string {
-  const units = [...text].reduce((sum, char) => sum + (/[\s,.'’]/.test(char) ? 0.5 : 1), 0)
-  return VALUE_SIZES.find((step) => units <= step.units)?.class ?? "text-base"
+/** The classes of the first step of {@link VALUE_SIZES} that `sizeBy` fits, for drawing `value`. */
+function valueSize(value: string, sizeBy = value): string {
+  // Format characters (the direction marks round an amount) take no room on the screen.
+  const units = [...sizeBy.replace(/\p{Cf}/gu, "")]
+    .reduce((sum, char) => sum + (/[\s,.'’]/.test(char) ? 0.5 : 1), 0)
+  const size = VALUE_SIZES.find((step) => units <= step.units)?.class ?? "text-base"
+  // Tracking pulls joined Arabic letters apart; digits do not join, so they stay tight in Arabic,
+  // where the preset sets `tracking-tighter` to 0.
+  return /(?=\p{L})\p{Script=Arabic}/u.test(value) ? size.replace("tracking-[-0.05em] ", "") : size
 }
 
 /**
@@ -286,17 +307,19 @@ function valueSize(text: string): string {
  * never coloured as good or bad.
  *
  * The number never runs out of its card and is never cut or shortened: it steps down from
- * `text-3xl` to `text-base` by its length and its card's width (a container query), and a value
- * too long even for `text-base` wraps rather than overflowing.
+ * `text-3xl` to `text-sm` by its length, or that of `sizeBy`, and its card's width (a container
+ * query). Values beyond the size steps wrap at `text-base`.
  *
  * @param props See {@link WidgetStatProps}.
  */
-export function WidgetStat({ value, valueLabel, lines = [] }: WidgetStatProps): JSX.Element {
+export function WidgetStat(
+  { value, valueLabel, sizeBy, lines = [] }: WidgetStatProps,
+): JSX.Element {
   return (
     <div class="@container flex flex-col gap-1">
       <p
         class={`font-semibold tabular-nums text-foreground wrap-anywhere ${
-          valueSize(String(value))
+          valueSize(String(value), sizeBy)
         }`}
       >
         {/* ARIA does not name a paragraph, so the full value is text a screen reader reads. */}
@@ -334,8 +357,13 @@ export interface DashboardGridProps {
 
 /**
  * Lays widgets out in their order: consecutive stats share one row that fills the width (two
- * columns on a phone, as many as fit wider), and a full widget takes a row of its own. Reordering
- * the stats inside a row keeps the row and its cards mounted.
+ * columns on a phone, as many as fit wider), and a full widget takes a row of its own. With the
+ * default `minStatWidth`, the first of an odd number of three or more stats takes both columns
+ * while the grid is two columns wide. Reordering the stats inside a row keeps the row and its
+ * cards mounted.
+ *
+ * Uses a typed CSS `attr()` grid template for server renders and CSSOM writes on hydration so
+ * `minStatWidth` works under `style-src 'self'`.
  *
  * @param props See {@link DashboardGridProps}.
  */
@@ -346,20 +374,43 @@ export function DashboardGrid(
   // stats inside it keeps the row and its cards mounted. The prefixes keep the two kinds apart.
   let statRows = 0
   return (
-    <div role="region" aria-label={label} class={cn("flex flex-col gap-4", className)}>
+    // A size container has no width of its own, so `w-full` keeps a shrink-to-fit parent from
+    // collapsing it.
+    <div
+      role="region"
+      aria-label={label}
+      class={cn("@container flex w-full flex-col gap-4", className)}
+    >
       {dashboardRows(items).map((row) =>
         row.size === "full"
           ? <div key={`full-${row.items[0].id}`} class="min-w-0">{row.items[0].content}</div>
           : (
             <div
               key={`stats-${statRows++}`}
-              class="grid gap-4"
-              style={{
-                gridTemplateColumns:
-                  `repeat(auto-fit, minmax(min(${minStatWidth}, calc(50% - 0.5rem)), 1fr))`,
+              class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(attr(data-min-stat-width_type(<length-percentage>),10rem),calc(50%_-_0.5rem)),1fr))]"
+              data-min-stat-width={minStatWidth}
+              ref={(element) => {
+                if (element) {
+                  element.style.gridTemplateColumns = ""
+                  element.style.gridTemplateColumns =
+                    `repeat(auto-fit, minmax(min(${minStatWidth}, calc(50% - 0.5rem)), 1fr))`
+                }
               }}
             >
-              {row.items.map((item) => <div key={item.id} class="min-w-0">{item.content}</div>)}
+              {row.items.map((item, index) => {
+                // 32rem, `@lg`, is exactly where a third 10rem column and its gaps fit.
+                const wide = index === 0 && row.items.length > 1 && row.items.length % 2 === 1 &&
+                  minStatWidth === "10rem"
+                return (
+                  <div
+                    key={item.id}
+                    class={cn("grid min-w-0 grid-cols-1", wide && "@max-lg:col-span-2")}
+                    data-wide={wide ? "true" : undefined}
+                  >
+                    {item.content}
+                  </div>
+                )
+              })}
             </div>
           )
       )}

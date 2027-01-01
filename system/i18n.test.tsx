@@ -348,6 +348,11 @@ describe("system English defaults match system/i18n/en.ts", () => {
         count,
       })
       check(
+        "UnsentChangesDialog.batchTitle",
+        DEFAULT_UNSENT_CHANGES_DIALOG_LABELS.batchTitle(count),
+        { count },
+      )
+      check(
         "UnsentChangesDialog.conflicts",
         DEFAULT_UNSENT_CHANGES_DIALOG_LABELS.conflicts(count),
         { count },
@@ -429,6 +434,7 @@ describe("system English defaults match system/i18n/en.ts", () => {
       <AppShell
         items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
         account={{ user: { name: "Ada" }, items: [] }}
+        switcher={() => "Team"}
         notifications={{ href: "/notifications", unread: 3 }}
         connection="reconnecting"
       >

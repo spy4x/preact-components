@@ -1,15 +1,19 @@
+import { IconSpinner } from "@spy4x/preact-icons"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
-import { createIndex, loadIndex } from "@spy4x/search"
+import { createIndex } from "@spy4x/search"
 import { CommandPalette } from "./command-palette.tsx"
+import { PaletteTrigger } from "./palette-trigger.tsx"
 import {
   defaultSiteSearchLabels,
   openSiteSearch,
+  SITE_SEARCH_BUSY_EVENT,
   SITE_SEARCH_OPEN_EVENT,
   SiteSearch,
 } from "./site-search.tsx"
 import {
+  fetchSiteIndex,
   hashTarget,
   isSiteHref,
   MAX_REPORTED_QUERY,
@@ -19,7 +23,6 @@ import {
   searchSite,
   withFallback,
 } from "./site-search-index.ts"
-import { parseSiteIndex } from "./site-search-check.ts"
 
 const BASE = "https://site.example/blog/post"
 /** A fetch port the string renders never call. */
@@ -58,26 +61,58 @@ describe("isSiteHref", () => {
     ) expect(isSiteHref(href, BASE), href).toBe(false)
   })
 
-  it("refuses an entry without an href", () => {
+  it("refuses an entry without an href or with a non-string href", () => {
     expect(isSiteHref(undefined, BASE)).toBe(false)
+    expect(isSiteHref(1 as unknown as string, BASE)).toBe(false)
+    expect(isSiteHref(null as unknown as string, BASE)).toBe(false)
   })
 })
 
-describe("parseSiteIndex", () => {
-  it("accepts what an index serialises to", () => {
-    const json = JSON.parse(JSON.stringify(createIndex([{ label: "Pricing", href: "/pricing" }])))
-    expect(loadIndex(parseSiteIndex(json)).search("pric").hits[0].entry.href).toBe("/pricing")
+describe("fetchSiteIndex", () => {
+  const responseOf = (body: unknown) => () =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } }),
+    )
+
+  it("loads a serialised index and counts blocked entries", async () => {
+    const json = JSON.parse(
+      JSON.stringify(
+        createIndex([
+          { label: "Pricing", href: "/pricing" },
+          { label: "Bad href", href: 1 as unknown as string },
+        ]),
+      ),
+    )
+    const site = await fetchSiteIndex(responseOf(json), "/search.json", BASE)
+    expect(site.blocked).toBe(1)
+    expect(searchSite(site, "pric", 10, BASE).entries.map((entry) => entry.href)).toEqual([
+      "/pricing",
+    ])
   })
 
-  it("rejects a payload without an index, an entry without a label, or a wrong type", () => {
-    expect(() => parseSiteIndex({ entries: [] })).toThrow("Not a site search index")
-    expect(() => parseSiteIndex({ entries: [{ href: "/a" }], index: {} })).toThrow(
-      "Not a site search index",
+  it("rejects a payload without an index, with mismatched counts, without a label, or a wrong type", async () => {
+    await expect(fetchSiteIndex(responseOf({ entries: [] }), "/search.json", BASE)).rejects
+      .toThrow("Not a serialised search index")
+    await expect(
+      fetchSiteIndex(responseOf({ entries: [{ href: "/a" }], index: {} }), "/search.json", BASE),
+    ).rejects.toThrow("Not a serialised search index")
+    await expect(
+      fetchSiteIndex(
+        responseOf({ entries: [{ href: "/a" }], index: { documentCount: 1 } }),
+        "/search.json",
+        BASE,
+      ),
+    ).rejects.toThrow("Search entry 0 has no label")
+    await expect(
+      fetchSiteIndex(
+        responseOf({ entries: [{ label: "A", href: "/a" }], index: { documentCount: 2 } }),
+        "/search.json",
+        BASE,
+      ),
+    ).rejects.toThrow("1 entries for 2 indexed documents")
+    await expect(fetchSiteIndex(responseOf("nope"), "/search.json", BASE)).rejects.toThrow(
+      "Not a serialised search index",
     )
-    expect(() => parseSiteIndex({ entries: [{ label: "A", href: 1 }], index: {} })).toThrow(
-      "Not a site search index",
-    )
-    expect(() => parseSiteIndex("nope")).toThrow("Not a site search index")
   })
 })
 
@@ -322,4 +357,44 @@ describe("CommandPalette trigger", () => {
     expect(html).toContain(`<button type="button"`)
     expect(html).not.toContain("<a ")
   })
+})
+
+describe("SITE_SEARCH_BUSY_EVENT", () => {
+  it("names the busy state event", () => {
+    expect(SITE_SEARCH_BUSY_EVENT).toBe("site-search:busy")
+  })
+})
+
+describe("PaletteTrigger busy state", () => {
+  const base = {
+    placeholder: "Search…",
+    hotkey: "mod+k",
+    shortcuts: "Control+K",
+    apple: false,
+    button: { current: null },
+    onClick: () => {},
+    onKeyDown: () => {},
+  }
+
+  for (const shape of ["field", "icon"] as const) {
+    it(`marks the ${shape} button busy with a spinner and keeps it enabled`, () => {
+      const html = render(
+        <PaletteTrigger
+          {...base}
+          shape={shape}
+          busyIcon={(className) => <IconSpinner class={className} />}
+        />,
+      )
+      expect(html).toContain(`aria-busy="true"`)
+      expect(html).toContain("animate-spin")
+      expect(html).toContain("motion-reduce:animate-none")
+      expect(html).not.toContain("disabled")
+    })
+
+    it(`leaves aria-busy and the spinner off the idle ${shape} button`, () => {
+      const html = render(<PaletteTrigger {...base} shape={shape} />)
+      expect(html).not.toContain("aria-busy")
+      expect(html).not.toContain("animate-spin")
+    })
+  }
 })

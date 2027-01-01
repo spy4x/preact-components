@@ -56,6 +56,8 @@ export interface CrudListStore<M extends CrudModel> {
  * base model resolves to.
  */
 export interface CrudEditorStore<M extends CrudRow, T = M> {
+  /** Advance on reset to discard drafts and outstanding save results, even for the same id. */
+  sessionGeneration?: ReadonlySignal<number>
   one: {
     /** The row being edited, or `undefined` while the collection has not loaded it yet. */
     byId: (id: string | number) => ReadonlySignal<M | undefined>

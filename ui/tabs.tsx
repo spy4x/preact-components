@@ -2,7 +2,7 @@ import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
 import { useCallback, useLayoutEffect, useRef } from "preact/hooks"
 import { inlineStep, isRightToLeft } from "./direction.ts"
-import { HotkeyHint } from "./hotkey-hint.tsx"
+import { KeyTooltip } from "./key-tooltip.tsx"
 import { revealInRow } from "./reveal-in-row.ts"
 import { SCROLL_FADE, useScrollFade } from "./scroll-fade.ts"
 import {
@@ -64,8 +64,8 @@ export interface TabsProps {
   scroll?: boolean
   /**
    * Extra utilities for the tablist. A row that scrolls sideways (`scroll`, or a caller's own
-   * `flex-nowrap overflow-x-auto`) centres the selected tab on the first render and whenever
-   * `active` changes, unless it already shows clear of the row's edges.
+   * `flex-nowrap overflow-x-auto`) centres the selected tab on the first render, whenever
+   * `active` changes and when the row resizes, unless it already shows clear of the row's edges.
    */
   listClass?: string
   /** Extra utilities for every tab button. */
@@ -75,8 +75,8 @@ export interface TabsProps {
   /** Sets `data-e2e` on every tab button, for end-to-end selectors. */
   tabDataE2E?: string
   /**
-   * Whether a tab with a `hotkey` shows it in a `Kbd` hint after its label. Defaults to `true`. The
-   * hint is never shown where the main pointer is coarse, such as a phone.
+   * Show a tab's `hotkey` in a tooltip on hover or keyboard focus. Defaults to `true`.
+   * The tooltip stays hidden where the main pointer is coarse, such as a phone.
    */
   hotkeyHint?: boolean
   /** The words the hints show for a key; see `KBD_LABELS`. */
@@ -99,10 +99,11 @@ const listEdge = "flex-wrap border-b border-subtle"
  * the rule on {@link scrollRule} meets the underline as in a wrapping row. `scroll-px-8` makes
  * keyboard focus scroll a tab clear of the 2 rem edge fade. The scrollbar is hidden: a classic
  * desktop one would sit between the underline and the rule, and the edge fades already show that
- * the row scrolls; keys, a trackpad and Shift with the wheel still scroll it.
+ * the row scrolls; keys, a trackpad and Shift with the wheel still scroll it. Lift the mask while
+ * a shortcut is visible, or it clips the hint above the row.
  */
 const listScroll =
-  "flex-nowrap overflow-x-auto [scrollbar-width:none] p-1 pe-2 pb-2 -mb-2 scroll-px-8"
+  "flex-nowrap overflow-x-auto [scrollbar-width:none] p-1 pe-2 pb-2 -mb-2 scroll-px-8 pointer-fine:has-[[role=tooltip]:not([hidden])]:data-[fade]:[mask-image:none]"
 
 /** The rule under a scrolling tab row, on a wrapper outside the box that clips. */
 const scrollRule = "border-b border-subtle"
@@ -135,6 +136,12 @@ function tabElementId(tabId: string): string {
 /** `id` of the panel controlled by tab button `tabId`. */
 function panelElementId(tabId: string): string {
   return `${tabId}-panel`
+}
+
+/** Scrolls `list` sideways so its selected tab shows clear of the edge fades. */
+function revealSelected(list: HTMLElement): void {
+  const tab = list.querySelector<HTMLElement>(`[role="tab"][aria-selected="true"]`)
+  if (tab) revealInRow(list, tab)
 }
 
 /**
@@ -265,10 +272,23 @@ export function Tabs(
   // A link or a reload can open the page on a tab far along a row that scrolls sideways; without
   // this the row starts at its first tab and the selected one sits out of sight.
   useLayoutEffect(() => {
+    if (listRef.current) revealSelected(listRef.current)
+  }, [active, scroll])
+
+  // Narrowing the viewport or rotating a phone can hide the selected tab while `active` stays the
+  // same, so re-reveal it whenever the row's width changes without moving focus or the page.
+  useLayoutEffect(() => {
     const list = listRef.current
-    const tab = list?.querySelector<HTMLElement>(`[role="tab"][aria-selected="true"]`)
-    if (list && tab) revealInRow(list, tab)
-  }, [active])
+    if (!list || typeof ResizeObserver === "undefined") return
+    let lastWidth = list.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (list.clientWidth === lastWidth) return
+      lastWidth = list.clientWidth
+      revealSelected(list)
+    })
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [scroll])
 
   /**
    * Focus the tab at `index` and report it as selected.
@@ -307,7 +327,7 @@ export function Tabs(
     >
       {tabs.map((tab, index) => {
         const isActive = tab.id === active
-        return (
+        const button = (
           <button
             key={tab.id}
             type="button"
@@ -334,10 +354,13 @@ export function Tabs(
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
             {tab.label}
-            {hotkeyHint && tab.hotkey !== undefined && (
-              <HotkeyHint keys={tab.hotkey} apple={apple} labels={kbdLabels} />
-            )}
           </button>
+        )
+        if (tab.hotkey === undefined || !hotkeyHint) return button
+        return (
+          <KeyTooltip key={tab.id} keys={tab.hotkey} apple={apple} labels={kbdLabels} visualOnly>
+            {button}
+          </KeyTooltip>
         )
       })}
     </div>

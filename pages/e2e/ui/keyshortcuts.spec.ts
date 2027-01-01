@@ -1,5 +1,6 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** One guide demo that shows a key the app binds elsewhere. */
@@ -63,7 +64,13 @@ async function pressAndWatch(page: Page, control: Locator, key: string): Promise
 /** Throw when `control` is missing its hint or its announcement. */
 async function assertShown(control: Locator, { announced }: ShownKey): Promise<void> {
   await control.and(control.page().locator(`[aria-keyshortcuts="${announced}"]`)).waitFor()
-  const hint = control.locator("[data-hotkey-hint]")
+  if (await control.locator("[data-hotkey-hint]").count()) {
+    throw new Error("the shortcut takes space inside the control")
+  }
+  const hint = control.locator(
+    "xpath=following-sibling::span[@role='tooltip']//*[@data-hotkey-hint]",
+  )
+  await control.hover()
   await hint.waitFor()
   const text = (await hint.innerText()).trim()
   if (text !== announced) throw new Error(`the hint reads "${text}", not "${announced}"`)
@@ -90,10 +97,48 @@ function pressSpec(shown: ShownKey): Spec {
   }
 }
 
-/** The long range gives way on a phone-sized screen, so the hint and the arrow stay visible. */
+/** Check pointer and keyboard discovery separately, with the long date still readable. */
+function pickerSpecs(): Spec[] {
+  return (["light", "dark"] as const).flatMap((colorScheme) =>
+    [390, 1440].map<Spec>((width) => ({
+      name:
+        `keyshortcuts: DateRangePicker shows D on hover and Tab at ${width} px (${colorScheme})`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 844 })
+        const trigger = page.locator('[data-e2e="guide-date-range-shown-key"]')
+        await expectNotCovered(trigger)
+        const hint = trigger.locator("xpath=following-sibling::span[@role='tooltip']")
+        if ((await hint.allTextContents()).join("") !== "D") {
+          throw new Error("the picker needs a D tooltip")
+        }
+        if (await hint.isVisible()) throw new Error("D is visible before hover")
+        await trigger.hover()
+        await hint.waitFor()
+        await expectNotCovered(trigger)
+        await page.mouse.move(0, 0)
+        await hint.waitFor({ state: "hidden" })
+        await trigger.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await trigger.and(page.locator(":focus-visible")).waitFor()
+        await hint.waitFor()
+        await page.keyboard.press("Enter")
+        await trigger.and(page.locator('[aria-expanded="true"]')).waitFor()
+        await page.locator('#demo-DateRangePicker [role="group"] :focus').waitFor()
+        await page.keyboard.press("Escape")
+        await trigger.and(page.locator('[aria-expanded="false"]:focus')).waitFor()
+        return "D appears on hover and Tab, Escape returns focus to the trigger"
+      },
+    }))
+  )
+}
+
+/** The long range gives way on a phone-sized screen, so the arrow stays visible. */
 const truncationSpec: Spec = {
   name:
-    "keyshortcuts: at 360 px a long range truncates, with the hint and the arrow in the trigger",
+    "keyshortcuts: at 360 px a long range truncates, with only the arrow beside it in the trigger",
   pageId: "ui",
   run: async (page) => {
     await page.setViewportSize({ width: 360, height: 800 })
@@ -109,16 +154,16 @@ const truncationSpec: Spec = {
       const text = button.firstElementChild as HTMLElement
       return {
         cut: text.scrollWidth > text.clientWidth,
-        hint: inside(button.querySelector("[data-hotkey-hint]")),
-        arrow: inside(button.lastElementChild),
+        hint: !!button.querySelector("[data-hotkey-hint]"),
+        arrow: inside(button.querySelector("svg")),
         onScreen: box.right <= innerWidth,
       }
     })
     if (!drawn.cut) throw new Error("the long range is not cut, so the spec proves nothing")
-    if (!drawn.hint) throw new Error("the hint is outside the trigger")
+    if (drawn.hint) throw new Error("the hint takes space inside the trigger")
     if (!drawn.arrow) throw new Error("the arrow is outside the trigger")
     if (!drawn.onScreen) throw new Error("the trigger runs past the screen")
-    return "the text is cut; the hint and the arrow are inside the trigger"
+    return "the text is cut; only the arrow stays beside it"
   },
 }
 
@@ -130,14 +175,7 @@ function axeSpecs(): Spec[] {
     colorScheme,
     run: async (page: Page) => {
       for (const { e2e } of SHOWN_KEYS) await page.locator(`[data-e2e="${e2e}"]`).waitFor()
-      const axe = new AxeBuilder({ page })
-      for (const { e2e } of SHOWN_KEYS) axe.include(`[data-e2e="${e2e}"]`)
-      const { violations, passes } = await axe.analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`).join("; "))
-      }
-      if (passes.length === 0) throw new Error("axe checked nothing")
-      return `${passes.length} rules passed`
+      return await axeCleanIn(page, SHOWN_KEYS.map(({ e2e }) => `[data-e2e="${e2e}"]`))
     },
   }))
 }
@@ -145,5 +183,6 @@ function axeSpecs(): Spec[] {
 export const specs: readonly Spec[] = [
   ...SHOWN_KEYS.map(pressSpec),
   truncationSpec,
+  ...pickerSpecs(),
   ...axeSpecs(),
 ]

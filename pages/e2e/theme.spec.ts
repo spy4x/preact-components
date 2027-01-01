@@ -6,7 +6,7 @@ import { ACCENTS } from "../src/accent-switch.tsx"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { paintedRgb } from "./ui/shared.ts"
+import { contrast, paintedRgb, RING_PALETTES } from "./ui/shared.ts"
 
 /** The outline a form control draws, and the colour `--color-ring` resolves to beside it. */
 interface Outline {
@@ -723,6 +723,156 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Arabic headings wrap without overlapping lines, with text-4xl or inherited body leading",
+    pageId: "theme",
+    run: async (page) => {
+      await page.goto(new URL("type-demo/", page.url()).href)
+      const seen = await page.evaluate(async () => {
+        await document.fonts.ready
+        const main = document.querySelector("main")
+        if (!main) throw new Error("type-demo/ has no <main>")
+        const box = document.createElement("div")
+        box.style.width = "240px"
+        const withClass = document.createElement("h2")
+        withClass.className = "text-4xl font-semibold tracking-tight"
+        withClass.textContent = "مرحبًا بك في هذا التطبيق الجديد"
+        const inherited = document.createElement("h2")
+        inherited.style.fontSize = "var(--text-4xl)"
+        inherited.textContent = "مرحبًا بك في هذا التطبيق الجديد"
+        box.append(withClass, inherited)
+        main.append(box)
+
+        const measure = (element: HTMLElement) => {
+          const text = element.firstChild
+          if (!(text instanceof Text)) throw new Error("the heading holds no text")
+          const lines: { anchorTop: number; top: number; bottom: number }[] = []
+          for (let offset = 0; offset < text.length; offset++) {
+            const range = document.createRange()
+            range.setStart(text, offset)
+            range.setEnd(text, offset + 1)
+            const rect = range.getClientRects()[0]
+            if (!rect || rect.width === 0) continue
+            const last = lines[lines.length - 1]
+            if (!last || rect.top > last.anchorTop + 4) {
+              lines.push({ anchorTop: rect.top, top: rect.top, bottom: rect.bottom })
+            } else {
+              last.top = Math.min(last.top, rect.top)
+              last.bottom = Math.max(last.bottom, rect.bottom)
+            }
+          }
+          const style = getComputedStyle(element)
+          return {
+            fontSize: parseFloat(style.fontSize),
+            lineHeight: style.lineHeight,
+            lines: lines.map(({ top, bottom }) => ({ top, bottom })),
+            lineStep: lines.length >= 2 ? lines[1].top - lines[0].top : 0,
+          }
+        }
+        return { withClass: measure(withClass), inherited: measure(inherited) }
+      })
+      const wrong = [
+        seen.withClass.lines.length < 2 &&
+        `text-4xl heading wrapped onto ${seen.withClass.lines.length} line(s), expected 2+`,
+        seen.withClass.lineHeight !== "44px" &&
+        `text-4xl heading line-height is ${seen.withClass.lineHeight}, not 44px`,
+        seen.withClass.lineStep < seen.withClass.fontSize &&
+        `text-4xl heading line step ${seen.withClass.lineStep}px < font-size ${seen.withClass.fontSize}px`,
+        seen.inherited.lines.length < 2 &&
+        `inherited heading wrapped onto ${seen.inherited.lines.length} line(s), expected 2+`,
+        seen.inherited.lineHeight !== "63px" &&
+        `inherited heading line-height is ${seen.inherited.lineHeight}, not 63px`,
+        seen.inherited.lines.length >= 2 &&
+        seen.inherited.lines[1].top < seen.inherited.lines[0].bottom &&
+        `inherited heading lines overlap (line 2 top ${seen.inherited.lines[1].top.toFixed(1)} < ` +
+          `line 1 bottom ${seen.inherited.lines[0].bottom.toFixed(1)})`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(wrong.join("; "))
+      return `text-4xl ${seen.withClass.lineHeight} (step ${
+        seen.withClass.lineStep.toFixed(1)
+      }px), ` +
+        `inherited ${seen.inherited.lineHeight} (step ${seen.inherited.lineStep.toFixed(1)}px)`
+    },
+  },
+  {
+    name: "Arabic ZWNJ and ZWJ render in Noto Sans Arabic and shape joining",
+    pageId: "theme",
+    run: async (page) => {
+      await page.goto(new URL("type-demo/", page.url()).href)
+      const probes = [
+        { id: "zwnj-beh-heh", text: "ب\u200Cه" },
+        { id: "zwnj-mikham", text: "می\u200Cخواهم" },
+        { id: "zwj-beh", text: "ب\u200D" },
+        { id: "zwj-beh-both", text: "\u200Dب\u200D" },
+      ]
+      const widths = await page.evaluate(async (items) => {
+        await document.fonts.ready
+        const main = document.querySelector("main")
+        if (!main) throw new Error("type-demo/ has no <main>")
+        const box = document.createElement("div")
+        box.style.fontSize = "32px"
+        box.style.whiteSpace = "nowrap"
+        const add = (id: string, text: string) => {
+          const span = document.createElement("span")
+          span.setAttribute("data-e2e", id)
+          span.style.display = "inline-block"
+          span.textContent = text
+          box.append(span)
+          return span
+        }
+        const elements = Object.fromEntries(items.map((item) => [item.id, add(item.id, item.text)]))
+        elements.joined = add("joined-beh-heh", "به")
+        elements.isolated = add("isolated-beh", "ب")
+        main.append(box)
+        return Object.fromEntries(
+          Object.entries(elements).map(([id, el]) => [id, el.getBoundingClientRect().width]),
+        )
+      }, probes)
+
+      const cdp = await page.context().newCDPSession(page)
+      const fontSummary: string[] = []
+      try {
+        await cdp.send("DOM.enable")
+        await cdp.send("CSS.enable")
+        const { root } = await cdp.send("DOM.getDocument", { depth: 0 })
+        for (const probe of probes) {
+          const { nodeId } = await cdp.send("DOM.querySelector", {
+            nodeId: root.nodeId,
+            selector: `[data-e2e="${probe.id}"]`,
+          })
+          if (!nodeId) throw new Error(`missing probe element ${probe.id}`)
+          const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
+          if (fonts.length === 0) throw new Error(`${probe.id} reported no platform fonts`)
+          const unexpected = fonts.filter(
+            (font) => font.familyName !== "Noto Sans Arabic" || !font.isCustomFont,
+          )
+          if (unexpected.length > 0) {
+            throw new Error(
+              `${probe.id} used non-Arabic font(s): ${JSON.stringify(fonts)}`,
+            )
+          }
+          fontSummary.push(
+            `${probe.id}: ${fonts.map((f) => `${f.familyName}(${f.glyphCount})`).join(",")}`,
+          )
+        }
+      } finally {
+        await cdp.detach()
+      }
+
+      const wrong = [
+        !(widths["zwnj-beh-heh"] > widths.joined) &&
+        `ZWNJ did not break joining (ب\\u200Cه ${widths["zwnj-beh-heh"].toFixed(2)}px <= ` +
+          `به ${widths.joined.toFixed(2)}px)`,
+        !(widths["zwj-beh"] < widths.isolated) &&
+        `ZWJ did not force joining (ب\\u200D ${widths["zwj-beh"].toFixed(2)}px >= ` +
+          `ب ${widths.isolated.toFixed(2)}px)`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(wrong.join("; "))
+      return `${fontSummary.join("; ")}; ` +
+        `ب\\u200Cه ${widths["zwnj-beh-heh"].toFixed(2)} > به ${widths.joined.toFixed(2)}; ` +
+        `ب\\u200D ${widths["zwj-beh"].toFixed(2)} < ب ${widths.isolated.toFixed(2)}`
+    },
+  },
+  {
     name: "a page with no Arabic letter never downloads the Arabic face, and keeps its tracking " +
       "and its usual word-break",
     pageId: "theme",
@@ -766,6 +916,51 @@ export const specs: readonly Spec[] = [
   accentGamutSpec("rose", ACCENTS.rose.color),
   accentGamutSpec("blue", ACCENTS.blue.color),
   accentGamutSpec("green", ACCENTS.green.color),
+  ...btnFocusRingSpecs(),
+  {
+    name: "theme checkbox and radio demos have label spacing and theme accent colour (#2500)",
+    pageId: "theme",
+    run: async (page) => {
+      const checks = [
+        {
+          label: "#demo-class-checkbox label.pc-label",
+          input: "#demo-class-checkbox input.pc-checkbox",
+        },
+        {
+          label: "#demo-class-radio label.pc-label",
+          input: "#demo-class-radio input.pc-radio",
+        },
+      ] as const
+      const summary: string[] = []
+      for (const group of checks) {
+        const labels = page.locator(group.label)
+        await labels.first().waitFor()
+        const gaps = await labels.evaluateAll((elements) =>
+          elements.map((element) => parseFloat(getComputedStyle(element).columnGap))
+        )
+        if (gaps.length === 0 || gaps.some((gap) => !(gap >= 4))) {
+          throw new Error(`${group.label} columnGap values: ${JSON.stringify(gaps)}; wanted >= 4`)
+        }
+        const inputs = page.locator(group.input)
+        await inputs.first().waitFor()
+        const accents = await inputs.evaluateAll((elements) =>
+          elements.map((element) => {
+            const probe = document.createElement("span")
+            probe.style.color = "var(--color-primary-muted)"
+            element.after(probe)
+            const token = getComputedStyle(probe).color
+            probe.remove()
+            return { accent: getComputedStyle(element).accentColor, token }
+          })
+        )
+        if (accents.length === 0 || accents.some((entry) => entry.accent !== entry.token)) {
+          throw new Error(`${group.input} accentColor mismatch: ${JSON.stringify(accents)}`)
+        }
+        summary.push(`${group.label} gap ${gaps[0]}px, accent ${accents[0].accent}`)
+      }
+      return summary.join("; ")
+    },
+  },
 ]
 
 /** How a spec draws the root: the light palette, `.dark`, ink, or the auto-dark marker. */
@@ -1140,4 +1335,125 @@ function inputIconHoverSpec(): Spec {
       }
     },
   }
+}
+
+/** The `.btn` variants whose keyboard focus ring must clear 3:1 in every palette. */
+const BTN_FOCUS_CLASSES = [
+  "btn-primary",
+  "btn-danger",
+  "btn-danger-outline",
+  "btn-warning",
+  "btn-warning-outline",
+  "btn-success",
+  "btn-success-outline",
+] as const
+
+/**
+ * Specs proving a keyboard-focused `.btn` draws the house ring (`--color-ring` in light,
+ * `--color-focus-ring` / `--color-primary-muted` under `.dark`), tone buttons keep their own tone
+ * ring, every ring clears 3:1 on both the page and a card, and the buttons pass axe.
+ *
+ * @returns One spec per palette (`light`, `dark`, `ink`).
+ */
+function btnFocusRingSpecs(): Spec[] {
+  return RING_PALETTES.map((palette): Spec => ({
+    name: `theme: focused .btn draws the house ring and clears 3:1 on page and card, ${palette}`,
+    pageId: "theme",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      await page.evaluate((classes) => {
+        const card = document.createElement("div")
+        card.setAttribute("data-e2e", "btn-focus-probe")
+        card.style.cssText =
+          "position: fixed; top: 8px; left: 8px; z-index: 9999; padding: 12px; background: var(--color-surface); display: flex; gap: 8px; flex-wrap: wrap;"
+        const lead = document.createElement("button")
+        lead.type = "button"
+        lead.textContent = "Before"
+        lead.setAttribute("data-e2e", "btn-focus-lead")
+        card.append(lead)
+        for (const variant of classes) {
+          const button = document.createElement("button")
+          button.type = "button"
+          button.className = `btn ${variant}`
+          button.textContent = variant
+          button.setAttribute("data-e2e", `btn-focus-${variant}`)
+          card.append(button)
+        }
+        document.body.prepend(card)
+      }, BTN_FOCUS_CLASSES)
+
+      await axeCleanIn(page, `[data-e2e="btn-focus-probe"]`)
+
+      const lead = page.locator(`[data-e2e="btn-focus-lead"]`)
+      await lead.focus()
+      const summary: string[] = []
+      for (const variant of BTN_FOCUS_CLASSES) {
+        const button = page.locator(`[data-e2e="btn-focus-${variant}"]`)
+        await page.keyboard.press("Tab")
+        await button.and(page.locator(":focus-visible")).waitFor()
+        await button.evaluate((element) =>
+          Promise.all(
+            element.getAnimations().map((animation) => animation.finished.catch(() => {})),
+          )
+        )
+        const drawn = await button.evaluate((element) => {
+          const resolve = (value: string) => {
+            const probe = document.createElement("span")
+            probe.style.color = value
+            element.after(probe)
+            const colour = getComputedStyle(probe).color
+            probe.remove()
+            return colour
+          }
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            color: style.outlineColor,
+            page: getComputedStyle(document.body).backgroundColor,
+            card: getComputedStyle(element.parentElement!).backgroundColor,
+            lightRing: resolve("var(--color-ring)"),
+            darkRing: resolve(
+              "var(--color-focus-ring, var(--color-primary-muted, oklch(0.714 0.203 305.504)))",
+            ),
+          }
+        })
+        if (drawn.style !== "solid" || drawn.width !== "2px" || drawn.offset !== "2px") {
+          throw new Error(
+            `.btn.${variant} in ${palette} drew ${drawn.width} ${drawn.style} offset ${drawn.offset}; wanted 2px solid offset 2px`,
+          )
+        }
+        const [outlineRgb, pageRgb, cardRgb] = await paintedRgb(
+          page,
+          [[drawn.color], [drawn.page], [drawn.card]],
+        )
+        const ratio = Math.min(contrast(outlineRgb, pageRgb), contrast(outlineRgb, cardRgb))
+        if (ratio < 3) {
+          throw new Error(
+            `.btn.${variant} in ${palette}: outline ${drawn.color} vs page ${drawn.page} and card ${drawn.card} is ${
+              ratio.toFixed(2)
+            }:1; wanted 3:1`,
+          )
+        }
+        const houseRing = palette === "light" ? drawn.lightRing : drawn.darkRing
+        if (variant === "btn-primary" && drawn.color !== houseRing) {
+          throw new Error(
+            `.btn.btn-primary in ${palette} drew ${drawn.color}; wanted house ring ${houseRing}`,
+          )
+        }
+        if (variant !== "btn-primary" && drawn.color === houseRing) {
+          throw new Error(
+            `.btn.${variant} in ${palette} fell back to house ring ${houseRing} instead of its tone ring`,
+          )
+        }
+        summary.push(`${variant} ${ratio.toFixed(2)}:1`)
+      }
+      return summary.join(", ")
+    },
+  }))
 }

@@ -204,6 +204,46 @@ describe("Progress", () => {
     expect(second.style.width).toBe("66.7%")
   })
 
+  it("keys determinate and indeterminate fills distinctly so switching clears the old width", () => {
+    function findFill(value: number | null | undefined, max = 100): VNode {
+      const bar = Progress({ ariaLabel: "Saved", value, max })
+      const queue: ComponentChildren[] = [bar]
+      while (queue.length > 0) {
+        for (const node of toChildArray(queue.shift())) {
+          if (!isValidElement(node)) continue
+          if (
+            "role" in node.props && node.props.role === "progressbar" &&
+            "aria-label" in node.props && node.props["aria-label"] === "Saved"
+          ) {
+            const fill = toChildArray(node.props.children).find(isValidElement)
+            if (!fill) throw new Error("Missing progress fill")
+            return fill
+          }
+          queue.push(node.props.children)
+        }
+      }
+      throw new Error("Missing Saved progressbar")
+    }
+
+    const determinate = findFill(30)
+    expect(typeof determinate.key).toBe("string")
+    expect(determinate.key).not.toBe("")
+
+    for (
+      const { value, max } of [
+        { value: null, max: 100 },
+        { value: undefined, max: 100 },
+        { value: Number.NaN, max: 100 },
+        { value: 30, max: 0 },
+      ]
+    ) {
+      const indeterminate = findFill(value, max)
+      expect(typeof indeterminate.key).toBe("string")
+      expect(indeterminate.key).not.toBe("")
+      expect(indeterminate.key).not.toBe(determinate.key)
+    }
+  })
+
   it("renders a full-width fill at max", () => {
     expect(render(<Progress ariaLabel="Saved" value={100} />)).toContain('data-fill="100%"')
   })
@@ -222,6 +262,50 @@ describe("Progress", () => {
 
     expect(html).not.toContain("aria-valuenow")
     expect(html).not.toContain("data-fill")
+  })
+
+  it("renders a striped indeterminate fill for every unmeasurable reading", () => {
+    const cases = [
+      { value: undefined, max: 100 },
+      { value: null, max: 100 },
+      { value: Number.NaN, max: 100 },
+      { value: 5, max: 0 },
+      { value: 5, max: -50 },
+      { value: 5, max: Number.POSITIVE_INFINITY },
+    ]
+    for (const { value, max } of cases) {
+      const html = render(<Progress ariaLabel="Saved" value={value} max={max} />)
+      expect(html).toContain('role="progressbar"')
+      expect(html).toContain("data-indeterminate")
+      expect(html).toContain("pc-progress-indeterminate")
+      expect(html).toContain('aria-hidden="true"')
+      expect(html).toContain("bg-primary")
+      expect(html).not.toContain("aria-valuenow")
+      expect(html).not.toContain("data-fill")
+      expect(html).not.toContain("style=")
+    }
+  })
+
+  it("paints the indeterminate fill with each tone and no hardcoded colour", () => {
+    for (const tone of ["primary", "success", "warning", "danger"] as const) {
+      const html = render(<Progress ariaLabel="Saved" value={null} tone={tone} />)
+      expect(html).toContain("data-indeterminate")
+      expect(html).toContain(`bg-${tone}`)
+      expect(html).not.toContain("bg-gradient")
+      expect(html).not.toContain("bg-red-")
+      expect(html).not.toContain("bg-green-")
+      expect(html).not.toContain("bg-yellow-")
+      expect(html).not.toContain("bg-purple-")
+    }
+  })
+
+  it("does not mark 0% or 100% bars as indeterminate", () => {
+    for (const value of [0, 100]) {
+      const html = render(<Progress ariaLabel="Saved" value={value} />)
+      expect(html).toContain(`data-fill="${value}%"`)
+      expect(html).not.toContain("data-indeterminate")
+      expect(html).not.toContain("pc-progress-indeterminate")
+    }
   })
 
   it("falls back to ARIA's implicit range when max is unmeasurable", () => {

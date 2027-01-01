@@ -17,6 +17,7 @@ export default {
   "LineChart.keyboardHint": "使用方向键在数据点之间切换。",
   "LineChart.loadingLabel": "加载中…",
   "LineChart.missingValuesLabel": "灰色虚线表示数据中的空缺。",
+  "LineChart.reference": "参考值",
   "LineChart.xLabel": "数据点",
   "changeText.delta": "较{period} {change}",
   "changeText.none": "与{period}持平",

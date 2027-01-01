@@ -46,29 +46,13 @@ const UNIT_MS: Record<TimeUnit, number> = {
  * times the one before it, so the first step that fits the target still leaves at least a third
  * of it: 45 days get fortnights, not a single month label.
  */
-const STEPS: readonly TimeStep[] = [
-  { unit: "minute", count: 1 },
-  { unit: "minute", count: 2 },
-  { unit: "minute", count: 5 },
-  { unit: "minute", count: 10 },
-  { unit: "minute", count: 15 },
-  { unit: "minute", count: 30 },
-  { unit: "hour", count: 1 },
-  { unit: "hour", count: 2 },
-  { unit: "hour", count: 3 },
-  { unit: "hour", count: 6 },
-  { unit: "hour", count: 12 },
-  { unit: "day", count: 1 },
-  { unit: "day", count: 2 },
-  { unit: "day", count: 3 },
-  { unit: "day", count: 7 },
-  { unit: "day", count: 14 },
-  { unit: "month", count: 1 },
-  { unit: "month", count: 2 },
-  { unit: "month", count: 3 },
-  { unit: "month", count: 6 },
-  { unit: "year", count: 1 },
-]
+const STEPS: readonly TimeStep[] = ([
+  ["minute", [1, 2, 5, 10, 15, 30]],
+  ["hour", [1, 2, 3, 6, 12]],
+  ["day", [1, 2, 3, 7, 14]],
+  ["month", [1, 2, 3, 6]],
+  ["year", [1]],
+] as const).flatMap(([unit, counts]) => counts.map((count) => ({ unit, count })))
 
 /** What {@link timeTicks} takes besides the span. */
 export interface TimeTickOptions {
@@ -94,9 +78,13 @@ export function timeTicks(start: number, end: number, options: TimeTickOptions =
     STEPS.find((candidate) => span / (UNIT_MS[candidate.unit] * candidate.count) <= limit) ??
       { unit: "year", count: niceYears(span / YEAR / limit) }
   const zone = options.timeZone ?? "UTC"
-  const ticks = stepTicks(toWall(low, zone), toWall(high, zone), step)
-    .map((wall) => fromWall(wall, zone))
-    .filter((time, index, all) => time >= low && time <= high && time !== all[index - 1])
+  const ticks: number[] = []
+  for (const wall of stepTicks(toWall(low, zone), toWall(high, zone), step)) {
+    const time = fromWall(wall, zone)
+    if (time >= low && time <= high && (ticks.length === 0 || time > ticks[ticks.length - 1])) {
+      ticks.push(time)
+    }
+  }
   return { step, ticks }
 }
 
@@ -140,11 +128,15 @@ export function toWall(time: number, timeZone = "UTC"): number {
   return wall + (((time % 1000) + 1000) % 1000)
 }
 
-/** The instant whose wall clock in `timeZone` reads `wall`; the later one across a DST change. */
+/**
+ * An instant whose wall clock in `timeZone` reads `wall`, or shifted forward past a
+ * spring-forward gap when that wall time does not exist.
+ */
 function fromWall(wall: number, timeZone: string): number {
   if (timeZone === "UTC") return wall
   const guess = wall - (toWall(wall, timeZone) - wall)
-  return wall - (toWall(guess, timeZone) - guess)
+  const resolved = wall - (toWall(guess, timeZone) - guess)
+  return toWall(resolved, timeZone) < wall ? guess : resolved
 }
 
 /** Every instant of `step` inside `[low, high]`. */

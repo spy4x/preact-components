@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 type Direction = "ltr" | "rtl"
@@ -186,6 +187,18 @@ function fadeSpecs(): Spec[] {
   }))
 }
 
+/** Throws unless `placed` is centred in the row and the next tab shows past it. */
+function assertCentred(name: string, placed: Placement): void {
+  const { clip, tab, next } = placed
+  const offCentre = (tab.left + tab.right) / 2 - (clip.left + clip.right) / 2
+  if (Math.abs(offCentre) > 1) {
+    throw new Error(`${name} sits ${offCentre.toFixed(1)}px off the row's centre`)
+  }
+  if (!next || next.right <= clip.left || next.left >= clip.right) {
+    throw new Error(`no neighbour shows past ${name}`)
+  }
+}
+
 /**
  * The reveal rule, one spec per row of its table that needs a layout (the rest are in
  * `ui/reveal-in-row.test.ts`): a selected tab already clear of the fades leaves the row alone; one
@@ -193,17 +206,6 @@ function fadeSpecs(): Spec[] {
  * row to its end, its ring whole and the fade on the other side only. The page never scrolls.
  */
 function revealSpecs(): Spec[] {
-  /** Throws unless `placed` is centred in the row and the next tab shows past it. */
-  const assertCentred = (name: string, placed: Placement) => {
-    const { clip, tab, next } = placed
-    const offCentre = (tab.left + tab.right) / 2 - (clip.left + clip.right) / 2
-    if (Math.abs(offCentre) > 1) {
-      throw new Error(`${name} sits ${offCentre.toFixed(1)}px off the row's centre`)
-    }
-    if (!next || next.right <= clip.left || next.left >= clip.right) {
-      throw new Error(`no neighbour shows past ${name}`)
-    }
-  }
   /** Throws unless the tab sits whole inside the row inset by the 2rem fade. */
   const clearOfFades = ({ clip, tab }: Placement) =>
     tab.left >= clip.left + 32 && tab.right <= clip.right - 32
@@ -277,6 +279,82 @@ function revealSpecs(): Spec[] {
 }
 
 /**
+ * Narrowing a row from wide enough to fit every tab down to 390px re-reveals the selected tab —
+ * scrolling to the end for the last tab and centring a middle one — without scrolling the page
+ * (which starts at the top, with the card off-screen) or moving focus from another control.
+ * Covers spy4x/preact-components#1764, once left to right and once right to left.
+ */
+function resizeSpecs(): Spec[] {
+  return DIRECTIONS.map((dir): Spec => ({
+    name: `Tabs with scroll at 390px, ${written(dir)}: narrowing the viewport reveals the ` +
+      `selected tab without scrolling the page or moving focus`,
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Tabs")
+      await card.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
+      const row = card.getByRole("tablist", { name: "Account sections" })
+      const other = card.getByRole("tab", { name: "Overview" })
+      const otherId = await other.getAttribute("id")
+      if (!otherId) throw new Error("Overview tab has no id")
+
+      // Lift the demo's max-w-xs cap so the row fits at 900px and starts overflowing at 390px.
+      await row.evaluate((node) => {
+        const root = node.closest<HTMLElement>(".max-w-xs")
+        if (!root) throw new Error("Account sections demo no longer caps its width with max-w-xs")
+        root.style.maxWidth = "none"
+      })
+
+      const checkOnNarrow = async (name: string, expectedFade: string): Promise<Placement> => {
+        await page.setViewportSize({ width: 900, height: 800 })
+        const wideOverflow = await row.evaluate((node) => node.scrollWidth - node.clientWidth)
+        if (wideOverflow > 0) {
+          throw new Error(
+            `the row still overflows at 900px (${wideOverflow}px), so this proves nothing`,
+          )
+        }
+        await select(row, name)
+        // Put focus elsewhere without scrolling so #demo-Tabs stays off-screen at scrollY 0: any
+        // `scrollIntoView` or `.focus()` call during resize would visibly move scrollY or focus.
+        await other.evaluate((element: HTMLElement) => element.focus({ preventScroll: true }))
+        const before = await page.evaluate(() => ({
+          activeId: document.activeElement?.id ?? "",
+          pageY: scrollY,
+        }))
+        if (before.activeId !== otherId) {
+          throw new Error(`expected focus on "${otherId}" before resize, got "${before.activeId}"`)
+        }
+        if (before.pageY !== 0) {
+          throw new Error(`expected page at top before resize, got scrollY ${before.pageY}`)
+        }
+
+        await page.setViewportSize({ width: 390, height: 800 })
+        await waitForFade(row, expectedFade)
+        const placed = await tab(row, name).evaluate(place)
+        if (placed.overflow < 1) {
+          throw new Error("the row does not overflow at 390px, so this proves nothing")
+        }
+        if (placed.pageY !== before.pageY) {
+          throw new Error(`the page scrolled from ${before.pageY} to ${placed.pageY} on resize`)
+        }
+        const focusedId = await page.evaluate(() => document.activeElement?.id ?? "")
+        if (focusedId !== otherId) {
+          throw new Error(`focus moved from "${otherId}" to "${focusedId}" on resize`)
+        }
+        return placed
+      }
+
+      const last = await checkOnNarrow("Webhooks", FADE[dir].start)
+      assertRingInside("Webhooks", last)
+
+      const middle = await checkOnNarrow("Invoices", "both")
+      assertCentred("Invoices", middle)
+
+      return `Webhooks at ${last.scrollLeft}, Invoices at ${middle.scrollLeft}, page at 0, focus kept`
+    },
+  }))
+}
+
+/**
  * Alt+Right is the browser's Forward, so the tablist leaves it alone: the selection stays and the
  * key press is not prevented. A plain Right afterwards moves one tab, so the Alt press was seen
  * and ignored rather than lost.
@@ -316,8 +394,65 @@ const altArrowSpec: Spec = {
 }
 
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).flatMap((colorScheme) =>
+    [390, 1440].map((width): Spec => ({
+      name:
+        `Tabs show shortcuts on hover and keyboard focus until Escape (${width}px, ${colorScheme})`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 800 })
+        const row = page.getByRole("tablist", { name: "Report views" })
+        const overview = tab(row, "Overview")
+        const hint = row.locator('[role="tooltip"]:visible')
+        await row.scrollIntoViewIfNeeded()
+        if (await hint.count()) throw new Error("a shortcut is visible before interaction")
+        if (await overview.locator("[data-hotkey-hint]").count()) {
+          throw new Error("Overview has an inline shortcut")
+        }
+        await overview.hover()
+        await hint.getByText("1", { exact: true }).waitFor()
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        await page.mouse.move(0, 0)
+        await overview.press("ArrowRight")
+        await tab(row, "Detail").and(page.locator(":focus-visible")).waitFor()
+        await hint.getByText("2", { exact: true }).waitFor()
+        const result = await axeCleanIn(page, '#demo-Tabs [role="tablist"]')
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        return result
+      },
+    }))
+  ),
+  {
+    name: "Tabs lift the scroll fade while a shortcut is visible and restore it on Escape",
+    pageId: "ui",
+    colorScheme: "light",
+    run: async (page) => {
+      const row = await scrollingRow(page, "ltr")
+      const profile = tab(row, "Profile")
+      const hint = row.locator('[role="tooltip"]').getByText("5", { exact: true })
+      await waitForFade(row, "right")
+      const mask = () => row.evaluate((node) => getComputedStyle(node).maskImage)
+      const fade = await mask()
+      if (!fade.includes("linear-gradient")) throw new Error("missing initial scroll fade")
+      for (const action of ["hover", "focus"] as const) {
+        if (action === "hover") await profile.hover()
+        else await tab(row, "Members").press("Home")
+        await hint.waitFor()
+        if (await mask() !== "none") throw new Error(`scroll fade masks the hint on ${action}`)
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        if (await mask() !== fade) throw new Error(`missing fade after ${action} and Escape`)
+        await page.mouse.move(0, 0)
+      }
+      return await axeCleanIn(page, '#demo-Tabs [role="tablist"]')
+    },
+  },
   ...ringSpecs(),
   ...fadeSpecs(),
   ...revealSpecs(),
+  ...resizeSpecs(),
   altArrowSpec,
 ]

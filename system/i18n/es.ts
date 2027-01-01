@@ -20,6 +20,7 @@ export default {
     "other": "{count} sin leer",
   },
   "AppShell.notifications": "Notificaciones",
+  "AppShell.switcher": "Espacio de trabajo",
   "AuthForm.busy": "Un momento…",
   "AuthForm.code": "Código de un solo uso",
   "AuthForm.codeHint": "Escribe el código que te enviamos.",
@@ -146,6 +147,11 @@ export default {
     "one": "{count} cambio pendiente de sincronizar",
     "many": "{count} de cambios pendientes de sincronizar",
     "other": "{count} cambios pendientes de sincronizar",
+  },
+  "UnsentChangesDialog.batchTitle": {
+    "one": "{count} cambio en total",
+    "many": "{count} cambios en total",
+    "other": "{count} cambios en total",
   },
   "UnsentChangesDialog.body":
     "Los hiciste sin conexión o con una conexión lenta. Todavía no han llegado al servidor.",

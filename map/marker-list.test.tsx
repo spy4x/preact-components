@@ -75,12 +75,19 @@ describe("MarkerList", () => {
     expect(html.match(/aria-hidden="true"/g)?.length).toBe(places.length)
   })
 
-  it("says each row's status in words after its label, not by colour alone", () => {
+  it("shows each row's status visibly in words after its label, not by colour alone", () => {
     const html = render(<MarkerList markers={places} />)
 
-    expect(html).toContain(`Alpha site<span class="sr-only">, on</span>`)
-    expect(html).toContain(`Beta site<span class="sr-only">, off</span>`)
-    expect(html).toContain(`Gamma site<span class="sr-only">, status unknown</span>`)
+    expect(html).not.toContain("sr-only")
+    expect(html).toContain(
+      `<span class="min-w-0 wrap-anywhere"><bdi>Alpha site</bdi><span class="text-muted">, on</span></span>`,
+    )
+    expect(html).toContain(
+      `<span class="min-w-0 wrap-anywhere"><bdi>Beta site</bdi><span class="text-muted">, off</span></span>`,
+    )
+    expect(html).toContain(
+      `<span class="min-w-0 wrap-anywhere"><bdi>Gamma site</bdi><span class="text-muted">, status unknown</span></span>`,
+    )
   })
 
   it("takes the caller's status words in place of the English ones", () => {
@@ -88,9 +95,16 @@ describe("MarkerList", () => {
       <MarkerList markers={places} statusLabels={{ on: "online", unknown: "no signal" }} />,
     )
 
-    expect(html).toContain(`Alpha site<span class="sr-only">, online</span>`)
-    expect(html).toContain(`Beta site<span class="sr-only">, off</span>`)
-    expect(html).toContain(`Gamma site<span class="sr-only">, no signal</span>`)
+    expect(html).not.toContain("sr-only")
+    expect(html).toContain(
+      `<span class="min-w-0 wrap-anywhere"><bdi>Alpha site</bdi><span class="text-muted">, online</span></span>`,
+    )
+    expect(html).toContain(
+      `<span class="min-w-0 wrap-anywhere"><bdi>Beta site</bdi><span class="text-muted">, off</span></span>`,
+    )
+    expect(html).toContain(
+      `<span class="min-w-0 wrap-anywhere"><bdi>Gamma site</bdi><span class="text-muted">, no signal</span></span>`,
+    )
   })
 
   it("renders its heading at the level asked for, h3 by default", () => {

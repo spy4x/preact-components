@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-ui",
-  "version": "19.3.0",
+  "version": "20.13.0",
   "exports": {
     ".": "./+index.ts",
     "./attachment-list": "./attachment-list.tsx",
@@ -49,6 +49,7 @@
     "./format": "./format.tsx",
     "./help-popover": "./help-popover.tsx",
     "./honeypot": "./honeypot.tsx",
+    "./hover-card": "./hover-card.tsx",
     "./icon-picker": "./icon-picker.tsx",
     "./i18n": "./i18n.tsx",
     "./i18n/ar": "./i18n/ar.ts",
@@ -126,6 +127,7 @@
     "./toggle-chips": "./toggle-chips.tsx",
     "./link-chips": "./link-chips.tsx",
     "./link-chips-scroll": "./link-chips-scroll.tsx",
+    "./menu-escape": "./menu-escape.tsx",
     "./kanban-board": "./kanban-board.tsx",
     "./sortable-list": "./sortable-list.tsx",
     "./widget-card": "./widget-card.tsx",

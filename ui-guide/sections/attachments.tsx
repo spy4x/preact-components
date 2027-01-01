@@ -6,6 +6,7 @@
 import {
   type AttachmentItem,
   AttachmentList,
+  Button,
   FileInput,
   type FileRejection,
   Stack,
@@ -37,6 +38,7 @@ const START: readonly AttachmentItem[] = [
     thumbnailSrc: picture("0d9488", 80, 80),
     src: picture("0d9488", 640, 400),
     detail: "Maya Chen",
+    link: { label: "View Lightbox example", href: "#/display/lightbox" },
   },
   {
     id: "019a1f2e-7001-7a10-8b2c-3d4e5f607002",
@@ -162,7 +164,22 @@ function AttachmentListDemo() {
           })
         }}
       />
-      <p class="text-xs text-muted" data-e2e="attachments-last">Last action: {last.value}</p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            patch("019a1f2e-7002-7a10-8b2c-3d4e5f607003", {
+              status: "failed",
+              error: "Connection lost.",
+            })
+            last.value = "failed map.jpg"
+          }}
+        >
+          Simulate failed upload
+        </Button>
+        <p class="text-xs text-muted" data-e2e="attachments-last">Last action: {last.value}</p>
+      </div>
     </Stack>
   )
 }
@@ -179,13 +196,12 @@ export const attachmentDemos = {
         name: "items",
         type: "AttachmentItem[]",
         description:
-          "The files: `id`, `name`, `size`, `type`, `status`, `progress`, `thumbnailSrc`, `src`, `detail`, `error`.",
+          "The files: `id`, `name`, `size`, `type`, `status`, `progress`, `thumbnailSrc`, `src`, `detail`, `error`. A ready file can add a menu `link` with `label`, `href` and optional `navigate`.",
       },
       {
         name: "onDownload / onRemove",
         type: "(item) => void",
-        description:
-          "A ready file's menu items; left out, the item goes and the list is read-only.",
+        description: "Each callback adds its action to every ready file's menu.",
       },
       {
         name: "onCancel / onRetry",
@@ -208,7 +224,8 @@ export const attachmentDemos = {
   id="note-files"
   items={[
     { id: "019a1f2e-7000-7a10-8b2c-3d4e5f607001", name: "tickets.png", size: 839680,
-      type: "image/png", status: "ready", thumbnailSrc: thumb, src: full },
+      type: "image/png", status: "ready", thumbnailSrc: thumb, src: full,
+      link: { label: "View Lightbox example", href: "#/display/lightbox" } },
     { id: "019a1f2e-7002-7a10-8b2c-3d4e5f607003", name: "map.jpg", size: 1153434,
       type: "image/jpeg", status: "uploading", progress: 70 },
   ]}

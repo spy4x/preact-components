@@ -17,6 +17,8 @@ export default {
   "AttachmentList.removeItem": "Remover",
   "AttachmentList.retry": "Tentar de novo",
   "AttachmentList.retryFile": "Enviar {name} de novo",
+  "AttachmentList.uploadFailed": "{name}: {reason}",
+  "AttachmentList.uploaded": "Envio de {name} concluído.",
   "AttachmentList.uploading": "Enviando, {percent}%",
   "AttachmentList.uploadingUnknown": "Enviando",
   "AttachmentList.waiting": "Na fila para envio",
@@ -140,8 +142,20 @@ export default {
   "CurrencyField.label": "Moeda",
   "CurrencyField.option": "{name} ({code})",
   "CurrencyField.placeholder": "Código, nome ou símbolo",
+  "CurrencyField.recent": "Recentes",
   "CurrencyField.required": "Selecione uma moeda",
   "DataTable.empty": "Nenhuma linha para mostrar",
+  "DataTable.noResults": "Nenhum resultado",
+  "DataTable.pageRowCount": {
+    "one": "{count} linha, página {page} de {pages}",
+    "many": "{count} linhas, página {page} de {pages}",
+    "other": "{count} linhas, página {page} de {pages}",
+  },
+  "DataTable.rowCount": {
+    "one": "{count} linha",
+    "many": "{count} linhas",
+    "other": "{count} linhas",
+  },
   "DateRangePicker.apply": "Aplicar",
   "DateRangePicker.cancel": "Cancelar",
   "DateRangePicker.earlierOccurrence": "A primeira, antes de o relógio voltar",
@@ -240,7 +254,7 @@ export default {
   "IconPicker.aliases.piggy-bank": "poupança, economias, reserva de emergência, meta",
   "IconPicker.aliases.pill": "farmácia, remédios, vitaminas",
   "IconPicker.aliases.plane": "viagem, voo, férias, aeroporto",
-  "IconPicker.aliases.receipt": "contas, despesas, compra, pagamento, nota fiscal",
+  "IconPicker.aliases.receipt": "contas, despesas, compra, pagamento, nota fiscal, nota, notas",
   "IconPicker.aliases.repeat": "assinaturas, pagamentos recorrentes, renovação",
   "IconPicker.aliases.scissors":
     "cabeleireiro, corte de cabelo, barbearia, beleza, cuidados pessoais",
@@ -319,7 +333,7 @@ export default {
   "ImportMapper.emptyCell": "Vazio",
   "ImportMapper.line": "Linha",
   "ImportMapper.lineAndMore": {
-    "one": "Linha {line} e mais 1",
+    "one": "Linha {line} e mais {count}",
     "many": "Linha {line} e mais {count}",
     "other": "Linha {line} e mais {count}",
   },
@@ -330,12 +344,12 @@ export default {
   "ImportMapper.pending": "Lendo o arquivo de novo…",
   "ImportMapper.previewHeading": "Prévia",
   "ImportMapper.previewHelp": {
-    "one": "A primeira linha, como será importada.",
+    "one": "{count} linha inicial, como será importada.",
     "many": "As primeiras {count} linhas, como serão importadas.",
     "other": "As primeiras {count} linhas, como serão importadas.",
   },
   "ImportMapper.previewHelpOf": {
-    "one": "A primeira de {total} linhas, como será importada.",
+    "one": "{count} linha inicial de {total}, como será importada.",
     "many": "As primeiras {count} de {total} linhas, como serão importadas.",
     "other": "As primeiras {count} de {total} linhas, como serão importadas.",
   },
@@ -347,7 +361,7 @@ export default {
   "ImportMapper.settingsHelp":
     "Deduzimos isso a partir do arquivo. Mude alguma se a prévia parecer errada.",
   "ImportMapper.summaryClean": {
-    "one": "Nenhum problema nesta linha.",
+    "one": "Nenhum problema em {count} linha.",
     "many": "Nenhum problema nestas {count} linhas.",
     "other": "Nenhum problema nestas {count} linhas.",
   },
@@ -365,9 +379,13 @@ export default {
   "KanbanBoard.cancelled": "{item} voltou para {column}, posição {position} de {total}.",
   "KanbanBoard.dropped": "{item} foi solto em {column}, posição {position} de {total}.",
   "KanbanBoard.instructions":
-    "Pressione Espaço ou Enter para pegar o cartão. Use as setas para movê-lo, Espaço ou Enter para soltá-lo e Esc para devolvê-lo ao lugar.",
+    "Pressione Espaço ou Enter para pegar o cartão, as setas para movê-lo, Espaço ou Enter para soltá-lo e Esc para devolvê-lo ao lugar. Você também pode usar o menu Mover.",
   "KanbanBoard.instructionsWithOpen":
-    "Pressione Enter para abrir o cartão ou Espaço para pegá-lo. Use as setas para movê-lo, Espaço para soltá-lo e Esc para devolvê-lo ao lugar.",
+    "Pressione Enter ou clique para abrir o cartão, ou Espaço para pegá-lo. Use as setas para movê-lo, Espaço para soltá-lo e Esc para devolvê-lo ao lugar. Você também pode usar o menu Mover.",
+  "KanbanBoard.moveDown": "Mover para baixo",
+  "KanbanBoard.moveMenu": "Mover {item}",
+  "KanbanBoard.moveTo": "Mover para {column}",
+  "KanbanBoard.moveUp": "Mover para cima",
   "KanbanBoard.moved": "{item}: {column}, posição {position} de {total}.",
   "KanbanBoard.pickedUp": "Você pegou {item}. {column}, posição {position} de {total}.",
   "KanbanBoard.roleDescription": "cartão móvel",
@@ -394,13 +412,12 @@ export default {
   "Kbd.then": "depois",
   "Kbd.up": "Seta para cima",
   "LanguageDialog.closeLabel": "Fechar",
-  "LanguageDialog.description":
-    "O idioma dos menus, botões e mensagens. Datas e números seguem a opção Formatos.",
+  "LanguageDialog.description": "O idioma dos menus, botões e mensagens.",
   "LanguageDialog.done": "Pronto",
   "LanguageDialog.title": "Idioma",
   "LanguagePicker.automatic": "Automático: {language}, igual a este dispositivo",
   "LanguagePicker.error":
-    "Não foi possível carregar {language}. Verifique sua conexão e tente de novo.",
+    "Não foi possível carregar {language}. Verifique sua conexão ou recarregue a página.",
   "LanguagePicker.label": "Idioma",
   "LanguagePicker.loading": "Carregando {language}…",
   "LanguagePicker.offline": "Precisa de conexão",
@@ -484,6 +501,7 @@ export default {
   "PlanCard.pastDue":
     "Seu último pagamento não foi aprovado. Atualize a forma de pagamento para manter seu plano.",
   "PlanCard.pending": "Só um momento…",
+  "PlanCard.recommendation": "Recomendado",
   "PlanCard.renews": "Renova em {date}",
   "PlanCard.status.active": "Ativo",
   "PlanCard.status.canceled": "Cancelado",
@@ -554,7 +572,10 @@ export default {
   "SortableList.dropped": "{item} foi solto na posição {position} de {total}.",
   "SortableList.handle": "Reordenar {item}",
   "SortableList.instructions":
-    "Pressione Espaço ou Enter para pegar o item. Use as setas para movê-lo, Espaço ou Enter para soltá-lo e Esc para cancelar.",
+    "Pressione Espaço ou Enter para pegar o item. Use as setas para movê-lo, Espaço ou Enter para soltá-lo e Esc para cancelar. Você também pode usar o menu Mover.",
+  "SortableList.moveDown": "Mover para baixo",
+  "SortableList.moveMenu": "Mover {item}",
+  "SortableList.moveUp": "Mover para cima",
   "SortableList.moved": "{item} foi movido para a posição {position} de {total}.",
   "SortableList.pickedUp": "Você pegou {item}, na posição {position} de {total}.",
   "StatusMark.archived": "Arquivado",

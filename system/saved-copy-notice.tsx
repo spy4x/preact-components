@@ -14,7 +14,7 @@ import type { JSX } from "preact"
 import { useMemo } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
-/** Every word {@link SavedCopyNotice} shows. */
+/** Copy overrides for {@link SavedCopyNotice}: `title` and the `body(time)` formatter. */
 export interface SavedCopyNoticeLabels {
   /** The first line, in a heavier weight. Defaults to `"Saved copy"`; an empty string drops it. */
   title: string

@@ -14,6 +14,7 @@ import type { Page } from "playwright-core"
 import ar from "@spy4x/preact-ui/i18n/ar"
 import en from "@spy4x/preact-ui/i18n/en"
 import { type GuidePageId, guidePageIds } from "@spy4x/preact-ui-guide/registry"
+import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import {
   type KnownCount,
   knownIn,
@@ -23,6 +24,7 @@ import {
   restKnown,
 } from "./page-parts.ts"
 import { CONTRAST_HELPERS } from "../checks/harness.ts"
+import { skipTransientCatalogue } from "./ui/shared.ts"
 import { CONTRAST, CONTRAST_PARTS, GLYPH, OBSCURED, OVERLAPPED, SHORT } from "./ui-guide-parts.ts"
 import { abortedResource, type Spec } from "./runner.ts"
 import { axeCleanIn } from "./axe-clean.ts"
@@ -38,10 +40,7 @@ import { scrollRegionSpec } from "./scroll-region.ts"
  */
 const KNOWN_VIOLATIONS: Record<GuidePageId, Readonly<Record<string, KnownCount>>> = {
   overview: {},
-  // Found once the stage's dots stopped hiding the text on it (#695). Light: the disabled
-  // `FileInput` zone's two lines; dark: the zone's hint alone. A disabled control is exempt from the
-  // contrast rule, which axe cannot tell from the zone's markup.
-  ui: { "color-contrast": [2, 1] },
+  ui: {},
   icons: {},
   // The `bg-scrim` swatch draws its label on the scrim over the light canvas, at 4.28:1. No
   // component puts text on that scrim: the Lightbox's labels sit on `bg-scrim-strong`.
@@ -78,9 +77,6 @@ const KNOWN_INCOMPLETE: Record<GuidePageId, Readonly<Record<string, KnownCount>>
   // On every page: the version pill in the guide's header.
   overview: { [OBSCURED]: [1, 1] },
   ui: {
-    // `CommandPalette`'s two option groups, an `li` in the `group` role, which axe allows on an
-    // `li` only while it is hidden.
-    "aria-allowed-role: aria-allowed-role": [2, 2],
     // The header's version pill, the install command in its scroll region, three captions of a
     // scroll-snap row, and the last column of the `Prose` demo's wide table in its scroll region.
     [OBSCURED]: [9, 9],
@@ -250,6 +246,36 @@ function ruleShares(pageId: GuidePageId): readonly RuleShare[] {
 }
 
 /**
+ * Checks the page's `.dark` class matches `palette`, and for `ink` sets `data-theme="ink"` and
+ * confirms it changed `--color-canvas` from the default dark palette.
+ */
+async function applyPalette(page: Page, palette: Palette): Promise<void> {
+  const colorScheme = palette === "light" ? "light" : "dark"
+  // The guide follows the system palette; without this a dark run could scan the light page.
+  const state = await page.evaluate((ink) => {
+    const root = document.documentElement
+    const dark = root.classList.contains("dark")
+    const canvasBefore = getComputedStyle(root).getPropertyValue("--color-canvas").trim()
+    if (ink) root.setAttribute("data-theme", "ink")
+    const canvasAfter = getComputedStyle(root).getPropertyValue("--color-canvas").trim()
+    return { dark, theme: root.getAttribute("data-theme"), canvasBefore, canvasAfter }
+  }, palette === "ink")
+  if (state.dark !== (colorScheme === "dark")) {
+    throw new Error(`the page is drawn ${state.dark ? "dark" : "light"}, not ${colorScheme}`)
+  }
+  if (palette === "ink") {
+    if (state.theme !== "ink") {
+      throw new Error(`expected data-theme="ink", got ${JSON.stringify(state.theme)}`)
+    }
+    if (!state.canvasAfter || state.canvasAfter === state.canvasBefore) {
+      throw new Error(
+        `data-theme="ink" did not change --color-canvas (${JSON.stringify(state.canvasAfter)})`,
+      )
+    }
+  }
+}
+
+/**
  * One page in one palette, for one share of axe's rules: each rule fails on exactly as many
  * elements as is known, and on none when the rule is not listed; and axe leaves no more elements
  * undecided, per rule and reason, than `KNOWN_INCOMPLETE` lists for that share.
@@ -265,14 +291,7 @@ function axeSpec(pageId: GuidePageId, palette: Palette, share: RuleShare): Spec 
     pageId,
     colorScheme,
     run: async (page) => {
-      // The guide follows the system palette; without this a dark run could scan the light page.
-      const dark = await page.evaluate(() => document.documentElement.classList.contains("dark"))
-      if (dark !== (colorScheme === "dark")) {
-        throw new Error(`the page is drawn ${dark ? "dark" : "light"}, not ${colorScheme}`)
-      }
-      if (palette === "ink") {
-        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
-      }
+      await applyPalette(page, palette)
       await READY[pageId]?.(page)
       await page.addStyleTag({ content: `${STAGE_DOTS} { background-image: none !important; }` })
 
@@ -403,9 +422,7 @@ function hoverSpec(pageId: GuidePageId, palette: "light" | "dark" | "ink"): Spec
     colorScheme: palette === "light" ? "light" : "dark",
     run: async (page) => {
       await READY[pageId]?.(page)
-      if (palette === "ink") {
-        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
-      }
+      await applyPalette(page, palette)
       await page.addStyleTag({
         content: `${STAGE_DOTS} { background-image: none !important; } ` +
           // A transition would leave a forced row between its two colours when axe reads it.
@@ -484,7 +501,10 @@ function hoverSpec(pageId: GuidePageId, palette: "light" | "dark" | "ink"): Spec
       }
       if (problems.length > 0) throw new Error(problems.join(" | "))
 
-      const measured = scan.passes.flatMap(({ nodes }) => nodes).length
+      const measured = scan.passes.find(({ id }) => id === CONTRAST)?.nodes.length ?? 0
+      if (measured === 0) {
+        throw new Error("axe measured the contrast of no hovered element")
+      }
       return `${before.length} rows hovered, ${changed} repainted, contrast holds on ` +
         `${measured} elements`
     },
@@ -492,6 +512,53 @@ function hoverSpec(pageId: GuidePageId, palette: "light" | "dark" | "ink"): Spec
 }
 
 export const specs: readonly Spec[] = [
+  ...[375, 1024].map((width): Spec => ({
+    name:
+      `every props summary fits its card at ${width}px, with narrow sentences full width and long names leaving 40% for types`,
+    pageId: "overview",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 812 })
+      let measured = 0
+      let stacked = 0
+      for (const id of guidePageIds) {
+        await page.goto(new URL(pageHref(id), page.url()).href)
+        const found = await page.locator(`html[data-shown-page="${id}"]`).evaluate(measureSummaries)
+        if (found.wide.length) throw new Error(`${id}: ${found.wide.join(", ")}`)
+        measured += found.count
+        stacked += found.stacked
+      }
+      if (!measured || !stacked) {
+        throw new Error(`Measured ${measured} summaries, ${stacked} narrow`)
+      }
+      return `${measured} summaries across ${guidePageIds.length} pages, ${stacked} narrow`
+    },
+  })),
+  {
+    name:
+      "props summary measurement ignores an overflowing captioned demo and catches real overflow",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Kbd")
+      await card.locator('[data-card-part="demo"]').evaluate((demo) => {
+        demo.innerHTML =
+          '<div class="@container" style="width:100px"><table style="width:600px"><caption>Example</caption><tbody><tr><td>Demo</td></tr></tbody></table></div>'
+      })
+      const found = await card.evaluate(measureSummaries)
+      if (found.count !== 1 || found.wide.length) {
+        throw new Error(`Expected one fitting summary, got ${JSON.stringify(found)}`)
+      }
+      const summary = '#demo-Kbd [data-card-part="props-summary"]'
+      const axe = await axeCleanIn(page, summary)
+      await page.locator(summary).evaluate((box) => {
+        box.querySelector("table")!.style.minWidth = "200%"
+      })
+      const overflow = await card.evaluate(measureSummaries)
+      if (!overflow.wide.some((fault) => fault.startsWith("demo-Kbd scrolls by "))) {
+        throw new Error("Missed a props summary twice as wide as its card")
+      }
+      return axe
+    },
+  },
   ...(["light", "dark"] as const).flatMap((palette) =>
     guidePageIds.flatMap((pageId) =>
       ruleShares(pageId).map((share) => axeSpec(pageId, palette, share))
@@ -684,7 +751,7 @@ function lazyRetrySpec(): Spec {
         chunk.test(message.text())),
     run: async (page) => {
       await page.route(chunk, (route) => route.abort())
-      await page.reload()
+      await skipTransientCatalogue(page, () => page.reload())
       await page.locator(`html[data-hydrated="true"]`).waitFor()
       const failed = page.locator(`#demo-LeafletMap [data-e2e="map-failed"]`)
       await failed.waitFor()
@@ -694,7 +761,15 @@ function lazyRetrySpec(): Spec {
         throw new Error(`the failure line reads "${text}"`)
       }
       await page.unroute(chunk)
-      await failed.locator(`[data-e2e="map-retry"]`).click()
+      await skipTransientCatalogue(
+        page,
+        () =>
+          Promise.all([
+            page.waitForEvent("load", { timeout: 30_000 }),
+            failed.locator(`[data-e2e="map-retry"]`).click(),
+          ]),
+      )
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
       await page.locator("#demo-LeafletMap .leaflet-container").waitFor()
       await failed.waitFor({ state: "detached" })
     },
@@ -709,10 +784,10 @@ function lazyRetrySpec(): Spec {
  */
 function headerNameSpec(): Spec {
   return {
-    name: "Guide shell: the header shows the full package name at 390, 640, 900, 1000 and 1280 px",
+    name: "Guide shell: the header shows the full package name clear of search from 320 px",
     pageId: "overview",
     run: async (page) => {
-      for (const width of [390, 640, 900, 1000, 1280]) {
+      for (const width of [320, 360, 390, 640, 900, 1000, 1280]) {
         await page.setViewportSize({ width, height: 800 })
         const problem = await page.locator(`[data-e2e="ui-guide-title"]`).evaluate((title) => {
           const name = title.firstElementChild as HTMLElement
@@ -726,9 +801,8 @@ function headerNameSpec(): Spec {
             return "the name ends in an ellipsis"
           }
           const right = Math.max(...lines.map((line) => line.right))
-          if (right > controls.left) {
-            return `the name runs ${right - controls.left}px under the controls`
-          }
+          const gap = controls.left - right
+          if (gap < 4) return `only ${gap}px between the name and the search button`
           const outside = lines.find((line) => line.top < header.top || line.bottom > header.bottom)
           if (outside) return `a line of the name leaves the bar: ${JSON.stringify(outside)}`
           const author = document.querySelector(`[data-e2e="ui-guide-author"]`) as
@@ -1157,6 +1231,40 @@ function cardRowHeightsSpec(): Spec {
       return `${shared.length} rows of two cards, each drawn at one height`
     },
   }
+}
+
+/** Measure the scrolling box itself, since the page can fit while the summary overflows. */
+function measureSummaries(root: Element) {
+  const boxes = root.querySelectorAll('[data-card-part="props-summary"]')
+  const wide: string[] = []
+  let stacked = 0
+  const md = 28 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+  for (const box of boxes) {
+    const card = box.closest("article")!.id
+    if (box.scrollWidth > box.clientWidth + 1) {
+      wide.push(`${card} scrolls by ${box.scrollWidth - box.clientWidth}px`)
+    }
+    const table = box.querySelector("table")!.getBoundingClientRect().width
+    if (table >= md) continue
+    stacked++
+    for (const cell of box.querySelectorAll("tbody td:last-child")) {
+      const share = cell.getBoundingClientRect().width / table
+      if (share < 0.9) wide.push(`${card} squeezes a sentence to ${Math.round(share * 100)}%`)
+    }
+    // Borrow a row to check how much space a long name leaves its type.
+    const body = box.querySelector("tbody")!
+    const row = body.rows[0].cloneNode(true) as HTMLTableRowElement
+    row.cells[0].textContent = "onSelectionChangeWithModifiersAndAVeryLongNameIndeed"
+    row.cells[1].textContent = "(event: SelectionChangeEvent<RowModel>) => void"
+    body.append(row)
+    const typeShare = row.cells[1].getBoundingClientRect().width / table
+    const scrolls = box.scrollWidth > box.clientWidth + 1
+    row.remove()
+    if (typeShare < 0.4 || scrolls) {
+      wide.push(`${card} gives a long name's type ${Math.round(typeShare * 100)}%`)
+    }
+  }
+  return { count: boxes.length, stacked, wide }
 }
 
 /**

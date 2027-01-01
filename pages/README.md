@@ -1,6 +1,6 @@
 # `pages/` — the public demo deployment
 
-The live catalogue on GitHub Pages: **<https://spy4x.github.io/preact-components/>**
+The live catalogue on GitHub Pages: **<https://ui.antonshubin.com/>**
 
 Anyone can open that URL and touch every component — no clone, no build, no local setup. It is the
 "try before you adopt" surface for the library, and the fastest way to show a component to someone in
@@ -54,7 +54,7 @@ loads, so every demo can be checked mirrored, the way an Arabic page lays it out
 ```bash
 deno task --cwd pages build      # → pages/dist: index.html, assets/main.<hash>.{js,css}
 deno task --cwd pages verify     # static checks, then the browser checks
-deno task --cwd pages preview    # serve the built directory at /preact-components/
+deno task --cwd pages preview    # serve the built directory at /
 deno task --cwd pages screenshots  # retake docs/screenshots/ from the built directory
 ```
 
@@ -118,8 +118,10 @@ without anyone listing it. An unknown name, an empty list, a list that names eve
 its own limits (see "How long a run may take"), repeats the static phase and the startup checks,
 and ends with its own `FILTERED:` line. All three green is a full run; one or two are not.
 
-CI runs `ui` and the nine blocks as one step each, and `e2e` as eight shards, two at a time
-(see "Shards of the e2e part" below). On a workstation, use the parts when other browser runs share
+CI runs `ui` and the nine blocks as one part each, and `e2e` as eight shards
+(see "Shards of the e2e part" below). They run in parallel on GitHub Actions and one at a time
+on nightly runs and the first hourly run for each commit on `main`.
+On a workstation, use the parts when other browser runs share
 the machine: run them one after another, or side by side in three terminals. One command is still
 fine on a quiet machine.
 
@@ -192,7 +194,9 @@ together run every spec exactly once. Each shard is a run of its own: its own br
 limits, the static phase and startup checks again, and a `SHARDED:` line after its `FILTERED:`
 line. A value that is not a shard, a shard passed to a run without the `e2e` block, and a shard
 with no spec are each a failed check. `pages/e2e/shard.test.ts`, part of `deno task check`, fails
-when `.woodpecker/woodpecker.yml` leaves a shard out, lists one twice, or runs `e2e` anywhere unsharded.
+when `.woodpecker/woodpecker.yml` leaves a shard out, lists one twice, or runs `e2e` anywhere
+unsharded, and `infra/scripts/browser-plan.test.ts` fails when the parts GitHub runs
+(`infra/scripts/browser-plan.ts`) differ from the nightly's.
 
 Why: as one step the `e2e` part took 506 to 732 seconds on a quiet agent and ran past its
 900-second ceiling whenever other pipelines shared the agent (pipelines 2696, 2797, 2807, 2819).
@@ -254,22 +258,34 @@ specs that many times, four at once as always, and records each run as its own c
 `--cpu-throttle` to repeat them under load. The last line says the run was filtered and repeated.
 A text that matches no spec, or `--grep` with `--only` or `--except`, is a failed check.
 
-This is also the repository's browser test path, and CI runs it. `.woodpecker/woodpecker.yml` runs
-`deno task check` and `deno task publish:dry` on every ready pull request into `main` and on every
-push to `main`. The build and `verify` run on ready pull requests (unless every change is Markdown
-or a top-level TypeScript file under `server/`) and on the nightly cron run. A failed nightly step
-sends an ntfy alert. A push to `main` skips the browser checks because its pull request already ran
-them. They run in Playwright's image, which ships Chromium.
-`verify` runs there as ten steps: `ui`, eight shards of `e2e` and the other nine blocks
-(see "Running a full run in parts"). The Pages deploy waits for the push build, so a red check or a
-red publish dry-run blocks the publish; a red part of `verify` blocks the pull request's merge
-instead.
+This is also the repository's browser test path, and CI runs it. On a pull request into `main`,
+`.github/workflows/browser.yml` asks `infra/scripts/browser-plan.ts` which parts to run and
+reports them as the one check `browser`, which is green only when every part that had to run
+passed. A `v*` tag runs all ten parts and every spec, and the tag build publishes only after that
+run passed ([publishing](../docs/publishing.md)). Woodpecker (`.woodpecker/woodpecker.yml`) runs
+`deno task check` and `deno task publish:dry` on every ready pull request and every push to
+`main`, and scans a pull request's own commits for secrets. It repeats the build and all ten parts
+every night and on the first hourly run for each commit on `main`. See the
+[workflow](../.woodpecker/woodpecker.yml) to set up or disable the hourly cron.
+Only nightly failures send an ntfy alert from Woodpecker; hourly failures open an issue
+([hourly report](../docs/hourly-report.md)). Both run the browser checks in Playwright's image,
+which ships Chromium. The Pages deploy takes only a commit whose nightly or first hourly run passed
+([Deploy](#deploy)).
 
-PRs confined to top-level Playwright spec files skip both DevTools steps. Changes to the runner
-run both because `verify.ts` imports it. If every changed path names a discovered spec file,
-the eight shards run those files, adding unchanged specs only to fill empty shards.
-An unknown path, a deleted spec or a runner
-edit keeps the complete Playwright suite. Nightly runs always cover everything.
+**An ordinary pull request runs no browser check.** A pull request that changes sign-in, payment or
+migration code runs all ten parts and every spec; the paths that count are the `SENSITIVE` pattern
+in `infra/scripts/browser-plan.ts`, matched against every changed file but Markdown, top-level
+server TypeScript, `llms/*.txt` and unit tests. So does a list of changed files that is empty or
+cannot be read. Any other pull request merges on the quick checks, and its changed browser specs do
+not run in CI before the merge: run them before review (`verify --component=<name>` or
+`--grep="<spec name>"`). A failure that gets through shows in the hourly run on `main` and its
+issue.
+
+**Rollback:** to run browser checks on every pull request again, revert
+[the spec selection cleanup](https://github.com/spy4x/preact-components/pull/2842) first. It
+removed helpers the old planner needs. Then revert
+[the change that stopped them](https://github.com/spy4x/preact-components/pull/2817) through a
+pull request (`git revert <commit>`). The required checks need no change.
 
 ### How long a run may take
 
@@ -328,9 +344,9 @@ no profile argument; they exit on their own shortly after the browser.
 
 ## Writing a browser check
 
-Every test `deno task test` runs renders a component to an HTML string, so none of them executes an
-effect, a ref, a key press, a focus change or a timer. Behaviour behind one of those is proven only
-by a check here, and is unproven until one covers it.
+Unit tests that render to a string check HTML without running effects. Tests that mount a component
+can run effects, as in the [draft lifetime tests](../crud/crud-editor.test.tsx). Behaviour still
+needs a browser check, including keyboard input, focus changes, refs and timers.
 
 **A new check, and an existing check you edit, is a Playwright spec under `e2e/`; accessibility is
 checked with axe-core** (owner decision, 2026-10-10, #667). The checks under `checks/` run on a
@@ -535,10 +551,10 @@ a cached island.
 The catalogue is multipage, and every page is a **hash route**:
 
 ```
-https://spy4x.github.io/preact-components/#/ui                     a package's page
-https://spy4x.github.io/preact-components/#/inputs                 a section, on its package's page
-https://spy4x.github.io/preact-components/#/inputs/toggle-switch   a demo card, on its package's page
-https://spy4x.github.io/preact-components/#toggle-switch           the legacy deep link, still resolved
+https://ui.antonshubin.com/#/ui                     a package's page
+https://ui.antonshubin.com/#/inputs                 a section, on its package's page
+https://ui.antonshubin.com/#/inputs/toggle-switch   a demo card, on its package's page
+https://ui.antonshubin.com/#toggle-switch           the legacy deep link, still resolved
 ```
 
 The grammar and the shell both live in the library — `@spy4x/preact-ui-guide`, described in
@@ -562,7 +578,7 @@ are the guide's own.
 
 Why hash rather than per-route prerendered files:
 
-- **Pages serves files only.** `/preact-components/inputs` would be a 404 — there is no rewrite rule
+- **Pages serves files only.** `/inputs` would be a 404 — there is no rewrite rule
   that could point it at `index.html`. One prerendered document per route would work, but it needs a
   build-system change (a document per route plus a link-rewriting pass) to buy nothing a fragment
   does not already give, and it would leave the demo unable to move to a custom domain unchanged.
@@ -595,19 +611,37 @@ is the number to trust, not one typed here.
 ## Deploy
 
 `.github/workflows/pages.yml` — a GitHub workflow, because Pages can only be deployed by one. It
-deploys and checks nothing: every check, the build and the parts of `verify` run in
-Woodpecker (`.woodpecker/woodpecker.yml`) on every ready pull request (only `check` while its title
-starts with `[WIP]`) and on the nightly cron run. A push to `main` runs `check` and the publish dry
-run only.
+deploys and checks nothing: a pull request's checks run in Woodpecker
+(`.woodpecker/woodpecker.yml`; only `check` while its title starts with `[WIP]`), and its build
+and `verify` parts, when it needs them, in `browser.yml`. A push to `main` runs `check` and the
+publish dry run only.
 
-The workflow starts on a `status` event. When Woodpecker's push build of `main` ends, Woodpecker
-posts the commit status `ci/woodpecker/push/woodpecker`; only a `success` for a commit on `main`
-runs the `deploy` job, so a red check or a red publish dry-run blocks the publish. The browser
-checks do not gate the deploy: they already passed on the commit's pull request. The job first asks GitHub for the head of `main` and deploys only when it is still that
-commit, so a build that finishes late never replaces a newer site. It then checks the commit out,
-installs Deno 2.9.7, runs `deno task --cwd pages build`, uploads `pages/dist` with
-`actions/upload-pages-artifact`, and runs `actions/configure-pages` and `actions/deploy-pages`. To
-deploy again, re-run that workflow run from the Actions tab.
+**Daily**, at 08:40 UTC, `infra/scripts/pages-source.ts` picks the newest commit of `main` whose
+full run passed in Woodpecker: the latest of its `nightly` runs and its first `hourly` run must be a
+success. A later `hourly` run of the same commit skips the suite, so it does not count. The job
+builds that commit. The live commit is in the URL of the newest successful `github-pages` deployment
+(`https://ui.antonshubin.com/?commit=<sha>`), read from GitHub's deployment records. When nothing
+newer than it has passed, the job deploys nothing. It fails, and deploys nothing, when Woodpecker or
+GitHub cannot be read, or when that URL names no commit.
+
+**Hotfix.** In Woodpecker, open Settings → Crons → `hourly` → run now. That tests the head of `main`
+in about 1–2 hours. If the head already had an `hourly` run, the new one is skipped: run the
+`nightly` cron instead. Then deploy the commit; the workflow refuses one whose full run has not
+passed:
+
+```bash
+gh workflow run pages.yml --repo spy4x/preact-components -f commit=<full sha>
+```
+
+**Rollback.** Deploy the older commit, which must have passed too:
+
+```bash
+gh workflow run pages.yml --repo spy4x/preact-components -f commit=<older sha> -f rollback=true
+```
+
+Wait for that run to finish, then stop the next daily run from putting the newer commit back with
+`gh workflow disable pages.yml --repo spy4x/preact-components`. Once the fix has passed, run
+`gh workflow enable pages.yml --repo spy4x/preact-components`.
 
 Deploys share the concurrency group `pages` with `cancel-in-progress: false`: a half-published
 artefact is worse than a slightly stale one.

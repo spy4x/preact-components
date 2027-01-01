@@ -1,8 +1,8 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
-import type { ComponentChildren, JSX } from "preact"
+import type { ComponentChildren, JSX, Ref } from "preact"
 import { useSignal } from "@preact/signals"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
 import { listenToKeydown } from "./keydown.ts"
@@ -10,23 +10,26 @@ import { listenToKeydown } from "./keydown.ts"
 /** The window corner a {@link Toastr} stack sits in. */
 export type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right"
 
-/** Kind of a toast, selecting its colour and glyph. */
+/**
+ * Kind of a toast, selecting its colour and glyph, matching `ToastVariant` in
+ * `@spy4x/preact-signals`.
+ */
 export type ToastVariant = "success" | "error" | "info" | "warning"
 
 /**
- * What identifies one toast in a stack: the type of {@link ToastItem.id} and of the id
- * {@link ToastrProps.onDismiss} is called with.
+ * What identifies one toast in a stack ({@link ToastItem.id} and {@link ToastrProps.onDismiss}),
+ * matching `ToastId` accepted by `createToastStore().remove` in `@spy4x/preact-signals`.
  *
- * `ToastId` in `@spy4x/preact-signals` is this same union, and `createToastStore().remove` takes
- * it, so the store's `remove` is the dismiss port as it stands: `onDismiss={store.remove}`.
+ * Because both sides share this union, the store's `remove` is the dismiss port as it stands:
+ * `onDismiss={store.remove}`.
  */
 export type ToastId = string | number
 
 /**
- * A button on a toast, such as "Undo" after a delete.
+ * Action button on a toast (such as "Undo" after a delete), matching `ToastAction` in
+ * `@spy4x/preact-signals`.
  *
- * `ToastAction` in `@spy4x/preact-signals` is this same shape, so a store entry's action reaches
- * this component as it stands.
+ * Because both sides share this shape, a store entry's action reaches this component as it stands.
  */
 export interface ToastAction {
   /** The button's visible text, which is also its accessible name. Write it as a verb: "Undo". */
@@ -44,7 +47,10 @@ export interface ToastAction {
   dataE2E?: string
 }
 
-/** One toast in a `Toastr` stack: its id, heading, body, kind and optional action. */
+/**
+ * One toast rendered in a `Toastr` stack (id, heading, body, kind and optional action), satisfied
+ * by `ToastEntry` from `createToastStore` in `@spy4x/preact-signals`.
+ */
 export interface ToastItem {
   id: ToastId
   /**
@@ -192,9 +198,9 @@ const cornerClasses: Record<ToastCorner, string> = {
  */
 const enterClasses: Record<"left" | "right", string> = {
   left:
-    "transition-[translate,opacity] duration-300 motion-safe:starting:-translate-x-8 motion-safe:[&:dir(rtl)]:starting:translate-x-8 motion-safe:starting:opacity-0",
+    "transition-[translate,opacity] duration-200 ease-out motion-safe:starting:-translate-x-8 motion-safe:[&:dir(rtl)]:starting:translate-x-8 motion-safe:starting:opacity-0",
   right:
-    "transition-[translate,opacity] duration-300 motion-safe:starting:translate-x-8 motion-safe:[&:dir(rtl)]:starting:-translate-x-8 motion-safe:starting:opacity-0",
+    "transition-[translate,opacity] duration-200 ease-out motion-safe:starting:translate-x-8 motion-safe:[&:dir(rtl)]:starting:-translate-x-8 motion-safe:starting:opacity-0",
 }
 
 const variantClasses: Record<ToastVariant, string> = {
@@ -273,8 +279,9 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
 }
 
 /**
- * Stack of transient notifications at the bottom on phones and the top end on larger screens
- * unless `corner` says otherwise.
+ * Renders a stack of transient notifications (bottom on phones, top end on larger screens unless
+ * `corner` says otherwise), wired to `createToastStore` / `ToastStore` in `@spy4x/preact-signals`
+ * via `<Toastr toasts={store.list.value} onDismiss={store.remove} />`.
  *
  * The source component read straight off a global toast store and called its own remove method.
  * Here the stack
@@ -295,15 +302,13 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
  * `role="alert"`, which is assertive, so it interrupts. Both roles imply `aria-atomic`, which is
  * what makes the reader announce a whole toast rather than only the text that changed.
  *
- * The auto-dismiss timer pauses while the pointer is over the stack or focus is inside it, and
- * resumes with the time it had left once neither holds: the pointer leaving does not resume a toast
- * that focus is still inside, nor focus leaving one the pointer rests on. That alone leaves a
- * keyboard user racing the timer to Tab across the page, so the stack also answers Alt+T, announced
- * in `aria-keyshortcuts`, anywhere on the page: it moves focus to the action of the last toast in
- * `toasts`, the newest in `createToastStore`'s order, or to its dismiss control when it has none,
+ * The auto-dismiss timer pauses while the pointer is over the stack, focus is inside it or a
+ * modal dialog blocks it. It resumes with the time it had left once all three holds clear.
+ * To reach a toast without racing the timer, use Alt+T. The stack announces this shortcut
+ * in `aria-keyshortcuts`. It moves focus to the action of the last toast in
+ * `toasts`, the newest in `createToastStore`'s order, or to Dismiss if the action is absent or used,
  * which pauses every timer. Escape inside the stack then returns focus to where it came from and
- * dismisses nothing; the timers resume once focus has left and the pointer is off the stack. The
- * physical key is read, so Option+T works on a Mac too.
+ * dismisses nothing. The physical key is read, so Option+T works on a Mac too.
  *
  * **This component owns every dismiss timer, including for toasts that came out of a store.**
  * `createToastStore` in `@spy4x/preact-signals` holds the list and schedules nothing; the
@@ -328,10 +333,10 @@ export function Toastr(
     TOASTR_LABELS,
     { label: labelProp, dismissLabel: dismissLabelProp },
   )
-  // Two flags, not one: the pointer leaving must not resume a toast that focus is still inside, and
-  // focus leaving must not resume one the pointer still rests on.
+  // Releasing one hold must not resume a toast while another still applies.
   const hovered = useSignal(false)
   const focused = useSignal(false)
+  const blocked = useSignal(false)
   const empty = toasts.length === 0
   // An empty stack has no box, so it can miss the `mouseleave` that would clear `hovered`; a stale
   // flag would then pause the next toast before anyone touched it.
@@ -343,17 +348,56 @@ export function Toastr(
   // Where focus was before it entered the stack, so dismissing the toast that holds focus can hand
   // it back instead of dropping it on the page body.
   const returnFocusTo = useRef<HTMLElement | null>(null)
-  const region = useRef<HTMLDivElement>(null)
+  const shortcut = useRef<HTMLButtonElement>(null)
+  const stack = useRef<HTMLDivElement>(null)
+  const followNewest = useRef(true)
 
-  // Alt+T focuses the last toast's first button: its action, else its dismiss control. `code`,
-  // not `key`: Option+T types "†" on a Mac. Read from the DOM, so the listener outlives `toasts`.
+  // showModal() makes everything outside the active dialog inert. Check on arrival too:
+  // the dialog may already be open. Removing it need not change its open attribute.
+  useLayoutEffect(() => {
+    if (empty) return
+    const node = stack.current!
+    const update = () => {
+      const modal = document.activeElement?.closest("dialog:modal") ??
+        document.querySelector("dialog:modal")
+      blocked.value = !!modal && !modal.contains(node)
+      // Watch for removal only while a dialog is open.
+      observer.observe(document, { subtree: true, attributeFilter: ["open"], childList: !!modal })
+    }
+    const observer = new MutationObserver(update)
+    update()
+    return () => observer.disconnect()
+  }, [empty])
+
+  // Leave short stacks unclipped, including the entrance slide and shadows. Follow arrivals
+  // only while the reader is at the end and has not moved focus into an older notification.
+  useLayoutEffect(() => {
+    const node = stack.current!
+    const fit = () => {
+      const overflowing = node.scrollHeight > node.clientHeight
+      node.style.overflow = overflowing ? "hidden auto" : ""
+      if (!overflowing) followNewest.current = true
+      else if (followNewest.current && !node.contains(document.activeElement)) {
+        node.scrollTop = node.scrollHeight
+      }
+    }
+    fit()
+    if (empty) return
+    const observer = new ResizeObserver(fit)
+    observer.observe(node)
+    for (const toast of node.children) observer.observe(toast)
+    return () => observer.disconnect()
+  }, [toasts, empty])
+
+  // Only the last toast owns the shortcut. Its message may have unrelated buttons.
+  // Read `code`, not `key`: Option+T types "†" on a Mac.
   useEffect(() =>
     listenToKeydown(document, (event) => {
       if (
         event.code !== "KeyT" || !event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || event.defaultPrevented || event.isComposing
       ) return
-      const control = region.current?.lastElementChild?.querySelector("button")
+      const control = shortcut.current
       if (!control) return
       event.preventDefault()
       control.focus()
@@ -367,9 +411,14 @@ export function Toastr(
 
   return (
     <div
+      ref={stack}
+      onScroll={({ currentTarget: node }) => {
+        followNewest.current = node.scrollHeight - node.clientHeight - node.scrollTop <= 1
+      }}
       data-e2e={dataE2E}
       class={join(
         "fixed z-50 space-y-4",
+        "max-h-[calc(100dvh-2*var(--toastr-gap)-var(--pc-tab-bar-room,0px)-var(--pc-dock-height,0px))] overscroll-contain scroll-py-2",
         stackSizing,
         // Keep the stack content-sized if a caller sets a top offset on a phone.
         corner === undefined
@@ -377,7 +426,6 @@ export function Toastr(
           : cornerClasses[corner],
         className,
       )}
-      ref={region}
       role="region"
       aria-label={label}
       aria-live="polite"
@@ -411,11 +459,12 @@ export function Toastr(
         focused.value = false
       }}
     >
-      {toasts.map((toast) => (
+      {toasts.map((toast, index) => (
         <Toast
           key={toast.id}
           toast={toast}
-          paused={hovered.value || focused.value}
+          shortcut={index === toasts.length - 1 ? shortcut : null}
+          paused={hovered.value || focused.value || blocked.value}
           onDismiss={onDismiss}
           returnFocus={returnFocus}
           dismissLabel={toast.dismissLabel ?? dismissLabel}
@@ -429,7 +478,8 @@ export function Toastr(
 /** What the stack hands one toast. */
 interface ToastProps {
   toast: ToastItem
-  /** Whether the stack is being read right now: the pointer is over it, or focus is inside it. */
+  shortcut: Ref<HTMLButtonElement> | null
+  /** Whether the stack is being read or blocked by a modal dialog. */
   paused: boolean
   onDismiss: (id: ToastId) => void
   /** Moves focus back to where it was before it entered the stack, if that element is still here. */
@@ -457,7 +507,7 @@ interface ToastProps {
  * this library ships — so its identity changes on every render of the host, and a dependency on it
  * would tear the timer down and build it again each time the page around the stack re-rendered.
  *
- * The action runs at most once. `acted` is a ref, not state, so a second click that lands before
+ * The action runs at most once. `acted` changes synchronously, so a second click that lands before
  * the dismissal has re-rendered the stack — a double click, or a caller whose `onDismiss` takes the
  * toast away later — finds it already set and does nothing.
  *
@@ -465,11 +515,13 @@ interface ToastProps {
  * was before it entered the stack. Focus is checked after the action has run, so an action that
  * moved focus on purpose, to a dialog say, keeps it there.
  */
-function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom }: ToastProps) {
+function Toast(
+  { toast, shortcut, paused, onDismiss, returnFocus, dismissLabel, enterFrom }: ToastProps,
+) {
   const duration = resolveDuration(toast)
   const remaining = useRef(duration)
   const dismiss = useRef(onDismiss)
-  const acted = useRef(false)
+  const acted = useSignal(false)
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -506,8 +558,8 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
   }
 
   function runAction(): void {
-    if (action === undefined || acted.current) return
-    acted.current = true
+    if (action === undefined || acted.value) return
+    acted.value = true
     try {
       action.onAction()
     } finally {
@@ -527,9 +579,9 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
       )}
     >
       <div class="flex justify-between gap-4">
-        <div class="flex gap-2 text-sm">
+        <div class="flex min-w-0 gap-2 text-sm">
           <ToastGlyph variant={variant} />
-          <div class="min-w-0">
+          <div class="min-w-0 wrap-anywhere">
             {toast.title ? <p class="font-semibold">{toast.title}</p> : null}
             <p>{toast.body}</p>
             {action === undefined ? null : (
@@ -542,7 +594,9 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
               <button
                 type="button"
                 data-e2e={action.dataE2E}
-                class={`mt-1 rounded py-1 text-start font-semibold underline underline-offset-4 break-words ${TOUCH_TARGET}`}
+                ref={acted.value ? null : shortcut}
+                disabled={acted.value}
+                class={`mt-1 rounded py-1 text-start font-semibold underline underline-offset-4 disabled:opacity-50 ${TOUCH_TARGET}`}
                 onClick={runAction}
               >
                 {action.label}
@@ -561,6 +615,7 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
           type="button"
           class={`-my-3 -me-3 inline-flex shrink-0 items-center self-start rounded sm:-my-2 sm:-me-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current ${TOUCH_TARGET}`}
           onClick={dismissHere}
+          ref={action === undefined || acted.value ? shortcut : null}
           aria-label={dismissLabel}
         >
           <IconXMark class="size-4" />

@@ -5,6 +5,19 @@ import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 const TOAST_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const
+const TOAST_STACK_SELECTOR = '[data-e2e="guide-toastr"]'
+const CORNER_SELECTORS: Record<typeof TOAST_CORNERS[number] | "default", string> = {
+  "default": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="start-4!"])` +
+    '[class~="sm:bottom-auto"]',
+  "top-left": `${TOAST_STACK_SELECTOR}:not([class~="static!"])[class~="top-(--toastr-gap)"]` +
+    '[class~="start-(--toastr-gap)"]',
+  "top-right": `${TOAST_STACK_SELECTOR}:not([class~="static!"])[class~="top-(--toastr-gap)"]` +
+    '[class~="end-(--toastr-gap)"]',
+  "bottom-left": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="sm:bottom-auto"])` +
+    ':not([class~="top-(--toastr-gap)"])[class~="start-(--toastr-gap)"]',
+  "bottom-right": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="sm:bottom-auto"])` +
+    ':not([class~="top-(--toastr-gap)"])[class~="end-(--toastr-gap)"]',
+}
 
 /** The `Toastr` card at a window 800 px tall and as wide as asked, with its stack and its picker. */
 async function toastrCard(page: Page, width: number) {
@@ -55,7 +68,7 @@ async function toastrCard(page: Page, width: number) {
       await card.locator(`input[name="guide-toastr-corner"][value="${corner}"]`)
         .dispatchEvent("click")
       // An empty stack has no height, so it is attached and never "visible".
-      await stack.and(page.locator(":not(.static)")).waitFor({ state: "attached" })
+      await page.locator(CORNER_SELECTORS[corner]).waitFor({ state: "attached" })
     },
     /** The window's width without the page's own scrollbar, which a desktop browser draws. */
     innerWidth: () => page.evaluate(() => document.documentElement.clientWidth),
@@ -139,6 +152,19 @@ function toastSlideSpec(width: number): Spec {
   }
 }
 
+/** Switches the document direction and rewrites the guide toast to match `language`. */
+function setToastLanguage(toast: Locator, language: string) {
+  return toast.evaluate((element, lang) => {
+    document.documentElement.lang = lang
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
+    const [title, body] = element.querySelectorAll("p")
+    title.textContent = lang === "ar" ? "معلومات" : "Info"
+    body.textContent = lang === "ar"
+      ? "تم حفظ جميع التغييرات في قائمة المهام المشتركة."
+      : "All changes to the shared task list have been saved."
+  }, language)
+}
+
 /**
  * `Toastr` on a phone and from `sm` up: where the stack sits in each corner, which side a toast
  * slides in from, and how large the dismiss button is.
@@ -146,38 +172,26 @@ function toastSlideSpec(width: number): Spec {
 function toastrSpecs(): Spec[] {
   return [
     {
-      name: "Toastr: the default leaves the phone header usable and moves to the top end from sm",
+      name: "Toastr: the default on phones leaves the header usable",
       pageId: "ui",
-      run: async (page) => {
-        const { stack, toast, push, moveTo, innerWidth } = await toastrCard(page, 390)
+      run: async (page, operation) => {
+        operation("pushing the default toast")
+        const { stack, toast, push, moveTo } = await toastrCard(page, 390)
         await moveTo("default")
         await push()
         const card = page.locator("#demo-PageHeader")
         const action = card.getByRole("button", { name: "New task", exact: true })
         const title = card.locator('[data-e2e="page-header-long-title"]')
-        for (const width of [390, 360, 640, 1440]) {
+        for (const width of [390, 360]) {
+          operation(`checking the default toast at ${width} px`)
+          await page.setViewportSize({ width, height: 800 })
           await expectFitsInLanguages(page, {
             width,
             languages: ["en", "ar"],
             target: () => toast,
             open: async (language) => {
-              await toast.evaluate((element, lang) => {
-                document.documentElement.lang = lang
-                document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
-                const [title, body] = element.querySelectorAll("p")
-                title.textContent = lang === "ar" ? "معلومات" : "Info"
-                body.textContent = lang === "ar"
-                  ? "تم حفظ جميع التغييرات في قائمة المهام المشتركة."
-                  : "All changes to the shared task list have been saved."
-              }, language)
+              await setToastLanguage(toast, language)
               const box = await boxOf(stack, "default stack")
-              if (width >= 640) {
-                const end = language === "ar" ? box.x : await innerWidth() - box.x - box.width
-                if (Math.abs(box.y - 32) > 1 || Math.abs(end - 32) > 1) {
-                  throw new Error(`${width} ${language}: default gaps top ${box.y}, end ${end}`)
-                }
-                return
-              }
               await title.evaluate((node) => {
                 // Leave the guide's own fixed toolbar above the page title.
                 node.style.scrollMarginTop = "64px"
@@ -201,7 +215,35 @@ function toastrSpecs(): Spec[] {
             },
           })
         }
+        operation("running axe on the default toast")
         await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+      },
+    },
+    {
+      name: "Toastr: the default moves to the top end from sm",
+      pageId: "ui",
+      run: async (page, operation) => {
+        operation("pushing the default toast")
+        const { stack, toast, push, moveTo, innerWidth } = await toastrCard(page, 640)
+        await moveTo("default")
+        await push()
+        for (const width of [640, 1440]) {
+          operation(`checking the default toast at ${width} px`)
+          await page.setViewportSize({ width, height: 800 })
+          await expectFitsInLanguages(page, {
+            width,
+            languages: ["en", "ar"],
+            target: () => toast,
+            open: async (language) => {
+              await setToastLanguage(toast, language)
+              const box = await boxOf(stack, "default stack")
+              const end = language === "ar" ? box.x : await innerWidth() - box.x - box.width
+              if (Math.abs(box.y - 32) > 1 || Math.abs(end - 32) > 1) {
+                throw new Error(`${width} ${language}: default gaps top ${box.y}, end ${end}`)
+              }
+            },
+          })
+        }
       },
     },
     ...([320, 414] as const).map((width): Spec => ({
@@ -229,11 +271,12 @@ function toastrSpecs(): Spec[] {
       name: "Toastr: start-4! end-auto! keeps both 16 px gutters at 320 px even with long text",
       pageId: "ui",
       run: async (page) => {
-        const { stack, toast, push, innerWidth } = await toastrCard(page, 320)
+        const { toast, push, innerWidth } = await toastrCard(page, 320)
         await push()
         await page.locator('input[name="guide-toastr-corner"][value="custom"]')
           .dispatchEvent("click")
-        await stack.and(page.locator('[class~="start-4!"][class~="end-auto!"]')).waitFor()
+        await page.locator(`${TOAST_STACK_SELECTOR}[class~="start-4!"][class~="end-auto!"]`)
+          .waitFor()
         const body = toast.locator("p").last()
         const inner = await innerWidth()
         await body.evaluate((node) => node.textContent = "A long notification. ".repeat(8))
@@ -249,6 +292,58 @@ function toastrSpecs(): Spec[] {
           throw new Error(`short toast: ${short.x}px to the left and ${short.width}px wide`)
         }
         await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+      },
+    },
+    {
+      name:
+        "Toastr at 320 px: a 60-letter title and body stay inside the toast with Dismiss in LTR and RTL",
+      pageId: "ui",
+      run: async (page) => {
+        const titleWord = "T".repeat(60)
+        const bodyWord = "B".repeat(60)
+        for (const dir of ["ltr", "rtl"] as const) {
+          if (dir === "rtl") {
+            const url = new URL(page.url())
+            url.searchParams.set("dir", "rtl")
+            await page.goto(url.href)
+            await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+            await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+          }
+          const { toast, push, clear } = await toastrCard(page, 320)
+          await push()
+          await toast.evaluate((element, [title, body]) => {
+            const paragraphs = element.querySelectorAll("p")
+            paragraphs[0].textContent = title
+            paragraphs[1].textContent = body
+          }, [titleWord, bodyWord] as const)
+          const fit = await toast.evaluate((element) => {
+            const box = element.getBoundingClientRect()
+            const paragraphs = [...element.querySelectorAll("p")].map((p) => {
+              const r = p.getBoundingClientRect()
+              return {
+                overflow: p.scrollWidth > p.clientWidth + 0.5,
+                outside: r.left < box.left - 0.5 || r.right > box.right + 0.5,
+              }
+            })
+            const dismiss = element.querySelector<HTMLButtonElement>("button[aria-label]")!
+            const dRect = dismiss.getBoundingClientRect()
+            return {
+              toastOverflow: element.scrollWidth > element.clientWidth + 0.5,
+              onScreen: box.left >= 0 && box.right <= document.documentElement.clientWidth + 0.5,
+              paragraphs,
+              dismissOutside: dRect.left < box.left - 0.5 || dRect.right > box.right + 0.5 ||
+                dRect.top < box.top - 0.5 || dRect.bottom > box.bottom + 0.5,
+            }
+          })
+          if (
+            fit.toastOverflow || !fit.onScreen || fit.dismissOutside ||
+            fit.paragraphs.some((p) => p.overflow || p.outside)
+          ) {
+            throw new Error(`Toastr overflow at 320 px ${dir}: ${JSON.stringify(fit)}`)
+          }
+          await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+          await clear()
+        }
       },
     },
     {
@@ -428,7 +523,7 @@ function toastrSpecs(): Spec[] {
           throw new Error(`the hovered toast's text or children changed ${changes} times`)
         }
         await push.hover()
-        await stack.and(page.locator(":not(:hover)")).waitFor()
+        await page.locator(`${TOAST_STACK_SELECTOR}:not(:hover)`).waitFor()
         await page.clock.runFor(duration * 3)
         if (await original.evaluate((state) => state.element.isConnected)) {
           throw new Error(`the Undo toast remained ${duration * 3}ms after the pointer left`)
@@ -440,14 +535,14 @@ function toastrSpecs(): Spec[] {
         "Toastr: with focus inside the stack, the pointer passing over and leaving does not resume the timer; focus leaving does",
       pageId: "ui",
       run: async (page) => {
-        const { stack, toast, pushButton, duration, focused, settle } = await pushAutoToastFocused(
+        const { toast, pushButton, duration, focused, settle } = await pushAutoToastFocused(
           page,
         )
         await toast.hover()
-        await stack.and(page.locator(":hover")).waitFor()
+        await page.locator(`${TOAST_STACK_SELECTOR}:hover`).waitFor()
         await settle()
         await pushButton.hover()
-        await stack.and(page.locator(":not(:hover)")).waitFor()
+        await page.locator(`${TOAST_STACK_SELECTOR}:not(:hover)`).waitFor()
         if (!await focused()) throw new Error(`focus is not inside the stack`)
         const hold = Math.round(duration * 2.5)
         await settle()
@@ -467,10 +562,10 @@ function toastrSpecs(): Spec[] {
         "Toastr: with the pointer over the stack, focus entering and leaving does not resume the timer; the pointer leaving does",
       pageId: "ui",
       run: async (page) => {
-        const { stack, toast, pushButton, duration, hovered, focused, settle } =
+        const { toast, pushButton, duration, hovered, focused, settle } =
           await pushAutoToastFocused(page)
         await toast.hover()
-        await stack.and(page.locator(":hover")).waitFor()
+        await page.locator(`${TOAST_STACK_SELECTOR}:hover`).waitFor()
         await settle()
         await pushButton.focus()
         await settle()
@@ -479,7 +574,7 @@ function toastrSpecs(): Spec[] {
         const hold = Math.round(duration * 2.5)
         await heldFor(page, toast, hold, `of focus leaving, with the pointer still over the stack`)
         await pushButton.hover()
-        await stack.and(page.locator(":not(:hover)")).waitFor()
+        await page.locator(`${TOAST_STACK_SELECTOR}:not(:hover)`).waitFor()
         await goneAfter(page, toast, duration * 2, `of the pointer leaving, with focus gone`)
         return `a ${duration}ms toast held ${hold}ms after focus left, and went once the pointer did`
       },
@@ -536,6 +631,182 @@ async function keyboardCard(page: Page) {
 /** Alt+T into the stack, Escape back out, and the presses the stack leaves alone (#2030). */
 function toastrKeyboardSpecs(): Spec[] {
   return [
+    {
+      name: "Toastr: modal dialogs hold a new Undo until the last dialog closes",
+      pageId: "ui",
+      run: async (page) => {
+        const { undo, undoToast, expectFocus } = await keyboardCard(page)
+        const duration = Number(await undo.getAttribute("data-duration"))
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await undo.focus()
+        const outer = await page.evaluateHandle(() => {
+          const dialog = document.createElement("dialog")
+          document.body.append(dialog)
+          dialog.showModal()
+          return dialog
+        })
+        const inner = await outer.evaluateHandle((dialog) => {
+          const child = document.createElement("dialog")
+          dialog.append(child)
+          child.showModal()
+          return child
+        })
+        await undo.dispatchEvent("click")
+        await heldFor(page, undoToast, duration * 2, "behind two modal dialogs")
+        await inner.evaluate((dialog) => dialog.close())
+        await heldFor(page, undoToast, duration * 2, "behind the outer modal dialog")
+        await outer.evaluate((dialog) => dialog.close())
+        await heldFor(page, undoToast, duration * 0.8, "after both dialogs closed")
+        await expectFocus(undo, "the button focused before the dialogs opened")
+        await page.keyboard.press("Alt+t")
+        await expectFocus(undoToast.getByRole("button", { name: "Undo" }), "Undo")
+        await page.clock.resume()
+        await axeCleanIn(page, TOAST_STACK_SELECTOR)
+        await page.keyboard.press("Enter")
+        if (await page.locator('[data-e2e="toast-undo-count"]').textContent() !== "1") {
+          throw new Error("Undo did not run exactly once after the dialogs closed")
+        }
+      },
+    },
+    {
+      name: "Toastr: modal removal resumes the remaining time even with a nonmodal dialog open",
+      pageId: "ui",
+      run: async (page) => {
+        const { undo, undoToast } = await keyboardCard(page)
+        const duration = Number(await undo.getAttribute("data-duration"))
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await undo.dispatchEvent("click")
+        await heldFor(page, undoToast, duration / 2, "before opening a modal dialog")
+        const modal = await page.evaluateHandle(() => {
+          const dialog = document.createElement("dialog")
+          const modeless = document.createElement("dialog")
+          document.body.append(dialog, modeless)
+          modeless.show()
+          dialog.showModal()
+          return dialog
+        })
+        await heldFor(page, undoToast, duration * 2, "while a modal blocked an existing toast")
+        await modal.evaluate((dialog) => dialog.remove())
+        await heldFor(page, undoToast, duration / 4, "just after modal removal")
+        await goneAfter(page, undoToast, duration / 2, "after the remaining time elapsed")
+      },
+    },
+    {
+      name: "Toastr: modal dialogs leave a stack inside the active dialog running",
+      pageId: "ui",
+      run: async (page) => {
+        const { undo, undoToast } = await keyboardCard(page)
+        const duration = Number(await undo.getAttribute("data-duration"))
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await page.locator("#demo-Toastr").evaluate((card) => {
+          const dialog = document.createElement("dialog")
+          card.before(dialog)
+          dialog.append(card)
+          dialog.showModal()
+        })
+        await undo.dispatchEvent("click")
+        await heldFor(page, undoToast, duration / 2, "inside the active dialog")
+        await goneAfter(page, undoToast, duration, "inside the active dialog")
+      },
+    },
+    {
+      name: "Toastr: touch and focus reach older actions in an overflowing phone stack",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack, moveTo } = await toastrCard(page, 390)
+        await page.setViewportSize({ width: 390, height: 667 })
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        await moveTo("default")
+        const { undoLong, undoLongToast, expectFocus } = await keyboardCard(page)
+        await undoLong.focus()
+        await stack.evaluate((node) => {
+          node.style.setProperty("--pc-tab-bar-room", "48px")
+          node.style.setProperty("--pc-dock-height", "64px")
+        })
+        const actions = undoLongToast.getByRole("button", {
+          name: "Restore the twelve deleted tasks",
+        })
+        for (let i = 0; i < 10; i++) await undoLong.dispatchEvent("click")
+        await actions.nth(9).waitFor()
+        const box = await boxOf(stack, "overflowing stack")
+        if (box.y < 16 || Math.abs(box.y + box.height - 539) > 1) {
+          throw new Error(`stack crosses phone gutters or navigation: ${JSON.stringify(box)}`)
+        }
+        await expectNotCovered(actions.last())
+        const first = actions.first()
+        if ((await boxOf(first, "oldest action")).y >= 0) {
+          throw new Error("the oldest action was already on screen before scrolling")
+        }
+        const session = await page.context().newCDPSession(page)
+        for (let i = 0; i < 3; i++) {
+          await session.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ x: 190, y: 100 }],
+          })
+          for (const y of [200, 300, 400, 500]) {
+            await session.send("Input.dispatchTouchEvent", {
+              type: "touchMove",
+              touchPoints: [{ x: 190, y }],
+            })
+          }
+          await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+        }
+        await session.detach()
+        await expectNotCovered(first)
+        await undoLong.dispatchEvent("click")
+        await actions.nth(10).waitFor()
+        await expectNotCovered(first)
+        await page.keyboard.press("Alt+t")
+        await expectFocus(actions.last(), "newest action")
+        await expectNotCovered(actions.last())
+        await first.evaluate((button) => (button as HTMLElement).focus())
+        await expectFocus(first, "oldest action")
+        await expectNotCovered(first)
+        await page.keyboard.press("Escape")
+        await expectFocus(undoLong, "the button that pushed the notices")
+        await axeCleanIn(page, TOAST_STACK_SELECTOR)
+      },
+    },
+    {
+      name: "Toastr: Alt+T skips Details, reaches Undo once, then Dismiss and the previous toast",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack, undoLong, undoLongToast, pressButton, expectFocus } = await keyboardCard(
+          page,
+        )
+        const push = page.locator('[data-e2e="toast-deferred"]')
+        await pressButton(undoLong)
+        await pressButton(push)
+        const newest = stack.locator('[data-e2e="guide-toast-deferred"]')
+        const undo = newest.getByRole("button", { name: "Undo", exact: true })
+        const details = newest.getByRole("button", { name: "Details" })
+        await details.waitFor()
+        await page.keyboard.press("Alt+t")
+        await expectFocus(undo, "Undo after Details")
+        await page.keyboard.press("Enter")
+        await expectFocus(push, "the button that pushed the toast")
+        if (await details.getAttribute("aria-expanded") !== "false") {
+          throw new Error("Undo also opened Details")
+        }
+        if (await page.locator('[data-e2e="toast-undo-count"]').textContent() !== "1") {
+          throw new Error("Undo did not run exactly once")
+        }
+        if (!await undo.isDisabled()) throw new Error("Undo stayed enabled after use")
+        await page.keyboard.press("Alt+t")
+        await expectFocus(newest.getByRole("button", { name: "Dismiss" }), "Dismiss after Undo")
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+        await page.keyboard.press("Enter")
+        await newest.waitFor({ state: "detached" })
+        await page.keyboard.press("Alt+t")
+        await expectFocus(
+          undoLongToast.getByRole("button", { name: "Restore the twelve deleted tasks" }),
+          "the previous toast's action",
+        )
+      },
+    },
     {
       name:
         "Toastr: Alt+T moves focus to the newest toast's Undo and holds its timer past its duration, and Escape returns focus to the button that pushed it, after which the toast times out",

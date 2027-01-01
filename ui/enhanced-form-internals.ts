@@ -15,7 +15,7 @@ export interface EnhancedFormFocus {
   onRegion: boolean
   /** A `sending`, `done` or `failed` slot is on screen for the current status. */
   slotShown: boolean
-  /** The status line takes up room on screen: neither `sr-only` nor hidden by a caller's class. */
+  /** The status line takes up room on screen: neither empty, `sr-only`, nor hidden by a caller's class. */
   regionVisible: boolean
 }
 

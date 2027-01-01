@@ -11,19 +11,23 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Scanner } from "@tailwindcss/oxide"
+import { transform } from "lightningcss"
 import { compile } from "tailwindcss"
 import { fileURLToPath } from "node:url"
 import { COMPONENT_CLASSES } from "./+index.ts"
+import { EXPORTS, MODULES } from "./component-classes.ts"
 import {
   committedPackageIds,
   componentClasses,
   GENERATED_FILE,
+  importedSpecifiers,
   keepClasses,
   packageClasses,
   renderModule,
   stripComments,
 } from "./generate-classes.ts"
 import { stylesheetLoader } from "./integration/load-stylesheet.ts"
+import type { LibraryPackage } from "./library-modules.ts"
 
 const THEME_DIRECTORY = fileURLToPath(new URL("./", import.meta.url))
 
@@ -39,16 +43,28 @@ async function build(css: string, candidates: string[]): Promise<string> {
   return compiler.build(candidates)
 }
 
-/** The list a package's committed `classes/<id>.ts` holds. */
-async function committedList(id: string): Promise<readonly string[]> {
-  const module = await import(new URL(`./classes/${id}.ts`, import.meta.url).href)
-  return module.CLASSES
+/** One line per fact in a package's data, so a failure names what is stale. */
+function facts(library: LibraryPackage): string[] {
+  return [
+    ...Object.entries(library.exports).map((entry) => entry.join(" is ")),
+    ...Object.entries(library.modules).flatMap(([file, { classes, imports }]) => [
+      file,
+      ...classes.map((name) => `${file} renders ${name}`),
+      ...imports.map((target) => `${file} imports ${target}`),
+    ]),
+  ]
 }
 
-let scan: Promise<Map<string, string[]>> | undefined
+/** The facts a package's committed `classes/<id>.ts` holds. */
+async function committedFacts(id: string): Promise<string[]> {
+  const module = await import(new URL(`./classes/${id}.ts`, import.meta.url).href)
+  return facts(module.PACKAGE)
+}
 
-/** The packages' current lists, scanned once for every test below. */
-function currentLists(): Promise<Map<string, string[]>> {
+let scan: Promise<Map<string, LibraryPackage>> | undefined
+
+/** The packages' current data, scanned once for every test below. */
+function currentLists(): Promise<Map<string, LibraryPackage>> {
   return scan ??= packageClasses()
 }
 
@@ -57,18 +73,59 @@ describe("classes/<package>.ts", () => {
     expect(await committedPackageIds()).toEqual([...(await currentLists()).keys()])
   })
 
-  it("lists exactly the classes each package's sources render, naming any stale package", async () => {
+  it("lists exactly what each package's modules render and import, naming any stale package", async () => {
     const stale: Record<string, { missing: string[]; extra: string[] }> = {}
-    for (const [id, classes] of await currentLists()) {
-      const committed = await committedList(id).catch((): readonly string[] => [])
-      if (committed.join(" ") === classes.join(" ")) continue
+    for (const [id, library] of await currentLists()) {
+      const current = facts(library)
+      const committed = await committedFacts(id).catch((): string[] => [])
+      if (committed.join("\n") === current.join("\n")) continue
       stale[id] = {
-        missing: classes.filter((name) => !committed.includes(name)),
-        extra: committed.filter((name) => !classes.includes(name)),
+        missing: current.filter((fact) => !committed.includes(fact)),
+        extra: committed.filter((fact) => !current.includes(fact)),
       }
     }
     // Run `deno task --cwd theme generate` to rewrite the packages named here.
     expect(stale).toEqual({})
+  })
+})
+
+describe("the library's module graph", () => {
+  it("holds every module an export or another module names", () => {
+    const named = [
+      ...Object.values(EXPORTS),
+      ...Object.values(MODULES).flatMap((module) => module.imports),
+    ]
+    expect(named.length).toBeGreaterThan(500)
+    expect(named.filter((module) => !MODULES[module])).toEqual([])
+  })
+})
+
+describe("importedSpecifiers", () => {
+  it("reads imports, re-exports and import(), and skips type-only ones", () => {
+    const source = [
+      `import "./effect.ts"`,
+      `import cn, { type Props } from "./default.ts"`,
+      `import * as all from "./all.ts"`,
+      `import {`,
+      `  one,`,
+      `  two as three,`,
+      `} from "./lines.ts"`,
+      `import type { Only } from "./type.ts"`,
+      `export type { Also } from "./type-export.ts"`,
+      `export * from "./star.ts"`,
+      `export { four } from "./named.ts"`,
+      `export const text = "from"`,
+      `const later = () => import("./later.ts")`,
+    ].join("\n")
+    expect(importedSpecifiers(source)).toEqual([
+      "./effect.ts",
+      "./default.ts",
+      "./all.ts",
+      "./lines.ts",
+      "./star.ts",
+      "./named.ts",
+      "./later.ts",
+    ])
   })
 })
 
@@ -89,6 +146,10 @@ describe("COMPONENT_CLASSES", () => {
     expect(source).toBe(renderModule([...(await currentLists()).keys()]))
   })
 
+  it("excludes the guide-only scroll-pb-0 override (#2499)", () => {
+    expect(COMPONENT_CLASSES.split(" ")).not.toContain("max-md:[:root:has(&)]:scroll-pb-0!")
+  })
+
   it("makes @source inline emit every listed class, as a scan of the same classes would", async () => {
     const inline = await build(`${APP_ENTRY}@source inline("${COMPONENT_CLASSES}");\n`, [])
     const scanned = await build(APP_ENTRY, COMPONENT_CLASSES.split(" "))
@@ -96,6 +157,28 @@ describe("COMPONENT_CLASSES", () => {
     expect(inline).toContain(".lg\\:w-64")
     expect(inline).toContain(".sr-only")
     expect(inline).toContain(".focus\\:not-sr-only")
+  })
+
+  it("leaves the stylesheet as it is when @source inline names no class", async () => {
+    expect(await build(`${APP_ENTRY}@source inline("");\n`, [])).toBe(await build(APP_ENTRY, []))
+  })
+})
+
+describe("the theme after an app's minifier", () => {
+  it("keeps the prose styles and the pinned table column when it drops an unknown query", async () => {
+    const { code } = transform({
+      filename: "app.css",
+      code: new TextEncoder().encode(await build(APP_ENTRY, ["pc-prose"])),
+      minify: true,
+      errorRecovery: true,
+    })
+    const css = new TextDecoder().decode(code)
+    expect(css).toMatch(/:first-child:not\(:only-child\)\)\{[^}]*position:sticky/)
+    for (
+      const own of ["max-width", "font-size", "line-height", "text-wrap", "overflow-wrap", "color"]
+    ) {
+      expect(css).toMatch(new RegExp(`\\.pc-prose\\{[^{}]*(?<![\\w-])${own}:`))
+    }
   })
 })
 

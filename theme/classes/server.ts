@@ -2,8 +2,61 @@
 // hand. Run `deno task --cwd theme generate` after changing a class; see
 // component-classes.test.ts.
 
-/** Every Tailwind class the `server` package's published sources render, sorted. */
-export const CLASSES: readonly string[] = [
-  "fixed",
-  "static",
-]
+import type { LibraryPackage } from "../library-modules.ts"
+
+/** The `server` package's exports, and each published module's own classes and imports. */
+export const PACKAGE: LibraryPackage = {
+  "exports": {
+    "@spy4x/preact-server": "server/+index.ts",
+    "@spy4x/preact-server/client": "server/client.ts",
+    "@spy4x/preact-server/vite": "server/vite.ts",
+  },
+  "modules": {
+    "server/+index.ts": {
+      "classes": [],
+      "imports": [
+        "server/app.ts",
+        "server/fs-routes.ts",
+        "server/render.tsx",
+        "server/static.ts",
+      ],
+    },
+    "server/app.ts": {
+      "classes": [],
+      "imports": [
+        "server/render.tsx",
+      ],
+    },
+    "server/build.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "server/client.ts": {
+      "classes": [],
+      "imports": [],
+    },
+    "server/fs-routes.ts": {
+      "classes": [
+        "fixed",
+      ],
+      "imports": [],
+    },
+    "server/render.tsx": {
+      "classes": [],
+      "imports": [],
+    },
+    "server/static.ts": {
+      "classes": [],
+      "imports": [
+        "server/app.ts",
+        "server/render.tsx",
+      ],
+    },
+    "server/vite.ts": {
+      "classes": [
+        "static",
+      ],
+      "imports": [],
+    },
+  },
+}

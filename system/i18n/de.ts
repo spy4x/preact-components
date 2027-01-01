@@ -19,6 +19,7 @@ export default {
     "other": "{count} ungelesen",
   },
   "AppShell.notifications": "Benachrichtigungen",
+  "AppShell.switcher": "Arbeitsbereich",
   "AuthForm.busy": "Einen Moment …",
   "AuthForm.code": "Einmalcode",
   "AuthForm.codeHint": "Gib den Code ein, den wir dir geschickt haben.",
@@ -143,6 +144,10 @@ export default {
   "SyncStatus.waiting": {
     "one": "{count} Änderung wartet auf Synchronisierung",
     "other": "{count} Änderungen warten auf Synchronisierung",
+  },
+  "UnsentChangesDialog.batchTitle": {
+    "one": "Insgesamt {count} Änderung",
+    "other": "Insgesamt {count} Änderungen",
   },
   "UnsentChangesDialog.body":
     "Du hast sie offline oder bei langsamer Verbindung gemacht. Sie sind noch nicht beim Server angekommen.",

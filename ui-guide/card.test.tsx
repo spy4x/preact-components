@@ -11,6 +11,20 @@ function snippetTag(html: string): string {
 }
 
 describe("DemoCard", () => {
+  it("marks only a nonempty props summary for measurement", () => {
+    const prop = { name: "label", type: "string", description: "The button text." }
+    const card = (props?: typeof prop[]) =>
+      render(
+        <DemoCard name="Button" label="Button" summary="A button." snippet="x" props={props}>
+          demo
+        </DemoCard>,
+      )
+    const marker = 'data-card-part="props-summary"'
+    expect(card([prop])).toContain(marker)
+    expect(card([])).not.toContain(marker)
+    expect(card()).not.toContain(marker)
+  })
+
   it("renders backticks in its summary as code, with no literal backtick", () => {
     const html = render(
       <DemoCard name="Button" label="Button" summary="Wraps `<button>`." snippet="x">

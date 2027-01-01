@@ -2,7 +2,7 @@ import type { Page } from "playwright-core"
 import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { axePasses } from "./shared.ts"
+import { skipTransientCatalogue } from "./shared.ts"
 import { observeTimelineEnd } from "./timeline-end.ts"
 import { TIMELINE_ANNOUNCE_MS } from "../../../ui/timeline.tsx"
 import {
@@ -54,7 +54,7 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       realClear(id)
     }) as typeof globalThis.clearInterval
   }, LIVE_TIMELINE_TICK_MS)
-  await page.reload()
+  await skipTransientCatalogue(page, () => page.reload())
   await page.locator(`html[data-hydrated="true"]`).waitFor()
   const card = page.locator("#demo-Timeline")
   const box = card.locator(`[data-e2e="timeline-live-box"]`)
@@ -243,22 +243,44 @@ function liveAxe(colorScheme: "light" | "dark"): Spec {
       colorScheme,
     pageId: "ui",
     colorScheme,
-    run: async (page) => {
+    run: async (page, operation) => {
+      operation("starting and filling the live timeline")
       const tl = await livePage(page)
+      operation("waiting for the new event button")
       await tl.scrollBox("top")
       await tl.step()
       await tl.jump.filter({ hasText: "1 new event" }).waitFor()
-      // The jump button sticks to the bottom of the box: scan the box with it in place. axe waits
-      // on timers of its own, so the clock runs again first.
+      // The jump button sticks to the bottom of the box: scan the toolbar and button with it in
+      // place, then dismiss it and unclip the box. axe waits on timers of its own, so the clock
+      // runs again first.
       await page.clock.resume()
-      // Contrast is measured on the toolbar and the button: entries the box clips, or the button
-      // covers, are ones axe cannot measure, and the page's own scan covers the entries. Every
-      // other rule runs on the whole box.
-      return [
-        await axeCleanIn(page, `#demo-Timeline [data-e2e="timeline-live"] > div:first-child`),
-        await axeCleanIn(page, `#demo-Timeline [data-timeline-jump]`),
-        await axePasses(page, [`#demo-Timeline [data-e2e="timeline-live-box"]`]),
-      ].join("; ")
+      operation("scanning the live toolbar")
+      // axe builds a tree of the whole document for each scan. Empty unrelated cards while
+      // keeping their heights so the live demo stays in place.
+      await page.locator("article[id^=demo-]:not(#demo-Timeline)").evaluateAll((cards) => {
+        const heights = cards.map((card) => card.getBoundingClientRect().height)
+        cards.forEach((card, index) => {
+          card.style.height = `${heights[index]}px`
+          card.replaceChildren()
+        })
+      })
+      const toolbar = await axeCleanIn(
+        page,
+        `#demo-Timeline [data-e2e="timeline-live"] > div:first-child`,
+      )
+      operation("scanning the new event button")
+      const jump = await axeCleanIn(page, "#demo-Timeline [data-timeline-jump]")
+      operation("dismissing the new event button and scanning the expanded list")
+      // Dismiss the floating jump button and unclip the fixed-height scroll box so axe can
+      // measure every entry's contrast along with the rest of the box rules.
+      await tl.jump.click()
+      await tl.jump.waitFor({ state: "detached" })
+      await tl.box.evaluate((element) => {
+        element.style.height = "auto"
+        element.style.overflow = "visible"
+      })
+      const box = await axeCleanIn(page, `#demo-Timeline [data-e2e="timeline-live-box"]`)
+      return [toolbar, jump, box].join("; ")
     },
   }
 }

@@ -8,6 +8,11 @@ when:
     branch: main
     evaluate: 'CI_COMMIT_MESSAGE startsWith "[WIP]"'
 
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
 steps:
   check:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
@@ -15,6 +20,13 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       # Downloads the dependencies first, up to three tries, so a cut-off npm download (pipeline
-      # 5549) retries instead of failing the check, which then runs from the cache.
+      # 5549) retries instead of failing the check, which then runs from the cache. It comes before
+      # the hourly lookup, which downloads the same packages without a retry of its own (pipeline
+      # 9935).
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - |
+          if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ]; then
+            deno run --frozen --allow-env=CI_PIPELINE_URL,CI_PIPELINE_NUMBER,CI_COMMIT_SHA --allow-net --allow-write=/woodpecker/skip-hourly infra/scripts/hourly.ts
+          fi
+      - &skip_duplicate 'if [ "$CI_PIPELINE_EVENT" = cron ] && [ "$HOURLY_CHECK" = true ] && [ -f /woodpecker/skip-hourly ]; then exit 0; fi'
       - deno task check

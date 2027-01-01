@@ -112,6 +112,41 @@ describe("UsageMeter", () => {
     expect(attribute(html, "aria-valuemin")).toBe("0")
   })
 
+  it("clamps a negative limit to 0 in the displayed figures and aria-valuetext", () => {
+    for (const used of [40, 0, -5]) {
+      const negative = render(
+        <UsageMeter used={used} limit={-10} format={euros} label="Budget" />,
+      )
+      const zero = render(<UsageMeter used={used} limit={0} format={euros} label="Budget" />)
+      expect(negative).not.toContain("€-10")
+      expect(attribute(negative, "aria-valuetext")).not.toContain("€-10")
+      expect(attribute(negative, "aria-valuemax")).toBe("0")
+      expect(attribute(negative, "aria-valuenow")).toBe("0")
+      expect(negative).toBe(zero)
+    }
+    const negativeZero = render(
+      <UsageMeter used={0} limit={-0} format={euros} label="Budget" />,
+    )
+    const zero = render(<UsageMeter used={0} limit={0} format={euros} label="Budget" />)
+    expect(negativeZero).toBe(zero)
+  })
+
+  it("clamps a negative limit to 0 and omits the marker", () => {
+    const html = render(
+      <UsageMeter
+        used={0}
+        limit={-10}
+        format={euros}
+        label="Budget"
+        marker={{ at: 5, label: "50% of week" }}
+      />,
+    )
+    expect(html).not.toContain("€-10")
+    expect(html).not.toContain("data-marker-tick")
+    expect(attribute(html, "aria-valuetext")).not.toContain("50% of week")
+    expect(attribute(html, "aria-valuetext")).toBe("€0 of €0, limit reached")
+  })
+
   it("clamps aria-valuenow to the limit over it, and says how far over", () => {
     const html = render(<UsageMeter used={512} limit={500} format={euros} label="Clothes" />)
     expect(attribute(html, "aria-valuenow")).toBe("500")

@@ -157,7 +157,8 @@ function PageActionDemo() {
       </div>
       <DemoNote e2e="page-action-presses">
         Pressed {presses.value}{" "}
-        times; P presses New task. Export only shows E, a key the app binds itself.
+        times; P presses New task. Export only shows E, a key the app binds itself. Each key shows
+        on hover or focus.
       </DemoNote>
     </Stack>
   )
@@ -294,7 +295,7 @@ export const pageHeaderDemos = {
         name: "hotkeyHint",
         type: "boolean",
         description:
-          "Whether a `Kbd` hint in the button shows the `hotkey`. Defaults to `true`, and to `false` on an icon-only button.",
+          "Whether a tooltip shows the `hotkey`. Defaults to `true`, and to `false` on an icon-only button.",
       },
     ],
     snippet: `<PageAction label="New task" Icon={IconPlus} onClick={addTask} hotkey="p" />

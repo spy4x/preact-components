@@ -19,6 +19,7 @@ import {
   type PricingPlan,
   PricingTable,
   Stack,
+  StruckPrice,
   SubscriptionStatus,
   UpgradePrompt,
 } from "@spy4x/preact-ui"
@@ -90,7 +91,8 @@ const DEMO_PLANS: PricingPlan[] = [
  * `pending`, the way an app does while it opens checkout, until "Clear pending" stands in for that
  * work ending; the count shows a pending table refusing a second choice. Two more switches leave
  * `pending` alone, for a callback that returns at once, and make the callback throw, which shows
- * the `failed` label and hands the error to `reportError`.
+ * the `failed` label and hands the error to `reportError`. Another holds the next failure until it
+ * is unchecked, so you can switch billing periods before the promise rejects.
  */
 function PricingTableDemo() {
   const callbackOn = useSignal(true)
@@ -99,6 +101,8 @@ function PricingTableDemo() {
   const pending = useSignal(false)
   const marksPending = useSignal(true)
   const fails = useSignal(false)
+  const delay = useSignal(false)
+  const release = useSignal<(() => void) | undefined>()
 
   return (
     <Stack>
@@ -124,6 +128,16 @@ function PricingTableDemo() {
         >
           Make onChoose fail
         </Checkbox>
+        <Checkbox
+          checked={delay.value}
+          onChange={(event) => {
+            delay.value = event.currentTarget.checked
+            if (!delay.value) release.value?.()
+          }}
+          data-e2e="pricing-delay"
+        >
+          Hold the next failure until unchecked
+        </Checkbox>
       </Cluster>
       <PricingTable
         plans={DEMO_PLANS}
@@ -133,7 +147,16 @@ function PricingTableDemo() {
           ? (plan) => {
             chosen.value = plan.id
             calls.value += 1
-            if (fails.value) throw new Error("The demo's onChoose failed on purpose")
+            if (fails.value) {
+              const error = new Error("The demo's onChoose failed on purpose")
+              if (!delay.value || release.value) throw error
+              return new Promise<never>((_, reject) => {
+                release.value = () => {
+                  release.value = undefined
+                  reject(error)
+                }
+              })
+            }
             if (marksPending.value) pending.value = true
           }
           : undefined}
@@ -286,8 +309,57 @@ function PlanOfferDemo() {
   return (
     <Stack>
       <PlanOfferPair />
+      <PlanOfferTwoWays />
+      <PlanOfferCompare />
       <PlanOfferTrio />
     </Stack>
+  )
+}
+
+/** A settings line whose current price is lower than the regular one. */
+function StruckPriceDemo() {
+  return (
+    <Stack gap="sm">
+      <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span class="text-3xl font-semibold">
+          <bdi>$3 a month</bdi>
+        </span>
+        <StruckPrice amount="$4" label="regular price" showLabel class="text-xl" />
+      </p>
+      <p class="text-sm text-muted">
+        You keep $3 while you stay subscribed. The regular price is $4 a month.
+      </p>
+    </Stack>
+  )
+}
+
+/** A launch offer: each current amount with the later, standard one struck out after it. */
+function PlanOfferCompare() {
+  const note = "Launch offer. The standard price applies once it ends."
+  return (
+    <Grid data-e2e="plan-card-compare">
+      <PlanCard
+        planName="Lifetime"
+        description="Pay once"
+        price="$99"
+        compare={{ price: "$149", label: "standard price", note }}
+        features={["One payment, no renewal"]}
+        action={{ href: "#plan-card-offer", children: "Buy Lifetime" }}
+        subgrid
+        headingLevel={4}
+      />
+      <PlanCard
+        planName="Subscription"
+        description="Pay as you go"
+        price="$3 a month"
+        priceNote="or $30 a year"
+        compare={{ price: "$4", priceNote: "$40", label: "standard price", note }}
+        features={["Cancel at any time"]}
+        action={{ href: "#plan-card-offer", children: "Subscribe" }}
+        subgrid
+        headingLevel={4}
+      />
+    </Grid>
   )
 }
 
@@ -323,6 +395,25 @@ function PlanOfferTrio() {
   )
 }
 
+/** One plan paid two ways: the second price beside the first, or below it on a narrow card. */
+function PlanOfferTwoWays() {
+  return (
+    <div class="max-w-md" data-e2e="plan-card-two-ways">
+      <PlanCard
+        planName="Household"
+        description="One plan, paid monthly or once"
+        price="$6 a month"
+        priceNote="or $60 a year, 2 months free"
+        secondPrice={{ price: "or $150 once", notes: ["One payment, no renewal"] }}
+        features={["Up to 6 people", "Export everything to a file at any time"]}
+        action={{ href: "#plan-card-offer", children: "Create an account" }}
+        notes={<p>30-day money-back guarantee.</p>}
+        headingLevel={4}
+      />
+    </div>
+  )
+}
+
 /** Two plans, one highlighted and one with no price. */
 function PlanOfferPair() {
   return (
@@ -332,6 +423,13 @@ function PlanOfferPair() {
         description="Hosted and updated for you"
         price="$4 a month"
         priceNote="or $40 a year, 2 months free"
+        compare={{
+          price: "$5",
+          priceNote: "$50",
+          label: "Regular price",
+          showLabel: true,
+          note: "The regular price applies after the first year.",
+        }}
         features={[
           "Up to 6 people, each with their own login",
           "Readable offline on every device",
@@ -348,6 +446,7 @@ function PlanOfferPair() {
           </>
         }
         highlighted
+        showRecommendation
         subgrid
         headingLevel={4}
       />
@@ -366,7 +465,7 @@ function PlanOfferPair() {
 export const billingDemos = {
   PricingTable: {
     summary:
-      "Plans side by side, each with a Choose form that posts its ID, and a monthly or yearly toggle that needs no script.",
+      "Switch between monthly and yearly billing without JavaScript using labels that wrap and stay at least 44 px tall on phones and 36 px tall from sm up.",
     wide: true,
     props: [
       {
@@ -379,14 +478,14 @@ export const billingDemos = {
         name: "onChoose",
         type: "(plan: PricingPlan) => unknown",
         description:
-          "Takes the choice over from the form post once the script runs. That form refuses another submit until a returned promise settles; a throw or a rejection goes to `reportError` and shows the `failed` label.",
+          "Takes over the form post once the script runs. The form refuses another submit until the promise settles. A throw or rejection goes to `reportError`. Only a failure of the latest choice updates the live region under Choose, or below the switch if the plan is hidden. It names the plan and its billing period, if any. A new choice clears it.",
       },
       {
         name: "pending",
         type: "boolean",
         default: "false",
         description:
-          "Disables every plan's form and shows a spinner on each Choose; a second choice is refused, with or without a script. Focus parked by the wait returns to Choose when it ends. Clear it on a back/forward-cache restore (`pageshow` with `persisted`).",
+          "Disables every plan's form and shows a spinner on each Choose. A second choice is refused, with or without a script. When the wait ends, focus returns to the last Choose button pressed unless you moved it elsewhere. Clear pending on a back/forward-cache restore (`pageshow` with `persisted`).",
       },
       {
         name: "action",
@@ -403,7 +502,7 @@ export const billingDemos = {
         name: "defaultInterval",
         type: "BillingIntervalValue",
         default: "BillingInterval.Month",
-        description: "The interval shown first.",
+        description: "The initial interval. Choices made before JavaScript loads are kept.",
       },
       {
         name: "labels",
@@ -421,7 +520,7 @@ export const billingDemos = {
         name: "locale",
         type: "string",
         description:
-          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one.",
+          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one. Arabic prices keep the letters and symbol in `US$` in that order.",
       },
     ],
     snippet: `<PricingTable
@@ -470,6 +569,18 @@ export const billingDemos = {
         description: 'A second price line, such as "or $40 a year".',
       },
       {
+        name: "secondPrice",
+        type: "{ price: string; notes?: string[] }",
+        description:
+          "A second way to pay for the same plan, such as once: beside the price on a wide card, below it on a narrow one.",
+      },
+      {
+        name: "compare",
+        type: "PlanComparison",
+        description:
+          "Amounts struck out after `price` and `priceNote`. Set `showLabel` to display the spoken `label` before each. The visible `note` explains the offer. With `secondPrice`, name the payment option in the note because it sits under both options.",
+      },
+      {
         name: "features",
         type: "string[]",
         description: "What the plan includes, a list with a check mark per line.",
@@ -491,6 +602,13 @@ export const billingDemos = {
         type: "boolean",
         default: "false",
         description: "A stronger border, to set the card apart from those beside it.",
+      },
+      {
+        name: "showRecommendation",
+        type: "boolean",
+        default: "false",
+        description:
+          'Show "Recommended" under the highlighted plan’s name. Translate it with `labels.recommendation`.',
       },
       {
         name: "subgrid",
@@ -568,8 +686,67 @@ export const billingDemos = {
   notes={<p>30-day money-back guarantee.</p>}
   highlighted
   subgrid
+/>
+
+<PlanCard
+  planName="Household"
+  price="$6 a month"
+  secondPrice={{ price: "or $150 once", notes: ["One payment, no renewal"] }}
+  action={{ href: "/signup", children: "Create an account" }}
+/>
+
+<PlanCard
+  planName="Subscription"
+  highlighted
+  showRecommendation
+  price="$3 a month"
+  priceNote="or $30 a year"
+  compare={{
+    price: "$4",
+    priceNote: "$40",
+    label: "standard price",
+    showLabel: true,
+    note: "Launch offer. The standard price applies once it ends.",
+  }}
 />`,
     render: () => <PlanCardDemo />,
+  },
+  StruckPrice: {
+    summary:
+      "A regular amount struck out after a lower current one, next to a visible line that says what the struck amount is.",
+    props: [
+      {
+        name: "amount",
+        type: "string",
+        description: 'The amount to strike out, formatted by the caller, such as "$4".',
+      },
+      {
+        name: "label",
+        type: "string",
+        description:
+          'Spoken before the amount, such as "regular price", because a struck line is not spoken.',
+      },
+      {
+        name: "showLabel",
+        type: "boolean",
+        default: "false",
+        description: "Show the label before the struck amount.",
+      },
+      {
+        name: "class",
+        type: "string",
+        description: "Extra classes, usually the text size.",
+      },
+    ],
+    snippet: `<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+  <span class="text-3xl font-semibold"><bdi>$3 a month</bdi></span>
+  <StruckPrice amount="$4" label="regular price" showLabel class="text-xl" />
+</p>
+<p class="text-sm text-muted">
+  You keep $3 while you stay subscribed. The regular price is $4 a month.
+</p>`,
+    wide: false,
+    render: () => <StruckPriceDemo />,
   },
   UpgradePrompt: {
     summary:

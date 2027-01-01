@@ -18,6 +18,7 @@ export default {
     "other": "未読{count}件",
   },
   "AppShell.notifications": "通知",
+  "AppShell.switcher": "ワークスペース",
   "AuthForm.busy": "少々お待ちください…",
   "AuthForm.code": "ワンタイムコード",
   "AuthForm.codeHint": "お送りしたコードを入力してください。",
@@ -131,6 +132,9 @@ export default {
   "SyncStatus.syncing": "同期中…",
   "SyncStatus.waiting": {
     "other": "{count}件の変更が同期待ち",
+  },
+  "UnsentChangesDialog.batchTitle": {
+    "other": "変更は合計{count}件",
   },
   "UnsentChangesDialog.body":
     "オフライン中や通信が遅いときに行った変更です。まだサーバーに届いていません。",

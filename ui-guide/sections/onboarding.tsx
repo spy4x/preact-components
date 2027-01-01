@@ -209,7 +209,13 @@ const TOUR_STEPS: readonly TourStep[] = [
   },
 ]
 
+const SEARCH_STEPS: readonly TourStep[] = [
+  TOUR_STEPS[0],
+  { ...TOUR_STEPS[0], id: "scope", body: "Search looks through every project." },
+]
+
 function TourDemo() {
+  const steps = useSignal(TOUR_STEPS)
   const open = useSignal(false)
   const index = useSignal(0)
   const closed = useSignal("nothing yet")
@@ -221,11 +227,22 @@ function TourDemo() {
         <Button
           data-e2e="tour-start"
           onClick={() => {
+            steps.value = TOUR_STEPS
             index.value = 0
             open.value = true
           }}
         >
           Start the tour
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            steps.value = SEARCH_STEPS
+            index.value = 0
+            open.value = true
+          }}
+        >
+          Search tips
         </Button>
       </Cluster>
       <Cluster>
@@ -267,7 +284,7 @@ function TourDemo() {
       </DemoNote>
       <DemoNote e2e="tour-closed">onClose last said: {closed.value}.</DemoNote>
       <Tour
-        steps={TOUR_STEPS}
+        steps={steps.value}
         open={open.value}
         index={index.value}
         onIndexChange={(next) => index.value = next}
@@ -296,11 +313,18 @@ function TourDemo() {
 }
 
 /** The sides the `Coachmark` demo offers, in the order of its `Select`. */
-const COACHMARK_SIDES: readonly CoachmarkPlacement[] = ["right", "bottom", "left", "top"]
+const COACHMARK_SIDES: readonly CoachmarkPlacement[] = [
+  "end",
+  "start",
+  "right",
+  "bottom",
+  "left",
+  "top",
+]
 
 function CoachmarkDemo() {
   const open = useSignal(false)
-  const placement = useSignal<CoachmarkPlacement>("right")
+  const placement = useSignal<CoachmarkPlacement>("end")
   const closed = useSignal("nothing yet")
   const target = useRef<HTMLDivElement>(null)
 
@@ -425,8 +449,8 @@ export const onboardingDemos = {
         name: "steps",
         type: "{ id, target, title, body?, placement? }[]",
         description:
-          "The stops in order; `target` is a ref, or a CSS selector, which names its first " +
-          "visible match.",
+          "The stops in order. A selector prefers an exposed match. Each new step brings its " +
+          "target into view, even from behind a sticky header, and focuses the heading again.",
       },
       { name: "open", type: "boolean", description: "Whether the tour is shown. The app owns it." },
       {
@@ -496,7 +520,14 @@ const index = useSignal(0)
         name: "target",
         type: "string | RefObject<HTMLElement>",
         description:
-          "The control it points at: a ref, or a CSS selector, which names its first visible match.",
+          "A ref or selector. Opening the hint scrolls a fully covered target into view. " +
+          "Go to follows the highlight to an exposed match and stays disabled " +
+          "for disabled controls. If Go to disappears while focused, the heading takes focus.",
+      },
+      {
+        name: "stepId",
+        type: "string",
+        description: "Change it to reveal the target and refocus the heading, as in Search tips.",
       },
       { name: "title", type: "string", description: "The heading, which also names it." },
       {
@@ -506,10 +537,10 @@ const index = useSignal(0)
       },
       {
         name: "placement",
-        type: `"top" | "right" | "bottom" | "left"`,
+        type: `"top" | "right" | "bottom" | "left" | "start" | "end"`,
         default: `"bottom"`,
         description:
-          "The side of the target; it flips when there is no room and stays inside the window.",
+          "Start and end follow the target’s text direction. The hint flips when there is no room and stays inside the window.",
       },
       {
         name: "onClose",
@@ -526,7 +557,8 @@ const index = useSignal(0)
         name: "goToLabel",
         type: "(targetName: string) => string",
         default: "`Go to ${targetName}`",
-        description: "The button that focuses and clicks the target, then asks to close.",
+        description: "The button that focuses and clicks the target, then asks to close. " +
+          "A quick second click in the same spot is ignored.",
       },
       { name: "footer", type: "ComponentChildren", description: "Controls of the app's own." },
       {
@@ -539,7 +571,7 @@ const index = useSignal(0)
   open={showHint.value}
   target={exportButton}
   title="New: export to CSV"
-  placement="right"
+  placement="end"
   onClose={() => showHint.value = false}
 >
   Download every row as a spreadsheet.

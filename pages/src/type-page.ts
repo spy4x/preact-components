@@ -40,15 +40,17 @@ const ARABIC: TypePageText = {
 }
 
 /**
- * The same page in English. The hyphen and the en dash are on purpose: U+2010 is in the range the
- * upstream package gives its Arabic file, and the page proves it no longer downloads the face.
+ * The same page in English. The hyphen, en dash, ZWNJ (U+200C) and ZWJ (U+200D) are on purpose:
+ * U+200C, U+200D and U+2010 are in the range the upstream package gives its Arabic file, and the
+ * page proves they no longer download the face.
  */
 const ENGLISH: TypePageText = {
   lang: "en",
   dir: "ltr",
   title: "Arabic type, English page",
   heading: "Welcome to the app",
-  body: "A sample text with no Arabic letter in it: a hyphen‐like mark – and a dash.",
+  body:
+    "A sample text with no Arabic letter in it: a hyphen‐like mark – a dash, a zero\u200Cwidth non-joiner and a zero\u200Dwidth joiner.",
   emphasis: "Emphasised text",
   slanted: "Slanted text",
 }

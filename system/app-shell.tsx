@@ -16,6 +16,7 @@
  */
 
 import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import {
   IconAlertTriangle,
   IconBell,
@@ -55,6 +56,7 @@ import {
   focusRing,
   iconsCell,
   iconsCellLabel,
+  isEmptySlot,
   RailCell,
   sectionRule,
 } from "./rail-parts.tsx"
@@ -70,10 +72,16 @@ export interface AppShellItem extends RailItem {
   Icon: ComponentType<IconProps>
 }
 
-/** The realtime connection's state, as an app's socket reports it. */
+/**
+ * Realtime socket state shown by `AppShell`: `"idle"`, `"connecting"`, `"open"`, `"closed"`, or
+ * `"reconnecting"`.
+ */
 export type AppShellConnection = "idle" | "connecting" | "open" | "closed" | "reconnecting"
 
-/** {@link AppShellProps.notifications}: where the bell leads and how many are unread. */
+/**
+ * `AppShell` bell configuration: destination `href`, optional `unread` badge count, and
+ * `keyshortcuts`.
+ */
 export interface AppShellNotifications {
   href: string
   /** Drawn as a badge on the bell and the account tab; "99+" past 99. */
@@ -87,7 +95,10 @@ export interface AppShellNotifications {
   keyshortcuts?: readonly string[]
 }
 
-/** {@link AppShellProps.account}: the signed-in person and what their menu offers. */
+/**
+ * `AppShell` account menu config: optional `user`, `headerHref`, `headerKeyshortcuts`, `items`,
+ * `language`, `theme`, `onThemeChange`, `signOut`, and role `tag`.
+ */
 export interface AppShellAccount {
   /**
    * The signed-in person. Left out while the app does not know yet: the avatar's place shows a
@@ -162,6 +173,8 @@ export interface AppShellLabels {
   accountMenu?: Omit<AccountMenuLabels, "trigger">
   /** The words a key shortcut's hint shows in a tooltip, as `RailLabels.kbd`. */
   kbd?: Partial<KbdLabels>
+  /** The heading over the switcher in the phone sheet. Defaults to `"Workspace"`. */
+  switcher?: string
 }
 
 /** Everything `AppShell` draws comes from here. */
@@ -180,7 +193,8 @@ export interface AppShellProps {
   navigate?: (href: string) => void
   /**
    * The workspace switcher: a 40 px tile with its menu in the column (`"rail"`), the group list in
-   * the sheet (`"sheet"`). Left out, the column's top zone is empty.
+   * the sheet (`"sheet"`), under a "Workspace" heading (`labels.switcher`) unless it draws nothing
+   * there. Left out, the column's top zone is empty.
    */
   switcher?: (place: RailPlace) => ComponentChildren
   /** The bell. Left out, there is none. */
@@ -233,7 +247,7 @@ function defaultTrigger(
 }
 
 /** The account cell's trigger: a 48 px cell, taller with a tag under the avatar. */
-const accountTrigger = cn(
+const accountTrigger = join(
   "flex size-12 cursor-pointer items-center justify-center rounded-[var(--radius-primary,0.5rem)] motion-safe:transition-[color,background-color] motion-safe:duration-150",
   "hover:bg-[var(--color-hover,oklch(0.967_0.003_264.542))] [[data-theme=ink]_&]:hover:bg-canvas",
   focusRing,
@@ -246,7 +260,7 @@ const accountTrigger = cn(
 const accountPanel = "bottom-0 start-[calc(100%+1.25rem)] mb-0 rounded-[var(--radius-card,0.75rem)]"
 
 /** A row of the sheet's account section. */
-const sheetRow = cn(
+const sheetRow = join(
   "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[var(--radius-primary,0.5rem)] px-3 py-2 text-start text-sm font-medium",
   focusRing,
   entryIdle,
@@ -349,6 +363,114 @@ function SheetControl(
   )
 }
 
+/** Draw the account controls in the mobile sheet once the user is known. */
+function renderSheetAccount(
+  { account, navigate, labels }: AppShellProps,
+  translator: Translator<string>,
+  themeId: string,
+  openLanguage: () => void,
+): JSX.Element | null {
+  const { user, tag } = account
+  if (!user) return null
+  const themes: readonly [AccountMenuTheme, string][] = [
+    [
+      "system",
+      labels?.accountMenu?.system ?? translate(translator, "AccountMenu.system", "System"),
+    ],
+    ["light", labels?.accountMenu?.light ?? translate(translator, "AccountMenu.light", "Light")],
+    ["dark", labels?.accountMenu?.dark ?? translate(translator, "AccountMenu.dark", "Dark")],
+  ]
+
+  return (
+    <div class="flex flex-col gap-1 py-2 first:pt-0" data-e2e="app-shell-sheet-account">
+      {account.headerHref === undefined
+        ? (
+          <div
+            class="flex items-center gap-3 px-3 py-2"
+            data-e2e="app-shell-sheet-account-header"
+          >
+            <AccountIdentity user={user} tag={tag} wrap />
+          </div>
+        )
+        : (
+          <SheetControl
+            href={account.headerHref}
+            navigate={navigate}
+            keyshortcuts={account.headerKeyshortcuts}
+            dataE2E="app-shell-sheet-account-header"
+            after={<IconChevronRight class="size-4 shrink-0 text-muted" />}
+          >
+            <AccountIdentity user={user} tag={tag} wrap />
+          </SheetControl>
+        )}
+      {(account.items ?? []).map((item, index) => (
+        <AccountEntry
+          key={`${index}-${item.label}`}
+          item={item}
+          navigate={navigate}
+          Control={SheetControl}
+        />
+      ))}
+      {account.language && (
+        <SheetControl
+          onClick={openLanguage}
+          dataE2E="app-shell-sheet-language"
+        >
+          <AccountLanguage
+            label={labels?.accountMenu?.language ??
+              translate(translator, "AccountMenu.language", "Language")}
+            language={account.language}
+          />
+        </SheetControl>
+      )}
+      {account.onThemeChange && (
+        <div role="radiogroup" aria-labelledby={themeId} data-e2e="app-shell-sheet-theme">
+          <div id={themeId} class="px-3 pt-2 pb-1 text-xs font-medium text-muted">
+            {labels?.accountMenu?.theme ?? translate(translator, "AccountMenu.theme", "Theme")}
+          </div>
+          <div class="flex gap-1 px-3">
+            {themes.map(([value, label]) => {
+              const checked = (account.theme ?? "system") === value
+              // The radio covers its segment, invisible, so it takes the click and draws the
+              // focus ring; the label's text names it. The sheet stays open on a choice.
+              return (
+                <label
+                  key={value}
+                  class={cn(
+                    "relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-[var(--radius-primary,0.5rem)] px-2 text-sm font-medium",
+                    checked ? entryCurrent : entryIdle,
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name={`${themeId}-choice`}
+                    value={value}
+                    checked={checked}
+                    class={cn(
+                      "absolute inset-0 m-0 cursor-pointer appearance-none rounded-[var(--radius-primary,0.5rem)] bg-transparent",
+                      focusRing,
+                    )}
+                    onChange={() => account.onThemeChange?.(value)}
+                    data-e2e={`app-shell-theme-${value}`}
+                  />
+                  {/* Painted above the transparent radio so axe reads its contrast; clicks still hit the input. */}
+                  <span class="pointer-events-none relative">{label}</span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {account.signOut && (
+        <>
+          <div role="separator" class="my-1 border-t border-subtle" />
+          <AccountEntry item={account.signOut} navigate={navigate} Control={SheetControl} />
+        </>
+      )}
+    </div>
+  )
+}
+
 /**
  * The frame every app draws: a skip link, the 72 px rail from `md`, the page in one centred column,
  * and on a phone the tab bar and its sheet.
@@ -408,6 +530,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
       ((name: string, tag?: string, email?: string) =>
         defaultTrigger(translator, name, tag, email)))(user.name, tag, user.email)
   const themeId = useId()
+  const switcherId = useId()
   const languageOpen = useSignal(false)
   // The menu draws the keys only on a linked header row. Without keys the menu fits its content
   // from 240 up to 320 px, the cap `AccountMenu` sets; with keys up to 448 px, so a long name
@@ -423,7 +546,9 @@ export function AppShell(props: AppShellProps): JSX.Element {
     counter: notifications.unread,
     keyshortcuts: notifications.keyshortcuts,
   }
-  const bellCurrent = bell && currentStates([bell], undefined, currentPath).get(bell)
+  // The bell competes by path only. Its internal key isn't a destination key supplied by the app.
+  const matches = bell && currentStates([...items, bell], currentKey, currentPath, bell)
+  const bellCurrent = bell && matches?.get(bell)
   // Every entry here has an `href`, so `navigate` only ever receives one.
   const entryPorts = {
     navigate,
@@ -432,14 +557,6 @@ export function AppShell(props: AppShellProps): JSX.Element {
     primary: false,
     kbdLabels: labels?.kbd,
   }
-  const themes: readonly [AccountMenuTheme, string][] = [
-    [
-      "system",
-      labels?.accountMenu?.system ?? translate(translator, "AccountMenu.system", "System"),
-    ],
-    ["light", labels?.accountMenu?.light ?? translate(translator, "AccountMenu.light", "Light")],
-    ["dark", labels?.accountMenu?.dark ?? translate(translator, "AccountMenu.dark", "Dark")],
-  ]
 
   const railBottom = (
     <>
@@ -453,7 +570,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
             )}
           >
             <IconAlertTriangle class="size-6 shrink-0" />
-            <span class={iconsCellLabel}>{connectionWord}</span>
+            <span class={iconsCellLabel} dir="auto">{connectionWord}</span>
           </span>
         </RailCell>
       )}
@@ -495,93 +612,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
           <Entry item={bell} place="sheet" current={bellCurrent} {...entryPorts} />
         </div>
       )}
-      {user && (
-        <div class="flex flex-col gap-1 py-2 first:pt-0" data-e2e="app-shell-sheet-account">
-          {account.headerHref === undefined
-            ? (
-              <div
-                class="flex items-center gap-3 px-3 py-2"
-                data-e2e="app-shell-sheet-account-header"
-              >
-                <AccountIdentity user={user} tag={tag} wrap />
-              </div>
-            )
-            : (
-              <SheetControl
-                href={account.headerHref}
-                navigate={navigate}
-                keyshortcuts={account.headerKeyshortcuts}
-                dataE2E="app-shell-sheet-account-header"
-                after={<IconChevronRight class="size-4 shrink-0 text-muted" />}
-              >
-                <AccountIdentity user={user} tag={tag} wrap />
-              </SheetControl>
-            )}
-          {(account.items ?? []).map((item, index) => (
-            <AccountEntry
-              key={`${index}-${item.label}`}
-              item={item}
-              navigate={navigate}
-              Control={SheetControl}
-            />
-          ))}
-          {account.language && (
-            <SheetControl
-              onClick={() => languageOpen.value = true}
-              dataE2E="app-shell-sheet-language"
-            >
-              <AccountLanguage
-                label={labels?.accountMenu?.language ??
-                  translate(translator, "AccountMenu.language", "Language")}
-                language={account.language}
-              />
-            </SheetControl>
-          )}
-          {account.onThemeChange && (
-            <div role="radiogroup" aria-labelledby={themeId} data-e2e="app-shell-sheet-theme">
-              <div id={themeId} class="px-3 pt-2 pb-1 text-xs font-medium text-muted">
-                {labels?.accountMenu?.theme ?? translate(translator, "AccountMenu.theme", "Theme")}
-              </div>
-              <div class="flex gap-1 px-3">
-                {themes.map(([value, label]) => {
-                  const checked = (account.theme ?? "system") === value
-                  // The radio covers its segment, invisible, so it takes the click and draws the
-                  // focus ring; the label's text names it. The sheet stays open on a choice.
-                  return (
-                    <label
-                      key={value}
-                      class={cn(
-                        "relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-[var(--radius-primary,0.5rem)] px-2 text-sm font-medium",
-                        checked ? entryCurrent : entryIdle,
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={`${themeId}-choice`}
-                        value={value}
-                        checked={checked}
-                        class={cn(
-                          "absolute inset-0 m-0 cursor-pointer appearance-none rounded-[var(--radius-primary,0.5rem)] bg-transparent",
-                          focusRing,
-                        )}
-                        onChange={() => account.onThemeChange?.(value)}
-                        data-e2e={`app-shell-theme-${value}`}
-                      />
-                      {label}
-                    </label>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-          {account.signOut && (
-            <>
-              <div role="separator" class="my-1 border-t border-subtle" />
-              <AccountEntry item={account.signOut} navigate={navigate} Control={SheetControl} />
-            </>
-          )}
-        </div>
-      )}
+      {renderSheetAccount(props, translator, themeId, () => languageOpen.value = true)}
     </div>
   )
 
@@ -592,9 +623,20 @@ export function AppShell(props: AppShellProps): JSX.Element {
         variant="icons"
         items={items}
         currentKey={currentKey}
-        currentPath={currentPath}
+        currentPath={bellCurrent && matches?.size === 1 ? undefined : currentPath}
         navigate={navigate}
-        top={switcher}
+        top={switcher && ((place) => {
+          const content = switcher(place)
+          if (place === "rail" || isEmptySlot(content)) return content
+          return (
+            <div role="group" aria-labelledby={switcherId}>
+              <h3 id={switcherId} class="px-3 pt-2 pb-1 text-xs font-medium text-muted">
+                {labels?.switcher ?? translate(translator, "AppShell.switcher", "Workspace")}
+              </h3>
+              {content}
+            </div>
+          )
+        })}
         bottom={(place) => place === "rail" ? railBottom : sheetBottom}
         moreTab={{
           icon: user

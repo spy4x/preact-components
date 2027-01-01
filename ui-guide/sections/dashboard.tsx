@@ -32,10 +32,78 @@ const demoWidgets = [
   { id: "trend", title: "Notes over time", size: "full" },
 ] as const
 
+const gridDemoWidgets = [
+  { id: "count", title: "Notes", size: "stat" },
+  { id: "changed", title: "Notes changed today", size: "stat" },
+  { id: "shared", title: "Shared", size: "stat" },
+  { id: "archived", title: "Archived", size: "stat" },
+  { id: "trend", title: "Notes over time", size: "full" },
+] as const
+
+const minStatWidths = ["10rem", "14rem", "16rem"] as const
+
 const statuses: readonly WidgetStatus[] = ["ready", "loading", "error", "empty"]
+
+/**
+ * Three dashboard grids: the default minimum stat width with four stats and with three, and a
+ * switchable width.
+ */
+function DashboardGridDemo() {
+  const minStatWidth = useSignal<string>("16rem")
+  const items = () =>
+    gridDemoWidgets.map((widget) => ({
+      id: widget.id,
+      size: widget.size,
+      content: (
+        <WidgetCard title={widget.title} status="ready" loadingLabel="Loading">
+          <WidgetStat value={widget.size === "stat" ? 12 : "…"} />
+        </WidgetCard>
+      ),
+    }))
+  return (
+    <Stack gap="lg">
+      <div data-e2e="dashboard-grid-default">
+        <DashboardGrid label="Default demo widgets" items={items()} />
+      </div>
+      <div data-e2e="dashboard-grid-odd">
+        <DashboardGrid
+          label="Odd count demo widgets"
+          items={items().filter((each) => each.id !== "archived")}
+        />
+      </div>
+      <Stack gap="sm">
+        <Cluster gap="sm" align="center">
+          <span id="dashboard-grid-min-label" class="text-sm text-muted">Minimum stat width</span>
+          <Cluster gap="sm" role="group" aria-labelledby="dashboard-grid-min-label">
+            {minStatWidths.map((width) => (
+              <Button
+                key={width}
+                variant={minStatWidth.value === width ? "secondary" : "ghost"}
+                size="md"
+                aria-pressed={minStatWidth.value === width ? "true" : "false"}
+                data-e2e={`dashboard-grid-min-${width}`}
+                onClick={() => minStatWidth.value = width}
+              >
+                {width}
+              </Button>
+            ))}
+          </Cluster>
+        </Cluster>
+        <div data-e2e="dashboard-grid-custom">
+          <DashboardGrid
+            label="Custom width demo widgets"
+            minStatWidth={minStatWidth.value}
+            items={items()}
+          />
+        </div>
+      </Stack>
+    </Stack>
+  )
+}
 
 /** A widget card whose status the reader switches, and whose retry is counted. */
 function WidgetCardDemo() {
+  const caption = "1–30 Jun\nAt 14:02"
   const status = useSignal<WidgetStatus>("ready")
   const retries = useSignal(0)
   return (
@@ -56,7 +124,8 @@ function WidgetCardDemo() {
       </Cluster>
       <WidgetCard
         title="Notes"
-        caption="In the group now"
+        href="#demo-WidgetStat"
+        caption={caption}
         status={status.value}
         loadingLabel="Loading the note count"
         errorMessage="We could not load the note count. Check your connection and try again."
@@ -158,6 +227,11 @@ export const dashboardDemos = {
       },
       { name: "title", type: "string", description: "The heading; with `href`, a link." },
       {
+        name: "caption",
+        type: "ComponentChildren",
+        description: "Muted text below the title. Use `\\n` to start a new line.",
+      },
+      {
         name: "menu",
         type: "ComponentChildren",
         description: "`DropdownItem`s for the card's three-dots menu.",
@@ -189,7 +263,8 @@ export const dashboardDemos = {
     ],
     snippet: `<WidgetCard
   title="Notes"
-  caption="In the group now"
+  href="#demo-WidgetStat"
+  caption={"1–30 Jun\\nAt 14:02"}
   status={count.status}
   loadingLabel="Loading the note count"
   errorMessage="We could not load the note count."
@@ -206,6 +281,17 @@ export const dashboardDemos = {
     wide: false,
     props: [
       { name: "value", type: "string | number", description: "The number, already formatted." },
+      {
+        name: "valueLabel",
+        type: "string",
+        description: "What a screen reader reads in place of a shortened value.",
+      },
+      {
+        name: "sizeBy",
+        type: "string",
+        description:
+          "The number alone, when the value adds a word to it, so the word does not make the number smaller.",
+      },
       {
         name: "lines",
         type: "ComponentChildren[]",
@@ -239,6 +325,33 @@ export const dashboardDemos = {
         >
           <WidgetStat value="₫1,234,567,890" lines={["In an 18 rem card"]} />
         </WidgetCard>
+        <div class="flex flex-wrap gap-4">
+          {["₫ 1.111.111.111", "-₫8,888,888,888"].map((amount) => (
+            <WidgetCard
+              key={amount}
+              title="Balance"
+              status="ready"
+              loadingLabel="Loading the balance"
+              class="w-40"
+              dataE2E="widget-stat-billions"
+            >
+              <WidgetStat value={amount} />
+            </WidgetCard>
+          ))}
+        </div>
+        <WidgetCard
+          title="Balance"
+          status="ready"
+          loadingLabel="Loading the balance"
+          class="w-72"
+          dataE2E="widget-stat-size-by"
+        >
+          <WidgetStat
+            value="about ₫1,234,567,890"
+            sizeBy="₫1,234,567,890"
+            lines={["As large as the number alone"]}
+          />
+        </WidgetCard>
       </div>
     ),
   },
@@ -261,21 +374,8 @@ export const dashboardDemos = {
       },
     ],
     snippet:
-      `<DashboardGrid label="Widgets" items={widgets.map((w) => ({ id: w.id, size: w.size, content: w.render() }))} />`,
-    render: () => (
-      <DashboardGrid
-        label="Demo widgets"
-        items={demoWidgets.map((widget) => ({
-          id: widget.id,
-          size: widget.size,
-          content: (
-            <WidgetCard title={widget.title} status="ready" loadingLabel="Loading">
-              <WidgetStat value={widget.size === "stat" ? 12 : "…"} />
-            </WidgetCard>
-          ),
-        }))}
-      />
-    ),
+      `<DashboardGrid label="Widgets" minStatWidth="16rem" items={widgets.map((w) => ({ id: w.id, size: w.size, content: w.render() }))} />`,
+    render: () => <DashboardGridDemo />,
   },
   LayoutCustomiser: {
     summary:
@@ -308,7 +408,7 @@ export const dashboardDemos = {
         type: "Partial<SortableListLabels>",
         default: "English",
         description:
-          "The inner list's words: each handle's name, the keyboard instructions and the announcements.",
+          "The inner list's words: each handle's name, its Move menu, the keyboard instructions and the announcements.",
       },
     ],
     snippet: `<LayoutCustomiser

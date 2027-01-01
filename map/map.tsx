@@ -98,8 +98,8 @@ export interface LeafletMapProps {
   /** That heading's level, so it fits the page's outline. Defaults to `3`. */
   listHeadingLevel?: 2 | 3 | 4 | 5 | 6
   /**
-   * The status word each pin's accessible name and each list row say after the label, so the
-   * status never reaches anyone as a colour alone. Defaults to `"on"`, `"off"` and
+   * The status word each pin's tooltip and accessible name and each list row say after the label,
+   * so the status never reaches anyone as a colour alone. Defaults to `"on"`, `"off"` and
    * `"status unknown"`.
    */
   statusLabels?: Partial<Record<MapMarkerStatus, string>>
@@ -238,10 +238,10 @@ export function LeafletMap(
       <div class={cn(BOX_BASE, DEFAULT_SIZE, className)} data-e2e="map-box">
         <div ref={containerRef} class="absolute inset-0" role="group" aria-label={label} />
         <p
-          class="absolute right-0 bottom-0 z-[1000] rounded-tl bg-surface px-1 py-px text-xs text-muted"
+          class="absolute end-0 bottom-0 z-[1000] max-w-full rounded-ss bg-surface px-1 py-px text-end text-xs wrap-anywhere text-muted"
           data-e2e="map-attribution"
         >
-          {attribution}
+          <bdi>{attribution}</bdi>
         </p>
       </div>
       <MarkerList

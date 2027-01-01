@@ -6,9 +6,10 @@ The owner decided this on 2026-09-25
 
 ## Why one version for every package
 
-`deno publish` writes a sibling import as a caret range: `system` imports `@spy4x/preact-cn`,
-and the published `system` asks for `jsr:@spy4x/preact-cn@^19.0.0`. A caret accepts every later
-`19.x`. If the packages were published at different versions, a consumer's lockfile
+`deno publish` writes a sibling import as a caret range. For example, when publishing version
+`20.0.0`, it writes the `system` import of `@spy4x/preact-cn` as `jsr:@spy4x/preact-cn@^20.0.0`.
+That range accepts stable versions from `20.0.0` up to but excluding `21.0.0`.
+If the packages were published at different versions, a consumer's lockfile
 could combine a `ui` with a `cn` that nobody tested together.
 
 Publishing every package at one version, every time, removes that gap: a caret range on the current
@@ -23,10 +24,10 @@ adds to every `.tsx` file, and in the dependency list JSR records. An app must l
 `preact` and one of `@preact/signals`, so those two, `preact/` and `@preact/signals-core` map to
 caret ranges (`npm:preact@^10.29.8`, `npm:@preact/signals@^2.5.1`), and an app on any later
 compatible version resolves the library's imports to its own copy (#370). The `spy4x/ts-libs`
-packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`) are caret
-ranges for the same reason, and so an additive ts-libs type change needs no release here before an
-app can take it (#841). Every other dependency stays an exact pin, published exactly. To see the
-imports a publish will write, read the debug log of a dry run:
+packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`,
+`@spy4x/server`) are caret ranges for the same reason, and so an additive ts-libs type change needs
+no release here before an app can take it (#841). Every other dependency stays an exact pin,
+published exactly. To see the imports a publish will write, read the debug log of a dry run:
 
 ```bash
 DENO_LOG=debug deno publish --dry-run 2>&1 | grep -o 'Unfurled specifier: .*' |
@@ -59,8 +60,13 @@ steps changes the recipe in the same pull request. By hand, the steps are:
    example that names an older major of a published package, the ones `docs-claims.test.ts`
    checks. This includes `N.x` and `X.Y.Z-rc.1` style prereleases in package examples. Review the root
    README's publication status, version mentions in prose and links by hand. The task leaves
-   those alone unless they contain a package specifier. `pages/` has no `name` and is
-   never published. The second command
+   those alone unless they contain a package specifier. The task also adds new components to the
+   package READMEs ([`maintaining.md`](./maintaining.md#component-lists-in-the-readmes)) and rewrites
+   `llms/<package>.txt` ([`maintaining.md`](./maintaining.md#generated-llms-files)); commit those
+   files with the bump. It writes nothing when it refuses the version, an export has no usable
+   summary or a README's list markers are wrong. If it is interrupted while writing, a rerun can
+   refuse the version as not greater: run `git checkout . && git clean -f llms/` first. `pages/` has
+   no `name` and is never published. The second command
    lists the versions the packages declare, and must print exactly one line:
 
    ```bash
@@ -86,10 +92,17 @@ steps changes the recipe in the same pull request. By hand, the steps are:
    deno task private-names /path/to/names.txt
    ```
 
-4. Tag that commit `v<version>` and push the tag. Woodpecker's tag build (`.woodpecker/woodpecker.yml`) runs
-   `check` and `publish:dry` again; its `publish` step then refuses a tag that is not `v` plus the
-   version every package declares (`infra/scripts/release-tag.ts`), and runs `deno publish` with
-   the `JSR_TOKEN` secret, which publishes every named workspace member at once:
+4. Tag that commit `v<version>` and push the tag. The push starts two builds:
+
+   - GitHub Actions (`.github/workflows/browser.yml`) runs all ten browser parts and every spec on
+     the tagged commit.
+   - Woodpecker's tag build (`.woodpecker/woodpecker.yml`) runs `check` and `publish:dry` again,
+     and checks that the commit is on `main`. Its `full-run` step
+     (`infra/scripts/release-full-run.ts`) then waits up to 90 minutes for that GitHub run and
+     fails unless the newest run of this tag and commit succeeded. Only then does `publish` refuse
+     a tag that is not `v` plus the version every package declares
+     (`infra/scripts/release-tag.ts`), and run `deno publish` with the `JSR_TOKEN` secret, which
+     publishes every named workspace member at once.
 
    ```bash
    git tag v1.0.0 && git push origin v1.0.0
@@ -98,6 +111,25 @@ steps changes the recipe in the same pull request. By hand, the steps are:
 If a step before the tag fails, fix the cause in a pull request and start again from
 step 2; the version is not taken until it is published. Never publish a
 subset of the packages: a package published alone at a new version breaks the rule above.
+
+## Hotfix
+
+A hotfix is released like any other version and needs the same checks. No daily schedule is added:
+a daily release and a hotfix take the same path. Once the version bump is on `main` and steps 2 and
+3 pass, the one command is:
+
+```bash
+git tag v<version> <commit> && git push origin v<version>
+```
+
+## Rollback
+
+A version on JSR stays there. To remove the wait for the browser run, revert the change that added
+the `full-run` step through a reviewed pull request. Until that merges, check by hand before
+tagging that a browser run of the commit succeeded.
+
+A tag runs the workflow files of its own commit, so a tag on a commit from before the `full-run`
+step publishes without waiting.
 
 ## One-time setup
 
@@ -127,6 +159,14 @@ A new package added later is created on jsr.io the same way before the tag that 
 - **In `check` or `publish-dry`**, or when `release-tag.ts` refuses the tag: nothing was
   published. Fix the cause in a pull request, then move the tag to the merge commit
   (`git tag -f v<version> <commit>`, `git push -f origin v<version>`).
+- **In `full-run`:** nothing was published. The step's log names the GitHub run, or says none
+  passed within 90 minutes. For a flaky failure, run
+  `gh run rerun <id> --failed --repo spy4x/preact-components`, then restart the Woodpecker tag
+  pipeline once that run is green. A real failure is fixed in a pull request, and the tag moves to
+  the merge commit as above.
+
+  If you push the same tag again on the same commit, `full-run` can see the earlier failure
+  before GitHub lists the new run. Once the new run succeeds, restart the Woodpecker tag pipeline.
 - **`deno publish` names packages that do not exist:** nothing was published. Create them on
   jsr.io, then restart the pipeline.
 - **`deno publish` fails part-way:** the packages published before the failure are on JSR for good.

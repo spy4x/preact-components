@@ -1,13 +1,35 @@
 /**
  * The small decisions behind `Combobox` and the components that share its keyboard table
  * (`TagInput`, `CommandPalette`): which key an event is, where the highlight starts, when a focus
- * change closes the popup and which prop names the input. Apart from the component so they can be
- * tested without a browser. Not an entry point of the package: an app imports `./combobox.tsx`
- * alone.
+ * change closes the popup, what to announce and which prop names the input. These decisions can
+ * be tested without a browser. This module is internal: an app imports `./combobox.tsx` alone.
  *
  * @module
  */
 import type { ComboboxKey, ComboboxState } from "./combobox.tsx"
+
+/**
+ * Choose what the live region announces. Opening or typing asks for results. Until then
+ * even a loading or empty list stays silent. A Create row alone offers a way forward in
+ * place of the empty message.
+ *
+ * Only typing calls for a count. Opening already announces the list and highlighted row,
+ * and while loading the visible rows still belong to the previous query.
+ */
+export function comboboxStatus(
+  matches: number,
+  hasText: boolean,
+  asked: boolean,
+  loading: boolean,
+  creates: boolean,
+  emptyMessage: unknown,
+) {
+  const answersLoading = loading && asked
+  const answersCreateOnly = creates && matches === 0
+  const answersEmpty = asked && !loading && !answersCreateOnly && emptyMessage !== undefined
+  const announcesCount = !loading && hasText && matches > 0
+  return [answersLoading, answersCreateOnly, answersEmpty, announcesCount] as const
+}
 
 /**
  * Whether a focus change **out of the input** closes the popup.
@@ -99,10 +121,21 @@ const plainKeys: readonly string[] = ["ArrowDown", "ArrowUp", "Home", "End", "En
  * @param event Key event, or anything shaped like one.
  */
 export function comboboxKey(
-  event: Pick<KeyboardEvent, "key" | "altKey">,
+  event: Pick<KeyboardEvent, "key" | "altKey"> & {
+    shiftKey?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+  },
 ): ComboboxKey | undefined {
   // Alt is only meaningful on the two arrows, so any other alt chord is the platform's.
   if (event.altKey && event.key !== "ArrowDown" && event.key !== "ArrowUp") return undefined
+  // Shift, Ctrl or Meta with Home/End selects text or jumps the document instead of the list.
+  if (
+    (event.key === "Home" || event.key === "End") &&
+    (event.shiftKey || event.ctrlKey || event.metaKey)
+  ) {
+    return undefined
+  }
   if (!plainKeys.includes(event.key)) return undefined
   const alt = event.altKey
   return (alt ? `Alt+${event.key}` : event.key) as ComboboxKey

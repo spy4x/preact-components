@@ -4,6 +4,7 @@ import { render } from "preact-render-to-string"
 import {
   type ContainerLike,
   DEFAULT_SW_UPDATER_LABELS,
+  DEFAULT_UPDATE_CHECK_INTERVAL_MS,
   DEFAULT_UPDATE_MESSAGE,
   type RegistrationLike,
   reloadOnControllerChange,
@@ -12,6 +13,7 @@ import {
   skipWaiting,
   startUpdates,
   SWUpdater,
+  type UpdateVisibility,
   watchForUpdate,
   type WorkerLike,
 } from "./sw-updater.tsx"
@@ -50,11 +52,22 @@ class FakeWorker implements WorkerLike {
   }
 }
 
-/** A registration that records listeners, with `installing`/`waiting` swapped by the test. */
+/** A registration that records listeners and update checks, with workers swapped by the test. */
 class FakeRegistration implements RegistrationLike {
   installing: WorkerLike | null = null
   waiting: WorkerLike | null = null
+  updateCalls = 0
+  private onUpdateCall?: () => Promise<unknown>
   private listeners = new Map<string, Set<() => void>>()
+
+  constructor(onUpdateCall?: () => Promise<unknown>) {
+    this.onUpdateCall = onUpdateCall
+  }
+
+  update(): Promise<unknown> {
+    this.updateCalls++
+    return this.onUpdateCall ? this.onUpdateCall() : Promise.resolve()
+  }
 
   addEventListener(type: string, listener: () => void): void {
     const set = this.listeners.get(type) ?? new Set()
@@ -72,6 +85,34 @@ class FakeRegistration implements RegistrationLike {
 
   emit(type: string): void {
     for (const listener of [...(this.listeners.get(type) ?? [])]) listener()
+  }
+}
+
+/** A page-visibility double that records `visibilitychange` listeners and drives state changes. */
+class FakeVisibility implements UpdateVisibility {
+  visibilityState: string
+  private listeners = new Set<() => void>()
+
+  constructor(visibilityState = "visible") {
+    this.visibilityState = visibilityState
+  }
+
+  addEventListener(type: "visibilitychange", listener: () => void): void {
+    if (type !== "visibilitychange") return
+    this.listeners.add(listener)
+  }
+
+  removeEventListener(type: "visibilitychange", listener: () => void): void {
+    if (type !== "visibilitychange") return
+    this.listeners.delete(listener)
+  }
+
+  get listenerCount(): number {
+    return this.listeners.size
+  }
+
+  emit(): void {
+    for (const listener of [...this.listeners]) listener()
   }
 }
 
@@ -274,6 +315,94 @@ describe("watchForUpdate", () => {
     expect(second.listenerCount).toBe(1)
   })
 
+  it("reports a worker that is already installing when the watch starts", () => {
+    const registration = new FakeRegistration()
+    const installing = new FakeWorker("installing")
+    registration.installing = installing
+    let updates = 0
+    watchForUpdate(registration, { hasController: () => true, onUpdate: () => updates++ })
+
+    installing.state = "installed"
+    installing.emit("statechange")
+
+    expect(updates).toBe(1)
+  })
+
+  it("stays silent for an already-installing worker on a first install", () => {
+    const registration = new FakeRegistration()
+    const installing = new FakeWorker("installing")
+    registration.installing = installing
+    let updates = 0
+    watchForUpdate(registration, { hasController: () => false, onUpdate: () => updates++ })
+
+    installing.state = "installed"
+    installing.emit("statechange")
+
+    expect(updates).toBe(0)
+  })
+
+  it("reports an already-installing worker that is already installed when the watch starts", () => {
+    const controlled = new FakeRegistration()
+    const controlledWorker = new FakeWorker("installed")
+    controlled.installing = controlledWorker
+    let controlledUpdates = 0
+    watchForUpdate(controlled, {
+      hasController: () => true,
+      onUpdate: () => controlledUpdates++,
+    })
+    expect(controlledUpdates).toBe(1)
+    expect(controlledWorker.listenerCount).toBe(0)
+
+    const firstInstall = new FakeRegistration()
+    const firstWorker = new FakeWorker("installed")
+    firstInstall.installing = firstWorker
+    let firstUpdates = 0
+    watchForUpdate(firstInstall, {
+      hasController: () => false,
+      onUpdate: () => firstUpdates++,
+    })
+    expect(firstUpdates).toBe(0)
+    expect(firstWorker.listenerCount).toBe(0)
+  })
+
+  it("detaches statechange listener when stopped for an already-installing worker", () => {
+    const registration = new FakeRegistration()
+    const installing = new FakeWorker("installing")
+    registration.installing = installing
+    let updates = 0
+    const stop = watchForUpdate(registration, {
+      hasController: () => true,
+      onUpdate: () => updates++,
+    })
+
+    expect(installing.listenerCount).toBe(1)
+    stop()
+    installing.state = "installed"
+    installing.emit("statechange")
+
+    expect(updates).toBe(0)
+    expect(registration.listenerCount).toBe(0)
+    expect(installing.listenerCount).toBe(0)
+  })
+
+  it("reports once without leaking a listener when updatefound follows an already-installing worker", () => {
+    const registration = new FakeRegistration()
+    const installing = new FakeWorker("installing")
+    registration.installing = installing
+    let updates = 0
+    watchForUpdate(registration, { hasController: () => true, onUpdate: () => updates++ })
+
+    registration.emit("updatefound")
+    expect(installing.listenerCount).toBe(1)
+
+    installing.state = "installed"
+    installing.emit("statechange")
+    registration.emit("updatefound")
+
+    expect(updates).toBe(1)
+    expect(installing.listenerCount).toBe(0)
+  })
+
   it("detaches every listener it added", () => {
     const registration = new FakeRegistration()
     const installing = new FakeWorker("installing")
@@ -399,6 +528,184 @@ describe("startUpdates", () => {
 
     expect(updates).toBe(0)
     expect(registration.listenerCount).toBe(0)
+  })
+
+  it("checks for an update when the page becomes visible after the interval", async () => {
+    const registration = new FakeRegistration()
+    let seenThis: unknown
+    registration.update = function (this: unknown) {
+      seenThis = this
+      registration.updateCalls++
+      return Promise.resolve()
+    }
+    const visibility = new FakeVisibility("hidden")
+    let time = 1_000
+    startUpdates(recordingContainer(registration, {}), {
+      visibility,
+      now: () => time,
+    })
+    await settle()
+
+    time += 5 * 60_000
+    visibility.visibilityState = "visible"
+    visibility.emit()
+
+    expect(DEFAULT_UPDATE_CHECK_INTERVAL_MS).toBe(5 * 60_000)
+    expect(registration.updateCalls).toBe(1)
+    expect(seenThis).toBe(registration)
+  })
+
+  it("does not check for an update or advance the timer when becoming hidden", async () => {
+    const registration = new FakeRegistration()
+    const visibility = new FakeVisibility("visible")
+    let time = 1_000
+    startUpdates(recordingContainer(registration, {}), {
+      visibility,
+      checkIntervalMs: 60_000,
+      now: () => time,
+    })
+    await settle()
+
+    time += 60_000
+    visibility.visibilityState = "hidden"
+    visibility.emit()
+    expect(registration.updateCalls).toBe(0)
+
+    visibility.visibilityState = "visible"
+    visibility.emit()
+    expect(registration.updateCalls).toBe(1)
+  })
+
+  it("throttles visibility checks right after registration and between checks", async () => {
+    const registration = new FakeRegistration()
+    const visibility = new FakeVisibility("visible")
+    let time = 1_000
+    startUpdates(recordingContainer(registration, {}), {
+      visibility,
+      checkIntervalMs: 60_000,
+      now: () => time,
+    })
+    await settle()
+
+    time += 59_999
+    visibility.emit()
+    expect(registration.updateCalls).toBe(0)
+
+    time += 1
+    visibility.emit()
+    expect(registration.updateCalls).toBe(1)
+
+    time += 59_999
+    visibility.emit()
+    expect(registration.updateCalls).toBe(1)
+
+    time += 1
+    visibility.emit()
+    expect(registration.updateCalls).toBe(2)
+  })
+
+  it("ignores rejected and synchronously thrown update checks", async () => {
+    const errors: unknown[] = []
+    const rejected = new FakeRegistration(() => Promise.reject(new Error("offline")))
+    const rejectedVis = new FakeVisibility("visible")
+    let rejectedTime = 0
+    startUpdates(recordingContainer(rejected, {}), {
+      visibility: rejectedVis,
+      checkIntervalMs: 1_000,
+      now: () => rejectedTime,
+      onError: (error) => errors.push(error),
+    })
+    await settle()
+
+    rejectedTime = 1_000
+    rejectedVis.emit()
+    await settle()
+    expect(rejected.updateCalls).toBe(1)
+
+    const throwing = new FakeRegistration(() => {
+      throw new Error("unregistered")
+    })
+    const throwingVis = new FakeVisibility("visible")
+    let throwingTime = 0
+    startUpdates(recordingContainer(throwing, {}), {
+      visibility: throwingVis,
+      checkIntervalMs: 1_000,
+      now: () => throwingTime,
+      onError: (error) => errors.push(error),
+    })
+    await settle()
+
+    throwingTime = 1_000
+    expect(() => throwingVis.emit()).not.toThrow()
+    expect(throwing.updateCalls).toBe(1)
+    expect(errors).toEqual([])
+  })
+
+  it("removes the visibility listener on stop and ignores a second stop", async () => {
+    const registration = new FakeRegistration()
+    const visibility = new FakeVisibility("visible")
+    let time = 0
+    const stop = startUpdates(recordingContainer(registration, {}), {
+      visibility,
+      checkIntervalMs: 1_000,
+      now: () => time,
+    })
+    await settle()
+
+    expect(visibility.listenerCount).toBe(1)
+    stop()
+    stop()
+    expect(visibility.listenerCount).toBe(0)
+
+    time = 10_000
+    visibility.emit()
+    expect(registration.updateCalls).toBe(0)
+  })
+
+  it("attaches no visibility listener when stopped before register resolves", async () => {
+    const registration = new FakeRegistration()
+    const visibility = new FakeVisibility("visible")
+    const stop = startUpdates(recordingContainer(registration, {}), {
+      visibility,
+      checkIntervalMs: 1_000,
+      now: () => 0,
+    })
+    stop()
+    await settle()
+
+    expect(visibility.listenerCount).toBe(0)
+    expect(registration.updateCalls).toBe(0)
+  })
+
+  it("attaches no visibility listener when visibility is null or update is absent", async () => {
+    const withUpdate = new FakeRegistration()
+    startUpdates(recordingContainer(withUpdate, {}), {
+      visibility: null,
+      checkIntervalMs: 1_000,
+      now: () => 0,
+    })
+    await settle()
+    expect(withUpdate.updateCalls).toBe(0)
+
+    const withoutUpdate: RegistrationLike = {
+      installing: null,
+      waiting: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+    const visibility = new FakeVisibility("visible")
+    startUpdates({
+      controller: {},
+      register: () => Promise.resolve(withoutUpdate),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }, {
+      visibility,
+      checkIntervalMs: 1_000,
+      now: () => 0,
+    })
+    await settle()
+    expect(visibility.listenerCount).toBe(0)
   })
 })
 

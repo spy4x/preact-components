@@ -25,31 +25,35 @@ Extracted from earlier source applications.
 
 ## Components
 
-| Component             | Subpath                 | Ports / key props                                                                                                                                                                                                                              |
-| --------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AccountMenu`         | `account-menu`          | `user`, `items?`, `language?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `headerHref?`, `headerKeyshortcuts?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?` |
-| `AccountTag`          | `account-menu`          | `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`                                                                                                                                                                     |
-| `AppShell`            | `app-shell`             | `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`                                                                             |
-| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`, `ariaLabel?`                                     |
-| `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
-| `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
-| `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
-| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`                                                                                                                                                       |
-| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                                      |
-| `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)                                                                                                                   |
-| `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
-| `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                                                      |
-| `Rail`                | `rail`                  | `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`                             |
-| `RailCell`            | `rail`                  | `tip`, `children`, `dataE2E?` — a slot's control with the rail's tooltip; `railFocusRing` is its ring                                                                                                                                          |
-| `RailEntry`           | `rail`                  | `item`, `place`, `variant?`, `current?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `counterWords?` — a slot's link drawn exactly as a rail entry                                                                                 |
-| `RailShell`           | `rail-shell`            | `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `sidebarTop?`, `sidebarBottom?`, `moreTab?`, `children`, `labels?`, `class?`                                                       |
-| `SyncStatus`          | `sync-status`           | `online`, `pending`, `syncing?`, `failed?`, `onRetry?`, `labels?`, `class?`                                                                                                                                                                    |
-| `SavedCopyNotice`     | `saved-copy-notice`     | `savedAt`, `formatTime?`, `labels?`, `class?`, other `<div>` attributes                                                                                                                                                                        |
-| `ConflictChooser`     | `conflict-chooser`      | `conflicts`, `onKeepMine`, `onUseTheirs`, `labels?`, `headingLevel?`, `class?`                                                                                                                                                                 |
-| `UnsentChangesDialog` | `unsent-changes-dialog` | `unsent`, `conflicts?`, `sent?`, `state?`, `onSend`, `onSignOut`, `onCancel`, `onReview`, `labels?`, `class?`                                                                                                                                  |
-| `InstallPrompt`       | `install-prompt`        | `mode`, `onInstall`, `onDismiss`, `returnFocus?`, `labels?`, `class?`                                                                                                                                                                          |
-| `PushSettings`        | `push-settings`         | `status`, `busy?`, `failed?`, `sent?`, `onEnable`, `onDisable`, `onTest?`, `labels?`, `class?`                                                                                                                                                 |
-| `SettingsLayout`      | `settings-layout`       | `title`, `href`, `sections`, `current`, `defaultSection?`, `navigate?`, `headingLevel?`, `intro?`, `children?`, `labels?`                                                                                                                      |
+Each line: the component, its subpath, then its ports and key props.
+
+<!-- generated:components:start -->
+
+- `AccountMenu` (`account-menu`): `user`, `items?`, `language?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `headerHref?`, `headerKeyshortcuts?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?`
+- `AccountTag` (`account-menu`): `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`
+- `AppShell` (`app-shell`): `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`
+- `AuthForm` (`auth-form`): `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`, `ariaLabel?`
+- `MailedCodeStep` (`mailed-code-step`): `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`
+- `SEOHead` (`seo-head`): `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`
+- `SWUpdater` (`sw-updater`): `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`
+- `Calendar` (`calendar`): `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`
+- `SiteHeader` (`site-header`): `links?`, `currentPath?`, `brand`, `actions?`, `phoneMenuFooter?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)
+- `SiteFooter` (`site-footer`): `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)
+- `Shell` (deprecated) (`shell`): `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`
+- `StateInit` (`state-init`): `data`, `id?` — paired with `readStateInit(id?, source?)`
+- `Rail` (`rail`): `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`
+- `RailCell` (`rail`): `tip`, `children`, `dataE2E?` — a slot's control with the rail's tooltip; `railFocusRing` is its ring
+- `RailEntry` (`rail`): `item`, `place`, `variant?`, `current?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `counterWords?` — a slot's link drawn exactly as a rail entry
+- `RailShell` (`rail-shell`): `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `sidebarTop?`, `sidebarBottom?`, `moreTab?`, `children`, `labels?`, `class?`
+- `SyncStatus` (`sync-status`): `online`, `pending`, `syncing?`, `failed?`, `onRetry?`, `labels?`, `class?`
+- `SavedCopyNotice` (`saved-copy-notice`): `savedAt`, `formatTime?`, `labels?`, `class?`, other `<div>` attributes
+- `ConflictChooser` (`conflict-chooser`): `conflicts`, `onKeepMine`, `onUseTheirs`, `labels?`, `headingLevel?`, `class?`
+- `UnsentChangesDialog` (`unsent-changes-dialog`): `unsent`, `conflicts?`, `sent?`, `state?`, `onSend`, `onSignOut`, `onCancel`, `onReview`, `labels?`, `class?`
+- `InstallPrompt` (`install-prompt`): `mode`, `onInstall`, `onDismiss`, `returnFocus?`, `labels?`, `class?`
+- `PushSettings` (`push-settings`): `status`, `busy?`, `failed?`, `sent?`, `onEnable`, `onDisable`, `onTest?`, `labels?`, `class?`
+- `SettingsLayout` (`settings-layout`): `title`, `href`, `sections`, `current`, `defaultSection?`, `navigate?`, `headingLevel?`, `intro?`, `children?`, `labels?`
+
+<!-- generated:components:end -->
 
 `head.ts` exports `createHeadStore`, a factory that builds a fresh signal-backed store on every
 call — see below. The pure address and breadcrumb helpers `SEOHead` runs (`normalizeCanonical`,
@@ -460,12 +464,26 @@ who put one version away was never told about any version after it.
 
 **Each waiting worker is reported once.** `watchForUpdate(registration, { hasController, onUpdate })`
 is the function underneath the bar, exported so a host that owns its registration logic can use it
-alone: it calls `onUpdate` for a worker already waiting, and for one that reaches `installed` while
-a worker controls the page, and stays silent on a first install. It reports a given worker at most
-once, whatever order its events arrive in, asks only the worker whose `statechange` fired for its
-state, and takes its listener off a worker a later `updatefound` superseded. That is what keeps a
+alone. It covers all three cases: a worker already `waiting` at registration time, a worker already
+`installing` when the watch starts (whether it still waits for `statechange` or has already reached
+`installed`), and an `updatefound` arriving while the page is open. For a worker already
+`installing` or found through `updatefound`, it calls `onUpdate` only when a worker controls the
+page, so a first install stays silent. It reports a given worker at most once,
+whatever order its events arrive in, asks only the worker whose `statechange` fired for its state,
+and takes its listener off a worker a later `updatefound` superseded. That is what keeps a
 dismissal meaning something: a second report of the same worker would bring back the bar the
 visitor put away for it. It returns a function that removes every listener it added.
+
+**Returning to an open page checks for an update.** After registration resolves, `startUpdates`
+(and therefore `SWUpdater`) listens for `visibilitychange` when a visibility port is available
+(`globalThis.document` by default; `null` disables it) and the registration exposes `update()`.
+The check clock starts when registration resolves, because `register()` just checked. When the page
+becomes `"visible"` and at least `checkIntervalMs` (default `DEFAULT_UPDATE_CHECK_INTERVAL_MS`, 5
+minutes) has elapsed since the last check, it records the timestamp and calls
+`registration.update()`. Becoming `"hidden"` does nothing and does not advance the clock. Rejected
+promises (such as being offline) and synchronous throws are ignored and never reach `onError`. The
+returned stop function (called on unmount) removes the `visibilitychange` listener and ignores
+subsequent events; calling it twice is harmless.
 
 ## The `AuthForm` contract
 
@@ -507,20 +525,29 @@ button is also `disabled` while busy, and a visually hidden, always-present `rol
 announces it — the same always-present pattern as the error region below, applied to a fact that
 is not an error.
 
-**The one-time-code step moves the focus to its field, and nowhere else does this component take
-focus on its own initiative** — the same rule `Calendar` follows for the one focus move it makes
-without a key press behind it. The effect fires on `step` becoming `"one-time-code"` and on no
-other render, whether that transition comes from a real round trip through an app's server or from
-a caller flipping the prop in a demo.
+**Changing steps moves the focus to the new step's first field, and nowhere else does this
+component take focus on its own initiative** — the same rule `Calendar` follows for the focus move
+it makes without a key press behind it. Mounting on `"credentials"` moves no focus; mounting on
+`"one-time-code"` focuses the code field. Moving to `"one-time-code"` focuses the code field,
+moving back to `"credentials"` focuses the login field, and re-renders on the same step leave focus
+alone. When a step change and `busy` ending happen in the same render, an error hand-off wins over
+the new step's first field; without an error, the step change wins over returning focus to the
+submit button. Each step branch carries its own `key`, so Preact mounts fresh inputs instead of
+carrying the typed value across steps.
 
 **When `busy` ends, focus the submit button lost is handed on.** `busy` disables the submit button,
 and a disabled button drops the focus of the reader who pressed it to the page body. So when `busy`
 turns off while focus is on the body or still on that button, it moves to the error the answer
-brought: the named field for a field error, the message (`auth-form-error`) for a form-level one,
-and back to the submit button when there is no error. Focus the reader put anywhere else stays. An
-app that clears `busy` first and sets the error in a later render gets the same hand-off: when
-focus went back to the submit button, the next change of the error moves it on from there or the
-body, and that next change, or `busy` turning on, ends the wait.
+brought: the named field (if rendered in the current step) for a field error, the message
+(`auth-form-error`) for a form-level one or one naming a field absent from the current step, and
+back to the submit button when there is no error and the step did not change. When the step changed
+in the same render, the error hand-off still wins over the new step's first field; without an
+error, focus moves to the new step's first field instead of the submit button, and no late hand-off
+is kept waiting. Focus the reader put anywhere else stays there (unless the step changed, in which
+case the new step's first field takes focus). An app that clears `busy` first and sets the error in
+a later render gets the same hand-off: when focus went back to the submit button, the next change
+of the error moves it on from there or the body, and that next change, a step change, or `busy`
+turning on ends the wait.
 
 **`error` accepts a plain string or `{ message, field? }`.** Most auth errors — a wrong password, a
 network the app could not reach — are not more about one field than the other, so a string is the
@@ -631,9 +658,10 @@ into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 
 ## The `SiteHeader` contract
 
-`SiteHeader` draws a public-site top bar: `brand` on the left; `links` on the right from `lg` up,
-and in a `<details>` disclosure below it; an optional `actions` slot and the menu button always in
-view, beside whichever form `links` is currently taking. It is the public-site sibling of the app
+`SiteHeader` draws a public-site top bar: `brand` at the start; `links` in the middle from `lg`
+up, and in a `<details>` disclosure below it; an optional `actions` slot at the end, always in view,
+with the menu button beside it below `lg`. Start and end follow the reading direction, so they swap
+sides on a right-to-left page. It is the public-site sibling of the app
 shell's side navigation — that one is a signed-in app's frame, this one is a landing page's
 top bar — and the two share the mobile-panel open/close behaviour rather than each writing their
 own; see `mobile-panel.ts` below.
@@ -644,7 +672,7 @@ opens, and the other way round, with or without JavaScript.
 
 **No links, no navigation.** With `links` empty or left out, the bar draws neither `<nav>` nor the
 menu button, because a button that opens an empty panel is a dead control. What remains is `brand`
-on the left and `actions` on the right: the top bar of a single-page tool, in the design language's
+at the start and `actions` at the end: the top bar of a single-page tool, in the design language's
 shell table.
 
 **Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon?, external?, externalHint?, data-*? }`, and
@@ -660,6 +688,11 @@ it — so `actions` stays exactly where it is at every width, next to the menu b
 such limit: both the desktop row and the panel call the same internal renderer over the array, so
 each gets its own markup built from data rather than the same element mounted twice.
 
+**`phoneMenuFooter` follows the phone navigation.** With links, the menu renders this slot once
+after the page links' `<nav>`. A `LanguagePicker` in `mode="links"` keeps its own landmark and
+works without scripts. Both groups scroll together when they exceed the space below the bar.
+The caller supplies any divider, spacing and link handlers. Without links the slot is ignored.
+
 **The active link is decided by exact string equality**, `href === currentPath`, and marked with
 `aria-current="page"`. A prefix match would be right for some route trees and wrong for others —
 `/docs` current while `/docs/intro` is on screen — and this component has no way to know which, so a
@@ -674,9 +707,12 @@ assistive tech on its own**, through the accessibility tree's `expanded` propert
 whatever `aria-expanded` this component also writes — proved by reading that property directly off
 `Accessibility.getPartialAXTree` rather than off the attribute this file controls. `useMobilePanel`
 (`mobile-panel.ts`) layers three things on top of the platform's own behaviour: Escape closes the
-panel and returns focus to the button, a client-side navigation on a link inside the panel closes it
+panel and returns focus to the button, a client-side navigation on a link from `links` closes it
 too, and `aria-expanded` is kept in step with the disclosure's own state as an explicit, redundant
-signal. None of the three is needed to open the panel or reach a link inside it.
+signal. `SiteHeader` adds a fourth: the panel closes when focus moves out of it. None of the four is
+needed to open the panel or reach a link inside it. On a page that never hydrates `SiteHeader`,
+`MenuEscape` from `@spy4x/preact-ui/menu-escape` closes the menu that holds focus on Escape, and
+closes it when focus moves out.
 
 **The menu and its links are touch targets.** The menu button is 44 px square on a phone and 36 px
 from `sm` up, and draws `Button`'s focus ring on keyboard focus. Each link in the panel is at least
@@ -692,6 +728,11 @@ panel is the visitor asking to go somewhere else — under a client-side router,
 leaves the page, but `close(false)` still runs, and it does not pull focus back to a button the
 visitor has already moved past. `mobile-panel.ts`'s own doc names this as the reason `close` takes a
 `returnFocus` argument instead of always returning it.
+
+**The menu closes when focus leaves it.** Tab past its last link, or Shift+Tab from the menu button,
+closes the panel, so it never hides the control that focus reached. Focus stays on that control. The
+panel stays open while focus moves between the button and the links, when the person switches to
+another window, and while a modal dialog opened from the panel has focus.
 
 **Escape closes the menu only while focus is inside it.** The listener lives on `document` so it
 can hear a press from anywhere in the panel, but it acts only when the key event's own target sits
@@ -766,7 +807,8 @@ A link with `external: true` gets an `IconExternalLink`, hidden from assistive t
 Its `externalHint` ("(opens example.com)") follows as screen-reader-only text, since the icon says
 nothing to a screen reader.
 It still opens in the same tab: leaving the page is the visitor's choice. A link's `data-*` keys,
-such as `data-umami-event`, go on its `<a>`.
+such as `data-umami-event`, go on its `<a>`. Every link says `aria-current="false"`, so a renderer
+that marks links to the open page itself, as Fresh does, leaves the mark to the page's navigation.
 
 **Layout.** On a phone the groups sit two to a row and `aside` takes the full width below them;
 from `lg` up each group sizes to its content with a steady `gap-x-12` (48 px) gap in a wrapping row
@@ -1204,9 +1246,10 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   `headingLevel` to fit the dialog's own title. When a choice removes the item whose button had
   focus, focus moves to the next item, or to the heading once none is left. "All conflicts
   resolved" is said once: by that heading taking focus, or else by a polite live region. A
-  callback may return a promise: its item's buttons stay busy until it settles, and a rejection
-  shows `labels.failed` under the item and announces it after the item's label, so a second
-  item's failure is announced too, with nothing left uncaught. Focus follows the chosen item by its
+  callback may return a promise: its item's buttons stay busy until it settles, and a rejection or
+  synchronous throw shows `labels.failed` under each failed item (earlier failures stay visible)
+  and announces the latest one after its item's label, so a second item's failure is announced too,
+  with nothing left uncaught. Focus follows the chosen item by its
   `id`, so a parent that hands over a new `conflicts` array while the choice saves still gets the
   focus move once the item leaves.
   `DEFAULT_CONFLICT_CHOOSER_LABELS` holds its English words; `labels` replaces any of them, per
@@ -1218,8 +1261,10 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   merging it, so a replacement must be marked important (`max-w-lg!`). The caller owns the waiting: on `onSend` it starts sending and passes `state`
   (`sending`, `offline` or `retrying`) and the counts as they drop, then signs out itself once
   nothing sendable is left. The same dialog shows the wait: the primary stays focused and busy, and
-  one polite `role="status"` line with a progress bar ("1 of 3 sent") changes only when the state
-  or a count does. Changes the server refused never send alone: pass them as `conflicts`. Once
+  `labels.batchTitle` shows the original total (`sent + unsent`) above the remaining count
+  (`labels.title`). A polite `role="status"` line counts
+  sendable changes ("1 of 3 sent") or shows an unmeasured bar while offline.
+  Changes the server refused never send alone: pass them as `conflicts`. Once
   every change left is one (`unsent` equals `conflicts`), the title says they need a choice and the
   primary becomes "Review changes" on the same button, so focus stays. The default words say that
   signing out keeps the changes on this browser, to send at the next sign-in there; replace
@@ -1253,8 +1298,13 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   `role="status"` region announces "turned on", "turned off", a failure and a sent test, and
   nothing on page load. Turn on and Turn off are one button, so focus stays on it; when the
   button leaves because the browser blocked notifications, focus moves to the explanation, and
-  the region stays empty then so the explanation is heard once. The
-  block has no frame of its own: pass `class="pc-card p-4"` for a card.
+  the region stays empty then so the explanation is heard once. `usePushSubscription` returns
+  `PushSettingsState` (no `reset`), so an app that signs out should create one store with
+  `createPushSubscription(() => ({ ... }))` (function options so `userId` stays current), call
+  `push.start()` and `push.refresh()` whenever the signed-in user changes (for example in an
+  `effect`), pass its signals and actions to `PushSettings`, and call `await push.reset()` before
+  ending the session so the subscription is removed and cleared for the next person on that device.
+  The block has no frame of its own: pass `class="pc-card p-4"` for a card.
   `DEFAULT_PUSH_SETTINGS_LABELS` holds its English words.
 - The update banner is `SWUpdater`, above; there is no second one.
 
@@ -1345,6 +1395,10 @@ component's subpath.
   `tabBarSlots(items, primary?, reserveMore?)` splits the entries between the bar and the sheet.
 - `serviceWorkerContainer(host)` returns `host.serviceWorker`, by default from
   `globalThis.navigator`, or `undefined` where there is none, such as on the server.
+- `startUpdates(container, options)` registers the worker, watches it with `watchForUpdate`, and
+  calls `registration.update()` when the page becomes visible again after `checkIntervalMs`
+  (default `DEFAULT_UPDATE_CHECK_INTERVAL_MS`, 5 minutes), ignoring failures and removing all
+  listeners on stop.
 - `skipWaiting(registration, message)` posts `message` (by default `DEFAULT_UPDATE_MESSAGE`,
   `{ action: "skipWaiting" }`) to the registration's waiting worker, and returns `false` when no
   worker is waiting. `reloadOnControllerChange(container, reload)` calls `reload` once a new worker

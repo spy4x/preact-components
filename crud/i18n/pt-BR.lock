@@ -13,10 +13,15 @@ AssociationEditor.restoreLabel	a76e13b9839270eb
 CrudEditor.addTitle	398e2b312d71495b
 CrudEditor.archiveLabel	bdb86505f8062d15
 CrudEditor.cancelLabel	19766ed6ccb2f4a3
+CrudEditor.changedElsewhereLabel	e1c48b8d52f94b58
 CrudEditor.editTitle	d758c9306ca3b1a5
+CrudEditor.loadErrorLabel	fbd4828e4b024ccd
 CrudEditor.notFoundLabel	37ee5dfc36e09242
+CrudEditor.retryLabel	d8b8392e2c542950
 CrudEditor.saveErrorLabel	d89c56c70c54090e
 CrudEditor.saveLabel	1509f561f2416598
+CrudEditor.saveRetryLabel	a0c2cc1374d94994
+CrudEditor.unavailableLabel	4a00a3b084361d78
 CrudList.actionsLabel	ff8059dc6752afdd
 CrudList.addLabel	acda6ccaebc54a3b
 CrudList.emptyTitle	49abaf804ab38c1d

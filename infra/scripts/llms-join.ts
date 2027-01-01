@@ -1,7 +1,7 @@
 /**
  * Joins the committed per-package export lists, `llms/<package>.txt`, into the `llms.txt` and
- * `llms-full.txt` the demo site serves at its root. `infra/scripts/llms-txt.ts` writes the
- * per-package files (`deno task llms`); `pages/build.ts` calls {@linkcode readLlms} to write the
+ * `llms-full.txt` the demo site serves at its root. `deno task release:bump` writes the
+ * per-package files; `pages/build.ts` calls {@linkcode readLlms} to write the
  * joined files into `dist/`. Neither joined file is committed: every merge to main would rewrite
  * it, and every other open PR would then conflict on it.
  *
@@ -13,7 +13,7 @@
 import { memberConfig, readConfig, ROOT, workspaceMembers } from "./workspace.ts"
 
 /** Public address of the demo site, which serves both files at its root. */
-export const SITE = `https://spy4x.github.io/preact-components`
+export const SITE = `https://ui.antonshubin.com`
 
 /** The directory, relative to the repository root, that holds one `<package>.txt` per package. */
 export const LLMS_DIRECTORY = `llms`
@@ -25,17 +25,47 @@ export const LLMS_DIRECTORY = `llms`
  */
 export const PARAMETER_SUFFIXES = [`Props`, `Options`, `Config`, `Deps`, `Input`]
 
-/** The first lines of `llms.txt`. Each starts with `#`, as every line that is not an export does. */
-export const HEADER = [
-  `# preact-components: the exports of the @spy4x/preact-* packages on JSR, one per line.`,
-  `# Columns, separated by one tab: name, kind, import specifier, summary.`,
-  `# Search: git grep -n -i '<word>' origin/main -- '${LLMS_DIRECTORY}/*.txt'`,
-  `# Use: deno add jsr:<package>, then import { <name> } from "<import specifier>".`,
-  `# Left out: a type or interface that describes the parameters of a listed function or class Foo, foo or createFoo and is named Foo plus ${
-    PARAMETER_SUFFIXES.join(`, `)
-  }. Its signature: https://jsr.io/<package>/doc`,
-  `# Full READMEs: ${SITE}/llms-full.txt`,
-]
+/**
+ * The first lines of `llms.txt`, carrying the shared package `version` so a caller can pin its
+ * `deno doc` call. Each starts with `#`, as every line that is not an export does.
+ *
+ * @throws When `version` is empty.
+ */
+export function header(version: string): string[] {
+  if (!version.trim()) throw new Error("llms.txt header requires a package version")
+  return [
+    `# preact-components ${version}: the exports of the @spy4x/preact-* packages on JSR, one per line.`,
+    "# Columns, separated by one tab: name, kind, import specifier, summary.",
+    `# Search: git grep -n -i '<word>' origin/main -- '${LLMS_DIRECTORY}/*.txt'`,
+    '# Use: deno add jsr:<package>, then import { <name> } from "<import specifier>".',
+    `# Signature: NO_COLOR=1 deno doc --minimum-dependency-age=0 --filter <Name> jsr:@spy4x/<pkg>@${version}/<entry>`,
+    `# Left out: a type or interface that describes the parameters of a listed function or class Foo, foo or createFoo and is named Foo plus ${
+      PARAMETER_SUFFIXES.join(", ")
+    }. Its signature: https://jsr.io/<package>/doc`,
+    `# Full READMEs: ${SITE}/llms-full.txt`,
+  ]
+}
+
+/**
+ * Returns the single version shared by all published packages.
+ *
+ * @throws When the list is empty, a package lacks a version, or packages disagree on version.
+ */
+export function commonVersion(packages: { id: string; version?: string }[]): string {
+  if (packages.length === 0) {
+    throw new Error("no published packages found to determine the llms.txt version")
+  }
+  const versions = new Set<string>()
+  for (const { id, version } of packages) {
+    if (!version?.trim()) throw new Error(`${id}/deno.json declares no version`)
+    versions.add(version)
+  }
+  if (versions.size > 1) {
+    const detail = packages.map(({ id, version }) => `${id}=${version}`).join(", ")
+    throw new Error(`published packages disagree on version: ${detail}`)
+  }
+  return [...versions][0]
+}
 
 /** The text `llms-full.txt` starts with. */
 export const FULL_HEADER = `# preact-components
@@ -77,18 +107,19 @@ export interface LlmsPart {
 }
 
 /**
- * Joins the parts into both site files: {@linkcode HEADER} and every package's export lines, and
+ * Joins the parts into both site files: {@linkcode header} and every package's export lines, and
  * {@linkcode FULL_HEADER} and every package's README, both in the order given.
  *
  * @param parts The published packages, in workspace order.
+ * @param version The shared package version written into the `llms.txt` header.
  * @returns The text of `llms.txt` and of `llms-full.txt`.
  */
-export function joinLlms(parts: LlmsPart[]): { llms: string; full: string } {
+export function joinLlms(parts: LlmsPart[], version: string): { llms: string; full: string } {
   const readmes = parts.map(({ id, name, readme }) =>
     `<!-- ${name} — ${id}/README.md -->\n\n${readme.trim()}`
   )
   return {
-    llms: `${HEADER.join("\n")}\n${parts.map((part) => part.exports).join("")}`,
+    llms: `${header(version).join("\n")}\n${parts.map((part) => part.exports).join("")}`,
     full: `${FULL_HEADER}\n${readmes.join("\n\n---\n\n")}\n`,
   }
 }
@@ -97,30 +128,44 @@ export function joinLlms(parts: LlmsPart[]): { llms: string; full: string } {
  * The published packages (a workspace member whose config has a `name`), in workspace order.
  *
  * @param root The repository root.
- * @returns Each package's directory and JSR name.
+ * @returns Each package's directory, JSR name and version.
+ * @throws When a published package declares no `version`.
  */
-export async function publishedPackages(root: URL = ROOT): Promise<{ id: string; name: string }[]> {
-  const packages: { id: string; name: string }[] = []
+export async function publishedPackages(
+  root: URL = ROOT,
+): Promise<{ id: string; name: string; version: string }[]> {
+  const packages: { id: string; name: string; version: string }[] = []
   for (const id of await workspaceMembers(root)) {
-    const { name } = await readConfig(await memberConfig(id, root))
-    if (name) packages.push({ id, name })
+    const { name, version } = await readConfig(await memberConfig(id, root))
+    if (!name) continue
+    if (!version?.trim()) throw new Error(`${id}/deno.json declares no version`)
+    packages.push({ id, name, version })
   }
   return packages
 }
 
 /**
  * Reads every published package's `llms/<id>.txt` and README and joins them ({@linkcode joinLlms}).
+ * A package added since the last release has no `llms/<id>.txt` until the next one: it adds its
+ * README and no export line.
  *
  * @param root The repository root.
  * @returns The text of `llms.txt` and of `llms-full.txt`.
- * @throws When a package has no `llms/<id>.txt`, so a build never ships a site without its map.
+ * @throws When a package has no `version`, packages disagree on version, or a file cannot be read.
  */
 export async function readLlms(root: URL = ROOT): Promise<{ llms: string; full: string }> {
+  const packages = await publishedPackages(root)
+  const version = commonVersion(packages)
   const parts: LlmsPart[] = []
-  for (const { id, name } of await publishedPackages(root)) {
-    const exports = await Deno.readTextFile(new URL(`${LLMS_DIRECTORY}/${id}.txt`, root))
+  for (const { id, name } of packages) {
+    const exports = await Deno.readTextFile(new URL(`${LLMS_DIRECTORY}/${id}.txt`, root)).catch(
+      (error) => {
+        if (error instanceof Deno.errors.NotFound) return ""
+        throw error
+      },
+    )
     const readme = await Deno.readTextFile(new URL(`${id}/README.md`, root)).catch(() => "")
     parts.push({ id, name, exports, readme })
   }
-  return joinLlms(parts)
+  return joinLlms(parts, version)
 }

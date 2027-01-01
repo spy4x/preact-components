@@ -642,18 +642,33 @@ function CardDemo() {
 }
 
 /**
- * `Progress` in every tone, then the two readings worth knowing: one past `max`, which fills the
- * track rather than overflowing it, and none at all, which draws a bare track. Last, a bar with no
- * caption, named by `ariaLabel`.
+ * `Progress` in every tone, then the readings worth knowing: one past `max`, which fills the track
+ * rather than overflowing it, zero, and none at all, which draws a diagonal-striped indeterminate
+ * fill. Last, a bar with no caption, named by `ariaLabel`.
  */
 function ProgressDemo() {
+  const reading = useSignal<number | null>(null)
   return (
     <Stack>
       {entries(progressTones).map(([tone, label]) => (
         <Progress key={tone} id={`guide-progress-${tone}`} label={label} value={68} tone={tone} />
       ))}
       <Progress id="guide-progress-clamped" label="Past the maximum (140 of 100)" value={140} />
-      <Progress id="guide-progress-indeterminate" label="No reading yet" value={null} />
+      <Progress id="guide-progress-zero" label="Nothing yet (0 of 100)" value={0} />
+      <Progress id="guide-progress-indeterminate" label="No reading yet" value={reading.value} />
+      <RadioChips
+        legend="Live reading"
+        name="progress-demo-reading"
+        value={reading.value === null ? "none" : String(reading.value)}
+        onChange={(next) => {
+          reading.value = next === "none" ? null : Number(next)
+        }}
+        options={[
+          { value: "none", label: "No reading" },
+          { value: "0", label: "0%" },
+          { value: "30", label: "30%" },
+        ]}
+      />
       <Progress ariaLabel="Uncaptioned upload" value={30} />
     </Stack>
   )
@@ -941,6 +956,7 @@ function ElapsedDemo() {
   const jobs = [first, ...finishedJobs]
   const cursor = useRowCursor({
     count: jobs.length,
+    rowKeys: jobs.map((job) => job.id),
     onOpen: (index) => opened.value = jobs[index].name,
     enabled: keys.value,
   })
@@ -1167,14 +1183,14 @@ function TableDemo() {
 /**
  * The same transactions with `stacked`: below `sm` each row is a card, and `TableCellLabel` names
  * each value there, since the header is read by screen readers only. From `sm` up it is the table
- * above, net row included.
+ * above, net row included. With `below="lg"` a tablet gets the cards too.
  */
-function StackedTableDemo() {
+function StackedTableDemo({ below }: { below?: "lg" }) {
   return (
     <Table
-      stacked
-      rowDataE2E="ui-guide-stacked-row"
-      caption="February transactions, one card per row on a phone"
+      stacked={below ?? true}
+      rowDataE2E={below ? "ui-guide-stacked-lg-row" : "ui-guide-stacked-row"}
+      caption={`February transactions, one card per row on a phone${below ? " or a tablet" : ""}`}
       captionClass="sr-only"
       headerSlot={
         <>
@@ -1204,7 +1220,7 @@ function StackedTableDemo() {
               tone={row.status ? "success" : "neutral"}
             />
           </td>
-          <td class="tabular-nums sm:text-end">
+          <td class={below ? "tabular-nums lg:text-end" : "tabular-nums sm:text-end"}>
             <TableCellLabel>Amount</TableCellLabel> {row.amount}
           </td>
         </>
@@ -1304,15 +1320,36 @@ interface InvoiceShortcuts {
   shortcuts: Signal<"plain" | "windowed" | undefined>
 }
 
+/** Keep the initial invoice in cell state so the Tab check can detect a recycled link. */
+function InvoiceLink({ id, opened }: { id: number; opened: Signal<number | undefined> }) {
+  const mountedId = useSignal(id)
+  return (
+    <a
+      class="underline"
+      href="#demo-DataTable"
+      data-mounted-id={mountedId.value}
+      onClick={(event) => {
+        event.preventDefault()
+        opened.value = id
+      }}
+    >
+      #{id}
+    </a>
+  )
+}
+
 /** Compare appending in place with moving focus to the first new invoice. */
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
   const showAll = useSignal(false)
-  const focusKey = useSignal<number>()
+  // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
+  const invoiceKey = (id: number) => id === 14 ? "01" : id
+  const focusKey = useSignal<number | string>()
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
   const input = useRef<HTMLInputElement>(null)
+  const history = useRef<HTMLDivElement>(null)
   useEffect(() => {
     filter.value = input.current!.value
   }, [])
@@ -1332,7 +1369,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         <Button variant="outline" onClick={() => count.value += 10}>Add 10</Button>
         <Button
           onClick={() => {
-            focusKey.value = count.value + 1
+            focusKey.value = invoiceKey(count.value + 1)
             count.value += 10
           }}
         >
@@ -1361,34 +1398,33 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         ref={input}
         aria-label="Filter by invoice number"
         placeholder="Filter by invoice number"
-        onInput={(event) => filter.value = event.currentTarget.value}
+        onInput={(event) => {
+          if (event.currentTarget.value === filter.value) return
+          history.current!.scrollTop = 0
+          filter.value = event.currentTarget.value
+        }}
       />
       <DemoNote e2e="invoice-count">
         {rows.length} invoices · Opened: {opened.value ?? "none"}
       </DemoNote>
-      <div class="h-72 overflow-y-auto" role="region" aria-label="Invoice history" tabIndex={0}>
+      <div
+        ref={history}
+        class="h-72 overflow-y-auto"
+        role="region"
+        aria-label="Invoice history"
+        tabIndex={0}
+      >
         <DataTable
           caption="Invoice history"
           captionHidden
           rows={rows}
-          rowKey={(row) => row.id}
+          rowKey={(row) => invoiceKey(row.id)}
           columns={[
             {
               key: "id",
               header: "Invoice",
               sortable: true,
-              render: (row) => (
-                <a
-                  class="underline"
-                  href="#demo-DataTable"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    opened.value = row.id
-                  }}
-                >
-                  #{row.id}
-                </a>
-              ),
+              render: (row) => <InvoiceLink id={row.id} opened={opened} />,
             },
             {
               id: "details",
@@ -1630,6 +1666,7 @@ const accountTabs: readonly TabItem[] = [
 ].map((label) => ({
   id: `guide-scroll-tab-${label.toLowerCase()}`,
   label,
+  hotkey: label === "Profile" ? "5" : undefined,
   content: `${label} settings.`,
 }))
 
@@ -1641,8 +1678,8 @@ function TabsDemo() {
   return (
     <Stack gap="sm">
       <DemoNote>
-        The left and right arrows move between tabs; Home and End jump to the ends. 1 to 4 select a
-        tab; 3 does nothing, because Archived is disabled.
+        Hover over a tab or use the arrow keys to see its shortcut. Home and End jump to the ends.
+        Press 1 to 4 to select a tab. Archived is disabled, so 3 does nothing.
       </DemoNote>
       <Tabs
         tabs={overviewTabs}
@@ -1652,8 +1689,7 @@ function TabsDemo() {
         tabDataE2E="guide-tab"
       />
       <DemoNote>
-        A row too narrow for its tabs can scroll sideways instead of wrapping; it fades the edge
-        that hides tabs.
+        Scroll sideways to see more tabs. Press 5 to return to Profile.
       </DemoNote>
       <Tabs
         tabs={accountTabs}
@@ -2431,14 +2467,14 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   Progress: {
     summary:
-      "A progress bar with an optional caption, which draws a bare track while there is no reading.",
+      "A progress bar with an optional caption, which draws a diagonal-striped indeterminate fill while there is no reading.",
     wide: true,
     props: [
       {
         name: "value",
         type: "number | null",
         description:
-          "The reading, kept between 0 and `max`. A missing reading draws a bare track. Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
+          "The reading, kept between 0 and `max`. A missing or unmeasurable reading draws a diagonal-striped indeterminate fill (static under reduced motion). Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
       },
       { name: "max", type: "number", default: "100", description: "The value of a full bar." },
       {
@@ -2474,7 +2510,11 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     wide: true,
     props: [
       { name: "used", type: "number", description: "The amount used so far." },
-      { name: "limit", type: "number", description: "The amount allowed, in the same unit." },
+      {
+        name: "limit",
+        type: "number",
+        description: "The amount allowed, in the same unit. A negative limit is treated as 0.",
+      },
       {
         name: "format",
         type: "(amount: number) => string",
@@ -2594,7 +2634,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "bodyKeys",
         type: "(string | number)[]",
         description:
-          "Each row's own identity, in the same order, so a reordered row keeps its state. Left out, rows are keyed by position.",
+          "Each row's own identity, in the same order, so a reordered row keeps its state. Numbers and strings are distinct. Left out, rows are keyed by position.",
       },
       {
         name: "footerSlot",
@@ -2614,9 +2654,9 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       },
       {
         name: "stacked",
-        type: "boolean",
+        type: 'boolean | "lg"',
         description:
-          "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
+          'On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. "lg" keeps the cards up to `lg`. Off by default.',
       },
       {
         name: "rowProps",
@@ -2651,6 +2691,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       <Stack gap="lg">
         <TableDemo />
         <StackedTableDemo />
+        <StackedTableDemo below="lg" />
       </Stack>
     ),
   },
@@ -2691,7 +2732,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "rowKey",
         type: "(row) => string | number",
         description:
-          "Each row's own identity, so its checkbox, focus or state moves with it when the rows sort or page.",
+          "Each row's identity, so its checkbox, focus or state moves with it when the rows sort or page. To find a row by `data-row-key`, use keys that differ as text.",
       },
       {
         name: "cursor",
@@ -2703,13 +2744,26 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "windowing",
         type: "{ rowHeight, focusKey? }",
         description:
-          "Estimate row height in pixels to render only nearby rows. The headers and initial rows set column widths, and longer text wraps as you scroll. Change focusKey to focus a row by its key.",
+          "Estimate row height in pixels to render only nearby rows. The headers and initial rows set column widths, and longer text wraps as you scroll. Tab and Shift+Tab reuse a window of rows to find the next control even after you scroll away. Change focusKey to focus a row by its key.",
       },
       {
         name: "captionHidden",
         type: "boolean",
         default: "false",
         description: "Hides the caption from sight and keeps it for screen readers.",
+      },
+      {
+        name: "announce",
+        type: "boolean",
+        default: "true",
+        description:
+          "Announces row-count, empty-result and page changes in a hidden polite status region. Pass false when a wrapper already announces them.",
+      },
+      {
+        name: "labels",
+        type: "Partial<DataTableLabels>",
+        description:
+          "Overrides for the announced status messages (`noResults`, `rowCount`, `pageRowCount`).",
       },
     ],
     snippet: `<DataTable
@@ -2968,7 +3022,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "hotkeyHint",
         type: "boolean",
         default: "true",
-        description: "Shows each tab's `hotkey` in a `Kbd` hint after its label.",
+        description: "Shows the tab's shortcut in a tooltip on hover or keyboard focus.",
       },
       {
         name: "kbdLabels",
@@ -3040,7 +3094,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     render: () => <PaginationDemo />,
   },
   Tooltip: {
-    summary: "A short hint that appears when its trigger is hovered or focused.",
+    summary: "Hover, tap or press Tab to show a hint, then press Escape to hide it.",
     wide: true,
     props: [
       { name: "content", type: "ComponentChildren", description: "The hint." },
@@ -3509,7 +3563,7 @@ const rows = [
   },
   KanbanBoard: {
     summary:
-      "Columns of cards a reader moves by touch, mouse or keyboard; the board reports each move through `onMove` and never reorders the data itself.",
+      "Columns of cards a reader moves by Move menu, touch, mouse or keyboard; the board reports each move through `onMove` and never reorders the data itself.",
     wide: true,
     props: [
       {
@@ -3521,23 +3575,24 @@ const rows = [
         name: "onMove",
         type: "(move: KanbanMove) => void",
         description:
-          "Called with `itemId`, `toColumn` and `toIndex` once per drop; `moveKanbanItem` applies it.",
+          "Called with `itemId`, `toColumn` and `toIndex` once per drop or Move-menu choice; `moveKanbanItem` applies it.",
       },
       {
         name: "onOpen",
         type: "(item) => void",
         description:
-          "Optional. A click that is not a drag, or Enter, opens the card; Space picks it up.",
+          "Optional. A click that is not a drag, or Enter, opens the card; Space picks it up. Omitted, a synthetic click (`detail === 0`) picks up or drops the card while a plain mouse click does nothing.",
       },
       {
         name: "itemLabel",
         type: "(item) => string",
-        description: "A card's name in the announcements.",
+        description: "A card's name in its Move menu and announcements.",
       },
       {
         name: "labels",
         type: "Partial<KanbanBoardLabels>",
-        description: "Overrides for the board's name, the instructions and every announcement.",
+        description:
+          "Overrides for the board's name, Move menu items (`moveMenu`, `moveUp`, `moveDown`, `moveTo`), instructions and announcements.",
       },
       {
         name: "headingLevel",
@@ -3562,7 +3617,7 @@ const rows = [
   },
   SortableList: {
     summary:
-      "A list a reader reorders by dragging a handle, by touch or mouse, or from the keyboard; it reports each move through `onMove` and never reorders the data itself.",
+      "A list a reader reorders by dragging a handle, by touch or mouse, through each row's Move menu, or from the keyboard; it reports each move through `onMove` and never reorders the data itself.",
     wide: false,
     props: [
       {
@@ -3573,18 +3628,20 @@ const rows = [
       {
         name: "onMove",
         type: "(from: number, to: number) => void",
-        description: "Called once per drop that changes the order, with the old and new index.",
+        description:
+          "Called once per drop or menu move that changes the order, with the old and new index.",
       },
       {
         name: "itemLabel",
         type: "(item) => string",
         description:
-          "An item's name: its handle reads `Reorder <name>`, and so do the announcements.",
+          "An item's name: its handle reads `Reorder <name>`, its menu reads `Move <name>`, and so do the announcements.",
       },
       {
         name: "labels",
         type: "Partial<SortableListLabels>",
-        description: "Overrides for the handle name, the instructions and every announcement.",
+        description:
+          "Overrides for the handle name, the Move menu, the instructions and every announcement.",
       },
     ],
     snippet: `<SortableList
@@ -3622,6 +3679,12 @@ const rows = [
         type: "(option, { alternative, text? }) => void",
         description:
           "The picked option. `alternative` is true for Ctrl/⌘+Enter, a middle click or a Ctrl/⌘+click (a new tab, for a link); `text` is what was typed for a `takesText` row. Focus `onSelect` moves stays where it went.",
+      },
+      {
+        name: "onSearched",
+        type: "({ query, results, selected?, chosenPosition?, correction? }) => void",
+        description:
+          "Reports a nonempty top-level search once on pick or dismissal. Counts current results, zero until the first answer. The chosen position starts at one.",
       },
       {
         name: "onOpenChange",
@@ -3673,7 +3736,7 @@ const rows = [
         name: "options.disabledReason",
         type: "string",
         description:
-          "Lists the row dimmed with this reason under its label; Enter or a click runs nothing and says the reason.",
+          "Dims the row and shows the reason under its label. When this row is highlighted, the footer shows only the move hint. Enter or a click says the reason without running the command. Tab does the same on a submenu or text prompt.",
       },
       {
         name: "trigger",
@@ -3795,6 +3858,7 @@ clearCommandPaletteRecent(recent.storageKey, recent.storage)
 <CommandPalette
   search={(query, signal) => fetch(\`/api/search?q=\${encodeURIComponent(query)}\`, { signal }).then((r) => r.json())}
   hotkeys={[]}
+  onSearched={({ results, chosenPosition }) => recordSearch(results, chosenPosition)}
   onSelect={open}
 />`,
     render: () => <CommandPaletteDemo />,
@@ -3830,6 +3894,7 @@ function KanbanBoardDemo() {
   const last = useSignal("none yet")
   const opened = useSignal("none yet")
   const refuse = useSignal(false)
+  const openOnClick = useSignal(true)
 
   // A browser spec changes the board's data while a card is held, as a live update would, without
   // moving focus: an event with `{ columns?: column ids, removeItem?: item id, moveItem?: { id,
@@ -3869,7 +3934,7 @@ function KanbanBoardDemo() {
           last.value = `${move.itemId} to ${move.toColumn} at ${move.toIndex}`
           if (!refuse.value) tasks.value = moveKanbanItem(tasks.value, move)
         }}
-        onOpen={(task) => opened.value = task.title}
+        onOpen={openOnClick.value ? (task) => opened.value = task.title : undefined}
       />
       <Cluster justify="between">
         <Stack gap="xs">
@@ -3877,6 +3942,13 @@ function KanbanBoardDemo() {
           <DemoNote e2e="kanban-opened">Last card opened through onOpen: {opened.value}</DemoNote>
         </Stack>
         <Cluster>
+          <Checkbox
+            data-e2e="kanban-open-toggle"
+            checked={openOnClick.value}
+            onChange={(event) => openOnClick.value = event.currentTarget.checked}
+          >
+            Open on click
+          </Checkbox>
           <Checkbox
             data-e2e="kanban-refuse"
             checked={refuse.value}
@@ -3893,6 +3965,7 @@ function KanbanBoardDemo() {
               last.value = "none yet"
               opened.value = "none yet"
               refuse.value = false
+              openOnClick.value = true
             }}
           >
             Reset
@@ -4079,6 +4152,18 @@ function paletteCommands(
           children: [
             { id: "password", label: "Password" },
             { id: "two-step", label: "Two-step sign-in" },
+            {
+              id: "devices",
+              label: "Devices",
+              disabledReason: "Needs a connection",
+              children: [{ id: "sessions", label: "Active sessions" }],
+            },
+            {
+              id: "recovery",
+              label: "Add recovery email",
+              disabledReason: "Verify your password first",
+              takesText: true,
+            },
           ],
         },
       ],
@@ -4238,6 +4323,7 @@ function paletteNoteSearch(
 function CommandPaletteDemo() {
   const picked = useSignal("nothing yet")
   const pickedRemote = useSignal("nothing yet")
+  const completed = useSignal(0)
   const pickedForgiving = useSignal("nothing yet")
   const searches = useSignal(0)
   const answered = useSignal(0)
@@ -4249,6 +4335,8 @@ function CommandPaletteDemo() {
   const ran = useSignal("nothing yet")
   const log = useRef<HTMLSpanElement>(null)
   const commandsTrigger = useSignal(true)
+  const openLog = useSignal<boolean[]>([])
+  const reopenOnce = useSignal(false)
   const pickedEarly = useSignal("nothing yet")
   const answeredEarly = useSignal(0)
   const earlyCommands: CommandPaletteOption[] = ["New note", "Open settings", "Sign out"].map(
@@ -4267,6 +4355,17 @@ function CommandPaletteDemo() {
             hotkeys={["mod+p"]}
             dataE2E="palette-local"
             labels={{ placeholder: "Jump to…" }}
+            onOpenChange={(open) => {
+              openLog.value = [...openLog.value, open]
+              if (!open && reopenOnce.value) {
+                reopenOnce.value = false
+                // `dispatchEvent`, not `.click()`: the HTML click-in-progress flag ignores a
+                // re-entrant `.click()` from inside the trigger's own click handler.
+                document.querySelector<HTMLElement>(
+                  "#demo-CommandPalette [data-e2e='palette-local-open']",
+                )?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+              }
+            }}
             onSelect={(option) => picked.value = option.label}
           />
         </Labelled>
@@ -4285,6 +4384,7 @@ function CommandPaletteDemo() {
             hotkeys={[]}
             searchKey={mango.value ? 1 : 0}
             dataE2E="palette-remote"
+            onSearched={() => completed.value++}
             labels={{ placeholder: "Find a fruit…" }}
             onSelect={(option) => pickedRemote.value = option.label}
           />
@@ -4301,11 +4401,26 @@ function CommandPaletteDemo() {
           {mango.value ? "Remove Mango in 1 s" : "Add Mango in 1 s"}
         </Button>
       </Cluster>
+      <ToggleField
+        id="palette-local-reopen"
+        label="Reopen once on close"
+        description="When on, onOpenChange(false) reopens the Own options palette once."
+        value={reopenOnce.value}
+        onChange={(value) => reopenOnce.value = value}
+      />
       {/* Centred on its own row, so the tooltip under the magnifier fits the column. */}
       <Cluster justify="center">
         <Labelled caption="Icon trigger">
           <CommandPalette
-            options={paletteOptions}
+            options={[
+              ...paletteOptions,
+              {
+                id: "billing-section",
+                label: "Jump to Billing",
+                group: "Pages",
+                run: () => location.assign("#billing"),
+              },
+            ]}
             trigger="icon"
             hotkeys={["mod+shift+k"]}
             dataE2E="palette-icon"
@@ -4391,8 +4506,12 @@ function CommandPaletteDemo() {
         </Button>
       </Cluster>
       <DemoNote e2e="palette-picked">
-        Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; fruit{" "}
-        <span data-e2e="palette-remote-picked">{pickedRemote.value}</span>; searches started{" "}
+        Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; open log{" "}
+        <span data-e2e="palette-local-open-log">{openLog.value.join(", ") || "none"}</span>; fruit
+        {" "}
+        <span data-e2e="palette-remote-picked" data-completed={completed.value}>
+          {pickedRemote.value}
+        </span>; searches started{" "}
         <span data-e2e="palette-remote-searches">{searches.value}</span>; answered{" "}
         <span data-e2e="palette-remote-answered">{answered.value}</span>; aborted{" "}
         <span data-e2e="palette-remote-aborted">
@@ -4401,7 +4520,8 @@ function CommandPaletteDemo() {
         <span data-e2e="palette-forgiving-picked">{pickedForgiving.value}</span>; theme{" "}
         <span data-e2e="palette-commands-theme">{theme.value}</span>; ran{" "}
         <span ref={log} tabIndex={-1} data-e2e="palette-commands-ran">{ran.value}</span>. One letter
-        answers slowly, longer queries quickly, “slow” never answers, “dragon” finds a long name,
+        answers slowly, longer queries quickly. Type “slow” to keep “Searching…” above the last
+        results. On a phone the label sits on the field’s lower edge. “dragon” finds a long name,
         and “boom” fails. The field above opens on “combobx”; try “ещфые” or “календарь”. In the
         commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
         lists only commands, Tab enters Account or Add a task, Backspace goes back, PageDown jumps a

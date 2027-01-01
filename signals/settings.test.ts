@@ -247,6 +247,45 @@ describe(`createSettingsStore save`, () => {
     expect(store.record.value).toEqual({ version: 2, value: { theme: `dark`, clock: `auto` } })
   })
 
+  it(`keeps a newer held record when a conflict answer carries an older version`, async () => {
+    const server = fakeServer(preferences)
+    const store = await loadedStore(server)
+    const first = store.save({ theme: `dark` })
+    const second = store.save({ clock: `h12` })
+    const expected = { version: 3, value: { theme: `light`, clock: `h23` } }
+    expect(store.apply(expected)).toBe(true)
+    const held = store.record.value
+    expect(held).toEqual(expected)
+    await server.answerSaveWith({
+      ok: false,
+      reason: `conflict`,
+      current: { version: 2, value: { theme: `system`, clock: `auto` } },
+    })
+    expect(await first).toEqual({ ok: false, reason: `conflict`, current: expected })
+    expect(await second).toEqual({ ok: false, reason: `conflict`, current: expected })
+    expect(server.sent).toHaveLength(1)
+    expect(store.record.value).toBe(held)
+    expect(store.value.value).toEqual({ theme: `light`, clock: `h23` })
+    expect(store.conflict.value).toBe(held)
+    expect(store.saving.value).toBe(false)
+  })
+
+  it(`keeps the held record reference when a conflict answer carries the same version`, async () => {
+    const server = fakeServer(preferences)
+    const store = await loadedStore(server)
+    const first = store.save({ theme: `dark` })
+    expect(store.apply({ version: 2, value: { theme: `light`, clock: `h23` } })).toBe(true)
+    const held = store.record.value
+    await server.answerSaveWith({
+      ok: false,
+      reason: `conflict`,
+      current: { version: 2, value: { theme: `system`, clock: `auto` } },
+    })
+    expect(await first).toEqual({ ok: false, reason: `conflict`, current: held })
+    expect(store.record.value).toBe(held)
+    expect(store.conflict.value).toBe(held)
+  })
+
   it(`refuses an invalid change without sending it or showing it`, async () => {
     const server = fakeServer(preferences)
     const store = await loadedStore(server)
@@ -320,6 +359,35 @@ describe(`createSettingsStore apply`, () => {
     const store = await loadedStore(server)
     store.apply({ version: 3, value: { theme: `dark`, extra: 1 } })
     expect(store.record.value).toEqual({ version: 3, value: { theme: `dark`, clock: `auto` } })
+  })
+
+  it(`ignores a remote record before the initial load finishes`, () => {
+    const server = fakeServer(preferences)
+    const store = createSettingsStore(preferences, server.transport)
+    expect(store.apply({ version: 3, value: { theme: `dark`, clock: `h12` } })).toBe(false)
+    expect(store.record.value).toEqual(preferences.initial)
+  })
+
+  it(`ignores a remote record after reset and before the next load`, async () => {
+    const server = fakeServer(preferences)
+    const store = await loadedStore(server)
+    store.reset()
+    expect(store.apply({ version: 3, value: { theme: `dark`, clock: `h12` } })).toBe(false)
+    expect(store.record.value).toEqual(preferences.initial)
+  })
+
+  it(`ignores a remote record while a load after reset is in flight, then accepts a newer one`, async () => {
+    const server = fakeServer(preferences)
+    const store = await loadedStore(server)
+    store.reset()
+    const loading = store.load()
+    expect(store.apply({ version: 3, value: { theme: `dark`, clock: `h12` } })).toBe(false)
+    expect(store.record.value).toEqual(preferences.initial)
+    await server.answerLoad(null)
+    await loading
+    expect(store.loaded.value).toBe(true)
+    expect(store.apply({ version: 4, value: { theme: `light`, clock: `h23` } })).toBe(true)
+    expect(store.record.value).toEqual({ version: 4, value: { theme: `light`, clock: `h23` } })
   })
 })
 
@@ -501,5 +569,19 @@ describe(`syncThemeWithSettings`, () => {
     await signIn()
     expect(theme.preference.value).toBe(ThemeValue.LIGHT)
     expect(server.sent).toHaveLength(1)
+  })
+
+  it(`ignores a late remote record after reset so the theme stays unchanged`, async () => {
+    const { theme, server, settings, signIn } = connected(null)
+    await signIn()
+    settings.reset()
+    expect(settings.apply({ version: 3, value: { theme: `dark`, clock: `auto` } })).toBe(false)
+    await settle()
+    expect(theme.preference.value).toBe(ThemeValue.SYSTEM)
+    expect(settings.record.value).toEqual(preferences.initial)
+    await signIn()
+    expect(theme.preference.value).toBe(ThemeValue.SYSTEM)
+    expect(settings.record.value).toEqual(preferences.initial)
+    expect(server.sent).toEqual([])
   })
 })

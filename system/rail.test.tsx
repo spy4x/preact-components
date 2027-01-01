@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { options, type VNode } from "preact"
+import { Fragment, h, options, type VNode } from "preact"
+import { jsxTemplate } from "preact/jsx-runtime"
 import { render } from "preact-render-to-string"
 import { IconHome } from "@spy4x/preact-icons"
 import type { IconProps } from "@spy4x/preact-icons"
@@ -46,7 +47,7 @@ function linkTags(html: string, href: string): string[] {
 /** Labels of the tab bar's entries and "More", in order. */
 function tabLabels(html: string): string[] {
   const bar = region(html, "rail-shell-tabbar", "nav")
-  return [...bar.matchAll(/<span class="[^"]*">([^<]+)<\/span>/g)].map((m) => m[1])
+  return [...bar.matchAll(/<span class="[^"]*" dir="auto">([^<]+)<\/span>/g)].map((m) => m[1])
 }
 
 describe("tabBarSlots", () => {
@@ -122,6 +123,13 @@ describe("Rail", () => {
     const html = render(<Rail items={itemsOf(3)} currentPath="/i3">page</Rail>)
     for (const tag of linkTags(html, "/i3")) expect(tag).toContain('aria-current="page"')
     for (const tag of linkTags(html, "/i1")) expect(tag).toContain(`aria-current="false"`)
+  })
+
+  it("renders no tabs, More button or dialog without items", () => {
+    const html = render(<Rail items={[]}>page</Rail>)
+    expect(tabLabels(html)).toEqual([])
+    expect(html).not.toContain('data-e2e="rail-shell-more"')
+    expect(html).not.toContain("<dialog")
   })
 
   it("renders no More button and no dialog with five items", () => {
@@ -464,7 +472,7 @@ describe("Rail", () => {
 
   /** The classes of the first `<span>` whose whole text is `text`. */
   const labelClass = (html: string, text: string) =>
-    html.match(new RegExp(`<span class="([^"]*)">${text}</span>`))?.[1].split(" ") ?? []
+    html.match(new RegExp(`<span class="([^"]*)" dir="auto">${text}</span>`))?.[1].split(" ") ?? []
 
   it("keeps the current tab's label medium, so it is as wide as when idle", () => {
     const html = render(<Rail variant="labels" items={itemsOf(5)} currentKey="i2">page</Rail>)
@@ -548,7 +556,7 @@ describe("Rail", () => {
     const rail = region(html, "rail-shell-rail", "nav")
     const link = rail.slice(rail.indexOf("<a "), rail.indexOf("</a>"))
     expect(link).not.toContain("aria-label")
-    expect(link).toMatch(/<span class="[^"]*sr-only[^"]*">Home<\/span>/)
+    expect(link).toMatch(/<span class="[^"]*sr-only[^"]*" dir="auto">Home<\/span>/)
     expect(link).not.toContain("rail-shell-tooltip")
     expect(rail.slice(rail.indexOf("</a>"))).toMatch(
       /aria-hidden="true" data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Home</,
@@ -598,8 +606,8 @@ describe("Rail", () => {
       </Rail>,
     )
     const rail = region(html, "rail-shell-rail", "nav")
-    expect(rail).toMatch(/<span class="[^"]*line-clamp-2[^"]*">Work<\/span>/)
-    expect(rail).not.toMatch(/sr-only[^"]*">Work/)
+    expect(rail).toMatch(/<span class="[^"]*line-clamp-2[^"]*" dir="auto">Work<\/span>/)
+    expect(rail).not.toMatch(/sr-only[^"]*" dir="auto">Work/)
     expect(html).not.toContain("data-rail-tip")
     expect(html).toContain('data-rail-variant="labels"')
   })
@@ -695,7 +703,7 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     expect(controlClass(portraitTag)).not.toBe("")
     expect(controlClass(portraitTag)).toBe(controlClass(workTag))
     expect(top).toMatch(/<span class="[^"]*" aria-hidden="true"><img src="\/me.jpg"/)
-    expect(top).toMatch(/<span class="[^"]*line-clamp-2[^"]*">Home<\/span>/)
+    expect(top).toMatch(/<span class="[^"]*line-clamp-2[^"]*" dir="auto">Home<\/span>/)
     expect(top).not.toContain("data-rail-tip")
   })
 
@@ -769,6 +777,20 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     const sheet = region(render(<Rail items={items}>page</Rail>), "rail-shell-dialog", "dialog")
     const hrefs = [...sheet.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1])
     expect(hrefs).toEqual(["/i5", "/about", "/i6"])
+  })
+
+  it("keeps each occurrence of an overflow item in the sheet, excluding a distinct copy", () => {
+    const repeated: RailItem = { key: "work", label: "Work", href: "/work" }
+    const items = [
+      repeated,
+      { ...repeated },
+      ...itemsOf(2),
+      { key: "about", label: "About", href: "/about", sheetOnly: true },
+      repeated,
+    ]
+    const sheet = region(render(<Rail items={items}>page</Rail>), "rail-shell-dialog", "dialog")
+    const hrefs = [...sheet.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1])
+    expect(hrefs).toEqual(["/work", "/about", "/work"])
   })
 
   it("marks More current when the page is a sheet-only item, and only then", () => {
@@ -873,6 +895,97 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     expect(html).not.toContain('data-e2e="rail-shell-overlay-top"')
     expect(html).not.toContain('data-e2e="rail-shell-bottom"')
     expect(html).toContain('data-e2e="rail-shell-overlay-bottom"')
+  })
+
+  it("keeps a top slot written as a precompiled fragment with static links", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => jsxTemplate(['<a href="/a">A</a><a href="/b">B</a>'])}
+      >
+        page
+      </Rail>,
+    )
+    const top = region(html, "rail-shell-top", "div")
+    expect(top).toContain('<a href="/a">A</a>')
+    expect(top).toContain('<a href="/b">B</a>')
+    const sheetTop = region(html, "rail-shell-overlay-top", "div")
+    expect(sheetTop).toContain('<a href="/a">A</a>')
+    expect(sheetTop).toContain('<a href="/b">B</a>')
+  })
+
+  it("keeps a top slot written as a precompiled fragment with empty template strings and link expressions", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => jsxTemplate(["", "", ""], <a href="/a">A</a>, <a href="/b">B</a>)}
+      >
+        page
+      </Rail>,
+    )
+    const top = region(html, "rail-shell-top", "div")
+    expect(top).toContain('<a href="/a">A</a>')
+    expect(top).toContain('<a href="/b">B</a>')
+  })
+
+  it("keeps a top slot written as a precompiled fragment with static markup and an empty expression", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => jsxTemplate(['<a href="/a">A</a>', ""], null)}
+      >
+        page
+      </Rail>,
+    )
+    expect(region(html, "rail-shell-top", "div")).toContain('<a href="/a">A</a>')
+  })
+
+  it("keeps a top slot written as a nested non-empty precompiled fragment", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => jsxTemplate(["", ""], jsxTemplate(['<a href="/a">A</a>']))}
+      >
+        page
+      </Rail>,
+    )
+    expect(region(html, "rail-shell-top", "div")).toContain('<a href="/a">A</a>')
+  })
+
+  it("keeps a top slot written as a regular non-empty fragment", () => {
+    const html = render(
+      <Rail
+        items={itemsOf(3)}
+        top={() => h(Fragment, null, <a href="/a">A</a>)}
+      >
+        page
+      </Rail>,
+    )
+    expect(region(html, "rail-shell-top", "div")).toContain('<a href="/a">A</a>')
+  })
+
+  it("treats empty precompiled and regular fragments as empty slots", () => {
+    const empties = [
+      jsxTemplate([""]),
+      jsxTemplate(["", "", ""], null, false),
+      jsxTemplate(["", ""], jsxTemplate([""])),
+      h(Fragment, null),
+      null,
+      false,
+      "",
+    ]
+    for (const empty of empties) {
+      const html = render(
+        <Rail items={itemsOf(6)} top={() => empty} bottom={() => empty} footer={empty}>
+          page
+        </Rail>,
+      )
+      expect(html).not.toContain('data-e2e="rail-shell-top"')
+      expect(html).not.toContain('data-e2e="rail-shell-overlay-top"')
+      expect(html).not.toContain('data-e2e="rail-shell-bottom"')
+      expect(html).not.toContain('data-e2e="rail-shell-overlay-bottom"')
+      expect(html).not.toContain("rail-shell-page")
+    }
   })
 
   it("announces an entry's key shortcuts in every place and shows the first in its tooltip", () => {
@@ -1160,6 +1273,24 @@ describe("Rail's router ports", () => {
   })
 })
 
+describe("Rail label direction", () => {
+  for (const variant of ["labels", "icons"] as const) {
+    it(`gives every label its own direction in the ${variant} variant, so a long one is cut at its end`, () => {
+      const items = itemsOf(6).map((item) => ({ ...item, Icon: IconHome }))
+      const html = render(<Rail variant={variant} items={items}>page</Rail>)
+      // The tooltip's copy of a label is never clipped, so it takes no direction of its own.
+      const labels = [
+        ...html.matchAll(/(?<!rail-shell-tooltip">)<span([^>]*)>(Item \d|More)<\/span>/g),
+      ]
+      const column = ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5", "Item 6"]
+      const tabsAndSheet = ["Item 1", "Item 2", "Item 3", "Item 4", "More", "Item 5", "Item 6"]
+      expect(labels.map((label) => label[2]).sort()).toEqual([...column, ...tabsAndSheet].sort())
+      expect(labels.filter((label) => !label[1].includes('dir="auto"')).map((label) => label[2]))
+        .toEqual([])
+    })
+  }
+})
+
 describe("Rail entry ariaLabel", () => {
   const spoken = "Anton Shubin, home"
 
@@ -1197,8 +1328,8 @@ describe("Rail entry ariaLabel", () => {
     const tags = linkTags(html, "/me")
     expect(tags.length).toBeGreaterThan(0)
     for (const tag of tags) expect(tag).toContain(`aria-label="${spoken}"`)
-    expect(html).toMatch(/<span class="[^"]*">Anton<\/span>/)
-    expect(html).not.toMatch(/<span class="[^"]*">Anton Shubin, home<\/span>/)
+    expect(html).toMatch(/<span class="[^"]*" dir="auto">Anton<\/span>/)
+    expect(html).not.toMatch(/<span class="[^"]*" dir="auto">Anton Shubin, home<\/span>/)
   })
 
   it("names an entry with an ariaLabel and a counter by the ariaLabel and the count", () => {

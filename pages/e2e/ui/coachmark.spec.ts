@@ -1,6 +1,8 @@
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses, startedTour } from "./shared.ts"
+import { startedTour } from "./shared.ts"
 
 /** Where a coachmark spec pins the demo's target: CSS insets from the viewport's edges. */
 interface CoachmarkCorner {
@@ -122,6 +124,37 @@ interface ScrollTrace {
 /** `Coachmark` and `Tour`: where the step is drawn while the page, its target or its text change. */
 function coachmarkSpecs(): Spec[] {
   return [
+    ...(["light", "dark"] as const).map((palette): Spec => ({
+      name:
+        `Coachmark (${palette}): start and end follow the target's inherited direction while open`,
+      pageId: "ui",
+      colorScheme: palette,
+      run: async (page) => {
+        const { target, surface, pin, open, close, closed } = await coachmarkCard(page, 1440, 900)
+        await pin("top: 400px; left: 50%; transform: translateX(-50%)")
+        for (const side of ["start", "end"]) {
+          await open(side)
+          for (const dir of ["ltr", "rtl"]) {
+            await target.evaluate((node, dir) => node.parentElement!.dir = dir, dir)
+            await page.waitForFunction(({ right, gap }) => {
+              const card = document.querySelector("#demo-Coachmark")!
+              const box = card.querySelector("[data-coachmark-mode]")!.getBoundingClientRect()
+              const on = card.querySelector('[data-e2e="coachmark-target"]')!
+                .getBoundingClientRect()
+              return Math.abs((right ? box.left - on.right : on.left - box.right) - gap) <= 1
+            }, { right: dir === "ltr" ? side === "end" : side === "start", gap: COACHMARK_MARGIN })
+              .catch(async () => {
+                throw new Error(`${side} in ${dir}: ${await describeBoxes(surface, target)}`)
+              })
+          }
+          if (side === "start") {
+            await close.press("Enter")
+            await closed()
+          }
+        }
+        return await axeCleanIn(page, ["#demo-Coachmark [data-coachmark-mode]"])
+      },
+    })),
     coachmarkInViewportSpec(1280, 900, [
       { name: "top left", style: "top: 12px; left: 12px" },
       { name: "top right", style: "top: 12px; right: 12px" },
@@ -315,6 +348,58 @@ function coachmarkSpecs(): Spec[] {
         return `focus on ${await focused()}`
       },
     })),
+    {
+      name: "Coachmark: repeating Go to cannot activate a newly exposed button, but a moved " +
+        "click, Enter and a later click can",
+      pageId: "ui",
+      run: async (page) => {
+        const { target, surface, open, closed } = await coachmarkCard(page, 1280, 800)
+        await open("bottom")
+        const go = surface.getByRole("button", { name: /^Go to/ })
+        const box = await go.boundingBox()
+        if (!box) throw new Error("Go to has no box")
+        const x = Math.floor(box.x + box.width / 2)
+        const y = Math.floor(box.y + box.height / 2)
+        await target.evaluate((element, { x, y }) => {
+          element.addEventListener("click", () => {
+            const action = document.createElement("button")
+            action.textContent = "Exposed action"
+            action.style.cssText = "position: fixed; z-index: 9999; width: 120px; height: 40px;" +
+              `left: ${x - 40}px; top: ${y - 20}px`
+            action.dataset.clicks = "0"
+            action.onclick = () => action.dataset.clicks = String(Number(action.dataset.clicks) + 1)
+            document.body.append(action)
+          })
+        }, { x, y })
+        await page.clock.install()
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+        await page.mouse.click(x, y)
+        await closed()
+        const action = page.getByRole("button", { name: "Exposed action" })
+        const expectClicks = async (count: number) => {
+          const clicks = await action.getAttribute("data-clicks")
+          if (clicks !== String(count)) throw new Error(`Expected ${count} clicks, got ${clicks}`)
+        }
+        for (const offset of [0, 3]) {
+          await page.clock.runFor(150)
+          await page.mouse.click(x + offset, y)
+          await expectClicks(0)
+          if (!await target.evaluate((node) => node === document.activeElement)) {
+            throw new Error("Repeat moved focus off the target")
+          }
+        }
+        await action.dispatchEvent("click", { detail: 0, clientX: x, clientY: y })
+        await expectClicks(1)
+        await page.mouse.click(x + 30, y)
+        await expectClicks(2)
+        await action.press("Enter")
+        await expectClicks(3)
+        await page.clock.runFor(250)
+        await page.mouse.click(x, y)
+        await expectClicks(4)
+        return "Only the rapid pointer repeats were blocked"
+      },
+    },
     {
       name: "Coachmark: Go to on a target that cannot take focus clicks it once, asks to close " +
         "with goto, keeps focus on it instead of the opener, and takes its tabindex away after",
@@ -587,11 +672,52 @@ function coachmarkSpecs(): Spec[] {
         if (box.borderStyle === "none" || box.borderWidth < 1) {
           throw new Error(`Go to reads as borderless text: ${JSON.stringify(box)}`)
         }
-        const axe = await axePasses(page, ["#demo-Tour [data-coachmark-mode]"])
+        // Hide the page behind the opaque top-layer popover so axe's rect-stack check across
+        // wrapped lines of the body does not collide with differing elements beneath it.
+        const isolation = await page.addStyleTag({
+          content: "body { visibility: hidden !important; } " +
+            "#demo-Tour [data-coachmark-mode] { visibility: visible !important; }",
+        })
+        let axe: string
+        try {
+          axe = await axeCleanIn(page, ["#demo-Tour [data-coachmark-mode]"])
+        } finally {
+          await isolation.evaluate((el) => el.parentNode?.removeChild(el))
+        }
         await skip.click()
         return `border ${box.borderWidth}px ${box.borderStyle} ${box.borderColor}; ${axe}`
       },
     })),
+    {
+      name: "Coachmark: Escape from an input method leaves the coachmark open (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        const { surface, open, closed } = await coachmarkCard(page, 1440, 900)
+        await open("bottom")
+        await page.evaluate(() => {
+          document.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Escape",
+              isComposing: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+          document.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Escape",
+              keyCode: 229,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        })
+        await hold(300)
+        await surface.and(page.locator(":popover-open")).waitFor()
+        await page.keyboard.press("Escape")
+        await closed()
+      },
+    },
   ]
 }
 

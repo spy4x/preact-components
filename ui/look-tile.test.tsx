@@ -114,10 +114,20 @@ describe("LookTile", () => {
     expect(render(<LookTile {...TILE} />)).not.toContain("Sold out")
   })
 
-  it("names the photo for a view transition into the item page", () => {
+  it("names the photo for a view transition into the item page without an inline style attribute", () => {
     const html = render(<LookTile {...TILE} viewTransitionName="look-zip-brown" />)
-    expect(html).toMatch(/<img[^>]*style="view-transition-name:look-zip-brown;"/)
-    expect(render(<LookTile {...TILE} />)).not.toContain("view-transition-name")
+    const img = html.match(/<img[\s\S]*?\/>/)?.[0] ?? ""
+    expect(html).not.toContain("style=")
+    expect(img).toContain('data-view-transition-name="look-zip-brown"')
+    expect(img).toContain(
+      "[view-transition-name:attr(data-view-transition-name_type(&lt;custom-ident>),none)]",
+    )
+    for (const viewTransitionName of [undefined, ""]) {
+      const empty = render(<LookTile {...TILE} viewTransitionName={viewTransitionName} />)
+      expect(empty).not.toContain("style=")
+      expect(empty).not.toContain("data-view-transition-name")
+      expect(empty).not.toContain("view-transition-name")
+    }
   })
 
   it("leaves out the sizes and colours it is not given", () => {

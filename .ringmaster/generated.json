@@ -1,5 +1,5 @@
 {
-  "files": ["llms/", "theme/classes/", "theme/component-classes.ts", "icons/provenance.lock"],
+  "files": ["theme/classes/", "theme/component-classes.ts", "icons/provenance.lock"],
   "run": [
     [
       "deno",
@@ -11,7 +11,6 @@
       "theme/generate-classes.ts"
     ],
     ["deno", "fmt", "theme/component-classes.ts", "theme/classes/"],
-    ["deno", "task", "llms"],
     ["deno", "task", "--cwd", "icons", "provenance"]
   ]
 }

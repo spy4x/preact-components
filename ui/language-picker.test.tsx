@@ -6,8 +6,16 @@ import { App } from "@spy4x/preact-server"
 import type { VNode } from "preact"
 import en from "./i18n/en.ts"
 import de from "./i18n/de.ts"
+import ru from "./i18n/ru.ts"
+import zhCN from "./i18n/zh-CN.ts"
 import { I18nContext } from "./i18n.tsx"
-import { LanguageButton, languageName, languageNameIn, LanguagePicker } from "./language-picker.tsx"
+import {
+  LanguageButton,
+  LanguageDialog,
+  languageName,
+  languageNameIn,
+  LanguagePicker,
+} from "./language-picker.tsx"
 
 const LANGUAGES = ["en", "de", "es", "pt-BR", "ru", "ar"]
 
@@ -182,7 +190,21 @@ describe("LanguagePicker under preact-server's active links", () => {
   }
 })
 
+it("describes the interface language without assuming a Formats setting", () => {
+  const html = render(
+    <LanguageDialog open onClose={() => {}} languages={LANGUAGES} current="en" />,
+  )
+  expect(html).toContain(">The language of menus, buttons and messages.</p>")
+})
+
 describe("LanguagePicker list mode", () => {
+  it("leaves an empty list out of the tab order", () => {
+    const html = render(<LanguagePicker languages={[]} current={null} autoFocus />)
+    expect(html).not.toContain('tabindex="0"')
+    expect(html).not.toContain("autofocus")
+    expect(html).not.toContain("aria-disabled")
+  })
+
   it("is a listbox with one tab stop, on the selected row", () => {
     const html = render(<LanguagePicker languages={LANGUAGES} current="ru" onSelect={() => {}} />)
     expect(html).toContain(`role="listbox" aria-label="Language"`)
@@ -252,7 +274,45 @@ describe("LanguagePicker list mode", () => {
     const described = html.match(/aria-describedby="([^"]+)"/)?.[1]
     expect(described).toBeDefined()
     expect(html).toContain(
-      `<p id="${described}" role="alert" class="text-sm text-danger">Couldn't load <bdi translate="no">Русский</bdi>. Check your connection and try again.</p>`,
+      `<p id="${described}" role="alert" class="text-sm text-danger">Couldn't load <bdi translate="no">Русский</bdi>. Check your connection, or reload the page.</p>`,
+    )
+  })
+
+  const russian = createTranslator({ language: "ru", catalogs: [{ source: en, translation: ru }] })
+  const picker = { languages: LANGUAGES, current: "en", onSelect: () => {} }
+
+  it("announces Russian loading without nesting the region in parentheses", () => {
+    const html = render(
+      <I18nContext.Provider value={russian}>
+        <LanguagePicker {...picker} pending="pt-BR" />
+      </I18nContext.Provider>,
+    )
+    expect(html).toContain("Загружаем язык: Português (Brasil)…")
+  })
+
+  it("names the failed language after a colon in Russian", () => {
+    const html = render(
+      <I18nContext.Provider value={russian}>
+        <LanguagePicker {...picker} failed="pt-BR" />
+      </I18nContext.Provider>,
+    )
+    expect(html).toContain(
+      'Не получилось загрузить язык: <bdi translate="no">Português (Brasil)</bdi>. Проверьте интернет или перезагрузите страницу.',
+    )
+  })
+
+  it("suggests refreshing the page in Simplified Chinese", () => {
+    const chinese = createTranslator({
+      language: "zh-CN",
+      catalogs: [{ source: en, translation: zhCN }],
+    })
+    const html = render(
+      <I18nContext.Provider value={chinese}>
+        <LanguagePicker {...picker} failed="pt-BR" />
+      </I18nContext.Provider>,
+    )
+    expect(html).toContain(
+      '无法加载<bdi translate="no">Português (Brasil)</bdi>。请检查网络连接，或刷新页面。',
     )
   })
 

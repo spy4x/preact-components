@@ -39,6 +39,7 @@ import { specs as tagInput } from "./ui/tag-input.spec.ts"
 import { specs as toggleChips } from "./ui/toggle-chips.spec.ts"
 import { specs as pagination } from "./ui/pagination.spec.ts"
 import { specs as linkChips } from "./ui/link-chips.spec.ts"
+import { specs as menuEscape } from "./ui/menu-escape.spec.ts"
 import { specs as radio } from "./ui/radio.spec.ts"
 import { specs as radioChips } from "./ui/radio-chips.spec.ts"
 import { specs as subscribeForm } from "./ui/subscribe-form.spec.ts"
@@ -58,9 +59,11 @@ import { specs as toastr } from "./ui/toastr.spec.ts"
 import { specs as coachmark } from "./ui/coachmark.spec.ts"
 import { specs as onboardingChecklist } from "./ui/onboarding-checklist.spec.ts"
 import { specs as marketingBlocks } from "./ui/marketing-blocks.spec.ts"
+import { specs as faqList } from "./ui/faq-list.spec.ts"
 import { specs as pageHero } from "./ui/page-hero.spec.ts"
 import { specs as blogBlocks } from "./ui/blog-blocks.spec.ts"
 import { specs as docsBlocks } from "./ui/docs-blocks.spec.ts"
+import { specs as onThisPage } from "./ui/on-this-page.spec.ts"
 import { specs as breadcrumbs } from "./ui/breadcrumbs.spec.ts"
 import { specs as storefront } from "./ui/storefront.spec.ts"
 import { specs as file } from "./ui/file.spec.ts"
@@ -83,6 +86,7 @@ import { specs as combobox } from "./ui/combobox.spec.ts"
 import { specs as dismiss } from "./ui/dismiss.spec.ts"
 import { specs as smallFixes } from "./ui/small-fixes.spec.ts"
 import { specs as segmentedControl } from "./ui/segmented-control.spec.ts"
+import { specs as settingRow } from "./ui/setting-row.spec.ts"
 import { specs as rightToLeft } from "./ui/right-to-left.spec.ts"
 import { specs as periodStepper } from "./ui/period-stepper.spec.ts"
 import { specs as numberStepper } from "./ui/number-stepper.spec.ts"
@@ -91,6 +95,7 @@ import { specs as dateRangePicker } from "./ui/date-range-picker.spec.ts"
 import { specs as inlineEdit } from "./ui/inline-edit.spec.ts"
 import { specs as copyButton } from "./ui/copy-button.spec.ts"
 import { specs as helpPopover } from "./ui/help-popover.spec.ts"
+import { specs as hoverCard } from "./ui/hover-card.spec.ts"
 import { specs as tooltip } from "./ui/tooltip.spec.ts"
 import { specs as enhancedForm } from "./ui/enhanced-form.spec.ts"
 import { specs as keyshortcuts } from "./ui/keyshortcuts.spec.ts"
@@ -140,6 +145,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "toggle-chips": toggleChips,
   pagination,
   "link-chips": linkChips,
+  "menu-escape": menuEscape,
   radio,
   "radio-chips": radioChips,
   "subscribe-form": subscribeForm,
@@ -159,9 +165,11 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   coachmark,
   "onboarding-checklist": onboardingChecklist,
   "marketing-blocks": marketingBlocks,
+  "faq-list": faqList,
   "page-hero": pageHero,
   "blog-blocks": blogBlocks,
   "docs-blocks": docsBlocks,
+  "on-this-page": onThisPage,
   breadcrumbs,
   storefront,
   file,
@@ -180,6 +188,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   dismiss,
   "small-fixes": smallFixes,
   "segmented-control": segmentedControl,
+  "setting-row": settingRow,
   "right-to-left": rightToLeft,
   "period-stepper": periodStepper,
   "number-stepper": numberStepper,
@@ -188,6 +197,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "inline-edit": inlineEdit,
   "copy-button": copyButton,
   "help-popover": helpPopover,
+  "hover-card": hoverCard,
   tooltip,
   "status-mark": statusMark,
   elapsed,

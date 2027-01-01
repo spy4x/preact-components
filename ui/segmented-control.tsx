@@ -1,7 +1,7 @@
 import { cn } from "@spy4x/preact-cn"
 import { IconCheck } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { nextTabIndex } from "./tabs.tsx"
+import { segmentedControlNextIndex } from "./segmented-control-internals.ts"
 
 /** One segment of a {@link SegmentedControl}. */
 export interface SegmentedOption<V extends string = string> {
@@ -36,19 +36,6 @@ const idle = "bg-surface text-foreground hover:bg-hover"
 const chosen = "z-1 border-transparent bg-selected text-selected-foreground hover:bg-selected-hover"
 
 /**
- * The key `nextTabIndex` reads for a key pressed in the group: Up and Down step as Left and Right
- * do, and Left and Right swap in a right-to-left page, where the first segment is on the right.
- */
-function stepKey(key: string, rtl: boolean): string | undefined {
-  if (key === "Home" || key === "End") return key
-  if (key === "ArrowUp") return "ArrowLeft"
-  if (key === "ArrowDown") return "ArrowRight"
-  if (key === "ArrowLeft") return rtl ? "ArrowRight" : "ArrowLeft"
-  if (key === "ArrowRight") return rtl ? "ArrowLeft" : "ArrowRight"
-  return undefined
-}
-
-/**
  * A single choice among two to five short options, drawn as joined segments: a period picker
  * ("7 days, 30 days, 90 days"), a view switch.
  *
@@ -61,6 +48,9 @@ function stepKey(key: string, rtl: boolean): string | undefined {
  *
  * Controlled: the caller owns `value` and changes it in `onChange`. Use `RadioChips` instead for a
  * choice that must work without JavaScript, and `Tabs` to switch panels.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function SegmentedControl<V extends string = string>(
   { options, value, onChange, ariaLabel, class: className }: SegmentedControlProps<V>,
@@ -70,9 +60,12 @@ export function SegmentedControl<V extends string = string>(
 
   const onKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLButtonElement>, index: number) => {
     const pressed = event.currentTarget
-    const key = stepKey(event.key, getComputedStyle(pressed).direction === "rtl")
-    if (key === undefined) return
-    const next = nextTabIndex(key, index, options.length)
+    const next = segmentedControlNextIndex(
+      event,
+      index,
+      options.length,
+      getComputedStyle(pressed).direction === "rtl",
+    )
     if (next === undefined) return
     event.preventDefault()
     const target = pressed.parentElement?.children[next] as HTMLElement | undefined

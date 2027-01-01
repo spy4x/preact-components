@@ -51,14 +51,21 @@ function delay(ms: number): Promise<void> {
 /** A failure a demo throws on purpose, when its "Fail the submit" box is ticked. */
 class SimulatedFailure extends Error {}
 
-/**
- * Keeps a demo's own {@link SimulatedFailure} out of the console.
- *
- * `EnhancedForm` hands a rejected submit to `reportError`, which reports it to the console unless
- * an `error` listener cancels it. An app does the same when it sends errors to its own telemetry;
- * here it keeps the failures a visitor asked for from reading as bugs, and lets every other error
- * through.
- */
+/** Quiet only the expected diagnostic during this turn's submit microtasks. */
+function failDemoSubmit(): never {
+  const quiet = (event: ErrorEvent) => {
+    if (event.error instanceof Error && event.error.message === "EnhancedForm submission failed") {
+      event.preventDefault()
+      globalThis.removeEventListener("error", quiet)
+    }
+  }
+  globalThis.addEventListener("error", quiet)
+  // A retired submit never reports.
+  setTimeout(() => globalThis.removeEventListener("error", quiet), 0)
+  throw new SimulatedFailure("simulated failure")
+}
+
+/** SubscribeForm reports its original error, so only quiet the demo's own exception. */
 function useQuietSimulatedFailures() {
   useEffect(() => {
     const quiet = (event: ErrorEvent) => {
@@ -85,7 +92,6 @@ function EnhancedFormDemo() {
   const submits = useSignal(0)
   const shouldFail = useSignal(false)
   const throwSync = useSignal(false)
-  useQuietSimulatedFailures()
 
   return (
     <Stack gap="md" class="max-w-md" data-e2e="enhanced-form">
@@ -113,10 +119,10 @@ function EnhancedFormDemo() {
           // `EnhancedForm`'s own `Promise.resolve().then(() => onSubmit(data))` is what folds it
           // into the same "failed" path a rejected promise takes, which is the one behaviour
           // `enhancedFormSynchronousThrowCheck` in `pages/checks/ui.ts` proves.
-          if (throwSync.value) throw new SimulatedFailure("simulated synchronous failure")
+          if (throwSync.value) failDemoSubmit()
           return (async () => {
             await delay(200)
-            if (shouldFail.value) throw new SimulatedFailure("simulated failure")
+            if (shouldFail.value) failDemoSubmit()
           })()
         }}
         sending={
@@ -243,7 +249,6 @@ function ContactDemo() {
   const mount = useSignal(0)
   const shouldFail = useSignal(false)
   const hang = useSignal(false)
-  useQuietSimulatedFailures()
 
   return (
     <Stack gap="md" data-e2e="contact-form">
@@ -273,7 +278,7 @@ function ContactDemo() {
             return
           }
           await delay(200)
-          if (shouldFail.value) throw new SimulatedFailure("simulated failure")
+          if (shouldFail.value) failDemoSubmit()
         }}
       />
       <Cluster justify="between">
@@ -355,6 +360,64 @@ function ControlledDemo() {
           }}
         />
       </Cluster>
+    </Stack>
+  )
+}
+
+/**
+ * A form that passes `failed`, whose slot replaces the fields and unmounts them. So the caller
+ * keeps the note in its own signal and drives `status`: "Try again" sets it back to `"idle"`, and
+ * the field comes back holding what was typed, with focus on it. Every submit here fails.
+ */
+function RetryDemo() {
+  const status = useSignal<EnhancedFormStatus>("idle")
+  const note = useSignal("")
+  const retries = useSignal(0)
+  const retry = useFocusOnChange<HTMLButtonElement>(status.value)
+  const field = useFocusOnChange<HTMLInputElement>(retries.value)
+
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="retry-form">
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        status={status.value}
+        labels={{ failed: "Your note was not saved." }}
+        onSubmit={() => {
+          status.value = "sending"
+          setTimeout(() => status.value = "failed", 600)
+        }}
+        failed={
+          <Stack gap="md">
+            <p class="text-sm text-danger">Your note was not saved.</p>
+            <Cluster>
+              <Button
+                ref={retry}
+                onClick={() => {
+                  retries.value++
+                  status.value = "idle"
+                }}
+                data-e2e="retry-form-retry"
+              >
+                Try again
+              </Button>
+            </Cluster>
+          </Stack>
+        }
+      >
+        <Stack gap="md">
+          <Field id="guide-retry-form-note" label="A note">
+            <Input
+              ref={field}
+              name="note"
+              value={note.value}
+              onInput={(event) => note.value = event.currentTarget.value}
+            />
+          </Field>
+          <Cluster>
+            <Button type="submit">Save</Button>
+          </Cluster>
+        </Stack>
+      </EnhancedForm>
     </Stack>
   )
 }
@@ -567,6 +630,14 @@ function EnhancedFormCard() {
       </Stack>
       <Stack gap="md">
         <DemoNote>
+          A failed slot replaces the fields and clears them, so keep their values in your own state
+          and set the status prop back to idle to retry. This submit always fails; "Try again"
+          brings the note back.
+        </DemoNote>
+        <RetryDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
           Pick a status to see what the form shows in each; the caller owns the status.
         </DemoNote>
         <StatusDemo />
@@ -710,6 +781,9 @@ function SubscribeFormDemo() {
 /** Cloudflare's public test site key: the check always passes, and the widget is visible. */
 const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA"
 
+/** Global callback name demonstrated by the server-rendered Turnstile field. */
+const TURNSTILE_FIELD_CALLBACK = "guideTurnstileFieldCallback"
+
 /**
  * Two widgets, light and dark, with no site key until the visitor asks for one: the guide page
  * makes no request to Cloudflare on load, so its own checks never depend on a third party. The
@@ -722,6 +796,15 @@ function TurnstileDemo() {
   const refused = useSignal(false)
   const spanish = useSignal(false)
   const fieldKey = useSignal("")
+  const fieldToken = useSignal(false)
+  useEffect(() => {
+    Reflect.set(globalThis, TURNSTILE_FIELD_CALLBACK, (token: string) => {
+      fieldToken.value = token.length > 0
+    })
+    return () => {
+      Reflect.deleteProperty(globalThis, TURNSTILE_FIELD_CALLBACK)
+    }
+  }, [])
   return (
     <Stack gap="md" class="max-w-md" data-e2e="turnstile-demo">
       <DemoNote>
@@ -789,7 +872,12 @@ function TurnstileDemo() {
       >
         Draw the server-rendered field
       </Button>
-      <div data-e2e="turnstile-field">{turnstileField(fieldKey.value)}</div>
+      <div data-e2e="turnstile-field">
+        {turnstileField(fieldKey.value, { callback: TURNSTILE_FIELD_CALLBACK })}
+      </div>
+      <Count e2e="turnstile-field-token">
+        field token: {fieldToken.value ? "received" : "none"}
+      </Count>
     </Stack>
   )
 }
@@ -807,7 +895,7 @@ const turnstileCard = {
       name: "onToken",
       type: "(token: string | null) => void",
       description:
-        "Gets the token on success, and `null` on expiry, error, reset or a failed load.",
+        "Gets the token on success, and `null` on expiry, error, reset or a failed load. `turnstileField` takes `callback`, the name of a global function Cloudflare calls with the token (`data-callback`).",
     },
     {
       name: "resetKey",
@@ -858,6 +946,7 @@ const turnstileCard = {
 // A server-rendered page: one per page. The message shows if the script is blocked.
 {turnstileField(siteKey, {
   action: "subscribe",
+  callback: "onTurnstileToken",
   label: t("Turnstile.label"),
   loadError: t("Turnstile.loadError"),
 })}`,
@@ -934,13 +1023,14 @@ export const enhancedFormDemos = {
       {
         name: "onSubmit",
         type: "(data: FormData) => Promise<void> | void",
-        description: "Sends the form once the script runs; a rejection shows `failed`.",
+        description:
+          "Sends the form once the script runs. A rejection shows `failed`. Back keeps the result or reopens an interrupted draft. If the sending message still had focus, it returns to the submit button so Enter retries.",
       },
       {
         name: "done / failed / sending",
         type: "ComponentChildren",
         description:
-          "What shows in each state. `done` and `failed` replace the fields; `sending` hides them, so a failure brings back what was typed.",
+          "What shows in each state. `done` and `failed` replace the fields and unmount them; `sending` hides them, so without `failed` a failure brings back what was typed. With `failed`, drive `status` and keep the values in your own state to offer a retry.",
       },
       {
         name: "status",

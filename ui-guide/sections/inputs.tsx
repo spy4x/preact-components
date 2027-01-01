@@ -141,9 +141,9 @@ function LanguageDialogDemo() {
         <LanguageDialog
           open={open.value}
           onClose={() => open.value = false}
-          languages={DEMO_LANGUAGES}
-          current={language.current}
-          automatic={language.automatic}
+          languages={language.offline ? language.unavailable : DEMO_LANGUAGES}
+          current={language.offline ? null : language.current}
+          automatic={language.offline ? undefined : language.automatic}
           pending={language.pending}
           unavailable={language.unavailable}
           failed={language.failed}
@@ -202,6 +202,7 @@ function ToggleSwitchDemo() {
           value={archived.value}
           onChange={(next) => archived.value = next}
           ariaLabel="Show archived"
+          name="archived"
         />
         <span class="text-sm text-muted">
           archived: {archived.value ? "on" : "off"}
@@ -350,13 +351,31 @@ function DropdownRow(
 /**
  * Every shape of `DropdownItem` in one standing menu. The routed link's `navigate` port only
  * records where it was asked to go, so a plain click shows the count below instead of loading the
- * page. The link to another site has the same port, which never sees its clicks. `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
+ * page. The link to another site has the same port, which never sees its clicks.
+ * `pages/checks/ui.ts` clicks it, and measures the two disabled items against each other.
  */
 function DropdownItemDemo() {
   const navigated = useSignal(0)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // DropdownItem sets tabindex="-1" for <Dropdown>'s roving focus, and this standing menu has no
+  // <Dropdown> wrapper, so restore Tab stops on enabled items after mount.
+  useEffect(() => {
+    const menu = menuRef.current
+    if (!menu) return
+    for (const item of menu.querySelectorAll<HTMLElement>(`[role="menuitem"]`)) {
+      if (item.hasAttribute("disabled") || item.getAttribute("aria-disabled") === "true") continue
+      item.tabIndex = 0
+    }
+  }, [])
   return (
     <Stack gap="sm">
-      <div class="w-56" role="menu" aria-orientation="vertical" aria-label="Item shapes">
+      <div
+        ref={menuRef}
+        class="w-56"
+        role="menu"
+        aria-orientation="vertical"
+        aria-label="Item shapes"
+      >
         <DropdownItem href="#inputs">A link, because it has an href</DropdownItem>
         <DropdownItem
           href="#/system"
@@ -536,15 +555,17 @@ function DropdownItemCheckedDemo() {
         triggerDataE2E="dropdown-checked-trigger"
         menuLabel="Switch group"
       >
-        {GROUPS.map((group) => (
-          <DropdownItem
-            key={group}
-            checked={group === current.value}
-            onClick={() => current.value = group}
-          >
-            {group}
-          </DropdownItem>
-        ))}
+        <div role="group" aria-label="Switch group">
+          {GROUPS.map((group) => (
+            <DropdownItem
+              key={group}
+              checked={group === current.value}
+              onClick={() => current.value = group}
+            >
+              {group}
+            </DropdownItem>
+          ))}
+        </div>
       </Dropdown>
     </DropdownRow>
   )
@@ -633,7 +654,7 @@ function DropdownDemo() {
               <IconCog6Tooth class="size-4" />
               Settings
             </DropdownItem>
-            <DropdownItem class="text-red-600 dark:text-red-400" onClick={() => {}}>
+            <DropdownItem danger onClick={() => {}}>
               <IconTrashBin class="size-4" />
               Delete
             </DropdownItem>
@@ -1406,6 +1427,8 @@ function FileInputDemo() {
   const singleRefused = useSignal<string[]>([])
   const buttonChosen = useSignal<string[]>([])
   const buttonRefused = useSignal<string[]>([])
+  const formCalls = useSignal(0)
+  const formFiles = useSignal<string[]>([])
 
   return (
     <Stack gap="lg">
@@ -1504,8 +1527,20 @@ function FileInputDemo() {
         <form action="form-demo/" method="post" encType="multipart/form-data">
           <Stack gap="sm">
             <Field id="guide-file-input-form" label="Attachment">
-              <FileInput id="guide-file-input-form" name="attachment" />
+              <FileInput
+                id="guide-file-input-form"
+                name="attachment"
+                accept="image/png,application/pdf"
+                onFiles={(files) => {
+                  formCalls.value = formCalls.peek() + 1
+                  formFiles.value = files.map((f) => f.name)
+                }}
+              />
             </Field>
+            <Note e2e="file-input-form-onfiles">
+              calls: {formCalls.value}, files:{" "}
+              {formFiles.value.length === 0 ? "none" : formFiles.value.join(", ")}
+            </Note>
             <Cluster>
               <Button type="submit" variant="outline">Send</Button>
             </Cluster>
@@ -1624,7 +1659,10 @@ function PeriodStepperExample(
     <div class="space-y-2" data-e2e={e2e}>
       {title
         ? (
-          <div class="flex flex-wrap items-center justify-end gap-3" data-e2e={`${e2e}-row`}>
+          <div
+            class="flex flex-wrap items-center justify-end gap-3 max-sm:me-1"
+            data-e2e={`${e2e}-row`}
+          >
             {/* It grows into the room the stepper leaves, as `PageHeader`'s title column does. */}
             <span
               class="min-w-0 grow truncate text-xl font-semibold text-foreground"
@@ -1841,8 +1879,7 @@ function DateRangePickerWithTimeDemo() {
 }
 
 /**
- * `keyshortcuts`: the trigger shows D, which the app binds elsewhere, and binds nothing itself. The
- * long range shows that the text truncates while the hint and the arrow stay visible.
+ * The long range truncates before the arrow. Hover or Tab shows D in a tooltip.
  */
 function DateRangePickerShownKeyDemo() {
   const range = useSignal<DateRange | null>(fixedToday)
@@ -1858,7 +1895,9 @@ function DateRangePickerShownKeyDemo() {
         keyshortcuts={["d"]}
         dataE2E="guide-date-range-shown-key"
       />
-      <Note>The app binds D, so pressing it here does nothing.</Note>
+      <Note>
+        Hover or tab to see D. The app binds D, so pressing it here does nothing.
+      </Note>
     </div>
   )
 }
@@ -1886,7 +1925,7 @@ function DateRangePickersDemo() {
         <Variant title="Weeks from Sunday">
           <DateRangePickerWeekDemo />
         </Variant>
-        <Variant title="A key the app binds">
+        <Variant title="Shortcut">
           <DateRangePickerShownKeyDemo />
         </Variant>
       </Grid>
@@ -1930,6 +1969,12 @@ export const inputDemos = {
         name: "aria-invalid",
         type: "boolean",
         description: "Marks the switch invalid; `Field` sets it while it carries an error.",
+      },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name: posts `on` while the switch is on and enabled, " +
+          "nothing otherwise, like a checkbox.",
       },
     ],
     snippet: `<ToggleSwitch
@@ -1991,7 +2036,7 @@ export const inputDemos = {
   },
   LanguagePicker: {
     summary:
-      "Every language by its own name: a list for an app's settings, or plain links that work without JavaScript, in a row for a website's footer or behind a globe menu for its header.",
+      "Show each language by its own name in a settings list, a website footer or a header menu.",
     wide: false,
     props: [
       {
@@ -2005,7 +2050,7 @@ export const inputDemos = {
         type: `"list" | "links" | "menu"`,
         default: `"list"`,
         description:
-          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
+          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. Links need a network connection but work without JavaScript. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
       },
       {
         name: "onSelect / href",
@@ -2062,7 +2107,7 @@ export const inputDemos = {
   },
   LanguageDialog: {
     summary:
-      "The language list in a dialog: a choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
+      "A choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
     wide: false,
     props: [
       {
@@ -2079,7 +2124,7 @@ export const inputDemos = {
         name: "automatic / pending / unavailable / failed",
         type: "string / string | null / string[] / string",
         description:
-          "As on `LanguagePicker`: the device's language, and the loading, offline and error states.",
+          "As on `LanguagePicker`: the device's language, and the loading, offline and error states. Turn on Offline to try a list where every language needs a connection. Tab then stops on the list itself.",
       },
       {
         name: "labels / pickerLabels",
@@ -2233,6 +2278,11 @@ export const inputDemos = {
       },
       { name: "description", type: "ComponentChildren", description: "A hint under the row." },
       { name: "error", type: "string | null", description: "An error under the row, announced." },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name, handed to the switch: the row posts `on` while on.",
+      },
     ],
     snippet: `<ToggleField
   id="show-archived"
@@ -2246,7 +2296,7 @@ export const inputDemos = {
   },
   Dropdown: {
     summary:
-      "A button that opens a menu of actions, which the arrow keys, Home, End and Escape work through, and which opens as a plain disclosure without JavaScript.",
+      "An action menu that opens above scrolling table cells, supports keyboard navigation and falls back to a disclosure without JavaScript.",
     wide: true,
     props: [
       { name: "trigger", type: "ComponentChildren", description: "What the button shows." },
@@ -2268,6 +2318,12 @@ export const inputDemos = {
         default: `"auto" / "end"`,
         description:
           "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names. A menu that would run off a side of the screen moves back onto it.",
+      },
+      {
+        name: "containerClasses",
+        type: "string",
+        description:
+          "Classes for the root container; defaults to `relative inline-flex text-start`.",
       },
       {
         name: "scrimClasses",
@@ -2392,17 +2448,19 @@ export const inputDemos = {
   <DropdownItem type="submit">Sign out</DropdownItem>
 </form>
 <DropdownItem busy={signingOut.value} keepOpen onClick={signOut}>Sign out</DropdownItem>
-{groups.map((group) => (
-  <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
-    {group.name}
-  </DropdownItem>
-))}
+<div role="group" aria-label="Switch group">
+  {groups.map((group) => (
+    <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
+      {group.name}
+    </DropdownItem>
+  ))}
+</div>
 <DropdownItem href="/de/" hreflang="de" lang="de" checked={false}>Deutsch</DropdownItem>`,
     render: () => <DropdownItemDemo />,
   },
   Combobox: {
     summary:
-      "A text field that filters a list as you type and picks one item from it, by keyboard or pointer.",
+      "Type to filter the options and pick one from a popup that can extend beyond a scrolling table cell.",
     wide: true,
     props: [
       { name: "items", type: "readonly T[]", description: "Everything that can be picked." },
@@ -2541,7 +2599,7 @@ export const inputDemos = {
   },
   TagInput: {
     summary:
-      "A text field that collects several tags, typed or picked from suggestions, each shown as a removable chip.",
+      "A text field with removable tags and an inset focus ring that stays visible in scrolling cells.",
     wide: true,
     props: [
       { name: "value", type: "readonly string[]", description: "The chosen tags, in order." },
@@ -2554,7 +2612,8 @@ export const inputDemos = {
         name: "suggestions",
         type: "readonly string[]",
         default: "[]",
-        description: "Tags to offer while typing; chosen ones are hidden.",
+        description:
+          "Tags to offer while typing. Chosen tags are hidden. In scrolling table cells, suggestions open in the browser’s top layer.",
       },
       {
         name: "ariaLabel",
@@ -2602,7 +2661,7 @@ export const inputDemos = {
   },
   DateRangePicker: {
     summary:
-      "A filter-bar control that picks a date range from presets such as Last 7 days, or from two date fields.",
+      "A filter-bar control that picks a date range from presets such as Last 7 days, or from two date fields, in a panel that opens above scrolling table cells.",
     wide: true,
     props: [
       {
@@ -2650,7 +2709,7 @@ export const inputDemos = {
         name: "keyshortcuts",
         type: "readonly string[]",
         description:
-          "Keys the app binds itself to open the picker: announced on the trigger, the first shown as a hint before the arrow, none bound.",
+          "Keys the app binds itself to open the picker: announced on the trigger, the first shown in a tooltip, none bound.",
       },
       {
         name: "kbdLabels",
@@ -2691,7 +2750,7 @@ export const inputDemos = {
 // Every label is English by default; override only the ones you need to.
 <DateRangePicker {...props} labels={{ placeholder: "All time" }} />
 
-// Shows D, a key the app binds itself; the picker binds nothing.
+// Shows D in a tooltip. The app binds the key.
 <DateRangePicker {...props} keyshortcuts={["d"]} />
 
 // Size the trigger button itself; class would go on the root container.

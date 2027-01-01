@@ -96,7 +96,7 @@ export const PRESET_CSS: string = `/*
  * Arabic type (#876, docs/design-language.md → "Type"). Arabic letters join, so any tracking pulls
  * a word apart: every \`tracking-*\` step reads 0 here, and so does the inherited letter-spacing.
  * Arabic's marks sit above and below the line, so each \`text-*\` size gets a line about a quarter
- * rem taller, and the body 1.75rem. Arabic has no italic: a slanted Arabic face is a synthetic
+ * rem taller, and the body 1.75. Arabic has no italic: a slanted Arabic face is a synthetic
  * oblique that reads as broken, so \`em\`, \`i\` and the \`italic\` class stay upright. The variables
  * apply because Tailwind's \`tracking-*\` and \`text-*\` read them where they are used.
  */
@@ -126,7 +126,7 @@ export const PRESET_CSS: string = `/*
   }
 
   .theme-base:lang(ar) {
-    line-height: 1.75rem;
+    line-height: 1.75;
   }
 }
 
@@ -432,7 +432,7 @@ export const PRESET_CSS: string = `/*
 
 /* A secondary button's edge, at 3:1 or more against the page and a card in every palette. */
 @utility border-button {
-  border-color: var(--color-border-button, oklch(0.551 0.027 264.364));
+  border-color: var(--color-border-button, oklch(0.64 0.025 264.364));
 }
 
 @utility decoration-control {
@@ -596,7 +596,8 @@ export const PRESET_CSS: string = `/*
  * columns beside it; from \`sm\` it breaks only when it is longer than its line, so a file name that
  * fits stays whole. A table cell holding code keeps room for a short name on a phone too. A table
  * too wide for the screen scrolls inside the focusable region \`Prose\` puts it in
- * (\`[data-prose-table]\`), so the page itself never scrolls sideways.
+ * (\`[data-prose-table]\`), so the page itself never scrolls sideways, and its first column stays in
+ * view.
  */
 @utility pc-prose {
   @apply max-w-2xl text-base/7 text-pretty wrap-break-word;
@@ -669,26 +670,19 @@ export const PRESET_CSS: string = `/*
   & :where(pre:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
-  /* A code block with its copy button: the button sits in the block's top end corner, beside the
-     first line. A long line that scrolls may pass under it, but the block's padding on the
-     button's side clears it, so scrolled to its end a line's last characters stay readable. */
-  & :where([data-prose-code]) {
-    @apply relative;
-  }
-  /* The room for the button is kept whenever scripts run, before the button shows too, so the
-     block does not change when the page hydrates. Without scripts the button stays hidden and the
-     block keeps its usual padding. The button takes the page's end side, and the code reads left
-     to right even on a right-to-left page, so a block whose direction differs from its wrapper's
-     takes the room at its start. */
+  /* Keep the button outside the scrolling area, even before hydration. Without scripts the
+     button stays hidden and the pre keeps its usual frame and padding. */
   @media (scripting: enabled) {
+    & :where([data-prose-code]:has(> [data-prose-copy])) {
+      @apply relative rounded-primary border border-control bg-surface pe-12;
+    }
     & :where([data-prose-code]:has(> [data-prose-copy]) > pre) {
-      @apply pe-12;
+      @apply border-0 bg-transparent pe-0;
     }
-    & :where([data-prose-code]:dir(ltr):has(> [data-prose-copy]) > pre:dir(rtl)) {
-      @apply ps-12 pe-4;
-    }
+    /* The button follows the wrapper's direction, which can differ from the code's. */
+    & :where([data-prose-code]:dir(ltr):has(> [data-prose-copy]) > pre:dir(rtl)),
     & :where([data-prose-code]:dir(rtl):has(> [data-prose-copy]) > pre:dir(ltr)) {
-      @apply ps-12 pe-4;
+      @apply ps-0 pe-4;
     }
   }
   & [data-prose-copy] {
@@ -745,6 +739,13 @@ export const PRESET_CSS: string = `/*
   & :where(th, td) {
     @apply border-b border-subtle px-3 py-2 text-start align-top wrap-break-word;
   }
+  & :where(th, td):where([align="right"]) {
+    /* The HTML attribute names a physical side even in RTL. */
+    text-align: right;
+  }
+  & :where(th, td):where([align="center"]) {
+    text-align: center;
+  }
   & :where(th) {
     @apply font-medium;
   }
@@ -761,9 +762,10 @@ export const PRESET_CSS: string = `/*
     @apply border-strong;
   }
   /* A table scrolls sideways in its own focusable region, so the page never does; \`relative\` makes
-     the region clip absolute children such as \`sr-only\` text too. */
+     the region clip absolute children such as \`sr-only\` text too. The scroll padding brings a
+     focused link clear of the first column, which stays in view. */
   & :where([data-prose-table]) {
-    @apply relative overflow-x-auto rounded-sm;
+    @apply relative isolate overflow-x-auto rounded-sm;
   }
   /* Keep the shades on the region, composed with its focus ring. Putting a gradient behind
      the text instead would prevent contrast checks from reading the cells' background. */
@@ -779,6 +781,40 @@ export const PRESET_CSS: string = `/*
   & :where([data-prose-table] > table) {
     box-shadow:
       inset 28px 0 12px -12px var(--table-ground), inset -28px 0 12px -12px var(--table-ground);
+  }
+  /*
+   * The first column stays in view, so a reader still knows which row a cell belongs to. It covers
+   * the region's shade on that side, so it draws its own once the table is scrolled. The cap leaves
+   * room for the other columns even in a narrow region on a wide screen. Give the size container
+   * an intrinsic width so it can stand alone in a shrink-to-fit parent. A spanning cell makes the
+   * first cell of a row belong to another column, so such a table scrolls whole. The shade is a
+   * scroll-state query, not a scroll-driven animation, which never finishes and so holds up
+   * anything that waits for the page's animations. A browser without these queries draws none.
+   */
+  & :where([data-prose-table]:has(> table tr > :nth-child(2)):not(:has([colspan], [rowspan]))) {
+    container-type: inline-size;
+    container-type: inline-size scroll-state;
+    contain-intrinsic-inline-size: 14rem;
+    scroll-padding-inline-start: 75%;
+  }
+  & :where([data-prose-table] > table:not(:has([colspan], [rowspan])) :is(th, td):first-child:not(:only-child)) {
+    @apply sticky start-0 z-1;
+    max-width: min(75cqi, 50vw, 24rem);
+    background-color: var(--table-ground);
+  }
+  /* The query stands in a rule with no declarations: a minifier that does not know it (Lightning CSS
+     before 1.31) drops the declarations of the rule directly around it. */
+  & :where([data-prose-table] > table:not(:has([colspan], [rowspan])) :is(th, td):first-child:not(:only-child)) {
+    @container scroll-state(scrollable: inline-start) {
+      &::after {
+        content: "";
+        @apply absolute inset-y-0 start-full w-3 pointer-events-none;
+        background-image: linear-gradient(to right, var(--table-shade), transparent);
+      }
+      &:dir(rtl)::after {
+        background-image: linear-gradient(to left, var(--table-shade), transparent);
+      }
+    }
   }
   & :where([data-prose-table]:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
@@ -1303,6 +1339,65 @@ export const PRESET_CSS: string = `/*
   border-radius: 0.1875rem;
   background-color: var(--color-primary, oklch(0.381 0.176 304.987));
   vertical-align: middle;
+}
+
+@keyframes pc-progress-drift {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: 1rem 0;
+  }
+}
+
+@keyframes pc-progress-drift-rtl {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: -1rem 0;
+  }
+}
+
+/*
+ * Diagonal-striped mask for an indeterminate \`Progress\` bar. The fill stays at full opacity so its
+ * contrast against the track matches the determinate bar; motion runs only when reduced motion is
+ * not requested, and both angle and drift mirror under \`dir="rtl"\`.
+ */
+@utility pc-progress-indeterminate {
+  mask-image: linear-gradient(
+    -45deg,
+    oklch(0 0 0) 25%,
+    transparent 25%,
+    transparent 50%,
+    oklch(0 0 0) 50%,
+    oklch(0 0 0) 75%,
+    transparent 75%,
+    transparent
+  );
+  mask-size: 1rem 1rem;
+  mask-repeat: repeat;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pc-progress-drift 1s linear infinite;
+  }
+
+  &:dir(rtl) {
+    mask-image: linear-gradient(
+      45deg,
+      oklch(0 0 0) 25%,
+      transparent 25%,
+      transparent 50%,
+      oklch(0 0 0) 50%,
+      oklch(0 0 0) 75%,
+      transparent 75%,
+      transparent
+    );
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pc-progress-drift-rtl 1s linear infinite;
+    }
+  }
 }
 
 /* #endregion Data display */

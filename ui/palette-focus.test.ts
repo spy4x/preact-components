@@ -5,7 +5,10 @@ import { type Focusable, focusBefore, focusOnClose } from "./palette-focus.ts"
 /** A stand-in element that records what was done to it. */
 function element(name: string, log: string[], drawn = true, connected = true): Focusable {
   return {
-    focus: () => void log.push(`focus ${name}`),
+    focus: (options) =>
+      void log.push(
+        `focus ${name}${options?.preventScroll ? " (preventScroll)" : ""}`,
+      ),
     blur: () => void log.push(`blur ${name}`),
     getClientRects: () => ({ length: drawn ? 1 : 0 }),
     isConnected: connected,
@@ -25,16 +28,16 @@ describe("focusOnClose", () => {
       element("trigger", log),
       element("disabled", log),
       element("field", log),
-      () => log.includes("focus trigger"),
+      () => log.includes("focus trigger (preventScroll)"),
     )
-    expect(log).toEqual(["focus disabled", "focus trigger"])
+    expect(log).toEqual(["focus disabled (preventScroll)", "focus trigger (preventScroll)"])
   })
 
   it("releases the field if the trigger ignores focus, without trying the same button twice", () => {
     const log: string[] = []
     const trigger = element("inert", log)
     focusOnClose(trigger, trigger, element("field", log), () => false)
-    expect(log).toEqual(["focus inert", "blur field"])
+    expect(log).toEqual(["focus inert (preventScroll)", "blur field"])
   })
 
   it("skips a disconnected trigger even if it reports a box", () => {
@@ -50,9 +53,9 @@ describe("focusOnClose", () => {
       element("trigger", log),
       element("before", log),
       element("field", log),
-      () => log.includes("focus before"),
+      () => log.includes("focus before (preventScroll)"),
     )
-    expect(log).toEqual(["focus before"])
+    expect(log).toEqual(["focus before (preventScroll)"])
   })
 
   it("gives focus to the trigger when what had it before is hidden, gone or nothing", () => {
@@ -60,7 +63,7 @@ describe("focusOnClose", () => {
       for (const before of [null, element("gone", [], drawn, false)]) {
         const log: string[] = []
         focusOnClose(element("trigger", log), before, element("field", log), () => log.length > 0)
-        expect(log).toEqual(["focus trigger"])
+        expect(log).toEqual(["focus trigger (preventScroll)"])
       }
     }
     const log: string[] = []
@@ -70,7 +73,7 @@ describe("focusOnClose", () => {
       element("field", log),
       () => log.length > 0,
     )
-    expect(log).toEqual(["focus trigger"])
+    expect(log).toEqual(["focus trigger (preventScroll)"])
   })
 
   it("takes focus off the field when neither the trigger nor what had focus is drawn", () => {

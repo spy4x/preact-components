@@ -1,7 +1,9 @@
 /**
  * `DecisionCard`'s card, spread at the end of the Feedback section: one card that walks a queue of
  * three items, a decision with a recommended option, a question and a to-do, the way an app moves
- * to the next item after each answer.
+ * to the next item after each answer while keeping each item's draft via `defaultNote` and `onNote`.
+ * A second card starts with a saved draft to show `defaultNote` open on load and pre-hydration
+ * edits reported to `onNote`.
  *
  * The card on the page binds no key, because the guide page holds other demos that listen for `1`
  * and `n`. "Answer with the keyboard" opens the same queue in a `Modal`, as an app shows it on a
@@ -20,7 +22,7 @@ import {
   Stack,
 } from "@spy4x/preact-ui"
 import type { DecisionCardOption } from "@spy4x/preact-ui"
-import { useSignal } from "@preact/signals"
+import { type Signal, useSignal } from "@preact/signals"
 import type { DemoFragment } from "../registry.ts"
 
 export interface QueueItem {
@@ -74,22 +76,26 @@ export const QUEUE: readonly QueueItem[] = [
   },
 ]
 
-/** The demo's queue position and last answer, shared by the card on the page and the dialog. */
+/** The demo's queue state, shared by the card on the page and the dialog. */
 interface QueueState {
-  index: { value: number }
-  last: { value: string }
+  index: Signal<number>
+  last: Signal<string>
+  drafts: Signal<Record<string, string>>
+  noteCalls: Signal<number>
   pending: boolean
 }
 
 /**
- * The card for the item at `state.index`. Answering it records the answer and moves to the next
- * item, which mounts afresh under its own `key`.
+ * The card for the item at `state.index`. Answering it records the answer, clears its draft and
+ * moves to the next item, which mounts afresh under its own `key`.
  */
 function QueueCard(
   { state, live }: { state: QueueState; live: boolean },
 ) {
   const item = QUEUE[state.index.value]
   const next = (answer: string) => {
+    const { [item.id]: _, ...rest } = state.drafts.peek()
+    state.drafts.value = rest
     state.last.value = answer
     state.index.value = (state.index.value + 1) % QUEUE.length
   }
@@ -103,6 +109,11 @@ function QueueCard(
       meta={item.meta}
       context={item.context}
       options={item.options}
+      defaultNote={state.drafts.peek()[item.id]}
+      onNote={(note) => {
+        state.drafts.value = { ...state.drafts.peek(), [item.id]: note }
+        state.noteCalls.value = state.noteCalls.peek() + 1
+      }}
       onChoose={item.options && ((option, note) => next(withNote(option.label, note)))}
       onSend={item.options || item.answer ? (text) => next(`"${text}"`) : undefined}
       onDone={item.done ? (note) => next(withNote("Marked done", note)) : undefined}
@@ -120,12 +131,17 @@ function QueueCard(
 function DecisionCardDemo() {
   const index = useSignal(0)
   const last = useSignal("")
+  const drafts = useSignal<Record<string, string>>({})
+  const noteCalls = useSignal(0)
   const pending = useSignal(false)
   const open = useSignal(false)
-  const state = { index, last, pending: pending.value }
+  const savedDraft = useSignal("Check Falkenstein first")
+  const draftCalls = useSignal(0)
+  const draftSent = useSignal("")
+  const state = { index, last, drafts, noteCalls, pending: pending.value }
   return (
     <Stack gap="md">
-      <Card data-e2e="decision-card">
+      <Card data-e2e="decision-card" data-note-calls={noteCalls.value}>
         <CardBody>
           <QueueCard state={state} live={false} />
         </CardBody>
@@ -145,6 +161,36 @@ function DecisionCardDemo() {
       <p role="status" class="text-sm text-muted" data-e2e="decision-card-last">
         {last.value === "" ? "No answer yet." : `Last answer: ${last.value}`}
       </p>
+      <Card data-e2e="decision-card-draft" data-note-calls={draftCalls.value}>
+        <CardBody>
+          <Stack gap="sm">
+            <DecisionCard
+              kind="Question"
+              title="Which backup region should we use?"
+              defaultNote="Check Falkenstein first"
+              onNote={(note) => {
+                draftSent.value = ""
+                savedDraft.value = note
+                draftCalls.value = draftCalls.peek() + 1
+              }}
+              onSend={(text) => {
+                draftSent.value = text
+                savedDraft.value = ""
+              }}
+              notice={(note) =>
+                note === "" ? "Draft cleared." : "This card starts with a saved draft."}
+              hotkeys={false}
+            />
+            <p class="text-sm text-muted" data-e2e="decision-card-draft-saved">
+              {draftSent.value !== ""
+                ? `Sent: "${draftSent.value}"`
+                : savedDraft.value === ""
+                ? "No draft saved."
+                : `Saved draft: "${savedDraft.value}"`}
+            </p>
+          </Stack>
+        </CardBody>
+      </Card>
       {open.value && (
         <Modal
           open
@@ -205,6 +251,18 @@ export const decisionCardDemos: DemoFragment = {
         description: "Adds Mark done, pressed with `e`.",
       },
       {
+        name: "defaultNote",
+        type: "string",
+        description:
+          "Initial text for the note (or answer) field, read on mount; non-empty opens the disclosure.",
+      },
+      {
+        name: "onNote",
+        type: "(text: string) => void",
+        description:
+          "Called with the untrimmed text on every edit, clearing included, and when pre-hydration text is picked up.",
+      },
+      {
         name: "notice",
         type: "ComponentChildren | ((note: string) => ComponentChildren)",
         description:
@@ -247,6 +305,8 @@ export const decisionCardDemos: DemoFragment = {
     options={item.options} // one may carry recommended: true
     onChoose={(option, note) => answer(item, option, note)} // then show the next item
     onSend={(text) => answer(item, text)}
+    defaultNote={drafts[item.id]}
+    onNote={(text) => saveDraft(item.id, text)}
     pending={saving.value}
   />
 </Modal>`,

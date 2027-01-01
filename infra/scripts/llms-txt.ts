@@ -1,28 +1,30 @@
 /**
- * Writes `llms/<package>.txt`, one committed file per published package: the export lines of a
+ * Builds `llms/<package>.txt`, one committed file per published package: the export lines of a
  * plain-text map of the library for a language model (or a person in a hurry) that has to choose
- * and import a component without opening the source. It deletes a `llms/*.txt` whose package is no
- * longer published.
+ * and import a component without opening the source.
+ *
+ * Only `deno task release:bump` (`release-bump.ts`) writes the files, so they list the exports of
+ * the last release and no other PR touches them or conflicts on them. Run as a script, this module
+ * builds them in memory, writes nothing, and fails when a summary is unusable
+ * ({@linkcode assertSummaries}) or a search in {@linkcode RECALL_SEARCHES} finds nothing.
+ * `llms-txt.test.ts` makes the same two checks in `deno task check`. `--dropped` lists the types
+ * left out:
  *
  * ```bash
- * deno task llms
+ * deno task llms:check --dropped
  * ```
  *
- * It runs `deno doc`, so it needs `--allow-run` on top of read and write; the task and the test
- * task grant it.
+ * It runs `deno doc`, so it needs `--allow-run` on top of read; the tasks grant it.
  *
- * The files are generated. Never edit them by hand: `infra/scripts/llms-txt.test.ts` fails, and
- * names the stale, missing or extra file and that command, when `llms/` differs from what this
- * script writes. One file per package keeps two PRs in different packages from conflicting. The
- * build of the demo site joins them with the package READMEs (`readLlms` in `llms-join.ts`) and
- * serves the result at `<site>/llms.txt` and `<site>/llms-full.txt`; neither joined file is
- * committed.
+ * The build of the demo site joins the committed files with the package READMEs (`readLlms` in
+ * `llms-join.ts`) and serves the result at `<site>/llms.txt` and `<site>/llms-full.txt`; neither
+ * joined file is committed.
  *
  * **Shape.** The joined `llms.txt` has the line format of `spy4x/ts-libs`' `llms.txt`
  * (https://github.com/spy4x/ts-libs/pull/628), so one search works on both files:
  *
- * - Every line that is not an export starts with `#`: the lines of `HEADER` in `llms-join.ts`,
- *   which only the joined file has. There is no last line with a hash, which ts-libs' file has: it would carry
+ * - Every line that is not an export starts with `#`: the lines of `header(version)` in
+ *   `llms-join.ts`, which only the joined file has. There is no last line with a hash, which ts-libs' file has: it would carry
  *   a value that changes with every export change and so conflict between any two of them.
  * - Every other line is one export ({@linkcode exportLine}): name, kind, import specifier and
  *   one-sentence summary, separated by one tab each. In the joined file packages follow each other
@@ -48,19 +50,21 @@
  * - The summary is the first sentence of the declaration's JSDoc. With none, the sentence in the
  *   package README's table row for that name, but only in a column headed like a description
  *   ("What it is", "Summary"): a props or migration table would give a wrong one. A `FooProps` type
- *   with neither is described as "Props of `Foo`." With none of these the entry has no summary, and
- *   `deno task llms` prints its name so the gap is visible. An export whose own JSDoc has
+ *   with neither is described as "Props of `Foo`." If a listed export still ends up with an empty
+ *   summary, one that only repeats its name, or one ending in `e.g.` or `i.e.`,
+ *   {@linkcode assertSummaries} throws. An export whose own JSDoc has
  *   `@deprecated` gets `Deprecated: …` in front ({@linkcode deprecatedSummary}).
  * - The import specifier is the package root when the barrel exports the name, else the first
  *   subpath that does.
  *
- * Versions are left out on purpose, so a release does not make the files stale.
+ * Per-package files leave versions out on purpose, so a release does not make them stale; the
+ * joined `llms.txt` header adds the shared package version so a caller can pin `deno doc`.
  *
  * @module
  */
 
 import { type PackageSurface, readPackages } from "./export-lists.ts"
-import { joinLlms, LLMS_DIRECTORY, type LlmsPart, PARAMETER_SUFFIXES } from "./llms-join.ts"
+import { commonVersion, joinLlms, type LlmsPart, PARAMETER_SUFFIXES } from "./llms-join.ts"
 import { type EntryPoint, entryPoints, memberConfig, readConfig, ROOT } from "./workspace.ts"
 
 /** One listed export. */
@@ -379,7 +383,77 @@ export function exportLines(entries: Entry[]): { lines: string[]; dropped: strin
   return { lines, dropped }
 }
 
-/** The per-package files, the joined files built from them, and the entries that have no summary. */
+/** Splits a camelCase or PascalCase identifier into lower-cased space-separated words. */
+function splitWords(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+}
+
+/**
+ * Checks whether a listed export's summary is usable, returning a short reason when it is not.
+ * Rejects empty summaries, summaries that only repeat the export's name (verbatim or split on
+ * camelCase/PascalCase boundaries), and summaries ending in `e.g.` or `i.e.`.
+ */
+export function summaryProblem(summary: string, name: string): string | null {
+  const trimmed = summary.trim()
+  if (/\b(?:e\.g|i\.e)\.$/i.test(trimmed)) {
+    return "ends in an incomplete abbreviation (e.g. or i.e.)"
+  }
+  const bare = trimmed.replace(/`/g, "").replace(/\.+$/, "").trim()
+  if (!bare) return "empty summary"
+  const lower = bare.toLowerCase()
+  if (lower === name.toLowerCase() || lower === splitWords(name)) {
+    return "summary only repeats the export name"
+  }
+  return null
+}
+
+/**
+ * Throws one error listing every entry whose summary fails {@linkcode summaryProblem}.
+ *
+ * @param entries Listed (non-dropped) entries of one package.
+ * @param pkg Package name included in each reported line.
+ */
+export function assertSummaries(entries: Entry[], pkg: string): void {
+  const problems: string[] = []
+  for (const entry of entries) {
+    const reason = summaryProblem(entry.summary, entry.name)
+    if (reason) problems.push(`${pkg}: ${entry.name} (${reason})`)
+  }
+  if (problems.length > 0) {
+    throw new Error(`invalid llms.txt summaries:\n${problems.join("\n")}`)
+  }
+}
+
+/** Representative queries agents run against `llms.txt` and the export each must reach. */
+export const RECALL_SEARCHES: readonly (readonly [string, string])[] = [
+  ["date picker", "DateRangePicker"],
+  ["empty state", "EmptyState"],
+  ["form field", "Field"],
+  ["confirm dialog", "ConfirmDialog"],
+  ["archive icon", "IconArchive"],
+]
+
+/**
+ * Returns every `[query, name]` pair that `llms` fails to match on a non-comment line whose first
+ * tab-separated field equals `name` (case-insensitive substring match on `query`).
+ */
+export function missedSearches(
+  llms: string,
+  searches: readonly (readonly [string, string])[] = RECALL_SEARCHES,
+): (readonly [string, string])[] {
+  const lines = llms.split("\n").filter((line) => line !== "" && !line.startsWith("#"))
+  return searches.filter(([query, name]) => {
+    const needle = query.toLowerCase()
+    return !lines.some((line) =>
+      line.split("\t")[0] === name && line.toLowerCase().includes(needle)
+    )
+  })
+}
+
+/** The per-package files, the joined files built from them, and the types left out. */
 export interface Generated {
   /** The text of each `llms/<file>.txt`, keyed by its file name (`ui.txt`), in package order. */
   files: Record<string, string>
@@ -387,8 +461,6 @@ export interface Generated {
   llms: string
   /** The joined `llms-full.txt` the site serves. */
   full: string
-  /** `package: Name` for every listed export with neither JSDoc nor README summary. */
-  missingSummaries: string[]
   /** `specifier: Name` for every export `llms.txt` leaves out. */
   dropped: string[]
 }
@@ -397,19 +469,29 @@ export interface Generated {
  * Builds the text of every per-package file, and of the joined files, from the repository as it is
  * now.
  *
- * @returns The files and the names that lack a summary.
+ * @returns The files and the types left out.
+ * @throws When a package lacks a version, versions disagree, or a listed export fails
+ *   {@linkcode summaryProblem}.
  */
 export async function generate(): Promise<Generated> {
   const packages = await readPackages()
   const parts: LlmsPart[] = []
   const dropped: string[] = []
-  const missingSummaries: string[] = []
 
-  const configs: Record<string, { name: string; points: EntryPoint[] }> = {}
+  const configs: Record<string, { name: string; version: string; points: EntryPoint[] }> = {}
   for (const id of Object.keys(packages)) {
     const url = await memberConfig(id)
-    configs[id] = { name: (await readConfig(url)).name ?? id, points: await entryPoints(url) }
+    const config = await readConfig(url)
+    if (!config.version?.trim()) throw new Error(`${id}/deno.json declares no version`)
+    configs[id] = {
+      name: config.name ?? id,
+      version: config.version,
+      points: await entryPoints(url),
+    }
   }
+  const version = commonVersion(
+    Object.entries(configs).map(([id, { version }]) => ({ id, version })),
+  )
   const symbols = await denoDoc(
     Object.values(configs).flatMap(({ points }) => points.map(({ href }) => new URL(href))),
   )
@@ -426,80 +508,31 @@ export async function generate(): Promise<Generated> {
     const listed = exportLines(entries)
     dropped.push(...listed.dropped)
     const left = new Set(listed.dropped)
-    for (const entry of entries) {
-      if (!entry.summary && !left.has(`${entry.specifier}: ${entry.name}`)) {
-        missingSummaries.push(`${config.name}: ${entry.name}`)
-      }
-    }
+    assertSummaries(
+      entries.filter((entry) => !left.has(`${entry.specifier}: ${entry.name}`)),
+      config.name,
+    )
     const exports = listed.lines.map((line) => `${line}\n`).join(``)
     parts.push({ id, name: config.name, exports, readme })
   }
 
   return {
     files: Object.fromEntries(parts.map(({ id, exports }) => [`${id}.txt`, exports])),
-    ...joinLlms(parts),
-    missingSummaries,
+    ...joinLlms(parts, version),
     dropped,
   }
 }
 
-/**
- * How `llms/` differs from what {@linkcode generate} writes, by file name.
- *
- * @param expected The text each file should have ({@linkcode Generated.files}).
- * @param onDisk The text of every `*.txt` now in `llms/`, keyed by file name.
- * @returns A file whose text differs (`stale`), one that is not there (`missing`), and one no
- *   published package writes (`extra`), each sorted.
- */
-export function llmsDifferences(
-  expected: Record<string, string>,
-  onDisk: Record<string, string>,
-): { stale: string[]; missing: string[]; extra: string[] } {
-  const names = Object.keys(expected).sort()
-  return {
-    stale: names.filter((name) => name in onDisk && onDisk[name] !== expected[name]),
-    missing: names.filter((name) => !(name in onDisk)),
-    extra: Object.keys(onDisk).filter((name) => !(name in expected)).sort(),
-  }
-}
-
-/**
- * Reads every `*.txt` in `llms/`.
- *
- * @param root The repository root.
- * @returns Each file's text keyed by its file name; empty when the directory does not exist.
- */
-export async function readLlmsDirectory(root: URL = ROOT): Promise<Record<string, string>> {
-  const directory = new URL(`${LLMS_DIRECTORY}/`, root)
-  const files: Record<string, string> = {}
-  try {
-    for await (const entry of Deno.readDir(directory)) {
-      if (!entry.isFile || !entry.name.endsWith(`.txt`)) continue
-      files[entry.name] = await Deno.readTextFile(new URL(entry.name, directory))
-    }
-  } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error
-  }
-  return files
-}
-
 if (import.meta.main) {
-  const { files, missingSummaries, dropped } = await generate()
-  const directory = new URL(`${LLMS_DIRECTORY}/`, ROOT)
-  await Deno.mkdir(directory, { recursive: true })
-  for (const [name, text] of Object.entries(files)) {
-    await Deno.writeTextFile(new URL(name, directory), text)
+  const { files, llms, dropped } = await generate()
+  const missed = missedSearches(llms)
+  if (missed.length > 0) {
+    for (const [query, name] of missed) {
+      console.error(`"${query}" does not find ${name}: put those words in its JSDoc summary`)
+    }
+    Deno.exit(1)
   }
-  // A package that is no longer published leaves its file behind; the join would skip it, and the
-  // test would fail on it.
-  const { extra } = llmsDifferences(files, await readLlmsDirectory())
-  for (const name of extra) await Deno.remove(new URL(name, directory))
-  console.log(`wrote ${Object.keys(files).length} file(s) in ${LLMS_DIRECTORY}/`)
-  for (const name of extra) console.log(`  removed ${LLMS_DIRECTORY}/${name}`)
+  console.log(`${Object.keys(files).length} package(s) checked`)
   console.log(`${dropped.length} type(s) named after a function or class left out`)
   if (Deno.args.includes(`--dropped`)) { for (const name of dropped) console.log(`  ${name}`) }
-  if (missingSummaries.length) {
-    console.log(`${missingSummaries.length} export(s) without a summary:`)
-    for (const name of missingSummaries) console.log(`  ${name}`)
-  }
 }

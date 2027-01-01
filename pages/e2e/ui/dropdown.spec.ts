@@ -1,37 +1,66 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { hold } from "../../checks/harness.ts"
 import { beforeAndAfterHydration, filterBarCard, holdTimer } from "./shared.ts"
 
 /**
- * A highlighted danger `DropdownItem` keeps its text at 4.5:1, in each palette: the row under the
- * pointer, then the row with keyboard focus, each checked by axe's colour-contrast rule.
+ * A highlighted danger `DropdownItem` uses `--color-danger-on-hover` and keeps its text at 4.5:1,
+ * in each palette: the row under the pointer, then the row with keyboard focus. In the dark
+ * palette, `--color-danger-on-hover` must differ from `--color-danger` so the colour check cannot
+ * pass vacuously.
  */
 function dangerItemContrastSpecs(): Spec[] {
   return (["light", "dark"] as const).map((colorScheme) => ({
-    name: `DropdownItem danger in the ${colorScheme} palette: its text passes axe's contrast ` +
-      "check while the row is hovered and while it has focus",
+    name: `DropdownItem danger in the ${colorScheme} palette: its text uses ` +
+      "--color-danger-on-hover and passes axe's contrast check while hovered and while focused",
     pageId: "ui",
     colorScheme,
     run: async (page: Page) => {
       const item = page.locator(`[data-e2e="dropdown-item-danger"]`)
+      const checkColor = async (state: string) => {
+        const colors = await item.evaluate((element) => {
+          const host = element.parentElement ?? document.body
+          const probe = host.appendChild(document.createElement("span"))
+          try {
+            probe.style.color = "var(--color-danger-on-hover)"
+            const onHover = getComputedStyle(probe).color
+            probe.style.color = "var(--color-danger)"
+            const danger = getComputedStyle(probe).color
+            return { actual: getComputedStyle(element).color, onHover, danger }
+          } finally {
+            probe.remove()
+          }
+        })
+        if (colorScheme === "dark" && colors.onHover === colors.danger) {
+          throw new Error(
+            `${state}: --color-danger-on-hover equals --color-danger (${colors.onHover})`,
+          )
+        }
+        if (colors.actual !== colors.onHover) {
+          throw new Error(
+            `${state}: expected colour ${colors.onHover} (--color-danger-on-hover), ` +
+              `got ${colors.actual}`,
+          )
+        }
+      }
       const contrast = async (state: string) => {
-        const { violations } = await new AxeBuilder({ page })
-          .include(`[data-e2e="dropdown-item-danger"]`)
-          .withRules(["color-contrast"])
-          .analyze()
-        if (violations.length > 0) {
-          const nodes = violations.flatMap(({ nodes }) => nodes.map((node) => node.failureSummary))
-          throw new Error(`${state}: ${nodes.join("; ")}`)
+        try {
+          await axeCleanIn(page, `[data-e2e="dropdown-item-danger"]`)
+        } catch (error) {
+          throw new Error(`${state}: ${error instanceof Error ? error.message : String(error)}`, {
+            cause: error,
+          })
         }
       }
       await item.hover()
+      await checkColor("hovered")
       await contrast("hovered")
       await page.mouse.move(0, 0)
       await item.focus()
       await item.and(page.locator(":focus")).waitFor()
+      await checkColor("focused")
       await contrast("focused")
     },
   }))
@@ -87,6 +116,7 @@ function itemFocusRingSpecs(): Spec[] {
       await page.keyboard.press("ArrowDown")
       await page.keyboard.press("ArrowDown")
       const button = await ring("Delete")
+      await axeCleanIn(page, `#demo-Dropdown [role="menu"][aria-label="Row actions"]`)
       const seen = JSON.stringify({ link, button })
       for (const item of [link, button]) {
         const { style, width, offset, color, radius } = item.ring
@@ -819,9 +849,367 @@ const nestedSpecs: Spec[] = [
   },
 ]
 
+/**
+ * Dropdown in a shell with a fixed bottom tab bar (`pc-scroll-pb-tab-bar` on `:root` and a `z-10`
+ * bottom bar matching `rail-shell-dock`): covers upward flip above the bar, downward placement
+ * when there is room above the bar, and `revealBelow` scrolling clear of the bar (#2560).
+ */
+function bottomTabBarSpecs(): Spec[] {
+  const withBottomBar = async (
+    page: Page,
+    viewport: { width: number; height: number },
+    run: (ctx: {
+      trigger: ReturnType<Page["locator"]>
+      menu: ReturnType<Page["locator"]>
+      barHeight: number
+      barTop: number
+      panelHeight: number
+    }) => Promise<void>,
+  ) => {
+    await page.setViewportSize(viewport)
+    const card = page.locator("#demo-Dropdown")
+    const trigger = card.getByRole("button", { name: "Row actions", exact: true }).first()
+    const menu = card.getByRole("menu", { name: "Row actions", exact: true })
+    const setup = await page.evaluate(async () => {
+      const root = document.documentElement
+      const hadClass = root.classList.contains("pc-scroll-pb-tab-bar")
+      const prevScrollBehavior = root.style.scrollBehavior
+      root.classList.add("pc-scroll-pb-tab-bar")
+      root.style.scrollBehavior = "auto"
+      await document.fonts.ready
+      const barHeight = parseFloat(getComputedStyle(root).scrollPaddingBottom) || 0
+      const bar = document.createElement("div")
+      bar.setAttribute("data-e2e", "test-bottom-tab-bar")
+      bar.setAttribute("aria-hidden", "true")
+      bar.style.cssText =
+        `position:fixed;bottom:0;left:0;right:0;height:${barHeight}px;z-index:10;` +
+        "background:var(--color-surface,#fff);border-top:1px solid var(--color-border,#ccc)"
+      document.body.appendChild(bar)
+      return { hadClass, prevScrollBehavior, barHeight, barTop: bar.getBoundingClientRect().top }
+    })
+    try {
+      if (setup.barHeight <= 0) {
+        throw new Error(`expected positive scroll-padding-bottom, got ${setup.barHeight}px`)
+      }
+      await trigger.evaluate((button) => {
+        const offset = button.getBoundingClientRect().top - 40
+        globalThis.scrollBy({ top: offset, behavior: "instant" })
+      })
+      await trigger.click()
+      await menu.waitFor()
+      const measured = await menu.boundingBox()
+      if (!measured || measured.height <= 0) throw new Error("the Row actions menu is not drawn")
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+      await run({
+        trigger,
+        menu,
+        barHeight: setup.barHeight,
+        barTop: setup.barTop,
+        panelHeight: measured.height,
+      })
+    } finally {
+      await page.evaluate(({ hadClass, prevScrollBehavior }) => {
+        document.querySelector(`[data-e2e="test-bottom-tab-bar"]`)?.remove()
+        const root = document.documentElement
+        if (!hadClass) root.classList.remove("pc-scroll-pb-tab-bar")
+        root.style.scrollBehavior = prevScrollBehavior
+      }, setup)
+    }
+  }
+
+  return [
+    {
+      name:
+        "Dropdown with bottom tab bar: a row just above the bar opens upward and every item can be tapped",
+      pageId: "ui",
+      run: async (page) => {
+        await withBottomBar(page, { width: 390, height: 844 }, async ({
+          trigger,
+          menu,
+          barTop,
+          panelHeight,
+        }) => {
+          const needed = Math.ceil(panelHeight) + 8
+          const targetBottom = 844 - needed - 2
+          await trigger.evaluate((button, bottom) => {
+            const offset = button.getBoundingClientRect().bottom - bottom
+            globalThis.scrollBy({ top: offset, behavior: "instant" })
+          }, targetBottom)
+          const triggerBox = await trigger.boundingBox()
+          if (!triggerBox) throw new Error("the trigger is not drawn")
+          const bottom = triggerBox.y + triggerBox.height
+          if (
+            bottom > barTop || 844 - bottom < needed || barTop - bottom >= needed ||
+            triggerBox.y < needed
+          ) {
+            throw new Error(
+              `invalid precondition: ${JSON.stringify({ triggerBox, barTop, needed })}`,
+            )
+          }
+          await trigger.click()
+          await menu.waitFor()
+          const state = await menu.evaluate((panel) => {
+            const button = panel.parentElement?.querySelector("button[aria-haspopup]")
+            const m = panel.getBoundingClientRect()
+            const t = button?.getBoundingClientRect()
+            const items = Array.from(panel.querySelectorAll<HTMLElement>(`[role="menuitem"]`)).map(
+              (item) => ({
+                label: item.textContent?.trim() ?? "",
+                bottom: item.getBoundingClientRect().bottom,
+              }),
+            )
+            return {
+              opensUp: panel.hasAttribute("data-opens-up"),
+              menuBottom: m.bottom,
+              triggerTop: t?.top ?? -1,
+              items,
+            }
+          })
+          if (!state.opensUp || state.menuBottom > state.triggerTop || state.menuBottom > barTop) {
+            throw new Error(
+              `expected menu to open upward above the bar (barTop ${barTop}): ${
+                JSON.stringify(state)
+              }`,
+            )
+          }
+          if (state.items.some((item) => item.bottom > barTop)) {
+            throw new Error(
+              `menu item sits behind the bottom bar (barTop ${barTop}): ${JSON.stringify(state)}`,
+            )
+          }
+          await axeCleanIn(page, `#demo-Dropdown [role="menu"][aria-label="Row actions"]`)
+          for (const label of ["View profile", "Settings", "Delete"]) {
+            await menu.getByRole("menuitem", { name: label, exact: true }).waitFor({
+              state: "visible",
+            })
+          }
+          await menu.getByRole("menuitem", { name: "Delete", exact: true }).click()
+          await menu.waitFor({ state: "hidden" })
+        })
+      },
+    },
+    {
+      name: "Dropdown with bottom tab bar: a menu with room above the bar still opens downward",
+      pageId: "ui",
+      run: async (page) => {
+        await withBottomBar(page, { width: 390, height: 844 }, async ({
+          trigger,
+          menu,
+          barTop,
+          panelHeight,
+        }) => {
+          await trigger.evaluate((button) => {
+            const offset = button.getBoundingClientRect().top - 120
+            globalThis.scrollBy({ top: offset, behavior: "instant" })
+          })
+          const triggerBox = await trigger.boundingBox()
+          if (!triggerBox) throw new Error("the trigger is not drawn")
+          const needed = Math.ceil(panelHeight) + 8
+          if (barTop - (triggerBox.y + triggerBox.height) < needed) {
+            throw new Error(
+              `invalid precondition: no room above bar ${
+                JSON.stringify({ triggerBox, barTop, needed })
+              }`,
+            )
+          }
+          await trigger.click()
+          await menu.waitFor()
+          const state = await menu.evaluate((panel) => {
+            const button = panel.parentElement?.querySelector("button[aria-haspopup]")
+            const m = panel.getBoundingClientRect()
+            const t = button?.getBoundingClientRect()
+            return {
+              opensUp: panel.hasAttribute("data-opens-up"),
+              menuTop: m.top,
+              menuBottom: m.bottom,
+              triggerBottom: t?.bottom ?? -1,
+            }
+          })
+          if (state.opensUp || state.menuTop < state.triggerBottom || state.menuBottom > barTop) {
+            throw new Error(
+              `expected menu to open downward above the bar (barTop ${barTop}): ${
+                JSON.stringify(state)
+              }`,
+            )
+          }
+        })
+      },
+    },
+    {
+      name:
+        "Dropdown with bottom tab bar: a menu fitting neither way above the bar opens downward and scrolls clear of the bar",
+      pageId: "ui",
+      run: async (page) => {
+        await withBottomBar(page, { width: 390, height: 400 }, async ({
+          trigger,
+          menu,
+          barTop,
+          panelHeight,
+        }) => {
+          const needed = Math.ceil(panelHeight) + 8
+          const targetTop = needed - 20
+          await trigger.evaluate((button, top) => {
+            const offset = button.getBoundingClientRect().top - top
+            globalThis.scrollBy({ top: offset, behavior: "instant" })
+          }, targetTop)
+          const triggerBox = await trigger.boundingBox()
+          if (!triggerBox) throw new Error("the trigger is not drawn")
+          const bottom = triggerBox.y + triggerBox.height
+          if (triggerBox.y >= needed || barTop - bottom >= needed || 400 - bottom < needed) {
+            throw new Error(
+              `invalid precondition: ${JSON.stringify({ triggerBox, barTop, needed })}`,
+            )
+          }
+          await trigger.click()
+          await menu.waitFor()
+          const state = await menu.evaluate(async (panel) => {
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            const button = panel.parentElement?.querySelector("button[aria-haspopup]")
+            const m = panel.getBoundingClientRect()
+            const t = button?.getBoundingClientRect()
+            return {
+              opensUp: panel.hasAttribute("data-opens-up"),
+              menuTop: m.top,
+              menuBottom: m.bottom,
+              triggerBottom: t?.bottom ?? -1,
+            }
+          })
+          if (
+            state.opensUp || state.menuTop < state.triggerBottom || state.menuBottom > barTop + 1
+          ) {
+            throw new Error(
+              `expected downward menu scrolled clear of barTop ${barTop}: ${JSON.stringify(state)}`,
+            )
+          }
+        })
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
+  ...[390, 1440].flatMap((width) =>
+    ["ltr", "rtl"].map((dir): Spec => ({
+      name: `Dropdown above a scrolling cell at ${width}px ${dir}: all actions stay reachable`,
+      pageId: "ui",
+      colorScheme: dir === "ltr" ? "light" : "dark",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 820 })
+        const card = page.locator("#demo-Dropdown")
+        const trigger = card.locator('button[aria-label="Row actions"]')
+        const height = await trigger.evaluate(async (button, { dir, width }) => {
+          await document.fonts.ready
+          const root = button.parentElement!
+          const table = document.createElement("table")
+          table.dir = dir
+          table.style.cssText = "position:fixed;left:32px;width:290px;table-layout:fixed;z-index:99"
+          table.style.top = width === 390 ? "350px" : "740px"
+          root.before(table)
+          const cell = table.insertRow().insertCell()
+          cell.style.cssText = "overflow:auto;text-align:center"
+          cell.append(root)
+          return cell.offsetHeight
+        }, { dir, width })
+        const menu = card.getByRole("menu", { name: "Row actions", exact: true })
+        const last = menu.getByRole("menuitem", { name: "Delete" })
+        await trigger.click()
+        await menu.locator(":focus").waitFor()
+        const layout = await menu.evaluate((panel) => {
+          const cell = panel.closest("td")!
+          const box = panel.getBoundingClientRect()
+          const root = panel.parentElement!.getBoundingClientRect()
+          return {
+            height: cell.offsetHeight,
+            scroll: cell.scrollTop,
+            layered: panel.matches(":popover-open"),
+            gap: Math.max(root.top - box.bottom, box.top - root.bottom),
+            end: getComputedStyle(cell).direction === "rtl"
+              ? root.left - box.left
+              : root.right - box.right,
+            up: box.bottom < root.top,
+          }
+        })
+        if (
+          !layout.layered || layout.height !== height || layout.scroll ||
+          Math.abs(layout.end) > 1 ||
+          layout.up !== (width === 1440) || Math.abs(layout.gap - 8) > 1
+        ) {
+          throw new Error(`Menu out of place above the ${height}px cell: ${JSON.stringify(layout)}`)
+        }
+        await expectNotCovered(trigger)
+        await expectNotCovered(last)
+        await axeCleanIn(page, '#demo-Dropdown [role="menu"][aria-label="Row actions"]')
+        await page.keyboard.press("ArrowUp")
+        if (!await last.evaluate((item) => item.matches(":focus"))) {
+          throw new Error("ArrowUp missed Delete")
+        }
+        await page.keyboard.press("Escape")
+        if (!await trigger.evaluate((button) => button.matches(":focus"))) {
+          throw new Error("Escape lost focus")
+        }
+        await trigger.click()
+        await last.click()
+        if (await menu.isVisible()) throw new Error("Delete left the menu open")
+        if (width === 390) {
+          await page.setViewportSize({ width, height: 270 })
+          const up = dir === "ltr"
+          await trigger.evaluate((button, up) => {
+            button.closest("table")!.style.top = up ? "120px" : "76px"
+            document.documentElement.style.scrollPaddingBottom = up ? "0px" : "32px"
+          }, up)
+          await trigger.press("Enter")
+          await menu.locator(":focus").waitFor()
+          await axeCleanIn(page, '#demo-Dropdown [role="menu"][aria-label="Row actions"]')
+          await page.keyboard.press("ArrowUp")
+          const short = await last.evaluate((item) => {
+            const panel = item.closest('[role="menu"]')!
+            const box = panel.getBoundingClientRect()
+            const root = panel.parentElement!.getBoundingClientRect()
+            return {
+              top: box.top,
+              bottom: box.bottom,
+              gap: Math.max(root.top - box.bottom, box.top - root.bottom),
+              focused: item.matches(":focus"),
+              scroll: panel.scrollTop,
+              cell: panel.closest("td")!.scrollTop,
+            }
+          })
+          if (
+            !short.focused || !short.scroll || short.cell || Math.abs(short.gap - 8) > 1 ||
+            (up ? short.top !== 0 : short.bottom !== 238)
+          ) throw new Error(`Short menu missed the available space: ${JSON.stringify(short)}`)
+          await expectNotCovered(trigger)
+          await expectNotCovered(last)
+          await last.click()
+          if (await menu.isVisible()) throw new Error("Delete left the short menu open")
+        }
+        await trigger.click()
+        await menu.locator(":focus").waitFor()
+        await trigger.evaluate(async (button) => {
+          const cell = button.closest("td")!
+          cell.appendChild(document.createElement("div")).style.width = "500px"
+          cell.scrollLeft = getComputedStyle(cell).direction === "rtl" ? -20 : 20
+          if (!cell.scrollLeft) throw new Error("The test cell did not scroll")
+          await new Promise(requestAnimationFrame)
+          await new Promise(requestAnimationFrame)
+        })
+        if (await menu.isVisible()) throw new Error("Scrolling left the menu behind")
+        await trigger.click()
+        await menu.locator(":focus").waitFor()
+        if (
+          await menu.evaluate((panel) => {
+            panel.closest("tr")!.remove()
+            return panel.matches(":popover-open") || panel.getClientRects().length > 0
+          })
+        ) throw new Error("Removing the row left the menu behind")
+      },
+    }))
+  ),
   ...nestedSpecs,
   ...dropdownSheetSpecs(),
+  ...bottomTabBarSpecs(),
   earlyEscapeSpec,
   ...openFocusSpecs(),
   ...busySpecs(),
@@ -1034,6 +1422,77 @@ export const specs: readonly Spec[] = [
       const got = JSON.stringify({ before, after })
       if (got !== JSON.stringify(wanted)) throw new Error(got)
       return `English: ${before.checked}, then ${after.checked}`
+    },
+  },
+  {
+    name: "Dropdown: Escape and ArrowDown from an input method leave the menu open (#2457)",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-Dropdown [role="menu"][aria-label="Bulk actions"]`)
+      const trigger = menu.locator("..").locator("button[aria-haspopup]")
+      await trigger.click()
+      const focused = menu.locator(`[role="menuitem"]:focus`)
+      await focused.waitFor()
+      const firstLabel = await focused.textContent()
+      const prevented = await focused.evaluate((item) => {
+        const send = (init: KeyboardEventInit) =>
+          !item.dispatchEvent(
+            new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+          )
+        return {
+          escapeComposing: send({ key: "Escape", isComposing: true }),
+          escape229: send({ key: "Escape", keyCode: 229 }),
+          arrowComposing: send({ key: "ArrowDown", isComposing: true }),
+        }
+      })
+      await hold(300)
+      if (prevented.escapeComposing || prevented.escape229 || prevented.arrowComposing) {
+        throw new Error(`IME key press was prevented: ${JSON.stringify(prevented)}`)
+      }
+      if (await trigger.getAttribute("aria-expanded") !== "true") {
+        throw new Error("IME Escape closed the dropdown")
+      }
+      if (await focused.textContent() !== firstLabel) {
+        throw new Error("IME ArrowDown moved focus in the dropdown")
+      }
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+    },
+  },
+  {
+    name: "DropdownItem demo: Tab reaches the danger item and skips disabled items (#2500)",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      const first = menu.locator(`[role="menuitem"]`).first()
+      await first.scrollIntoViewIfNeeded()
+      await first.focus()
+      await first.and(page.locator(":focus")).waitFor()
+      const seen: string[] = []
+      let reachedDanger = false
+      for (let step = 0; step < 20; step++) {
+        await page.keyboard.press("Tab")
+        const state = await menu.evaluate((root) => {
+          const active = document.activeElement
+          return {
+            inside: active !== null && root.contains(active),
+            e2e: active?.getAttribute("data-e2e") ?? null,
+          }
+        })
+        if (!state.inside) break
+        if (state.e2e !== null) seen.push(state.e2e)
+        if (state.e2e === "dropdown-item-danger") reachedDanger = true
+        if (
+          state.e2e === "dropdown-item-disabled" ||
+          state.e2e === "dropdown-item-disabled-danger"
+        ) {
+          throw new Error(`Tab focused disabled item ${state.e2e}`)
+        }
+      }
+      if (!reachedDanger) {
+        throw new Error(`Tab did not reach dropdown-item-danger (saw: ${seen.join(", ")})`)
+      }
+      return `reached danger; skipped disabled (${seen.join(", ")})`
     },
   },
 ]

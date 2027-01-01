@@ -18,6 +18,7 @@ export default {
     "other": "{count} 条未读",
   },
   "AppShell.notifications": "通知",
+  "AppShell.switcher": "工作区",
   "AuthForm.busy": "请稍候…",
   "AuthForm.code": "一次性验证码",
   "AuthForm.codeHint": "输入我们发给你的验证码。",
@@ -128,6 +129,9 @@ export default {
   "SyncStatus.syncing": "正在同步…",
   "SyncStatus.waiting": {
     "other": "{count} 项更改待同步",
+  },
+  "UnsentChangesDialog.batchTitle": {
+    "other": "共 {count} 项更改",
   },
   "UnsentChangesDialog.body": "这些更改是在离线或网络较慢时做的，还没有发送到服务器。",
   "UnsentChangesDialog.cancel": "取消",

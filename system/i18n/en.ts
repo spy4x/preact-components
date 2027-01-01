@@ -19,6 +19,7 @@ export default {
     "other": "{count} unread",
   },
   "AppShell.notifications": "Notifications",
+  "AppShell.switcher": "Workspace",
   "AuthForm.busy": "One moment…",
   "AuthForm.code": "One-time code",
   "AuthForm.codeHint": "Enter the code we sent you.",
@@ -138,6 +139,10 @@ export default {
   "SyncStatus.waiting": {
     "one": "{count} change waiting to sync",
     "other": "{count} changes waiting to sync",
+  },
+  "UnsentChangesDialog.batchTitle": {
+    "one": "{count} change in total",
+    "other": "{count} changes in total",
   },
   "UnsentChangesDialog.body":
     "You made them while offline or the connection was slow. They haven't reached the server yet.",

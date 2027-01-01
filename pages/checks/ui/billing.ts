@@ -63,8 +63,8 @@ function pricingState(devtools: Devtools): Promise<PricingState> {
  * Every billing check: the interval toggle by keyboard, choosing a plan through `onChoose` and
  * through the plain form post, the same toggle and post on a page that runs no script, the
  * past-due warning, a pending form refusing a submit, focus staying on or returning to the
- * submit button, a failing callback reported and shown, and the contrast of every new text in
- * both palettes.
+ * submit button, and the contrast of the billing texts in both palettes. The Playwright specs
+ * cover callback failures, including the contrast of the failure message.
  *
  * @param devtools The connected session, on a hydrated page.
  */
@@ -75,7 +75,6 @@ export async function billingChecks(devtools: Devtools): Promise<void> {
   await billingSyncFocusCheck(devtools, PRICING_DEMO)
   await billingPendingFocusCheck(devtools, PRICING_DEMO)
   await billingPendingFocusKeptCheck(devtools, PRICING_DEMO)
-  await billingFailureCheck(devtools, PRICING_DEMO, "Enter", true)
   await pricingFormPostCheck(devtools)
   await pricingNoScriptChecks(devtools)
   await planCardPastDueCheck(devtools)
@@ -83,7 +82,6 @@ export async function billingChecks(devtools: Devtools): Promise<void> {
   await billingSyncFocusCheck(devtools, PLAN_DEMO)
   await billingPendingFocusCheck(devtools, PLAN_DEMO)
   await billingPendingFocusKeptCheck(devtools, PLAN_DEMO)
-  await billingFailureCheck(devtools, PLAN_DEMO, "click", false)
   await planCardPausedCheck(devtools)
   await billingContrastCheck(devtools)
 }
@@ -468,7 +466,7 @@ async function planCardPendingCheck(devtools: Devtools): Promise<void> {
   }
 }
 
-/** One billing demo that the focus and failure checks drive. */
+/** One billing demo that the focus checks drive. */
 interface BillingDemo {
   /** The component's name, for check names. */
   name: string
@@ -483,8 +481,6 @@ interface BillingDemo {
   clear: string
   /** The switch that has the callback mark the demo pending. */
   pendingToggle: string
-  /** The switch that has the callback fail. */
-  failToggle: string
 }
 
 const PRICING_DEMO: BillingDemo = {
@@ -495,7 +491,6 @@ const PRICING_DEMO: BillingDemo = {
   calls: `${PRICING} [data-e2e="pricing-calls"]`,
   clear: `${PRICING} [data-e2e="pricing-clear-pending"]`,
   pendingToggle: `${PRICING} [data-e2e="pricing-pending-toggle"]`,
-  failToggle: `${PRICING} [data-e2e="pricing-fail-toggle"]`,
 }
 
 const PLAN_DEMO: BillingDemo = {
@@ -506,7 +501,6 @@ const PLAN_DEMO: BillingDemo = {
   calls: `${PLAN_CARDS} [data-e2e="plan-calls"]`,
   clear: `${PLAN_CARDS} [data-e2e="plan-clear-pending"]`,
   pendingToggle: `${PLAN_CARDS} [data-e2e="plan-pending-toggle"]`,
-  failToggle: `${PLAN_CARDS} [data-e2e="plan-fail-toggle"]`,
 }
 
 /**
@@ -662,99 +656,6 @@ async function billingPendingFocusKeptCheck(devtools: Devtools, demo: BillingDem
   )
 }
 
-/** What a billing form shows after its callback failed. */
-interface BillingFailure {
-  /** The messages the page's `error` listener caught from `reportError`. */
-  errors: string[]
-  region: string
-  /** Whether the region is drawn on screen rather than kept for screen readers alone. */
-  regionShown: boolean
-  /** Whether the form's fieldset is disabled. */
-  disabled: boolean
-}
-
-/** Reads the failure state of the form that holds the demo's button. */
-function billingFailure(devtools: Devtools, demo: BillingDemo): Promise<BillingFailure> {
-  return devtools.evaluate<BillingFailure>(`(() => {
-    const form = document.querySelector('${demo.button}')?.closest("form")
-    const region = form?.querySelector("[role=status]")
-    const rect = region?.getBoundingClientRect()
-    return {
-      errors: [...(globalThis.__billingErrors ?? [])],
-      region: region?.textContent ?? "no region",
-      regionShown: !!region && !region.classList.contains("sr-only") && rect.height > 1,
-      disabled: !!form?.querySelector("fieldset:disabled"),
-    }
-  })()`).catch(() => ({ errors: [], region: "unreadable", regionShown: false, disabled: true }))
-}
-
-/**
- * A billing callback that fails is not swallowed: the error reaches the page's `error` listener
- * through `reportError`, and the form shows the English `failed` words under its button, with the
- * form still enabled and focus still on the button. The listener cancels the event, as an app's
- * error handler may, so the console stays clean for `verify`'s own error check.
- *
- * @param how How the visitor submits.
- * @param clearAfter Whether to submit once more, with the callback working, and require the next
- *   submit to clear the failure. Left out, the failure stays on screen for the contrast check.
- */
-async function billingFailureCheck(
-  devtools: Devtools,
-  demo: BillingDemo,
-  how: "Enter" | "click",
-  clearAfter: boolean,
-): Promise<void> {
-  const failedWords = "Something went wrong. Try again."
-  await devtools.evaluate(`(() => {
-    globalThis.__billingErrors = []
-    globalThis.__billingErrorListener = (event) => {
-      const message = String(event.error?.message ?? event.message)
-      if (!message.includes("failed on purpose")) return
-      globalThis.__billingErrors.push(message)
-      event.preventDefault()
-    }
-    addEventListener("error", globalThis.__billingErrorListener)
-  })()`)
-  try {
-    const failing = await setDemoToggle(devtools, demo.failToggle, true)
-    const before = await demoCalls(devtools, demo)
-    const sent = await submitDemo(devtools, demo, how)
-    const shown = await poll(
-      async () => (await billingFailure(devtools, demo)).region === failedWords,
-      2_000,
-    )
-    await settleRender(devtools)
-    const failure = await billingFailure(devtools, demo)
-    const calls = await demoCalls(devtools, demo)
-    const focus = await demoFocus(devtools, demo)
-    const working = await setDemoToggle(devtools, demo.failToggle, false)
-
-    let cleared: BillingFailure | null = null
-    if (clearAfter) {
-      await setDemoToggle(devtools, demo.pendingToggle, false)
-      await submitDemo(devtools, demo, "Enter")
-      await poll(async () => (await billingFailure(devtools, demo)).region === "", 2_000)
-      cleared = await billingFailure(devtools, demo)
-      await setDemoToggle(devtools, demo.pendingToggle, true)
-    }
-
-    check(
-      `a ${demo.name} callback that fails reaches reportError and shows the failed words under ${demo.buttonName}` +
-        (clearAfter ? ", until the next submit" : ""),
-      failing && working && sent && shown && calls === before + 1 &&
-        failure.errors.length === 1 && failure.regionShown && !failure.disabled &&
-        focus === "button" &&
-        (!clearAfter || (cleared !== null && cleared.region === "" && !cleared.regionShown)),
-      `switch on ${failing}, off ${working}, calls ${before} → ${calls}, focus ${focus}, ` +
-        `${JSON.stringify(failure)}, after the next submit ${JSON.stringify(cleared)}`,
-    )
-  } finally {
-    await devtools.evaluate(
-      `removeEventListener("error", globalThis.__billingErrorListener)`,
-    ).catch(() => undefined)
-  }
-}
-
 /**
  * A paused `PlanCard` says so in its status pill, in words, and shows no payment warning. Its
  * contrast is measured with the other billing texts in {@link billingContrastCheck}.
@@ -890,7 +791,6 @@ async function billingContrastCheck(devtools: Devtools): Promise<void> {
       ["plan card price", pastDue.querySelector(".text-xl")],
       ["date line", plans.querySelector("[data-status='2'] .pc-card-body p.text-muted")],
       ["warning", warning.querySelector("span")],
-      ["failed words", plans.querySelector("[data-status='2'] form [role=status]")],
       ["upgrade title", upgrade.querySelector("h4")],
       ["upgrade message", upgrade.querySelector("p")],
     ]

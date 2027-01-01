@@ -1,5 +1,6 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Locator, Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 
 /** The parts of the `UnsavedGuard` card a spec drives, with a change already typed in its field. */
@@ -58,6 +59,29 @@ export async function holdTimer(page: Page, delay: number): Promise<() => Promis
 }
 
 /**
+ * Hides the prerendered `[data-guide-page="all"]` shell while a JS-enabled guide navigation or
+ * reload runs, matching `runner.ts` so specs do not lay out the full catalogue before hydration
+ * replaces it. Never use this with `javaScriptEnabled: false` or when asserting on the
+ * prerendered all-pages layout.
+ */
+export async function skipTransientCatalogue<T>(
+  page: Page,
+  navigate: () => Promise<T>,
+): Promise<T> {
+  const setup = await page.addInitScript(() => {
+    if (globalThis.self !== globalThis.top) return
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('[data-guide-page="all"] { display: none !important }')
+    document.adoptedStyleSheets.push(sheet)
+  })
+  try {
+    return await navigate()
+  } finally {
+    await setup.dispose()
+  }
+}
+
+/**
  * Reloads the page with its scripts held back, runs `measure` on the prerendered markup once its
  * stylesheets and fonts are in, lets the scripts through, waits for hydration, and runs `measure`
  * again. A spec compares the two to prove that hydrating moves nothing.
@@ -106,24 +130,6 @@ export async function withoutScripts<T>(page: Page, use: (bare: Page) => Promise
   }
 }
 
-/**
- * Throws with each violation's rule and targets when axe finds any in the given areas. Ignores
- * contrast axe could not decide; new specs call `axeCleanIn` (#2017 removes this).
- */
-export async function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
-  let builder = new AxeBuilder({ page })
-  for (const selector of selectors) builder = builder.include(selector)
-  const { violations, passes } = await builder.analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) =>
-        `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-      ).join(" | "),
-    )
-  }
-  return `${passes.length} rules pass`
-}
-
 /** The palettes a focus ring has to hold 3:1 in. */
 export const RING_PALETTES = ["light", "dark", "ink"] as const
 
@@ -142,23 +148,6 @@ export function filterBarCard(page: Page) {
     stateHas: (text: string) => state.filter({ hasText: text }).waitFor(),
     /** Waits for the focus to be on one element. */
     focusIsOn: (target: Locator) => target.and(page.locator(":focus")).waitFor(),
-  }
-}
-
-/**
- * Throws when axe finds a violation inside the selected elements. Ignores contrast axe could not
- * decide; new specs call `axeCleanIn` (#2017 removes this).
- *
- * @param page The page.
- * @param selector What to scan.
- */
-export async function axeClean(page: Page, selector: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.target.join(" ")).join(", ")}`)
-        .join(" | "),
-    )
   }
 }
 
@@ -290,7 +279,7 @@ export function firstLineSpec(card: "Checkbox" | "Radio"): Spec {
         }
       }
       await root.evaluate((element) => element.removeAttribute("dir"))
-      return `${seen.join("; ")}; ${await axePasses(page, [`#demo-${card}`])}`
+      return `${seen.join("; ")}; ${await axeCleanIn(page, [`#demo-${card}`])}`
     },
   }
 }
@@ -413,5 +402,142 @@ export async function startedTour(page: Page, width = 1280, height = 900) {
     helpCompact: card.locator(`[data-e2e="tour-help-compact"]`),
     next: step.getByRole("button", { name: "Next", exact: true }),
     skip: step.getByRole("button", { name: "Skip tour", exact: true }),
+  }
+}
+
+/**
+ * Compares `measure` on `cardSelector` between an unrestricted load and one served with
+ * `content-security-policy: style-src 'self'`, with scripts off or on, and fails on any
+ * `securitypolicyviolation` originating inside `cardSelector`. When scripts are on, `afterCsp`
+ * exercises post-hydration updates under the same policy before checking recorded violations.
+ */
+export async function checkStrictCspParity<T>(
+  page: Page,
+  javaScriptEnabled: boolean,
+  cardSelector: string,
+  operation: (step: string) => void,
+  measure: (demo: Page) => Promise<T>,
+  afterCsp?: (demo: Page) => Promise<void>,
+): Promise<string> {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  const open = async (strict: boolean) => {
+    const context = await browser.newContext({ javaScriptEnabled })
+    const demo = await context.newPage()
+    if (strict) {
+      await demo.addInitScript((selector) => {
+        document.addEventListener("securitypolicyviolation", (event) => {
+          if (event.target instanceof Element && event.target.closest(selector)) {
+            const list = document.documentElement.dataset.cspViolations
+            const entry = `${event.target.tagName}:${event.violatedDirective}`
+            document.documentElement.dataset.cspViolations = list ? `${list},${entry}` : entry
+          }
+        })
+      }, cardSelector)
+      await demo.route(page.url().split("#")[0], async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({
+          response,
+          headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+        })
+      })
+    }
+    const response = javaScriptEnabled
+      ? await skipTransientCatalogue(demo, () => demo.goto(page.url()))
+      : await demo.goto(page.url())
+    if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+      await context.close()
+      throw new Error("missing style policy on the guide")
+    }
+    if (javaScriptEnabled) {
+      await demo.locator('html[data-hydrated="true"]').waitFor()
+      await demo.locator('html[data-shown-page="ui"]').waitFor({ state: "attached" })
+    }
+    return { context, demo }
+  }
+
+  operation(`measuring ${cardSelector} without CSP (scripts ${javaScriptEnabled})`)
+  const plain = await open(false)
+  let expected: T
+  try {
+    expected = await measure(plain.demo)
+  } finally {
+    await plain.context.close()
+  }
+
+  operation(`measuring ${cardSelector} under style-src 'self' (scripts ${javaScriptEnabled})`)
+  const strict = await open(true)
+  try {
+    const actual = await measure(strict.demo)
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw new Error(
+        `${cardSelector} under style-src 'self' (scripts ${javaScriptEnabled}) differs from ` +
+          `unrestricted:\nactual:   ${JSON.stringify(actual)}\nexpected: ${
+            JSON.stringify(expected)
+          }`,
+      )
+    }
+    if (javaScriptEnabled && afterCsp) {
+      operation(`exercising ${cardSelector} after hydration under style-src 'self'`)
+      await afterCsp(strict.demo)
+    }
+    const violations = await strict.demo.evaluate(() =>
+      document.documentElement.dataset.cspViolations ?? ""
+    )
+    if (violations) {
+      throw new Error(`CSP violations in ${cardSelector}: ${violations}`)
+    }
+    return JSON.stringify(actual)
+  } finally {
+    await strict.context.close()
+  }
+}
+
+/**
+ * Walks an open phone menu by keyboard at 320 and 390 px, and fails unless it closes when focus
+ * leaves it at either end and stays open until then. Focus must stay where Tab put it.
+ *
+ * @param menu The closed `<details>`.
+ * @param before The control Shift+Tab reaches from the menu button.
+ * @param after The control Tab reaches from the menu's last link; the open menu must cover it.
+ */
+export async function expectClosesWhenFocusLeaves(
+  page: Page,
+  { menu, before, after }: { menu: Locator; before: Locator; after: Locator },
+): Promise<void> {
+  const button = menu.locator(":scope > summary")
+  const links = menu.locator("a")
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const expectMenu = async (open: boolean, focused: Locator, when: string) => {
+      const where = `at ${width} px, after ${when}`
+      if (await menu.evaluate((node) => (node as HTMLDetailsElement).open) !== open) {
+        throw new Error(`${where}: expected the menu ${open ? "open" : "closed"}`)
+      }
+      if (!await focused.evaluate((node) => node === document.activeElement)) {
+        throw new Error(`${where}: focus is not on ${focused}`)
+      }
+    }
+
+    await button.press("Enter")
+    await page.keyboard.press("Tab")
+    await expectMenu(true, links.first(), "Tab from the button to the first link")
+    await page.keyboard.press("Shift+Tab")
+    await expectMenu(true, button, "Shift+Tab from the first link to the button")
+    await page.keyboard.press("Shift+Tab")
+    await expectMenu(false, before, "Shift+Tab from the button")
+
+    await button.press("Enter")
+    if (await expectNotCovered(after).then(() => true, () => false)) {
+      throw new Error(`at ${width} px the open menu does not cover ${after}`)
+    }
+    await links.last().focus()
+    // The same event as when the window loses focus: it names no element that focus moves to.
+    await links.last().evaluate((link) => link.blur())
+    await expectMenu(true, page.locator("body"), "the last link lost focus to nothing")
+    await links.last().focus()
+    await page.keyboard.press("Tab")
+    await expectMenu(false, after, "Tab from the last link")
+    await expectNotCovered(after)
   }
 }

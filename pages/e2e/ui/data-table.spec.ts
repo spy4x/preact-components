@@ -18,11 +18,11 @@ function emptyStateSpecs(): Spec[] {
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 800 })
         const demo = page.locator(EMPTY_DEMO)
-        const status = demo.getByRole("status")
+        const status = demo.locator('div[role="status"]')
         await status.waitFor()
 
         const measured = await demo.evaluate((root) => {
-          const empty = root.querySelector<HTMLElement>('[role="status"]')
+          const empty = root.querySelector<HTMLElement>('div[role="status"]')
           const description = empty?.querySelector("p")
           if (!empty || !description) {
             throw new Error("missing empty status or description in demo")
@@ -93,7 +93,7 @@ function emptyStateSpecs(): Spec[] {
       colorScheme,
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 800 })
-        await page.locator(EMPTY_DEMO).getByRole("status").waitFor()
+        await page.locator(EMPTY_DEMO).locator('div[role="status"]').waitFor()
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
         return await axeCleanIn(page, [EMPTY_DEMO])
       },
@@ -214,7 +214,7 @@ async function jumpToMiddle(page: Page, width: number, css: string, pageScroll =
   // An empty list unmounts the table, so it returns with these styles and nothing measured.
   const filter = demo.getByRole("textbox")
   await filter.fill("missing")
-  await panel.getByRole("status").waitFor()
+  await panel.locator('div[role="status"]').waitFor()
   await page.addStyleTag({
     content: css +
       (pageScroll ? `${HISTORY} { height: auto !important; overflow: visible !important }` : ""),
@@ -507,6 +507,111 @@ async function paintedGaps(page: Page) {
   return { blank, frames: frames.length }
 }
 
+function announcementSpecs(): Spec[] {
+  return [
+    {
+      name:
+        "DataTable live region starts empty and announces page changes in client and server modes",
+      pageId: "ui",
+      run: async (page) => {
+        for (
+          const [selector, page2Text, page1Text] of [
+            [
+              '#demo-DataTable [data-e2e="data-table-client"]',
+              "5 rows, page 2 of 2",
+              "5 rows, page 1 of 2",
+            ],
+            [
+              '#demo-DataTable [data-e2e="data-table-server"]',
+              "8 rows, page 2 of 3",
+              "8 rows, page 1 of 3",
+            ],
+          ] as const
+        ) {
+          const demo = page.locator(selector)
+          const status = demo.locator('[data-e2e="data-table-status"]')
+          await status.waitFor({ state: "attached" })
+          const initial = await status.textContent()
+          if (initial !== "") {
+            throw new Error(
+              `${selector}: expected empty live region on load, got ${JSON.stringify(initial)}`,
+            )
+          }
+          await demo.getByRole("button", { name: "Page 2" }).click()
+          await status.filter({ hasText: page2Text }).waitFor()
+          await demo.getByRole("button", { name: "Page 1" }).click()
+          await status.filter({ hasText: page1Text }).waitFor()
+        }
+        const emptyStatus = page.locator(EMPTY_DEMO).locator('[data-e2e="data-table-status"]')
+        await emptyStatus.waitFor({ state: "attached" })
+        const emptyInitial = await emptyStatus.textContent()
+        if (emptyInitial !== "") {
+          throw new Error(
+            `empty demo: expected empty live region on load, got ${JSON.stringify(emptyInitial)}`,
+          )
+        }
+        return "client, server, and empty live regions behaved as expected"
+      },
+    },
+    {
+      name:
+        "DataTable live region announces filter empty results and recovery on the same DOM node",
+      pageId: "ui",
+      run: async (page) => {
+        const demo = page.locator('[data-e2e="windowed-invoices"]')
+        const status = demo.locator('[data-e2e="data-table-status"]')
+        await status.waitFor({ state: "attached" })
+        const initial = await status.textContent()
+        if (initial !== "") {
+          throw new Error(`expected empty live region on load, got ${JSON.stringify(initial)}`)
+        }
+        await status.evaluate((node) => {
+          ;(globalThis as Record<string, unknown>).__pcTableStatusNode = node
+        })
+        const filter = demo.getByRole("textbox")
+        await filter.fill("missing")
+        await status.filter({ hasText: /^No results$/ }).waitFor()
+        const sameWhileEmpty = await status.evaluate((node) =>
+          node === (globalThis as Record<string, unknown>).__pcTableStatusNode
+        )
+        if (!sameWhileEmpty) {
+          throw new Error("the live region DOM node changed when switching to the empty state")
+        }
+        await filter.fill("")
+        await status.filter({ hasText: /^3 rows$/ }).waitFor()
+        const sameAfterRecovery = await status.evaluate((node) =>
+          node === (globalThis as Record<string, unknown>).__pcTableStatusNode
+        )
+        if (!sameAfterRecovery) {
+          throw new Error("the live region DOM node changed when restoring rows")
+        }
+        return "same status element announced No results and 3 rows"
+      },
+    },
+    {
+      name: "DataTable sorting does not announce a row count change",
+      pageId: "ui",
+      run: async (page) => {
+        const demo = page.locator('#demo-DataTable [data-e2e="data-table-client"]')
+        const status = demo.locator('[data-e2e="data-table-status"]')
+        await status.waitFor({ state: "attached" })
+        await demo.getByRole("button", { name: "Merchant" }).click()
+        await demo.locator('th[aria-sort="ascending"]').waitFor()
+        await page.evaluate(() =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done()))
+          )
+        )
+        const text = await status.textContent()
+        if (text !== "") {
+          throw new Error(`sorting unexpectedly announced ${JSON.stringify(text)}`)
+        }
+        return "sorting left the live region empty"
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   {
     name: "DataTable window size exposes both actions in a row menu",
@@ -554,6 +659,50 @@ export const specs: readonly Spec[] = [
         }
       })
       return "Wide content stays readable inside its column"
+    },
+  },
+  {
+    name: "DataTable window size scrolls a wide child beside an open row menu",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const { panel } = await loadInvoices(page)
+      await panel.evaluate((node) => {
+        const menu = document.querySelector('#demo-MoreMenu [aria-haspopup="menu"]')!
+        const cell = node.querySelectorAll("tbody tr:has(td)")[1].firstElementChild!
+        cell.scrollIntoView({ block: "center" })
+        const child = document.createElement("div")
+        child.style.width = "600px"
+        child.textContent = "Delivery and installation"
+        cell.replaceChildren(child, menu.parentElement!)
+        const { right } = cell.getBoundingClientRect()
+        const { top, height } = child.getBoundingClientRect()
+        if (document.elementFromPoint(right + 2, top + height / 2) === child) {
+          throw new Error("Wide child covers the next column")
+        }
+        cell.scrollLeft = cell.scrollWidth
+        if (child.getBoundingClientRect().right > right + 1) {
+          throw new Error("Cannot scroll to the end of the wide child")
+        }
+        cell.scrollLeft = 0
+      })
+      const trigger = panel.getByRole("button", { name: "Actions for Ada Lovelace" })
+      await expectNotCovered(trigger)
+      await trigger.click()
+      await expectNotCovered(trigger)
+      const menu = panel.locator('[role="menu"]')
+      if (!await menu.evaluate((node) => node.matches(":popover-open"))) {
+        throw new Error("Row menu did not open in the top layer")
+      }
+      for (const name of ["Make owner", "Remove"]) {
+        await expectNotCovered(panel.getByRole("menuitem", { name }))
+      }
+      await axeCleanIn(page, [`${HISTORY} [role="menu"]`])
+      await page.keyboard.press("Escape")
+      if (!await trigger.evaluate((node) => node === document.activeElement)) {
+        throw new Error("Escape did not return focus to the menu trigger")
+      }
+      return await axeCleanIn(page, [HISTORY])
     },
   },
   {
@@ -666,6 +815,43 @@ export const specs: readonly Spec[] = [
   ...emptyStateSpecs(),
   ...scrollFocusSpecs(),
   ...steadyScrollSpecs(),
+  ...announcementSpecs(),
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `DataTable keeps numeric and text keys separate, ${colorScheme}`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: colorScheme === "light" ? 390 : 360, height: 800 })
+      if (colorScheme === "dark") await page.evaluate(() => document.documentElement.dir = "rtl")
+      const demo = page.locator('[data-e2e="windowed-invoices"]')
+      const panel = page.locator(HISTORY)
+      await demo.getByRole("button", { name: "Add 10", exact: true }).click()
+      await demo.getByRole("button", { name: "Add 10 and focus" }).click()
+      if (
+        !await panel.locator('td[data-row-key="01"] a:focus').filter({ hasText: "#14" }).count()
+      ) {
+        throw new Error("The text key did not focus invoice 14")
+      }
+      await scrollHistory(page, { top: 0 })
+      const first = panel.getByRole("link", { name: "#1", exact: true })
+      await first.focus()
+      await first.evaluate((link) => link.setAttribute("data-test-focus", ""))
+      const { kept } = await scrollHistory(page, { top: 10000 })
+      if (!kept || !await first.and(panel.locator(":focus")).count()) {
+        throw new Error("Invoice 1 lost focus at the end of the list")
+      }
+      const sort = panel.getByRole("button", { name: /Invoice/ })
+      for (let i = 0; i < 2; i++) await sort.evaluate((button) => (button as HTMLElement).click())
+      await panel.locator('tr[aria-rowindex="24"]').getByText("#1", { exact: true }).waitFor()
+      if (!await panel.locator("[data-test-focus]:focus").count()) {
+        throw new Error("Invoice 1 lost focus when the order reversed")
+      }
+      await page.keyboard.press("Enter")
+      await demo.getByText(/Opened: 1$/).waitFor()
+      await page.addStyleTag({ content: '[data-card-part="demo"] { background-image: none; }' })
+      return await axeCleanIn(page, [HISTORY])
+    },
+  })),
   {
     name: "DataTable moves focus to a new focusKey while another row has focus",
     pageId: "ui",
@@ -755,8 +941,133 @@ export const specs: readonly Spec[] = [
       return "Only rows near the viewport stay"
     },
   },
+  ...[390, 1280].map((width): Spec => ({
+    name:
+      `DataTable invoice filter shows the first match before Tab and preserves later scroll at ${width}px`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 800 })
+      const { demo, panel } = await loadInvoices(page)
+      const filter = demo.getByRole("textbox")
+      await scrollHistory(page, { top: 5000 })
+      const first = panel.getByRole("link", { name: "#1", exact: true })
+      await first.waitFor({ state: "detached" })
+      await filter.fill("1")
+      await demo.getByText("272 invoices", { exact: false }).waitFor()
+      // Tabbing to the header can itself scroll the first match into view.
+      const top = await panel.evaluate((node) => node.scrollTop)
+      if (top !== 0) throw new Error(`Filtering left invoice history at ${top}px`)
+      await first.waitFor()
+      const focus = page.locator(":focus")
+      await filter.and(focus).waitFor()
+      for (const target of [panel, panel.locator("thead button"), first]) {
+        await page.keyboard.press("Tab")
+        await target.and(focus).waitFor()
+      }
+
+      await filter.focus()
+      await scrollHistory(page, { top: 5000 })
+      await filter.dispatchEvent("input")
+      await demo.getByRole("button", { name: "Add 10", exact: true }).click()
+      await demo.getByText("282 invoices", { exact: false }).waitFor()
+      if (await panel.evaluate((node) => node.scrollTop === 0)) {
+        throw new Error("Unchanged filter or append reset invoice history")
+      }
+      return "Tab reached invoice #1 and later scrolling survived an unchanged filter and append"
+    },
+  })),
+  ...(["Tab", "Shift+Tab"] as const).map((key): Spec => ({
+    name: `DataTable Tab order: ${key} skips text rows after a distant scroll`,
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      const forward = key === "Tab"
+      const link = (id: number) => panel.locator(`td[data-row-key="${id}"] a`)
+      await link(forward ? 1 : 3).focus()
+      await link(2).evaluate((node) => node.replaceWith(node.textContent!))
+      await scrollHistory(page, { top: 1e6 })
+      await panel.locator('td[data-row-key="1000"]').waitFor()
+      await page.keyboard.press(key)
+      const expected = forward ? 3 : 1
+      if (!await link(expected).and(page.locator(":focus")).count()) {
+        throw new Error(`${key} skipped invoice ${expected}`)
+      }
+      return `${key} reached invoice ${expected}`
+    },
+  })),
+  ...(["Tab", "Shift+Tab"] as const).map((key): Spec => ({
+    name: `DataTable Tab order: ${key} reuses rows until it leaves the body`,
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      const forward = key === "Tab"
+      const id = forward ? 1 : 1000
+      await page.addStyleTag({
+        content: `${HISTORY} td:not([data-row-key="${id}"]) a { display: none }`,
+      })
+      const { mounted } = await scrollHistory(page, { top: forward ? 0 : 1e6 })
+      await panel.locator(`td[data-row-key="${id}"] a`).focus()
+      await panel.evaluate((node) => {
+        const after = document.createElement("button")
+        after.id = "after-invoices"
+        node.after(after)
+        let added = 0
+        node.dataset.added = "0"
+        new MutationObserver((records) => {
+          for (const record of records) {
+            for (const child of record.addedNodes) {
+              if (child instanceof Element && child.matches("tr[aria-rowindex]")) added++
+            }
+          }
+          node.dataset.added = String(added)
+        }).observe(node.querySelector("tbody")!, { childList: true })
+      })
+      await page.keyboard.press(key)
+      const target = forward ? "#after-invoices" : `${HISTORY} thead button`
+      if (!await page.locator(`${target}:focus`).count()) throw new Error(`${key} missed ${target}`)
+      const added = Number(await panel.getAttribute("data-added"))
+      const remaining = await panel.locator("tr[aria-rowindex]").count()
+      // Returning to the header also brings the first window back on screen.
+      if (added > mounted * 2 || !remaining || remaining > mounted * 2) {
+        throw new Error(
+          `${key} added ${added} rows and left ${remaining} mounted, window ${mounted}`,
+        )
+      }
+      return `${key} added ${added} rows and left ${remaining} mounted`
+    },
+  })),
   {
-    name: "DataTable keeps Tab destinations mounted within and beyond an offscreen row",
+    name: "DataTable Tab order: a long gap preserves cell state within two windows",
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      // Tab must find 43 by the link's own state while searching, before the match remounts.
+      await page.addStyleTag({
+        content:
+          `${HISTORY} td a:not([data-mounted-id="1"], [data-mounted-id="43"]) { display: none }`,
+      })
+      await panel.locator('td[data-row-key="1"] a').focus()
+      const { mounted } = await scrollHistory(page, { top: 1e6 })
+      await panel.evaluate((node) => {
+        const button = document.createElement("button")
+        button.disabled = true
+        node.querySelector('td[data-row-key="2"]')!.append(button)
+        node.addEventListener("focusin", () => {
+          node.dataset.mounted = String(node.querySelectorAll("tr[aria-rowindex]").length)
+        }, { once: true, capture: true })
+      })
+      await page.keyboard.press("Tab")
+      const focused = panel.locator('td[data-row-key="43"] a[data-mounted-id="43"]:focus')
+      if (!await focused.count() || await focused.textContent() !== "#43") {
+        throw new Error("Tab skipped invoice 43")
+      }
+      const count = Number(await panel.getAttribute("data-mounted"))
+      if (!count || count > mounted * 2) throw new Error(`${count} rows mounted for Tab`)
+      return `Tab reached invoice 43 with ${count} rows mounted`
+    },
+  },
+  {
+    name: "DataTable Tab order: keeps Tab destinations mounted within and beyond an offscreen row",
     pageId: "ui",
     run: async (page) => {
       const demo = page.locator('[data-e2e="windowed-invoices"]')
@@ -773,11 +1084,15 @@ export const specs: readonly Spec[] = [
       })
       await panel.locator('td[data-row-key="1000"]').waitFor()
       await page.keyboard.press("Tab")
-      await panel.locator('td[data-row-key="1"] button:focus').waitFor()
+      if (!await panel.locator('td[data-row-key="1"] button:focus').count()) {
+        throw new Error("Tab skipped Edit")
+      }
       await panel.evaluate((node) => node.scrollTop = node.scrollHeight)
       await panel.locator('td[data-row-key="1000"]').waitFor()
       await page.keyboard.press("Tab")
-      await panel.locator('td[data-row-key="2"] a:focus').waitFor()
+      if (!await panel.locator('td[data-row-key="2"] a:focus').count()) {
+        throw new Error("Tab skipped invoice 2")
+      }
       return "Tab stayed in the table"
     },
   },
@@ -816,7 +1131,7 @@ export const specs: readonly Spec[] = [
           const mounted = body.querySelectorAll<HTMLElement>("tr[data-key]")
           left = Math.max(left, places.size - mounted.length)
           for (const row of mounted) {
-            const key = row.dataset.key!
+            const key = row.getAttribute("aria-rowindex")!
             const box = row.getBoundingClientRect()
             const place = box.top - body.getBoundingClientRect().top
             const first = places.get(key) ?? place
@@ -865,7 +1180,7 @@ export const specs: readonly Spec[] = [
       await demo.getByRole("button", { name: "Load 1,000 invoices" }).click()
       const filter = demo.getByRole("textbox")
       await filter.fill("missing")
-      await demo.locator('[aria-label="Invoice history"]').getByRole("status").waitFor()
+      await demo.locator('[aria-label="Invoice history"]').locator('div[role="status"]').waitFor()
       await page.addStyleTag({ content: css })
       const panel = demo.locator('[aria-label="Invoice history"]')
       await panel.evaluate((node) => {
@@ -979,7 +1294,7 @@ export const specs: readonly Spec[] = [
       }
       const filter = demo.getByRole("textbox")
       await filter.fill("missing")
-      await panel.getByRole("status").waitFor()
+      await panel.locator('div[role="status"]').waitFor()
       await filter.fill("")
       await rows.first().waitFor()
       if (!await filter.evaluate((node) => node === document.activeElement)) {

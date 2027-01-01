@@ -14,31 +14,15 @@ const ALLOWED = new Set([`axe-clean.ts`, `ui-guide.spec.ts`])
  */
 const LEGACY: Readonly<Record<string, number>> = {
   // Two stay for a reason: the whole-page scan that needs the `region` rule, which runs only over
-  // a whole page, and the one-rule `target-size` scan of a half-covered link. The third is the
-  // UnsentChangesDialog scan, where axe at times cannot decide the text's contrast.
-  "system.spec.ts": 3,
-  "ui/command-palette.spec.ts": 8,
+  // a whole page, and the one-rule `target-size` scan of a half-covered link.
+  "system.spec.ts": 2,
   "ui/confirm-dialog.spec.ts": 2,
-  "ui/dashboard.spec.ts": 1,
-  "ui/dropdown.spec.ts": 1,
-  "ui/error-summary.spec.ts": 1,
   "ui/feedback.spec.ts": 1,
-  "ui/field.spec.ts": 1,
   "ui/help-popover.spec.ts": 1,
   "ui/image-gallery.spec.ts": 1,
-  "ui/keyshortcuts.spec.ts": 1,
   "ui/language-picker.spec.ts": 1,
   "ui/lightbox.spec.ts": 1,
-  "ui/marketing-blocks.spec.ts": 1,
   "ui/notice.spec.ts": 1,
-  "ui/page-header.spec.ts": 1,
-  "ui/password-input.spec.ts": 1,
-  "ui/plan-card.spec.ts": 1,
-  "ui/pricing-table.spec.ts": 1,
-  "ui/quick-add.spec.ts": 1,
-  "ui/removal.spec.ts": 1,
-  "ui/resend-button.spec.ts": 1,
-  "ui/shared.ts": 2,
   "ui/site-search.spec.ts": 1,
   "ui/tabs-and-table.spec.ts": 1,
   "ui/tabs.spec.ts": 1,

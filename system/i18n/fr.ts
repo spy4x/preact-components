@@ -20,6 +20,7 @@ export default {
     "other": "{count} non lues",
   },
   "AppShell.notifications": "Notifications",
+  "AppShell.switcher": "Espace de travail",
   "AuthForm.busy": "Un instant…",
   "AuthForm.code": "Code à usage unique",
   "AuthForm.codeHint": "Saisissez le code que nous vous avons envoyé.",
@@ -147,6 +148,11 @@ export default {
     "one": "{count} modification en attente de synchronisation",
     "many": "{count} modifications en attente de synchronisation",
     "other": "{count} modifications en attente de synchronisation",
+  },
+  "UnsentChangesDialog.batchTitle": {
+    "one": "{count} modification au total",
+    "many": "{count} modifications au total",
+    "other": "{count} modifications au total",
   },
   "UnsentChangesDialog.body":
     "Vous les avez faites hors ligne ou pendant que la connexion était lente. Elles ne sont pas encore arrivées sur le serveur.",

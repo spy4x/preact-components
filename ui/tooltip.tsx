@@ -1,6 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
-import { TooltipCore } from "./tooltip-core.tsx"
+import { capture, lift, TooltipCore } from "./tooltip-core.tsx"
 
 /**
  * Side of the trigger the tooltip is anchored to. `start` and `end` are the ends of a line in the
@@ -62,10 +62,9 @@ export type TooltipProps =
  * Supplementary hint attached to a trigger, revealed on hover and on keyboard focus.
  *
  * Positioning is CSS first: the wrapper is `relative`, the surface `absolute` plus one of four
- * static anchor utility sets, so the component renders on the server. When the trigger is hovered
- * or focused, the bubble is measured once and the surface slides sideways to stay inside the
- * viewport with an 8 px gutter, the same `shiftIntoView` `ThemeToggle` and `Coachmark` use. There
- * is no scroll listener and no resize listener, so it costs nothing while nobody is on it.
+ * static anchor utility sets, so the component renders on the server. On hover or focus the hint
+ * slides sideways to keep an 8 px viewport gutter. If an ancestor would clip it, the hint opens in
+ * the browser's top layer until scrolling moves the trigger or the window resizes.
  *
  * The wrapper is the described element: it carries `aria-describedby`, and the tooltip surface
  * carries that id and `role="tooltip"`. The trigger keeps its own name through `ariaLabel`, so the
@@ -87,9 +86,9 @@ export type TooltipProps =
  *   the hint along with it. A press that hid the hint and reaches the trigger is stopped there,
  *   default prevented, so a `Modal` or `Drawer` around it stays open; the next Escape, with the
  *   hint already gone, closes it. An Escape an input method takes does nothing here. The limit:
- *   when focus sits on another control and only the pointer holds the hint, the press belongs to
- *   that control, so the hint hides and the press goes on to whatever it does there, closing a
- *   dialog included.
+ *   when only the pointer holds the hint, the press continues to the dialog, even if a click
+ *   left focus on the button. Focus holds the hint after a tap or for `:focus-visible`, including
+ *   a field clicked for editing.
  *
  *   Attached once on mount rather than only while engaged, and reading `hovered`/`focused` at
  *   press time rather than closing over `engaged`: an effect that (re)attaches only once
@@ -114,5 +113,43 @@ export type TooltipProps =
  * still runs past it.
  */
 export function Tooltip(props: TooltipProps): JSX.Element {
-  return <TooltipCore {...props} merge={cn} />
+  return <TooltipCore {...props} merge={cn} promote={promote} />
+}
+
+/** Keep the original surface and description, lifting only hints a parent would clip. */
+function promote(surface: HTMLElement, dismiss: () => void) {
+  // Keep native :hover propagation unless an ancestor would clip the positioned hint.
+  const trigger = surface.parentElement!
+  const { left, top, right, bottom } = surface.getBoundingClientRect()
+  let parent = trigger.parentElement
+  while (parent) {
+    const { overflowX, overflowY } = getComputedStyle(parent)
+    const rect = parent.getBoundingClientRect()
+    if (
+      (overflowX !== "visible" && (left < rect.left || right > rect.right)) ||
+      (overflowY !== "visible" && (top < rect.top || bottom > rect.bottom))
+    ) break
+    parent = parent.parentElement
+  }
+  if (!parent) return
+  const before = trigger.getBoundingClientRect()
+  lift(surface)
+  surface.style.cssText += ";inset:auto;translate:none;overflow:visible"
+  // Removing the hint from the scrollable area can clamp the scroll offset after Tab.
+  const origin = trigger.getBoundingClientRect()
+  surface.style.left = `${left + origin.x - before.x}px`
+  surface.style.top = `${top + origin.y - before.y}px`
+  const stop = capture("scroll", (event) => {
+    if (!(event.target instanceof Node && event.target.contains(surface))) return
+    // Tab can queue a scroll event for the position we already measured at focus.
+    const current = trigger.getBoundingClientRect()
+    if (current.x !== origin.x || current.y !== origin.y) dismiss()
+  })
+  globalThis.addEventListener("resize", dismiss)
+  return () => {
+    stop()
+    globalThis.removeEventListener("resize", dismiss)
+    surface.removeAttribute("popover")
+    surface.style.cssText = ""
+  }
 }

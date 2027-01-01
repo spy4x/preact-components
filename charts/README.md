@@ -18,9 +18,11 @@ the axis and data helpers behind them.
   classes, mark yours important: `<Kpi class="px-6!">` replaces the card's `px-4`. `Bars` renders a wrapper `<div>` around its heading and table, and `class` goes on
   that wrapper, not on the `<table>`.
 - **Every value is readable without the picture.** `LineChart` prints its points in a visually
-  hidden table after the plot, one row per X position and one column per series, captioned with
+  hidden table after the plot, one row per X position and one column per series (plus a footer row
+  for `referenceValue`, named by `referenceLabel` or the translated `"Reference"`), captioned with
   the chart's accessible name; `xLabel` names the first column and `dataTable={false}` leaves it
-  out.
+  out. `DonutChart` appends non-empty `centerValue` and `centerLabel` text to its ring's
+  accessible name, so screen readers still hear what sits inside `role="img"`.
 - **No charting library.** Nothing here imports d3 or any other: the axis maths is `scales.ts`, the
   time ticks are `time-ticks.ts`, and the hover layer is plain Preact.
 
@@ -31,14 +33,24 @@ the axis and data helpers behind them.
   is the app's.
 - **Colours are props, with theme tokens as the default.** The defaults are CSS custom properties
   with an inline fallback, so a chart picks up `theme/` when it is loaded and still renders
-  standalone. They are applied through `style`, because `var()` does not resolve inside SVG
-  presentation attributes such as `fill="…"`.
-- **A series palette for both themes.** `DEFAULT_CHART_PALETTE` is eight colours — blue, orange,
+  standalone. `DonutChart`, `LineChart`, `Bars`, `RankedBars`, `DotPlot` and `KpiGrid` use SVG
+  colours, static Tailwind classes and typed CSS `attr()` under `style-src 'self'`. Without
+  JavaScript, use a literal CSS colour for `textColor` and a length or percentage for `labelWidth`
+  and `minWidth`. For theme-aware text, set `--color-muted-foreground` on the chart. When scripts
+  are off, `LineChart`'s height and the positions of its axis labels, gridlines, points and
+  reference line, `Bars`' `reference` line position and `labelWidth`, and `KpiGrid`'s `minWidth`
+  depend on browser support for typed CSS `attr()`; browsers without it apply those values on
+  hydration.
+- **KPI cards.** `Kpi` shares the `WidgetCard` radius and title style. Pass a sentence-case label.
+  It keeps your casing and shows up to two lines.
+- **A series palette for both themes.** Pass `colors` to choose the palette, or override individual
+  slots with `--color-chart-1` … `--color-chart-8`. By default the first series uses the app's
+  accent tone (`--color-primary-muted`). `DEFAULT_CHART_PALETTE` has eight fallback colours — blue, orange,
   green, violet, magenta, amber, teal, olive — with a light and a dark step each. A chart's root sets
   them as `--chart-1` … `--chart-8`, switching to the dark steps under a `.dark` ancestor. Every
   step reaches 3:1 against its page (white and gray-50 light; gray-800, gray-900 and the ink
-  palette's card and page dark), and neighbours stay apart for colour-blind readers. An app recolours a slot with
-  `--color-chart-1` … `--color-chart-8`, or passes `colors`. Past the end of the palette the colours
+  palette's card and page dark), and neighbours stay apart for colour-blind readers. Check both
+  properties again with your accent or custom colours. Past the end of the palette the colours
   repeat, so a donut's last slice that would take the first slice's palette colour takes the palette's middle
   step instead, and a
   line chart dashes every series past the palette unless the series sets `dashed`.
@@ -53,23 +65,30 @@ the axis and data helpers behind them.
 
 ## Components
 
-| Component         | Subpath            | Interactive in a browser               | Key props / ports                                                                                                                                   |
-| ----------------- | ------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LineChart`       | `line-chart`       | crosshair, tooltip, arrow-key stepping | `series`, `xAxis`, `height`, `valueFormat`, `xFormat`, `yDomain`, `referenceValue`, `ignoreZeroes`, `dataTable`, `xLabel`                           |
-| `Bars`            | `bars`             | no                                     | `data` (a value or stacked `segments` per row), `max`, `valueFormat`, `labelWidth`, `colors`, `reference`                                           |
-| `RankedBars`      | `ranked-bars`      | no                                     | `data` (`values`, `href` or `onSelect`, `lowSample`, `image`, `note` per row), `columns` (`label`, `value`, 1–3 `extra`), `valueFormat`, `navigate` |
-| `DotPlot`         | `dot-plot`         | no                                     | `rows`, `summary`, `domain`, `zero`, `bands`, `valueFormat`, `ariaLabel`, `missingLabel`                                                            |
-| `DonutChart`      | `donut-chart`      | slice tooltip, arrow-key stepping      | `data`, `centerValue`, `centerLabel`, `valueFormat`, `showLegend`, `colors`, `axisColor`                                                            |
-| `Kpi`             | `kpi`              | no                                     | `label`, `value`, `sub`, `tone`, `change` (`{ text, direction, tone? }`: icon and words, the only toned line)                                       |
-| `KpiGrid`         | `kpi`              | no                                     | `children`, `minWidth`                                                                                                                              |
-| `DependencyGraph` | `dependency-graph` | chain highlight, CSS only              | `nodes` (`href`, `tone`, `emphasis`, `badge`, `description`), `edges` (`style`, `tone`), `label`, `emptyLabel`, `dependsOnLabel`, `neededByLabel`   |
+Each line: the component, its subpath, its key props and ports, then what is interactive in a
+browser.
+
+<!-- generated:components:start -->
+
+- `LineChart` (`line-chart`): `series`, `xAxis`, `height`, `valueFormat`, `xFormat`, `yDomain`, `referenceValue`, `ignoreZeroes`, `dataTable`, `xLabel`; interactive: crosshair, tooltip, arrow-key stepping
+- `Bars` (`bars`): `data` (a value or stacked `segments` per row), `max`, `valueFormat`, `labelWidth`, `colors`, `reference`; not interactive
+- `RankedBars` (`ranked-bars`): `data` (`values`, `href` or `onSelect`, `lowSample`, `image`, `note` per row), `columns` (`label`, `value`, 1–3 `extra`), `valueFormat`, `navigate`; not interactive
+- `DotPlot` (`dot-plot`): `rows`, `summary`, `domain`, `zero`, `bands`, `valueFormat`, `ariaLabel`, `missingLabel`; not interactive
+- `DonutChart` (`donut-chart`): `data`, `centerValue`, `centerLabel`, `valueFormat`, `showLegend`, `colors`, `axisColor`; interactive: slice tooltip, arrow-key stepping
+- `Kpi` (`kpi`): `label`, `value`, `sub`, `tone`, `change` (`{ text, direction, tone? }`: icon and words, the only toned line); not interactive
+- `KpiGrid` (`kpi`): `children`, `minWidth`; not interactive
+- `DependencyGraph` (`dependency-graph`): `nodes` (`href`, `tone`, `emphasis`, `badge`, `description`), `edges` (`style`, `tone`), `label`, `emptyLabel`, `dependsOnLabel`, `neededByLabel`; interactive: chain highlight, CSS only
+
+<!-- generated:components:end -->
 
 Every chart prints its values through `valueFormat`. The older names, `format` on `Bars`,
 `RankedBars` and `DotPlot` and `yFormat` on `LineChart`, still work the same way and are deprecated;
 when both are passed, `valueFormat` wins. They are removed in the next major.
 
 Helpers: `changeText(change, period, locale?)` (`change`) writes a change against the period before
-as one neutral line, `+3 vs previous 7 days` or `No change vs yesterday`, never a percentage;
+as one neutral line, `+3 vs previous 7 days` or `No change vs yesterday` (also when the difference
+rounds to zero in `locale`, and `"–"` when either value or the difference is non-finite), never a
+percentage;
 `createInViewObserver` (`use-in-view`), `timeSeriesPointSchema` (`payload`), the `TIME_FRAMES` /
 `TimeFrame` / `TimeSeriesPoint` vocabulary (`time-series`), and the axis maths in `scales` —
 `niceStep`, `ticks`, `niceScale`, `paddedDomain`, `extent`.
@@ -82,6 +101,17 @@ because nothing outside this package used them, and nothing inside it does.
 
 ```tsx
 import { Bars, DonutChart, Kpi, KpiGrid, LineChart } from "@spy4x/preact-charts"
+```
+
+Importing from the package root pulls in `./payload` and `arktype` (about 150 KB minified) at import
+time. To keep `arktype` out of a browser bundle, import components and helpers from their subpaths
+instead; `./payload` is the only subpath that imports `arktype`:
+
+```tsx
+import { Bars } from "@spy4x/preact-charts/bars"
+import { DonutChart } from "@spy4x/preact-charts/donut-chart"
+import { Kpi, KpiGrid } from "@spy4x/preact-charts/kpi"
+import { LineChart } from "@spy4x/preact-charts/line-chart"
 ```
 
 Series over categories:

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { options, type VNode } from "preact"
+import { Fragment, h, options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import { IconHome } from "@spy4x/preact-icons"
 import { AppShell, type AppShellItem, type AppShellProps } from "./app-shell.tsx"
@@ -59,6 +59,48 @@ function accountPanelClasses(header: Partial<AppShellProps["account"]>): string 
 }
 
 describe("AppShell", () => {
+  for (
+    const [item, bell, path, selected, state] of [
+      ["/settings", "/settings/news", "/settings/news", "bell", "page"],
+      ["/settings", "/settings/news", "/settings/news/1", "bell", "true"],
+      ["/settings/news", "/settings", "/settings/news", "item", "page"],
+      ["/settings/news", "/settings", "/settings/news/1", "item", "true"],
+      ["/", "/news", "/other", "neither", "false"],
+    ]
+  ) {
+    it(`marks ${selected} for ${path} across the column, tabs and sheet (bell at ${bell})`, () => {
+      const html = shell({
+        items: [{ ...itemsOf(1)[0], href: item }],
+        notifications: { href: bell },
+        currentPath: path,
+      })
+      for (const [key, href] of [["item", item], ["bell", bell]]) {
+        const tags = html.match(new RegExp(`<a [^>]*href="${href}"[^>]*>`, "g")) ?? []
+        expect(tags).toHaveLength(2)
+        for (const tag of tags) {
+          expect(tag).toContain(`aria-current="${selected === key ? state : "false"}"`)
+        }
+      }
+    })
+  }
+
+  for (const key of ["i2", "notifications"]) {
+    it(`keeps an explicit destination key "${key}" ahead of a bell section`, () => {
+      const html = shell({
+        items: [{ ...itemsOf(1)[0], key }],
+        currentKey: key,
+        currentPath: "/notifications/1",
+      })
+      expect(html.match(/<a href="\/i1" aria-current="page"/g)).toHaveLength(2)
+      expect(html.match(/<a href="\/notifications" aria-current="false"/g)).toHaveLength(2)
+    })
+  }
+
+  it("keeps the current destination without a bell", () => {
+    const html = shell({ notifications: undefined, currentPath: "/i1/1" })
+    expect(html.match(/<a href="\/i1" aria-current="true"/g)).toHaveLength(2)
+  })
+
   it("names the bell with its unread count and hides the badge", () => {
     const column = whole(shell(), "rail-shell-column", "aside")
     expect(column).toContain('aria-label="Notifications, 3 unread"')
@@ -106,6 +148,40 @@ describe("AppShell", () => {
     expect(region(shell(), "app-shell-sheet-account-header", "div")).not.toContain(chevron)
   })
 
+  it("heads the switcher in the phone sheet with Workspace, or labels.switcher, and not in the rail", () => {
+    const switcher = (place: string) => <p>{`switcher in ${place}`}</p>
+    const html = shell({ switcher })
+    const top = region(html, "rail-shell-overlay-top", "div")
+    expect(top).toMatch(
+      /<div role="group" aria-labelledby="([^"]+)"><h3 id="\1" class="px-3 pt-2 pb-1 text-xs font-medium text-muted">Workspace<\/h3><p>switcher in sheet<\/p>/,
+    )
+    const column = whole(html, "rail-shell-column", "aside")
+    expect(column).toContain("<p>switcher in rail</p>")
+    expect(column).not.toContain(">Workspace<")
+    const named = shell({ switcher, labels: { switcher: "Team" } })
+    expect(region(named, "rail-shell-overlay-top", "div")).toMatch(/<h3 [^>]*>Team<\/h3>/)
+    expect(named).not.toContain(">Workspace<")
+  })
+
+  it("draws no switcher heading in the sheet when the switcher has nothing for it", () => {
+    const html = shell({ switcher: (place) => place === "rail" ? <p>tile</p> : null })
+    expect(html).toContain("<p>tile</p>")
+    expect(html).not.toContain('data-e2e="rail-shell-overlay-top"')
+    expect(html).not.toContain(">Workspace<")
+    for (const empty of [h(Fragment, null), h(Fragment, null, false, [h(Fragment, null)])]) {
+      const fragment = shell({ switcher: (place) => place === "rail" ? <p>tile</p> : empty })
+      expect(fragment).not.toContain('data-e2e="rail-shell-overlay-top"')
+      expect(fragment).not.toContain(">Workspace<")
+    }
+  })
+
+  it("lets the phone sheet header's e-mail break at its parts", () => {
+    const html = shell({ account: { user: { name: "Ada", email: "ada.lovelace@example.com" } } })
+    expect(region(html, "app-shell-sheet-account-header", "div")).toContain(
+      "<span>ada</span><wbr/><span>.lovelace@</span><wbr/><span>example</span><wbr/><span>.com</span>",
+    )
+  })
+
   it("keeps one live region outside the rail, present and empty with no connection", () => {
     const quiet = shell()
     expect(quiet.match(/data-e2e="shell-ws-status"/g)).toHaveLength(1)
@@ -128,6 +204,11 @@ describe("AppShell", () => {
       expect(html).not.toContain("app-shell-connection")
       expect(html).not.toContain("app-shell-offline-strip")
     }
+  })
+
+  it("gives the connection cell's word its own direction, so a long one is cut at its end", () => {
+    expect(shell({ connection: "reconnecting" }))
+      .toMatch(/<span class="[^"]*" dir="auto">Reconnecting…<\/span>/)
   })
 
   it("orders the bottom zone: connection, bell, account", () => {

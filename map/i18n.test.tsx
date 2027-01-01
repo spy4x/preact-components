@@ -27,7 +27,8 @@ describe("the map under a translator", () => {
     const html = render(<I18nContext.Provider value={german}>{map()}</I18nContext.Provider>)
     expect(html).toContain(`aria-label="Karte"`)
     expect(html).toContain(">Orte<")
-    expect(html).toContain("Status unbekannt")
+    expect(html).not.toContain("sr-only")
+    expect(html).toContain(`<bdi>Depot</bdi><span class="text-muted">, Status unbekannt</span>`)
   })
 
   it("renders the same English with the English catalog as without a provider", () => {

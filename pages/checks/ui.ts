@@ -5,7 +5,7 @@ import {
 } from "./ui/dropdown.ts"
 import { toggleSwitchChecks } from "./ui/toggle-switch.ts"
 import { onOffButtonsChecks } from "./ui/on-off-buttons.ts"
-import { fieldChecks, fieldErrorContrastCheck } from "./ui/field.ts"
+import { fieldChecks } from "./ui/field.ts"
 import { refForwardingChecks } from "./ui/forward-ref.ts"
 import { roundCheckboxChecks, roundCheckboxFocusRingChecks } from "./ui/round-checkbox.ts"
 import {
@@ -45,10 +45,7 @@ import {
   contactFormHoneypotCheck,
   contactFormStaleSubmitCheck,
 } from "./ui/contact-form.ts"
-import {
-  controlledFormBusyGuardCheck,
-  controlledFormFailureFocusCheck,
-} from "./ui/controlled-form.ts"
+import { controlledFormBusyGuardCheck } from "./ui/controlled-form.ts"
 import { dropdownNoScriptChecks } from "./ui/dropdown-no-script.ts"
 import {
   imageGalleryChecks,
@@ -89,7 +86,6 @@ const UI_CHECKS:
     ["dropdown", dropdownChecks],
     ["toggle-switch", toggleSwitchChecks],
     ["on-off-buttons", onOffButtonsChecks],
-    ["field", fieldChecks],
     ["forward-ref", refForwardingChecks],
     ["round-checkbox", roundCheckboxChecks],
     ["round-checkbox", roundCheckboxFocusRingChecks],
@@ -124,7 +120,6 @@ const UI_CHECKS:
     ["enhanced-form", enhancedFormBackForwardCacheCheck],
     ["contact-form", contactFormFailureRetryChecks],
     ["controlled-form", controlledFormBusyGuardCheck],
-    ["controlled-form", controlledFormFailureFocusCheck],
     ["enhanced-form", enhancedFormsNoScriptChecks],
     ["dropdown-no-script", dropdownNoScriptChecks],
     ["image-gallery", imageGalleryChecks],
@@ -146,7 +141,7 @@ const UI_CHECKS:
     ["tag-input", tagInputChecks],
     ["tag-input", compositionTagInputCheck],
     ["badge", outlineBadgeContrastCheck],
-    ["field", fieldErrorContrastCheck],
+    ["field", fieldChecks],
     ["error-state", errorStateDangerCheck],
     ["notice", noticeToneCheck],
     ["error-boundary", errorBoundaryChecks],

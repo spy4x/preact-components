@@ -2,7 +2,7 @@ import { useSignal } from "@preact/signals"
 import { join } from "@spy4x/preact-cn/join"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useMemo, useRef } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import { Badge } from "./badge.tsx"
 import { Button, type ButtonProps } from "./button.tsx"
 import { Field } from "./field.tsx"
@@ -15,8 +15,7 @@ import {
 } from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import { Textarea } from "./input.tsx"
-import { KBD_LABELS, keyFaces } from "./kbd-keys.tsx"
-import { TooltipCore } from "./tooltip-core.tsx"
+import { KeyTooltip } from "./key-tooltip.tsx"
 
 /** One answer a {@link DecisionCard} offers. */
 export interface DecisionCardOption {
@@ -99,6 +98,16 @@ export interface DecisionCardProps {
   /** Adds "Mark done", pressed with `e`, and is called with the note's trimmed text. */
   onDone?: (note: string) => void
   /**
+   * Initial text for the note (or answer) field, read on mount. Give each item its own `key` so
+   * switching mounts afresh. When non-empty, the note disclosure starts open.
+   */
+  defaultNote?: string
+  /**
+   * Called with the untrimmed note (or answer) text on every edit, including clearing to `""`, and
+   * when text typed before hydration is picked up.
+   */
+  onNote?: (text: string) => void
+  /**
    * A quiet line at the bottom, such as where an answer goes. A function gets the note's trimmed
    * text (the answer's on a card without options), reruns as the person types, and draws no line
    * when it returns a falsy value. The line is not a live region: typing announces nothing.
@@ -140,26 +149,16 @@ const TOGGLE_CLASS = "-ms-3 self-start max-sm:min-h-11"
 
 /** The button announces the shortcut itself, so its tooltip needs no second description. */
 function DecisionButton(
-  { dismissals, hotkey, keyshortcuts, ...props }: ButtonProps & {
-    dismissals: WeakSet<KeyboardEvent>
-  },
+  { hotkey, keyshortcuts, ...props }: ButtonProps,
 ): JSX.Element {
   const apple = useApplePlatform()
-  const labels = useLabels("Kbd", KBD_LABELS)
-  const keys = hotkey ?? keyshortcuts?.[0]
+  const keys = props.disabled === true ? undefined : hotkey ?? keyshortcuts?.[0]
   // Button remounts when its hotkey appears. Bind here so focus cannot cancel a pending click.
   const ref = useHotkeyClick<HTMLButtonElement>(hotkey, { enabled: props.disabled !== true })
-  const hint = keys && keyFaces(keys, apple, labels).map((face) => face.text).join(apple ? "" : "+")
   return (
-    <TooltipCore
-      merge={join}
-      dismissals={dismissals}
-      focusable={false}
-      class={props.variant === "ghost" ? "self-start" : undefined}
-      content={hint}
-    >
+    <KeyTooltip keys={keys} apple={apple}>
       <Button {...props} ref={ref} aria-keyshortcuts={keys && ariaKeyShortcuts(keys, apple)} />
-    </TooltipCore>
+    </KeyTooltip>
   )
 }
 
@@ -169,6 +168,63 @@ function Chevron({ open }: { open: boolean }): JSX.Element {
     <IconChevronDown
       class={join("size-4 motion-safe:transition-transform", open && "rotate-180")}
     />
+  )
+}
+
+/** Keep the fold state when the card temporarily has no context to show. */
+function DecisionContext(
+  { context, contextId, words }: {
+    context: string | undefined
+    contextId: string
+    words: DecisionCardLabels
+  },
+): JSX.Element | null {
+  const contextBox = useRef<HTMLParagraphElement>(null)
+  const folded = useSignal(true)
+  const overflowing = useSignal((context ?? "").split("\n").length > FOLDED_LINES)
+
+  // Hard line breaks are counted during render; a long line that wraps is measured here.
+  useEffect(() => {
+    const element = contextBox.current
+    if (element === null || !folded.value) return
+    const measure = () => {
+      // An observer callback can still arrive after an unfold, with the whole text drawn.
+      if (!folded.peek()) return
+      overflowing.value = element.scrollHeight > element.clientHeight + 1
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [context, folded.value])
+
+  if (context === undefined || context === "") return null
+  return (
+    <div class="flex flex-col gap-2">
+      <p
+        ref={contextBox}
+        id={contextId}
+        data-folded={folded.value ? "" : undefined}
+        class={join(
+          "text-sm whitespace-pre-line text-foreground [overflow-wrap:anywhere]",
+          folded.value && "line-clamp-6",
+        )}
+      >
+        {context}
+      </p>
+      {overflowing.value && (
+        <Button
+          variant="ghost"
+          class={TOGGLE_CLASS}
+          aria-expanded={!folded.value}
+          aria-controls={contextId}
+          onClick={() => folded.value = !folded.value}
+        >
+          {folded.value ? words.more : words.less}
+          <Chevron open={!folded.value} />
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -209,6 +265,8 @@ export function DecisionCard(
     onChoose,
     onSend,
     onDone,
+    defaultNote = "",
+    onNote,
     notice,
     pending = false,
     headingLevel = 2,
@@ -231,18 +289,14 @@ export function DecisionCard(
   const contextId = `${id}-context`
   const noteId = `${id}-note`
   const root = useRef<HTMLElement>(null)
-  const dismissals = useMemo(() => new WeakSet<KeyboardEvent>(), [])
   const heading = useRef<HTMLHeadingElement>(null)
   const noteField = useRef<HTMLTextAreaElement>(null)
   const focusNote = useRef(false)
-  const contextBox = useRef<HTMLParagraphElement>(null)
 
   // Without options and with `onSend`, the answer field is the card's main action, so it is open.
   const answering = !choosing && onSend !== undefined
-  const noteOpen = useSignal(answering)
-  const text = useSignal("")
-  const folded = useSignal(true)
-  const overflowing = useSignal((context ?? "").split("\n").length > FOLDED_LINES)
+  const noteOpen = useSignal(answering || defaultNote !== "")
+  const text = useSignal(defaultNote)
   const trimmed = text.value.trim()
   const noticeLine = typeof notice === "function" ? notice(trimmed) || undefined : notice
   const noticeId = noticeLine || noticeLine === 0 ? `${id}-notice` : undefined
@@ -251,26 +305,14 @@ export function DecisionCard(
     if (autoFocus) heading.current?.focus()
   }, [])
 
-  // Hard line breaks are counted during render; a long line that wraps is measured here.
-  useEffect(() => {
-    const element = contextBox.current
-    if (element === null || !folded.value) return
-    const measure = () => {
-      // An observer callback can still arrive after an unfold, with the whole text drawn.
-      if (!folded.peek()) return
-      overflowing.value = element.scrollHeight > element.clientHeight + 1
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [context, folded.value])
-
   useEffect(() => {
     const field = noteField.current
     if (field === null) return
     // Text typed before hydration is in the field, and no `input` event tells the signal.
-    if (text.value === "" && field.value !== "") text.value = field.value
+    if (field.value !== text.peek()) {
+      text.value = field.value
+      onNote?.(field.value)
+    }
     if (focusNote.current) {
       focusNote.current = false
       field.focus()
@@ -297,11 +339,6 @@ export function DecisionCard(
   return (
     <section
       ref={root}
-      onKeyDown={(event) => {
-        if (!dismissals.delete(event)) return
-        event.preventDefault()
-        event.stopPropagation()
-      }}
       aria-labelledby={headingId}
       class={join("flex flex-col gap-6", className)}
     >
@@ -325,39 +362,12 @@ export function DecisionCard(
         {meta !== undefined && <div class="text-sm text-muted">{meta}</div>}
       </header>
 
-      {context !== undefined && context !== "" && (
-        <div class="flex flex-col gap-2">
-          <p
-            ref={contextBox}
-            id={contextId}
-            data-folded={folded.value ? "" : undefined}
-            class={join(
-              "text-sm whitespace-pre-line text-foreground [overflow-wrap:anywhere]",
-              folded.value && "line-clamp-6",
-            )}
-          >
-            {context}
-          </p>
-          {overflowing.value && (
-            <Button
-              variant="ghost"
-              class={TOGGLE_CLASS}
-              aria-expanded={!folded.value}
-              aria-controls={contextId}
-              onClick={() => folded.value = !folded.value}
-            >
-              {folded.value ? words.more : words.less}
-              <Chevron open={!folded.value} />
-            </Button>
-          )}
-        </div>
-      )}
+      <DecisionContext context={context} contextId={contextId} words={words} />
 
       {choosing && (
         <div role="group" aria-labelledby={headingId} class="flex flex-col gap-2">
           {orderDecisionOptions(options).map((option, index) => (
             <DecisionButton
-              dismissals={dismissals}
               key={option.id}
               aria-describedby={noticeId}
               variant="outline"
@@ -391,7 +401,6 @@ export function DecisionCard(
       <div class="flex flex-col gap-3">
         {!answering && (
           <DecisionButton
-            dismissals={dismissals}
             variant="ghost"
             class={TOGGLE_CLASS}
             aria-expanded={noteOpen.value}
@@ -411,8 +420,14 @@ export function DecisionCard(
             <Textarea
               ref={noteField}
               rows={3}
-              value={text.value}
-              onInput={(event) => text.value = event.currentTarget.value}
+              // `defaultValue`, not `value`: Preact overwrites a hydrated `<textarea>`'s `value`
+              // before effects run, dropping text typed or cleared before hydration.
+              defaultValue={text.value}
+              onInput={(event) => {
+                const next = event.currentTarget.value
+                text.value = next
+                onNote?.(next)
+              }}
             />
           </Field>
         )}
@@ -421,7 +436,6 @@ export function DecisionCard(
           <div class="flex flex-wrap gap-2">
             {onSend !== undefined && (answering || noteOpen.value) && (
               <DecisionButton
-                dismissals={dismissals}
                 variant={answering ? "primary" : "secondary"}
                 class="max-sm:min-h-11"
                 disabled={pending || trimmed === ""}
@@ -434,7 +448,6 @@ export function DecisionCard(
             )}
             {onDone !== undefined && (
               <DecisionButton
-                dismissals={dismissals}
                 variant={choosing || onSend !== undefined ? "secondary" : "primary"}
                 class="max-sm:min-h-11"
                 disabled={pending}

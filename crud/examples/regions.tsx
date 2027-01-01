@@ -75,7 +75,7 @@ export const navigate = (url: string): void => {
 
 // #endregion
 
-// #region Components — 14 lines of list, 15 lines of editor, was 320 between them
+// #region Components
 
 /** `/regions` — the table. */
 export function RegionList() {
@@ -83,6 +83,7 @@ export function RegionList() {
     <CrudList
       store={regionStore}
       title="Regions"
+      pageSize={25}
       match={(region, word) => search(region.name, word)}
       addHref="/regions/add"
       canAdd={() => canChange.value}
@@ -129,7 +130,15 @@ export function RegionEditor(props: RegionEditorProps) {
       archive={{}}
       onCreated={(region) => navigate(`/regions/${region.id}/edit`)}
     >
-      {({ vm, vl }) => <TextField vm={vm} vl={vl} name="name" label="Name" />}
+      {({ vm, vl }) => (
+        // Full-page navigation cannot carry edits typed while the create is in flight.
+        <fieldset
+          class="contents"
+          disabled={props.mode === "add" && regionStore.op.create.value.inProgress}
+        >
+          <TextField vm={vm} vl={vl} name="name" label="Name" />
+        </fieldset>
+      )}
     </CrudEditor>
   )
 }

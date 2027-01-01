@@ -2,18 +2,20 @@
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
  * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `MarkdownText`,
  * `TldrBox`, `PostList`, `LinkChips` (with `LinkChipsScroll`, which keeps focused and current
- * chips clear of the phone fade), `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
- * `FactList`. None needs JavaScript; `ProseCodeCopy` and `LinkChipsScroll` add it to a page that
- * has some. They are spread into the Display section.
+ * chips clear of the phone fade), `MenuEscape`, `DocsNav`, `PrevNext`, `ChangeList`,
+ * `SectionHeading` and `FactList`. None needs JavaScript; `ProseCodeCopy`, `LinkChipsScroll` and
+ * `MenuEscape` add it to a page that has some. They are spread into the Display section.
  */
 
 import {
   ChangeList,
   DocsNav,
   FactList,
+  LanguagePicker,
   LinkChips,
   LinkChipsScroll,
   MarkdownText,
+  MenuEscape,
   PostList,
   PrevNext,
   Prose,
@@ -21,6 +23,7 @@ import {
   SectionHeading,
   TldrBox,
 } from "@spy4x/preact-ui"
+import { SiteHeader } from "@spy4x/preact-system/site-header"
 import type { DemoFragment } from "../registry.ts"
 
 /** A short article, as a Markdown renderer hands it over: plain elements, no classes. */
@@ -41,8 +44,8 @@ and the <code>enqueueJob</code> call.</p>
 <h3 id="guide-prose-alerts">Set <code>JOB_FAILURE_WEBHOOK_URL</code></h3>
 <p>Choose where to send an alert when a job runs out of retries.</p>
 <h4 id="guide-prose-limits">Limits</h4>
-<table><thead><tr><th>Setting</th><th>Default</th><th>Where it is set</th><th>What it changes</th></tr></thead>
-<tbody><tr><td>Attempts</td><td>20</td><td><code>JOB_ATTEMPTS</code></td><td>How often a failed run is tried again</td></tr><tr><td>Kept after it finished</td><td>7 days</td><td><code>JOB_KEEP_DAYS</code></td><td>When a finished run leaves the Jobs page</td></tr><tr><td>Alert sent to</td><td><code>https://hooks.example.com/jobs/failed</code></td><td><code>JOB_FAILURE_WEBHOOK_URL</code></td><td>Where a run that failed for good is reported</td></tr></tbody></table>
+<table><thead><tr><th>Setting</th><th align="right">Default</th><th align="center">Where it is set</th><th>What it changes</th></tr></thead>
+<tbody><tr><td>Attempts</td><td align="right">20</td><td align="center"><code>JOB_ATTEMPTS</code></td><td>How often a failed run is tried again</td></tr><tr><td>Kept after it finished</td><td align="right">7 days</td><td align="center"><code>JOB_KEEP_DAYS</code></td><td>When a finished run leaves the Jobs page</td></tr><tr><td>Alert sent to</td><td align="right"><code>https://hooks.example.com/jobs/failed</code></td><td align="center"><code>JOB_FAILURE_WEBHOOK_URL</code></td><td>Where a run that failed for good is reported</td></tr></tbody></table>
 <h4 id="guide-prose-files">Files</h4>
 <table><thead><tr><th>File</th><th>What it holds</th></tr></thead>
 <tbody><tr><td><code>apps/api/features/jobs/transports.test.ts</code></td><td>The tests of the HTTP and WebSocket routes that queue and rerun a job</td></tr><tr><td><code>apps/api/features/jobs/repository.ts</code></td><td>The queries that claim, finish and retry a run</td></tr></tbody></table>
@@ -169,7 +172,7 @@ export const contentBlockDemos: DemoFragment = {
         name: "html",
         type: "string",
         description:
-          "Rendered article HTML, set as `innerHTML`. It must already be safe. Plain inline code can wrap after underscores, slashes and dots without changing the copied text.",
+          "Rendered article HTML, set as `innerHTML`. It must already be safe. Plain inline code can wrap after underscores, slashes and dots without changing the copied text. As you scroll a wide table sideways, the first column stays in view unless the table has merged cells or only one column.",
       },
       {
         name: "children",
@@ -413,6 +416,40 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
           options={TOPICS_LATE_CURRENT}
         />
         <LinkChipsScroll />
+      </div>
+    ),
+  },
+  MenuEscape: {
+    summary:
+      "Escape closes the open server-rendered menu that holds focus, a `Dropdown`, a `LanguagePicker` menu or `SiteHeader`'s phone menu, and the menu also closes when focus leaves it: renders nothing, so a page that never hydrates them makes it a tiny island.",
+    wide: true,
+    props: [],
+    snippet: `// islands/menu-escape.tsx
+export { MenuEscape as default } from "@spy4x/preact-ui/menu-escape"
+
+// the page's frame
+import MenuEscape from "../islands/menu-escape.tsx"
+<SiteHeader brand="Acme" links={links} actions={<LanguagePicker mode="menu" {...languages} />} />
+<MenuEscape />`,
+    render: () => (
+      <div data-e2e="menu-escape">
+        <SiteHeader
+          brand={<span class="text-lg font-semibold text-foreground">Acme</span>}
+          links={[
+            { label: "Product", href: "/product" },
+            { label: "Pricing", href: "/pricing" },
+          ]}
+          labels={{ nav: "Navigation closed by Escape" }}
+          actions={
+            <LanguagePicker
+              mode="menu"
+              languages={["en", "de", "fr", "ar"]}
+              current="de"
+              href={(tag) => `#language-${tag}`}
+            />
+          }
+        />
+        <MenuEscape />
       </div>
     ),
   },

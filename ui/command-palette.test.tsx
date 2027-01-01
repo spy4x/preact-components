@@ -1,12 +1,15 @@
 import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { render as mountRender } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import { IconMoon, IconPlus } from "@spy4x/preact-icons"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import {
   addCommandPaletteRecent,
   CommandPalette,
   type CommandPaletteOption,
+  type CommandPaletteRemoteProps,
   defaultCommandPaletteLabels,
   defaultCommandPaletteMatchLabels,
   groupOptions,
@@ -14,6 +17,14 @@ import {
   matchOptions,
   rankOptions,
 } from "./command-palette.tsx"
+import {
+  commandPaletteLeavesSubmenu,
+  paletteChoice,
+  paletteClick,
+  paletteKey,
+  paletteRowText,
+  restoreTextPrompt,
+} from "./command-palette-internals.ts"
 import {
   addRecent,
   bestMatch,
@@ -381,6 +392,20 @@ describe("CommandPalette command rows", () => {
   const rowOf = (html: string, id: string) =>
     html.match(new RegExp(`<li id="[^"]+-result-${id}" role="option".*?</li>`))?.[0] ?? ""
 
+  it("marks only the first result selected", () => {
+    const html = render(
+      <CommandPalette options={[option("One"), option("Two")]} onSelect={() => {}} />,
+    )
+    expect(rowOf(html, "One")).toContain('aria-selected="true"')
+    expect(rowOf(html, "Two")).toContain('aria-selected="false"')
+  })
+
+  it("uses trimmed prompt text only in text mode", () => {
+    expect(paletteRowText(false, " word ")).toBe("")
+    expect(paletteRowText(true, "   ")).toBe("")
+    expect(paletteRowText(true, " word ")).toBe("word")
+  })
+
   it("names a row by everything it shows, in the order drawn, with no label or description", () => {
     const html = render(
       <CommandPalette
@@ -743,6 +768,19 @@ describe("CommandPalette count and key hints", () => {
     }
   })
 
+  it("shows only the move hint even when the disabled reason is empty", () => {
+    const html = render(
+      <CommandPalette
+        options={[{ ...option("Home"), disabledReason: "" }]}
+        labels={{ keysMove: "bouger", keysOpen: "ouvrir", keysAlternative: "autre" }}
+        onSelect={() => {}}
+      />,
+    )
+    expect(html).toContain(">bouger<")
+    expect(html).not.toContain(">ouvrir<")
+    expect(html).not.toContain(">autre<")
+  })
+
   it("leaves the key hints out when nothing is listed", () => {
     const palette = (query: string) =>
       render(
@@ -973,5 +1011,619 @@ describe("CommandPalette cut list", () => {
       expect(filter(many(120), "")).toHaveLength(50)
       expect(filter(many(120), "10")).toHaveLength(50)
     }
+  })
+})
+
+class StubNode extends EventTarget {
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  open = false
+  onclick = null
+  onauxclick = null
+  oninput = null
+  onkeydown = null
+  onclose = null
+  getRootNode(): StubNode {
+    return this.parentNode?.getRootNode() ?? this
+  }
+  value = ""
+  showModal() {
+    this.open = true
+  }
+  close() {
+    this.open = false
+  }
+  setSelectionRange() {}
+  localName: string
+  tagName: string
+  constructor(readonly nodeType: number, tag: string) {
+    super()
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get lastChild(): StubNode | null {
+    return this.childNodes[this.childNodes.length - 1] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const i = this.parentNode.childNodes.indexOf(this)
+    return i >= 0 ? this.parentNode.childNodes[i + 1] ?? null : null
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  contains(node: StubNode | null): boolean {
+    if (node === this) return true
+    return this.childNodes.some((child) => child.contains(node))
+  }
+  get textContent(): string {
+    return this.nodeType === 3 ? this.data : this.childNodes.map((c) => c.textContent).join("")
+  }
+  set textContent(value: string) {
+    this.childNodes = value ? [new StubNode(3, "#text")] : []
+    if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  findByAttr(name: string, value: string): StubNode | null {
+    if (this.attrs.get(name) === value) return this
+    for (const child of this.childNodes) {
+      const found = child.findByAttr(name, value)
+      if (found) return found
+    }
+    return null
+  }
+  querySelector(): StubNode | null {
+    return null
+  }
+  scrollIntoView() {}
+  focus() {}
+  blur() {}
+}
+
+describe("mounted CommandPalette", () => {
+  let host: StubNode
+  const globals: { document?: unknown; getComputedStyle?: unknown } = globalThis
+  const { document, getComputedStyle } = globals
+  beforeEach(() => {
+    const doc = Object.assign(new EventTarget(), {
+      documentElement: new StubNode(1, "html"),
+      body: new StubNode(1, "body"),
+      activeElement: null as StubNode | null,
+      createElement: (tag: string) => new StubNode(1, tag),
+      createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
+      createTextNode: (text: string) => {
+        const node = new StubNode(3, "#text")
+        node.data = text
+        node.nodeValue = text
+        return node
+      },
+      getElementById: () => null,
+    })
+    Object.assign(globalThis, { document: doc, getComputedStyle: () => ({ overflowY: "hidden" }) })
+    host = new StubNode(1, "div")
+  })
+  afterEach(() => {
+    act(() => mountRender(null, host as unknown as Element))
+    if (document === undefined) delete globals.document
+    else globals.document = document
+    if (getComputedStyle === undefined) delete globals.getComputedStyle
+    else globals.getComputedStyle = getComputedStyle
+  })
+
+  /** Exercise real input, keyboard and delayed dialog close events. */
+  function palette(
+    options: CommandPaletteOption[],
+    search?: CommandPaletteRemoteProps<CommandPaletteOption>["search"],
+    observe = true,
+  ) {
+    const reports: unknown[] = []
+    const picks: string[] = []
+    const source = search ? { search, debounce: 0 } : { options }
+    act(() => {
+      mountRender(
+        <CommandPalette
+          {...source}
+          dataE2E="test"
+          onSelect={(item) => picks.push(item.id)}
+          onSearched={observe ? (event) => reports.push(event) : undefined}
+        />,
+        host as unknown as Element,
+      )
+    })
+    const input = host.findByAttr("role", "combobox")!
+    const dialog = host.findByAttr("data-e2e", "test")!
+    const open = () =>
+      act(() => {
+        host.findByAttr("data-e2e", "test-open")!.dispatchEvent(new Event("click"))
+      })
+    const type = (text: string) =>
+      act(() => {
+        input.value = text
+        input.dispatchEvent(new Event("input"))
+      })
+    const key = (key: string) =>
+      act(() => {
+        input.dispatchEvent(Object.assign(new Event("keydown"), { key }))
+      })
+    const close = () =>
+      act(() => {
+        dialog.close()
+        dialog.dispatchEvent(new Event("close"))
+      })
+    open()
+    return { open, type, key, close, reports, picks }
+  }
+
+  it("still selects without a search callback", () => {
+    const p = palette([option("Apple")], undefined, false)
+    p.type("app")
+    p.key("Enter")
+    p.close()
+    expect(p.picks).toEqual(["Apple"])
+  })
+
+  it("reports the grouped position once before a pick closes", () => {
+    const items = [
+      option("Red A", { group: "A" }),
+      option("Red B", { group: "B" }),
+      option("Red C", { group: "A" }),
+    ]
+    const p = palette(items)
+    p.type("Red")
+    p.key("ArrowDown")
+    p.key("Enter")
+    expect(p.picks).toEqual(["Red C"])
+    expect(p.reports).toEqual([{ query: "Red", results: 3, selected: items[2], chosenPosition: 2 }])
+    p.close()
+    expect(p.reports).toHaveLength(1)
+  })
+
+  it("reports a kept-open command once even when run twice", () => {
+    let runs = 0
+    const item = option("Toggle", { run: () => runs++, keepOpen: true })
+    const p = palette([item])
+    p.type("tog")
+    p.key("Enter")
+    p.key("Enter")
+    expect(runs).toBe(2)
+    expect(p.reports).toEqual([{ query: "tog", results: 1, selected: item, chosenPosition: 1 }])
+    p.close()
+    expect(p.reports).toHaveLength(1)
+  })
+
+  it("counts trimmed dismissals including no matches and ignores clear and blank", () => {
+    const p = palette([option("Apple")])
+    for (const text of [" app ", "none", "", "  ", "app"]) {
+      p.type("app")
+      p.type(text)
+      p.close()
+      p.close()
+      p.open()
+    }
+    expect(p.reports).toEqual([{ query: "app", results: 1 }, { query: "none", results: 0 }, {
+      query: "app",
+      results: 1,
+    }])
+  })
+
+  it("reports only the root query when a text command runs", () => {
+    const item = option("Send", { takesText: true, run: () => {} })
+    const p = palette([item])
+    p.type("send")
+    p.key("Enter")
+    p.type("private draft")
+    p.key("Enter")
+    p.close()
+    expect(p.reports).toEqual([{ query: "send", results: 1, selected: item, chosenPosition: 1 }])
+  })
+
+  for (const inside of [{ takesText: true, run: () => {} }, { children: [option("Child")] }]) {
+    it(`reports only the root query when ${Object.keys(inside)[0]} is dismissed`, () => {
+      const p = palette([option("Send", inside), option("Send later")])
+      p.type("send")
+      p.key("Tab")
+      p.type("private draft")
+      p.close()
+      expect(p.reports).toEqual([{ query: "send", results: 2 }])
+    })
+  }
+
+  it("reports nothing when Enter meets a disabled row", () => {
+    const p = palette([option("Apple", { disabledReason: "Sold out" })])
+    p.type("app")
+    p.key("Enter")
+    expect(p.reports).toEqual([])
+    p.close()
+    expect(p.reports).toEqual([{ query: "app", results: 1 }])
+  })
+
+  it("counts the early answer a rejected search leaves listed", async () => {
+    const started = Promise.withResolvers<void>()
+    const answer = Promise.withResolvers<CommandPaletteOption[]>()
+    const p = palette([], (_query, _signal, show) => {
+      show([option("One"), option("Two")])
+      started.resolve()
+      return answer.promise
+    })
+    p.type("next")
+    await act(async () => {
+      await started.promise
+      answer.reject(new Error("no answer"))
+      await answer.promise.catch(() => {})
+    })
+    p.close()
+    expect(p.reports).toEqual([{ query: "next", results: 2 }])
+  })
+
+  it("includes the correction shown for the first result", () => {
+    const p = palette([option("Combobox"), option("Toast")])
+    p.type("combobx")
+    p.close()
+    p.open()
+    p.type("ещфые")
+    p.close()
+    expect(p.reports).toEqual([
+      { query: "combobx", results: 1, correction: "typo" },
+      { query: "ещфые", results: 1, correction: "layout" },
+    ])
+  })
+
+  for (const action of ["dismiss", "click", "auxclick"]) {
+    it(`reports a pending search after ${action} on the previous answer`, async () => {
+      const old = option("Old", { children: [option("Child")] })
+      const started = Promise.withResolvers<void>()
+      const answer = Promise.withResolvers<CommandPaletteOption[]>()
+      const p = palette([], () => {
+        started.resolve()
+        return answer.promise
+      })
+      await started.promise
+      await act(async () => {
+        answer.resolve([option("First"), old])
+        await answer.promise
+      })
+      p.type("next")
+      p.key("ArrowDown")
+      p.key("Tab")
+      if (action === "dismiss") {
+        p.type("private")
+        p.close()
+        expect(p.reports).toEqual([{ query: "next", results: 0 }])
+      } else {
+        p.type("chi")
+        act(() => {
+          host.findByAttr("role", "option")!.dispatchEvent(
+            Object.assign(new Event(action), { button: action === "click" ? 0 : 1 }),
+          )
+        })
+        expect(p.picks).toEqual(["Child"])
+        expect(p.reports).toEqual([{ query: "next", results: 2, selected: old, chosenPosition: 2 }])
+      }
+    })
+  }
+
+  it("counts an early answer received inside a previous result's submenu", async () => {
+    const started = Promise.withResolvers<void>()
+    const next = Promise.withResolvers<void>()
+    const answer = Promise.withResolvers<CommandPaletteOption[]>()
+    const p = palette([], (query, _signal, show) => {
+      if (query) {
+        show([option("One"), option("Two")])
+        next.resolve()
+      } else {
+        show([option("Old", { children: [option("Child")] })])
+        started.resolve()
+      }
+      return answer.promise
+    })
+    await act(async () => await started.promise)
+    p.type("next")
+    p.key("Tab")
+    await act(async () => await next.promise)
+    p.close()
+    expect(p.reports).toEqual([{ query: "next", results: 2 }])
+  })
+
+  for (const early of [false, true]) {
+    it(`reports the ${early ? "early" : "final"} submenu answer after a waiting Enter`, async () => {
+      const fresh = option("Fresh", { children: [option("Child")] })
+      const started = Promise.withResolvers<void>()
+      const answer = Promise.withResolvers<CommandPaletteOption[]>()
+      const p = palette([], (_query, _signal, show) => {
+        if (early) show([fresh])
+        started.resolve()
+        return answer.promise
+      })
+      p.type("next")
+      p.key("Enter")
+      await act(async () => {
+        await started.promise
+        if (!early) {
+          answer.resolve([fresh])
+          await answer.promise
+        }
+      })
+      expect(p.reports).toEqual([])
+      p.key("Enter")
+      expect(p.picks).toEqual(["Child"])
+      expect(p.reports).toEqual([{ query: "next", results: 1, selected: fresh, chosenPosition: 1 }])
+    })
+  }
+
+  it("discards pending rows and late answers across openings", async () => {
+    let started = Promise.withResolvers<void>()
+    let answer = Promise.withResolvers<CommandPaletteOption[]>()
+    const p = palette([], () => {
+      started.resolve()
+      return answer.promise
+    })
+    await started.promise
+    await act(async () => {
+      answer.resolve([option("Old")])
+      await answer.promise
+    })
+    started = Promise.withResolvers<void>()
+    answer = Promise.withResolvers<CommandPaletteOption[]>()
+    p.type("next")
+    await started.promise
+    p.close()
+    const stale = answer
+    started = Promise.withResolvers<void>()
+    answer = Promise.withResolvers<CommandPaletteOption[]>()
+    p.open()
+    p.type("new")
+    await started.promise
+    await act(async () => {
+      answer.reject(new Error("no answer"))
+      await answer.promise.catch(() => {})
+    })
+    await act(async () => {
+      stale.resolve([option("Late")])
+      await stale.promise
+    })
+    p.close()
+    expect(p.reports).toEqual([{ query: "next", results: 0 }, { query: "new", results: 0 }])
+  })
+
+  it("skips filter on re-render and highlight moves when inputs are unchanged", () => {
+    const items = [option("Alpha"), option("Beta"), option("Gamma")]
+    let filterCalls = 0
+    const customFilter = (all: readonly CommandPaletteOption[], q: string) => {
+      filterCalls++
+      return all.filter((item) => item.label.toLowerCase().includes(q.toLowerCase()))
+    }
+    const draw = (
+      opts: readonly CommandPaletteOption[],
+      extra: { labels?: { bestMatch?: string } } = {},
+    ) => {
+      act(() => {
+        mountRender(
+          <CommandPalette
+            options={opts}
+            filter={customFilter}
+            onSelect={() => {}}
+            {...extra}
+          />,
+          host as unknown as Element,
+        )
+      })
+    }
+    draw(items)
+    expect(filterCalls).toBe(1)
+
+    // Unchanged inputs on parent re-render.
+    draw(items)
+    expect(filterCalls).toBe(1)
+
+    // Moving the highlight inside the palette must not re-run the filter.
+    const input = host.findByAttr("role", "combobox")
+    expect(input).not.toBeNull()
+    act(() => {
+      input!.dispatchEvent(
+        Object.assign(new Event("keydown", { cancelable: true }), {
+          key: "ArrowDown",
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+        }),
+      )
+    })
+    expect(filterCalls).toBe(1)
+
+    // New options reference (e.g. keepOpen state change) recomputes.
+    draw([...items])
+    expect(filterCalls).toBe(2)
+
+    // Changed label ref recomputes.
+    draw([...items], { labels: { bestMatch: "Top pick" } })
+    expect(filterCalls).toBe(3)
+  })
+})
+
+describe("CommandPalette keyboard", () => {
+  const leaf = option("Open")
+  const menu = option("More", { children: [leaf] })
+  const text = option("New", { takesText: true })
+  const flat = [menu, text, leaf, option("Next")]
+  const state = {
+    flat,
+    groups: groupOptions(flat),
+    active: 0,
+    activeIndex: 0,
+    level: undefined,
+    value: "",
+    waiting: false,
+    busy: false,
+    early: false,
+  }
+  const key = (key: string, mods: Partial<KeyboardEvent> = {}) => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    repeat: false,
+    isComposing: false,
+    keyCode: 0,
+    ...mods,
+  })
+
+  it("leaves composition and unrelated keys alone and goes back from an empty submenu", () => {
+    expect(paletteKey(key("Escape", { isComposing: true }), state)).toBeUndefined()
+    expect(paletteKey(key("Enter", { keyCode: 229 }), state)).toBeUndefined()
+    expect(paletteKey(key("a"), state)).toBeUndefined()
+    expect(paletteKey(key("Escape"), state)).toBe("close")
+    const child = { ...state, level: menu }
+    expect(paletteKey(key("Backspace"), child)).toBe("back")
+    expect(paletteKey(key("Backspace"), { ...child, value: "a" })).toBeUndefined()
+  })
+
+  it("takes forward Tab only into a new submenu or text prompt", () => {
+    const tab = key("Tab")
+    expect(paletteKey(tab, state)).toEqual({ select: 0, alternative: false })
+    expect(paletteKey(tab, { ...state, active: 1 })).toEqual({ select: 1, alternative: false })
+    expect(paletteKey(tab, { ...state, active: 1, level: text })).toBeUndefined()
+    expect(paletteKey(tab, { ...state, active: 2 })).toBeUndefined()
+    expect(paletteKey(tab, { ...state, active: -1 })).toBeUndefined()
+    for (const mod of ["shiftKey", "ctrlKey", "metaKey", "altKey"]) {
+      expect(paletteKey(key("Tab", { [mod]: true }), state)).toBeUndefined()
+    }
+  })
+
+  it("locks movement only while a pick waits for its answer", () => {
+    for (const name of ["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]) {
+      expect(paletteKey(key(name), { ...state, waiting: true })).toBe("hold")
+    }
+    expect(paletteKey(key("ArrowDown"), { ...state, busy: true })).toBe(1)
+    expect(paletteKey(key("Escape"), { ...state, waiting: true })).toBe("close")
+  })
+
+  it("pages to group starts and stops at both ends, even with no groups", () => {
+    const groups = groupOptions([
+      menu,
+      text,
+      { ...leaf, group: "A" },
+      option("Next", { group: "B" }),
+    ])
+    const page = (name: string, active: number) =>
+      paletteKey(key(name), { ...state, groups, active })
+    expect(page("PageDown", -1)).toBe(0)
+    expect(page("PageDown", 1)).toBe(2)
+    expect(page("PageDown", 3)).toBe(3)
+    expect(page("PageUp", 3)).toBe(2)
+    expect(page("PageUp", 1)).toBe(0)
+    expect(paletteKey(key("PageUp", { ctrlKey: true }), state)).toBeUndefined()
+    expect(paletteKey(key("PageDown"), { ...state, groups: [], active: -1 })).toBe("hold")
+  })
+
+  it("defers Enter until this query has rows and preserves the alternative pick", () => {
+    for (const mods of [{}, { ctrlKey: true }, { metaKey: true }]) {
+      const enter = key("Enter", mods)
+      const alternative = "ctrlKey" in mods || "metaKey" in mods
+      const busy = { ...state, busy: true, activeIndex: 2, active: 2 }
+      expect(paletteKey(enter, busy)).toEqual({ alternative })
+      expect(paletteKey(enter, { ...busy, early: true })).toEqual({ select: 2, alternative })
+      expect(paletteKey(enter, state)).toEqual({ select: 0, alternative })
+    }
+  })
+})
+
+describe("CommandPalette picks", () => {
+  const text = option("New", { takesText: true })
+  const menu = option("More", { children: [] })
+  const run = () => {}
+
+  it("ignores a missing row and explains disabled rows before entering a level", () => {
+    expect(paletteChoice(undefined, undefined, "", false, false)).toBeUndefined()
+    expect(paletteChoice({ ...menu, disabledReason: "Offline" }, undefined, "", false, false))
+      .toEqual({ notice: "Offline" })
+    expect(paletteChoice(menu, undefined, "", false, false)).toBe("enter")
+    expect(paletteChoice(text, undefined, "find", false, false)).toBe("enter")
+  })
+
+  it("prompts again on blank text and restores only the same open empty prompt", () => {
+    expect(paletteChoice(text, text, "  ", false, false)).toEqual({ repeat: false })
+    expect(paletteChoice(text, text, "", true, false)).toEqual({ repeat: true })
+    expect(restoreTextPrompt(true, text, text, "  ")).toBe(true)
+    expect(restoreTextPrompt(false, text, text, "")).toBe(false)
+    expect(restoreTextPrompt(true, undefined, text, "")).toBe(false)
+    expect(restoreTextPrompt(true, text, text, "a")).toBe(false)
+  })
+
+  it("trims text only for a text pick and keeps open only commands with a run callback", () => {
+    expect(paletteChoice(text, text, "  note  ", false, true)).toEqual({
+      action: "select",
+      details: { alternative: true, text: "note" },
+    })
+    for (
+      const [props, action] of [
+        [{ run, keepOpen: true }, "keep"],
+        [{ run }, "run"],
+        [{ keepOpen: true }, "select"],
+      ] as const
+    ) {
+      expect(paletteChoice(option("Open", props), undefined, "find", false, false))
+        .toEqual({ action, details: { alternative: false } })
+    }
+  })
+
+  it("picks the alternative on Ctrl, Meta or middle click and ignores right click", () => {
+    const click = { type: "click", button: 0, ctrlKey: false, metaKey: false }
+    expect(paletteClick(click)).toBe(false)
+    expect(paletteClick({ ...click, ctrlKey: true })).toBe(true)
+    expect(paletteClick({ ...click, metaKey: true })).toBe(true)
+    expect(paletteClick({ ...click, type: "auxclick", button: 1 })).toBe(true)
+    expect(paletteClick({ ...click, type: "auxclick", button: 2 })).toBeUndefined()
+  })
+})
+
+describe("commandPaletteLeavesSubmenu", () => {
+  const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
+
+  it("leaves an empty submenu on a plain non-repeat Backspace", () => {
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "", true)).toBe(true)
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "a", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu(key("Backspace"), "", false)).toBe(false)
+    expect(commandPaletteLeavesSubmenu(key("Delete"), "", true)).toBe(false)
+  })
+
+  it("stays in the submenu on repeated or modified Backspace", () => {
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), repeat: true }, "", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), altKey: true }, "", true)).toBe(false)
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), ctrlKey: true }, "", true)).toBe(
+      false,
+    )
+    expect(commandPaletteLeavesSubmenu({ ...key("Backspace"), metaKey: true }, "", true)).toBe(
+      false,
+    )
   })
 })

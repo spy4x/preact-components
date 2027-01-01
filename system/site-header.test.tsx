@@ -40,6 +40,26 @@ describe("isCurrentLink", () => {
 })
 
 describe("SiteHeader", () => {
+  it("renders the footer once after the phone navigation and keeps actions in the bar", () => {
+    const html = render(
+      <SiteHeader links={links} brand="Acme" actions="Sign in" phoneMenuFooter="Languages" />,
+    )
+    expect(html.split("Languages")).toHaveLength(2)
+    expect(html).toMatch(/Sign in<details.*site-header-panel.*<\/nav>.*Languages.*<\/details>/)
+    expect(html.split("Sign in")).toHaveLength(2)
+  })
+
+  it("ends the panel at the navigation when there is no footer", () => {
+    expect(render(<SiteHeader links={links} brand="Acme" />)).toContain("</nav></div></details>")
+  })
+
+  it("ignores the footer when there is no phone menu", () => {
+    for (const links of [undefined, []]) {
+      expect(render(<SiteHeader brand="Acme" links={links} phoneMenuFooter="Languages" />))
+        .toBe(render(<SiteHeader brand="Acme" links={links} />))
+    }
+  })
+
   it("is left out when the page is printed", () => {
     const tag = render(<SiteHeader links={links} brand="Acme" />).match(/<header[^>]*>/)?.[0] ?? ""
     expect(attr(tag, "class")?.split(" ")).toContain("print:hidden")

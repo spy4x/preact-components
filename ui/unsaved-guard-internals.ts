@@ -31,10 +31,12 @@ export interface LeaveGuardInternals {
    * holder lets go with `saved`, because nothing is unsaved any more, and is dropped otherwise.
    *
    * @param holder Any object that stands for the caller, compared by identity.
+   * @param onDiscard Called by {@link take} in hold order, before the waiting navigation, while
+   *   this hold is still active. Not called on {@link stay} or when released.
    * @returns The function that lets go; pass `true` when the changes were saved. Calling it twice
    *   does nothing more.
    */
-  hold(holder: object): (saved?: boolean) => void
+  hold(holder: object, onDiscard?: () => void): (saved?: boolean) => void
   /**
    * Whether `holder` is the earliest one still holding: the one guard that asks, and the one that
    * holds a history step back, however many guards share this `LeaveGuard`.
@@ -47,11 +49,12 @@ export interface LeaveGuardInternals {
    */
   asks(holder: object): boolean
   /**
-   * Answers "Leave": closes the question and hands the waiting navigation to the caller, who runs
-   * it. Handing it out first means nothing the caller does in between, such as dropping the
-   * changes and unmounting the guard, can lose it.
+   * Answers "Leave": closes the question and hands back a function that calls every active
+   * holder's `onDiscard` in hold order and then runs the waiting navigation. Snapshotting both
+   * first means nothing an `onDiscard` does in between, such as unmounting a guard, can skip a
+   * later `onDiscard` or lose the navigation.
    *
-   * @returns The waiting navigation, or `null` when none waits.
+   * @returns A function that discards and navigates, or `null` when none waits.
    */
   take(): (() => void) | null
   /** Answers "Stay": closes the question and drops the waiting navigation. */
@@ -69,7 +72,7 @@ const internals = new WeakMap<LeaveGuard, LeaveGuardInternals>()
  * time.
  */
 export function createLeaveGuard(): LeaveGuard {
-  const holders = signal<readonly { holder: object }[]>([])
+  const holders = signal<readonly { holder: object; onDiscard?: () => void }[]>([])
   const waiting = signal<(() => void) | null>(null)
   const guard: LeaveGuard = {
     navigate(go) {
@@ -78,9 +81,9 @@ export function createLeaveGuard(): LeaveGuard {
     },
   }
   internals.set(guard, {
-    hold(holder) {
+    hold(holder, onDiscard) {
       // Its own entry, so a release called twice cannot let go of a later hold by the same holder.
-      const entry = { holder }
+      const entry = { holder, onDiscard }
       holders.value = [...holders.value, entry]
       return (saved = false) => {
         if (!holders.value.includes(entry)) return
@@ -95,8 +98,13 @@ export function createLeaveGuard(): LeaveGuard {
     asks: (holder) => waiting.value !== null && holders.value[0]?.holder === holder,
     take() {
       const go = waiting.value
+      if (!go) return null
+      const discards = holders.value.map((entry) => entry.onDiscard)
       waiting.value = null
-      return go
+      return () => {
+        for (const discard of discards) discard?.()
+        go()
+      }
     },
     stay() {
       waiting.value = null

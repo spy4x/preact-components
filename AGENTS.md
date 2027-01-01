@@ -16,7 +16,7 @@ deno task check   # check:all (fmt:check, lint, ts:check, test:run) in a heavy.s
 deno task guards  # the repo-wide guards (sleeps, generated files, issue numbers), ~10 s; before review
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
-deno task llms    # rewrite llms/<package>.txt after an export, JSDoc or README change
+deno task llms:check   # every export has a usable summary; also in `check` and `guards`
 deno task --cwd pages build && deno task --cwd pages verify --only=ui   # one package's browser checks
 deno task --cwd pages verify --component=<name>   # one ui component's browser checks and specs
 ```
@@ -42,8 +42,8 @@ Business wording, one app's data model, or a renamed copy of something generic d
 - Removing an export breaks apps: move every app that imports it onto a replacement first.
 - This is a public repository: no private application's code, paths, file lists or vocabulary,
   and never a raw production URL.
-  Known mentions are tracked in [#1607](https://github.com/spy4x/preact-components/issues/1607)
-  and [#1928](https://github.com/spy4x/preact-components/issues/1928); do not remove one in an
+  Known mentions are tracked in [#1928](https://github.com/spy4x/preact-components/issues/1928); do
+  not remove one in an
   unrelated change. A project deleted before its components were extracted is not a source; do not
   name it.
 
@@ -60,8 +60,9 @@ Business wording, one app's data model, or a renamed copy of something generic d
   checks it against `PUBLISHED_PACKAGES`) and to `WORKSPACE_DIRECTORIES`
   (`pages/build-fingerprint.ts`; its test checks it against `deno.jsonc`).
 - Add a row to the "Scope" table in `docs/maintaining.md`, a `deno add` line in `docs/usage.md`, a
-  link in the README's "Packages" table and, for a package in `packageIds`, a complete list of its
-  components in its own README; `infra/scripts/export-lists.test.ts` checks all four.
+  link in the README's "Packages" table and, for a package in `packageIds`, a "Components" section
+  with empty list markers in its own README (as in `map/README.md`);
+  `infra/scripts/export-lists.test.ts` checks all four.
 - Every component (a PascalCase function) needs a card under `ui-guide/sections/`, or an entry in
   `COMPONENTS_WITHOUT_CARD` with a sentence saying why, which review challenges. Every helper is
   named in code in the package README (`` `clampProgress(value, max)` ``) with a line on what it
@@ -82,10 +83,12 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 
 ## Checks
 
-- `llms/<package>.txt` is generated from exports, first JSDoc sentences and README tables; never
-  hand-edit it. Every export needs a JSDoc summary sentence. A test fails when a file is stale,
-  missing or extra. The site build joins them, with the READMEs, into `llms.txt` and
-  `llms-full.txt` (`docs/maintaining.md`, "Generated llms files").
+- Only `deno task release:bump` writes `llms/<package>.txt`, so parallel PRs never conflict on it.
+  Any other PR leaves `llms/` alone, a new or removed package included; a branch that changed it
+  restores it with `git checkout origin/main -- llms/`. Every export needs a JSDoc summary
+  sentence: a test builds the files in memory and fails without one (`docs/maintaining.md`,
+  "Generated llms files"). `release:bump` also adds new components to the README component lists: a
+  PR that adds one leaves the list alone; one that changes or removes one edits or removes its line.
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has
@@ -101,12 +104,19 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   `verify` after any change outside the verify-only files ("Mutations" above); `--static` and
   `--only` are not full runs. On a busy machine run the full run in parts
   (same file, "Running a full run in parts").
-- CI (`.woodpecker/woodpecker.yml`): Woodpecker runs `check` and `publish:dry` on every PR and
-  every push to `main`. The build and the browser checks (`verify-ui`, `e2e` in eight shards and
-  `verify-rest`) run only on a ready PR and on the nightly cron, never on a push to `main`, and a
-  PR limited to Markdown and top-level server TypeScript skips them. See the browser test path in
-  `pages/README.md` for narrower spec-only runs. A `[WIP]` title prefix runs only `check`
-  (`.woodpecker/wip.yml`). GitHub Actions only deploys `main` to Pages.
+- CI: Woodpecker (`.woodpecker/woodpecker.yml`) runs `check` and `publish:dry` on every ready PR
+  and every push to `main`, and scans a ready PR's commits for secrets; a `[WIP]` title prefix runs
+  only `check` (`.woodpecker/wip.yml`). GitHub Actions (`.github/workflows/browser.yml`) reports the
+  one check `browser`. It runs the build and the browser checks (`verify-ui`, `e2e` in eight shards
+  and `verify-rest`) only on a PR, `[WIP]` included, that changes sign-in, payment or migration
+  code (`infra/scripts/browser-plan.ts`), so run an ordinary PR's browser specs locally
+  (`pages/README.md`). A `v*` tag runs all ten parts, and the tag build publishes only after that
+  run passed. Woodpecker repeats all ten parts on `main`
+  every night and on the first hourly run of each SHA (setup in `.woodpecker/woodpecker.yml`).
+  A separate cron (`.woodpecker/nightly-check.yml`, `infra/scripts/nightly-check.ts`)
+  checks the latest `nightly` run from outside the pipeline and alerts on ntfy if it failed, was
+  killed, is missing, or is older than 26 hours. GitHub Actions deploys a `main` commit that
+  passed one of these full runs to Pages, daily or by hand (`pages/README.md`, "Deploy").
 
 ## Releases
 
@@ -171,13 +181,14 @@ are accurate.
 
 **Pin exactly: never `^`, `~` or a floating tag.** A version bump is its own `deps` commit. The
 exception: `preact`, `preact/`, `@preact/signals`, `@preact/signals-core` and the `spy4x/ts-libs`
-packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`) in the root
+packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`,
+`@spy4x/server`) in the root
 `deno.jsonc` are caret ranges, because `deno publish` copies import-map values into published
 imports and an exact pin made apps load a second copy. This must print nothing:
 
 ```bash
 grep -rnoE '"(npm|jsr):[^"]*[\^~]' --include='deno.json' --include='deno.jsonc' . |
-  grep -vE '^(\./)?deno\.jsonc:[0-9]+:"(npm:/?(preact|@preact/signals|@preact/signals-core)|jsr:/?@spy4x/(platform|time|validation|search))@\^$'
+  grep -vE '^(\./)?deno\.jsonc:[0-9]+:"(npm:/?(preact|@preact/signals|@preact/signals-core)|jsr:/?@spy4x/(platform|time|validation|search|server))@\^$'
 ```
 
 Pins live in the root import map and in the `imports` blocks of `theme`, `system`, `map` and
