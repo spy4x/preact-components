@@ -93,9 +93,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // `Modal`, `JoinedButton` (with hotkeys and `TooltipCore`), and signals, without
   // `tailwind-merge`: 51,846 B (#2133).
   "island-confirm-dialog.tsx": 54_000,
-  // Theme store, `JoinedButton` (with hotkeys and `TooltipCore`), and signals, without
-  // `tailwind-merge`: 44,279 B (#2133).
-  "island-theme-toggle.tsx": 46_500,
+  // `JoinedButton` (with hotkeys and `TooltipCore`), without `tailwind-merge`: 41,189 B (#2133).
+  "island-theme-toggle.tsx": 43_500,
   // Icon registry, `searchEntries`, signals, and `buttonClassesJoined`, without `Button` or
   // `tailwind-merge`: 50,563 B (#2133).
   "island-icon-picker.tsx": 53_000,
