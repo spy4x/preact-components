@@ -1187,6 +1187,7 @@ export const PACKAGE: LibraryPackage = {
         "py-1",
         "rounded-full",
         "size-4",
+        "table",
         "tabular-nums",
         "text-muted",
         "text-sm",
