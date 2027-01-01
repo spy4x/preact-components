@@ -607,7 +607,7 @@ export const marketingBlockDemos: DemoFragment = {
   },
   FaqList: {
     summary:
-      "Questions and answers as native disclosures that open with no JavaScript. The list needs 8 px of free space on each side for its highlight and focus outline, and a header that stays in view on scroll needs a `z-index`.",
+      "Questions and answers as native disclosures that open with no JavaScript; needs 8 px of free space on each side for its highlight and focus outline, and a header that stays in view on scroll needs a `z-index`.",
     wide: true,
     props: [
       {
