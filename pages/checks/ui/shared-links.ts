@@ -2,14 +2,14 @@ import {
   centreInView,
   check,
   CONTRAST_HELPERS,
-  type Devtools,
+  Devtools,
   navigateAndLoad,
   pointerToCorner,
   poll,
   pressKey,
+  scaleTimeout,
   settledScroll,
 } from "../harness.ts"
-import { waitForNavigation } from "./shared-forms.ts"
 
 /** A keyboard-focused link's ring, read in one palette. */
 interface LinkedBadgeRing {
@@ -256,26 +256,39 @@ export function describeLinkOutcome(outcome: LinkOutcome): string {
 }
 
 /**
- * Re-enable scripts, go back to `restoreUrl` and record whether the page hydrated again — the
- * restoring half of {@link enhancedFormsNoScriptChecks}, with the same one retry.
+ * Re-enable scripts, go back to `restoreUrl` and record whether the page hydrated again, with one
+ * reload retry.
+ *
+ * @param devtools The connected session.
+ * @param restoreUrl The catalogue URL to return to.
+ * @param label Names what ran before restoring, in the check line.
+ * @param options Optional load and hydration poll timeouts (unscaled).
  */
-export async function restoreHydratedPage(devtools: Devtools, restoreUrl: string, label: string) {
+export async function restoreHydratedPage(
+  devtools: Devtools,
+  restoreUrl: string,
+  label: string,
+  options: { loadTimeoutMs?: number; hydrateTimeoutMs?: number } = {},
+) {
+  const { loadTimeoutMs = 20_000, hydrateTimeoutMs = Devtools.DEFAULT_CALL_TIMEOUT_MS } = options
   await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
   await devtools.send("Fetch.disable").catch(() => {})
   // Not a bare `Page.navigate`: `restoreUrl` carries a hash, so going to it from the same page loads
   // nothing and fires no load event, and the wait for one ran its full 20 seconds (#696).
-  await navigateAndLoad(devtools, restoreUrl)
+  await navigateAndLoad(devtools, restoreUrl, loadTimeoutMs)
   const hydrated = () =>
     poll(
       () =>
         devtools.evaluate<boolean>(`document.documentElement.dataset.hydrated === "true"`)
           .catch(() => false),
-      10_000,
+      hydrateTimeoutMs,
     )
   let rehydrated = await hydrated()
   if (!rehydrated) {
+    const loaded = devtools.next("Page.loadEventFired", scaleTimeout(loadTimeoutMs))
+      .then(() => true, () => false)
     await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForNavigation(devtools)
+    await loaded
     rehydrated = await hydrated()
   }
   check(

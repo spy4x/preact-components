@@ -20,6 +20,7 @@ import {
   waitForNavigation,
   waitForRequest,
 } from "./shared-forms.ts"
+import { restoreHydratedPage } from "./shared-links.ts"
 
 /**
  * Mark the card's current live-region node, so a later {@link regionIdentityHeld} can prove it is
@@ -721,38 +722,6 @@ export async function enhancedFormsNoScriptChecks(devtools: Devtools): Promise<v
       )
     }
   } finally {
-    await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-
-    await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-    await waitForNavigation(devtools)
-    let rehydrated = await poll(
-      () =>
-        devtools.evaluate<boolean>(`document.documentElement.dataset.hydrated === "true"`)
-          .catch(() => false),
-      10_000,
-    )
-
-    // One restoring navigation was occasionally not enough on its own — a second, harder attempt
-    // before giving up is what keeps a single flaky one from taking the Modal checks with it.
-    if (!rehydrated) {
-      await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-      await waitForNavigation(devtools)
-      rehydrated = await poll(
-        () =>
-          devtools.evaluate<boolean>(`document.documentElement.dataset.hydrated === "true"`)
-            .catch(() => false),
-        10_000,
-      )
-    }
-
-    check(
-      "the page rehydrates once script execution is re-enabled again",
-      rehydrated,
-      rehydrated
-        ? "data-hydrated set again after the restoring navigation"
-        : "the page never rehydrated after script execution was re-enabled, even after a retry",
-    )
-
-    await settledScroll(devtools)
+    await restoreHydratedPage(devtools, restoreUrl, "the EnhancedForm no-script checks")
   }
 }

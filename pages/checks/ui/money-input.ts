@@ -1,14 +1,6 @@
-import {
-  check,
-  type Devtools,
-  hold,
-  PAGE_UNTIL,
-  poll,
-  pressKey,
-  scaleTimeout,
-  settledScroll,
-} from "../harness.ts"
+import { check, type Devtools, hold, PAGE_UNTIL, poll, pressKey, scaleTimeout } from "../harness.ts"
 import { clickAtPoint, elementCenter } from "./shared-forms.ts"
+import { restoreHydratedPage } from "./shared-links.ts"
 import { typeInto } from "./shared-typing.ts"
 
 /** `MoneyInput`'s card: `Field`-wired, `EUR`, German locale, `name="guide-money-amount"`. */
@@ -494,32 +486,7 @@ export async function moneyInputPreHydrationChecks(devtools: Devtools): Promise<
       }
     }
   } finally {
-    await devtools.send("Fetch.disable", {}).catch(() => {})
-
-    await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-    let restored = await poll(
-      () =>
-        devtools.evaluate<boolean>(`document.documentElement.dataset.hydrated === "true"`)
-          .catch(() => false),
-      15_000,
-    )
-    if (!restored) {
-      await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-      restored = await poll(
-        () =>
-          devtools.evaluate<boolean>(`document.documentElement.dataset.hydrated === "true"`)
-            .catch(() => false),
-        15_000,
-      )
-    }
-    check(
-      "the page rehydrates once the pre-hydration MoneyInput check restores it",
-      restored,
-      restored
-        ? "data-hydrated set again after the restoring navigation"
-        : "the page never rehydrated after the restoring navigation, even after a retry",
-    )
-    await settledScroll(devtools)
+    await restoreHydratedPage(devtools, restoreUrl, "the pre-hydration MoneyInput check")
   }
 
   check(
