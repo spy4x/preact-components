@@ -218,9 +218,11 @@ preactThemeCss({
   text holds words that are also class names, so the check names it when it is missing.
 - A specifier no `@spy4x/preact-*` package publishes throws, and the error names it.
 - `vite build` fails when a client or server bundle contains a library module with classes that no
-  entry reaches, and names the module. The dev server does not check. The check knows modules loaded
-  from `jsr.io` or from a linked checkout of this repository, not the `@jsr/spy4x__preact-*` copies in
-  JSR's npm registry.
+  entry reaches or a module missing from the theme's data. The error names the module. Keep package
+  versions together because the check cannot detect changed classes at the same path. It recognises
+  `jsr.io` URLs and linked packages by their `deno.json` names, even when the theme comes from JSR.
+  The check skips the theme itself and JSR's npm copies (`@jsr/spy4x__preact-*`). The dev server
+  does not check.
 - `requireComponentCss()` looks for two classes of `Shell` by default. An app that does not list
   `@spy4x/preact-system/shell` passes it `selectors` of a component it does use.
 

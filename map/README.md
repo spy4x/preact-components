@@ -15,10 +15,14 @@ runs.
 
 ## Components
 
-| Component    | Subpath | Ports / key props                                            |
-| ------------ | ------- | ------------------------------------------------------------ |
-| `LeafletMap` | (root)  | `center`, `zoom`, `markers`, and the labels in "Props" below |
-| `Map`        | (root)  | deprecated alias of `LeafletMap`, removed in the next major  |
+Each line: the component, imported from the package root, then its ports and key props.
+
+<!-- generated:components:start -->
+
+- `LeafletMap`: `center`, `zoom`, `markers`, and the labels in "Props" below
+- `Map`: deprecated alias of `LeafletMap`, removed in the next major
+
+<!-- generated:components:end -->
 
 ## Install
 
