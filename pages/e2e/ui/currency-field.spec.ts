@@ -212,13 +212,60 @@ function dialogSpecs(): Spec[] {
   ]
 }
 
+/** The element's visible characters, ordered by where they are painted from left to right. */
+function paintedText(element: Element): string {
+  const text = element.firstChild!
+  const range = document.createRange()
+  return [...text.textContent!].map((character, index) => {
+    range.setStart(text, index)
+    range.setEnd(text, index + 1)
+    return { character, left: range.getBoundingClientRect().left }
+  }).filter(({ character }) => !/[\u200e\u200f\u2068\u2069]/.test(character))
+    .sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
+    .replaceAll("\u00a0", " ")
+}
+
 /**
  * `CurrencyField` finds a currency by its name, its code or its symbol and Enter picks the
  * highlighted match (the unit tests prove the order); `MoneyInput` reads a coin's own decimals and
  * refuses one decimal too many; `MoneyDisplay`'s signed amounts pass axe's contrast check in both
- * palettes, on a phone and on a desktop.
+ * palettes, on a phone and on a desktop, and its Arabic dollar amounts keep `US$` whole.
  */
 function currencySpecs(): Spec[] {
+  const rewards = (width: number, colorScheme: "light" | "dark"): Spec => ({
+    name: `CurrencyField rewards at ${width} px: the long code fits and clearing requires a choice`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 844 })
+      const card = page.locator("#demo-CurrencyField")
+      const field = card.getByRole("combobox", { name: "Rewards currency" })
+      const selected = "Reward points (REWARDPTS)"
+      const missing = [
+        !await field.and(page.locator(`[aria-required="true"]`)).count() && "required field",
+        !await field.isVisible() || await field.inputValue() !== selected ? selected : null,
+      ].filter(Boolean)
+      if (missing.length) throw new Error(`Missing ${missing.join(", ")}`)
+      if (await field.evaluate((input) => input.scrollWidth > input.clientWidth)) {
+        throw new Error(`The closed field clips ${selected}`)
+      }
+      await card.getByRole("button", { name: "Clear currency" }).click()
+      await field.and(page.locator(":invalid")).waitFor()
+      await field.press("ArrowDown")
+      const first = card.getByRole("option").first()
+      await first.waitFor()
+      const code = await first.getByText("REWARDPTS", { exact: true }).boundingBox()
+      const name = await first.getByText("Reward points", { exact: true }).boundingBox()
+      if (!code || !name || code.x + code.width > name.x || name.x + name.width > width) {
+        throw new Error("Reward points and its code must fit side by side")
+      }
+      await field.press("Enter")
+      await field.and(page.locator(":valid")).waitFor()
+      if (await field.inputValue() !== selected) throw new Error("Enter did not select points")
+      await card.getByText("code: (none)", { exact: true }).waitFor()
+      return await axeCleanIn(page, "#demo-CurrencyField")
+    },
+  })
   const pick = (query: string, name = "Euro", code = "EUR"): Spec => ({
     name: `CurrencyField: typing "${query}" finds ${name} and Enter picks it`,
     pageId: "ui",
@@ -264,22 +311,38 @@ function currencySpecs(): Spec[] {
           await field.fill(query)
           const row = card.getByRole("option").first().filter({ hasText: code })
           await row.waitFor()
-          // The symbol's characters, ordered by where they are painted from left to right.
-          const shown = await row.locator(`[aria-hidden="true"]`).last().evaluate((element) => {
-            const text = element.firstChild!
-            const range = document.createRange()
-            return [...text.textContent!].map((character, index) => {
-              range.setStart(text, index)
-              range.setEnd(text, index + 1)
-              return { character, left: range.getBoundingClientRect().left }
-            }).sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
-          })
+          const shown = await row.locator(`[aria-hidden="true"]`).last().evaluate(paintedText)
           if (shown !== symbol) throw new Error(`${code} paints "${shown}", not "${symbol}"`)
           painted.push(`${code} ${shown}`)
         }
         return painted.join(", ")
       },
     },
+    {
+      name: "MoneyDisplay in Arabic at 390 px: US$ is painted whole, with the sign on the number",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const selector = `[data-e2e="money-display-arabic"]`
+        const amounts = page.locator(`${selector} > span`)
+        await amounts.first().waitFor()
+        const painted: string[] = []
+        for (const amount of await amounts.all()) painted.push(await amount.evaluate(paintedText))
+        const shown = painted.join(", ")
+        const expected = "US$ 1,234.50, US$ -54.20, US$ +54.20"
+        if (shown !== expected) throw new Error(`painted "${shown}", not "${expected}"`)
+        const axe = await axeCleanIn(page, selector)
+        await amounts.first().evaluate((element) => {
+          element.append(" · 12%")
+          element.normalize()
+        })
+        const beside = await amounts.first().evaluate(paintedText)
+        if (beside !== "12% · US$ 1,234.50") throw new Error(`with text after it: "${beside}"`)
+        return `${shown}; ${beside}; axe: ${axe}`
+      },
+    },
+    rewards(390, "light"),
+    rewards(1440, "dark"),
     pick("euro"),
     pick("eur"),
     pick("€"),
@@ -456,7 +519,7 @@ function currencySpecs(): Spec[] {
         const card = page.locator("#demo-CurrencyField")
         const field = card.getByRole("combobox", { name: "Account currency" })
         await card.locator(`[data-e2e="currency-value"]`).click()
-        await card.locator(`[data-e2e="currency-dialog-open"]`).focus()
+        await card.getByRole("combobox", { name: "Rewards currency" }).focus()
         await page.keyboard.press("Shift+Tab")
         await field.and(page.locator(":focus")).waitFor()
         await staysClosed(page, field)

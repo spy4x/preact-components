@@ -41,7 +41,7 @@ const woodpecker = parse(await read(".woodpecker/woodpecker.yml")) as {
 const names = (files?: string[]) => plan(files).parts.map((part) => part.name)
 const all = PARTS.map((part) => part.name)
 
-Deno.test("sign-in, payment and migration code runs every part and keeps every spec", () => {
+Deno.test("sign-in, payment and migration code runs every part", () => {
   for (
     const file of [
       "ui/billing.tsx",
@@ -58,9 +58,23 @@ Deno.test("sign-in, payment and migration code runs every part and keeps every s
   ) {
     const result = plan(["README.md", "ui/button.tsx", file])
     expect(result.parts.map((part) => part.name), file).toEqual(all)
-    expect(result.files, file).toEqual([])
   }
 })
+
+for (
+  const file of [
+    "ui-guide/sections/system.tsx",
+    "pages/checks/system.ts",
+    "pages/e2e/system.spec.ts",
+  ]
+) {
+  Deno.test(`changing ${file} alone runs every part and keeps every sign-in spec`, () => {
+    expect(plan([file])).toEqual({
+      parts: PARTS,
+      reason: `all: ${file} is sign-in, payment or migration code`,
+    })
+  })
+}
 
 Deno.test("an ordinary change runs no browser part", () => {
   for (
@@ -72,6 +86,9 @@ Deno.test("an ordinary change runs no browser part", () => {
       "charts/payload.ts",
       "theme/tokens.css",
       "system/account-menu.tsx",
+      "ui-guide/sections/system-menu.tsx",
+      "pages/checks/system-menu.ts",
+      "pages/e2e/system-menu.spec.ts",
     ]
   ) {
     expect(names(["README.md", file]), file).toEqual([])
@@ -137,13 +154,13 @@ Deno.test("only duplicate hourly runs skip every heavy step after checking histo
       }
       for (const name of steps) {
         // No external commands can run, even if a guard is removed.
-        const guards = woodpecker.steps[name].commands.slice(0, name === "check" ? 2 : 1)
+        const guards = woodpecker.steps[name].commands.slice(0, name === "check" ? 3 : 1)
         const script = `
           PATH=""
           deno() {
             if [[ "$1" == run && "\${!#}" == infra/scripts/hourly.ts ]]; then
               echo lookup
-            else
+            elif [[ "$1" != install ]]; then
               echo work
               exit 0
             fi
@@ -188,8 +205,6 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   )
   expect(last.env).toEqual({
     ARGS: "${{ matrix.part.args }}",
-    CI_PIPELINE_EVENT: "pull_request",
-    CI_PIPELINE_FILES: "${{ needs.changes.outputs.files }}",
   })
   expect(verify.steps.map((step) => step.run)).toContain("deno task --cwd pages build")
   const changes = workflow.jobs.changes
@@ -295,21 +310,21 @@ Deno.test("the CLI plans from the diff on a pull request alone, and runs every p
     }
 
     const rename = await runPlan("rename.out", "rename")
-    expect(rename.output).toBe(`parts=${JSON.stringify(PARTS)}\nfiles=[]\n`)
+    expect(rename.output).toBe(`parts=${JSON.stringify(PARTS)}\n`)
     expect(rename.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md", "ui/billing.tsx"])}\n`)
 
     const edit = await runPlan("edit.out", "md-only")
-    expect(edit.output).toBe("parts=[]\nfiles=[]\n")
+    expect(edit.output).toBe("parts=[]\n")
     expect(edit.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md"])}\n`)
 
     // A release commit changes package versions alone, which a pull request skips.
     const bump = await runPlan("bump.out", "version-only")
-    expect(bump.output).toBe("parts=[]\nfiles=[]\n")
+    expect(bump.output).toBe("parts=[]\n")
 
     // A tag push, or an event nobody planned for, must still run everything.
     for (const event of ["push", "workflow_dispatch", ""]) {
       const full = await runPlan(`full-${event}.out`, "version-only", event)
-      expect(full.output, `event "${event}"`).toBe(`parts=${JSON.stringify(PARTS)}\nfiles=[]\n`)
+      expect(full.output, `event "${event}"`).toBe(`parts=${JSON.stringify(PARTS)}\n`)
     }
   } finally {
     await Deno.remove(dir, { recursive: true })

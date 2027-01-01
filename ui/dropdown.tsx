@@ -7,7 +7,7 @@ import { readFallback } from "./dropdown-fallback.ts"
 import { dropdownOpensUp, scrollPaddingBottom, viewportBottom } from "./dropdown-flip.ts"
 import { dropdownKeyAction } from "./dropdown-internals.ts"
 export { dropdownOpensUp } from "./dropdown-flip.ts"
-export { MENU_GROUP } from "./menu-group.ts"
+export { focusLeavesMenu, MENU_GROUP } from "./menu-group.ts"
 import { buttonClasses } from "./button.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import {
@@ -78,7 +78,8 @@ export interface DropdownBaseProps {
   /**
    * Which way the menu opens. `"auto"`, the default, prefers down: it flips up only when the menu
    * does not fit below the trigger but fits above it; otherwise a menu that runs past the bottom of
-   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}). Both subtract
+   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}). A top-layer menu
+   * in a scrolling cell instead scrolls internally on the roomier side. Both subtract
    * `scroll-padding-bottom` so menus clear fixed bottom bars. An upward panel carries
    * `data-opens-up`, so `panelClasses` that place the panel themselves can follow the flip.
    */
@@ -586,7 +587,8 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
  * toggles it, and Tab walks its items. So it carries no menu roles either: no `role="menu"`,
  * `aria-orientation` or menu name on the panel and no `role="menuitem"` on its items, which a
  * screen reader would otherwise announce as a menu whose keys do nothing. A page that never
- * hydrates the menu gets Escape, and only Escape, by rendering `MenuEscape` once.
+ * hydrates the menu gets Escape, and a menu that closes when focus leaves it, by rendering
+ * `MenuEscape` once; it adds no arrow keys.
  *
  * **One menu open at a time.** The fallback joins the {@link MENU_GROUP} `<details>` group, so the
  * browser closes any other member, another fallback or `SiteHeader`'s mobile menu, as it opens. A
@@ -647,6 +649,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   }, [isEnhanced])
 
   useDismiss(rootRef, open, () => isOpen.value = false)
+  const opensUp = vertical === "up" || (vertical === "auto" && autoOpensUp.value)
 
   // Measured before the browser paints the opened panel, so an upward menu is never drawn
   // downward first. The panel is laid out by now: this render dropped its `hidden`.
@@ -682,6 +685,55 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     if (dx !== 0) panel.style.translate = `${dx}px 0`
   }, [open])
 
+  // Measure after the flip and sideways shift, while the caller's offsets still resolve against
+  // the trigger. A manual popover keeps the DOM ancestry, keyboard handling and dismissal intact.
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    const root = rootRef.current
+    if (!open || !root || !panel || !panel.showPopover) return
+    const cell = root.closest("td, th")
+    if (!cell || !/auto|scroll/.test(getComputedStyle(cell).overflow)) return
+    const before = root.getBoundingClientRect()
+    const box = panel.getBoundingClientRect()
+    const overflow = getComputedStyle(panel).overflow
+    const style = panel.style.cssText
+    panel.popover = "manual"
+    // UA [popover] sets overflow: auto, which clips unpadded items at the panel's rounded corners.
+    panel.style.cssText =
+      `position:fixed;inset:auto;margin:0;width:${box.width}px;color:inherit;overflow:${overflow}`
+    panel.showPopover()
+    // Removing the panel from the cell can remove its scrollbar and shift the trigger.
+    const anchor = root.getBoundingClientRect()
+    const top = box.top + anchor.top - before.top
+    const bottom = viewportBottom()
+    // A fixed panel cannot follow a page scroll. When neither side fits, use the roomier
+    // side and let focus scroll the panel itself. Leave custom placements over the root alone.
+    const clipsBelow = box.top >= before.bottom && top + box.height > bottom
+    const clipsAbove = box.bottom <= before.top && top < 0
+    if (vertical === "auto" && clipsBelow && anchor.top > bottom - anchor.bottom) {
+      autoOpensUp.value = true
+    }
+    if (clipsAbove || clipsBelow) {
+      panel.style.maxHeight = `${Math.max(0, clipsAbove ? top + box.height : bottom - top)}px`
+      panel.style.overflowY = "auto"
+    }
+    panel.style.top = `${clipsAbove ? 0 : top}px`
+    panel.style.left = `${box.left + anchor.left - before.left}px`
+    const dismiss = () => isOpen.value = false
+    const dismissIfMoved = () => {
+      const current = root.getBoundingClientRect()
+      if (current.top !== anchor.top || current.left !== anchor.left) dismiss()
+    }
+    globalThis.addEventListener("scroll", dismissIfMoved, true)
+    globalThis.addEventListener("resize", dismiss)
+    return () => {
+      globalThis.removeEventListener("scroll", dismissIfMoved, true)
+      globalThis.removeEventListener("resize", dismiss)
+      panel.removeAttribute("popover")
+      panel.style.cssText = style
+    }
+  }, [open, opensUp])
+
   // A downward menu that runs past the bottom of the viewport scrolls just enough to show it: the
   // shift `dropdownOpensUp` chose over flipping off the top of the window. Runs once the panel
   // sits below the trigger, a render after the decision when the menu opened upward last time.
@@ -689,7 +741,8 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   // just flipped up must not scroll the page, which would push it off the top of the window.
   const autoDown = open && vertical === "auto" && !autoOpensUp.value
   useLayoutEffect(() => {
-    if (autoDown && panelRef.current && !autoOpensUp.peek()) revealBelow(panelRef.current)
+    const panel = panelRef.current
+    if (autoDown && panel && !panel.popover && !autoOpensUp.peek()) revealBelow(panel)
   }, [autoDown])
 
   // A closed menu has no tab stop, as it hydrated: the roving one below is undone. A layout effect,
@@ -825,7 +878,6 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     close(true)
   }
 
-  const opensUp = vertical === "up" || (vertical === "auto" && autoOpensUp.value)
   const verticalClass = opensUp ? "bottom-full mb-2" : "top-full mt-2"
   // `left` and `right` are the old names of `start` and `end`. `transform-origin` has no logical
   // keyword, so the corner the menu grows from swaps under `rtl:`.

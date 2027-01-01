@@ -412,8 +412,7 @@ export default {
   "Kbd.then": "depois",
   "Kbd.up": "Seta para cima",
   "LanguageDialog.closeLabel": "Fechar",
-  "LanguageDialog.description":
-    "O idioma dos menus, botões e mensagens. Datas e números seguem a opção Formatos.",
+  "LanguageDialog.description": "O idioma dos menus, botões e mensagens.",
   "LanguageDialog.done": "Pronto",
   "LanguageDialog.title": "Idioma",
   "LanguagePicker.automatic": "Automático: {language}, igual a este dispositivo",
@@ -502,6 +501,7 @@ export default {
   "PlanCard.pastDue":
     "Seu último pagamento não foi aprovado. Atualize a forma de pagamento para manter seu plano.",
   "PlanCard.pending": "Só um momento…",
+  "PlanCard.recommendation": "Recomendado",
   "PlanCard.renews": "Renova em {date}",
   "PlanCard.status.active": "Ativo",
   "PlanCard.status.canceled": "Cancelado",

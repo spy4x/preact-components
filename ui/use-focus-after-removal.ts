@@ -1,6 +1,11 @@
 import type { RefObject } from "preact"
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
-import { focusIsLost } from "./use-focus-after-removal-internals.ts"
+import {
+  focusRow,
+  type Removal,
+  removedIndex,
+  startRemoval,
+} from "./use-focus-after-removal-internals.ts"
 
 /** The id of a row: what the caller's list of ids holds. */
 export type RowId = string | number
@@ -69,37 +74,14 @@ export function useFocusAfterRemoval(
   removingId: RowId | null | undefined,
   options: FocusAfterRemovalOptions = {},
 ): void {
-  const awaited = useRef<{ id: RowId; index: number; moved?: boolean } | null>(null)
-  const known = useRef(ids)
-  if (removingId != null && awaited.current?.id !== removingId) {
-    awaited.current = { id: removingId, index: known.current?.indexOf(removingId) ?? -1 }
-  }
+  const { current: state } = useRef<Removal>({ known: ids })
+  startRemoval(state, removingId)
   const key = ids ? JSON.stringify(ids) : null
   useEffect(() => {
-    known.current = ids
-    const gone = awaited.current
-    if (!gone || !ids) return
-    if (ids.includes(gone.id)) {
-      // The removal ended and the row stayed (a refusal, or another change to the row): stop
-      // waiting for it, so a later departure for another reason leaves focus where the person is.
-      if (removingId == null) awaited.current = null
-      return
-    }
-    // While this removal still runs, keep its record: a later render must not start the wait again
-    // and move focus a second time when the request ends.
-    awaited.current = removingId === gone.id ? { ...gone, moved: true } : null
-    if (gone.moved) return
-    // Focus the person moved to another control stays there.
-    if (!focusIsLost(globalThis.document?.activeElement ?? null)) return
+    const from = removedIndex(state, ids, removingId, globalThis.document?.activeElement ?? null)
+    if (from === null) return
     const { fallback, target = firstControl, earlier = true } = options
-    const rows = Array.from(list.current?.children ?? [])
-    // An id that was not in the list when its removal started has no place: start from the top.
-    const from = Math.max(gone.index, 0)
-    const candidates = [...rows.slice(from), ...(earlier ? rows.slice(0, from).reverse() : [])]
-    for (const row of candidates) {
-      if (takesFocus(target(row))) return
-    }
-    fallback?.()?.focus()
+    focusRow(Array.from(list.current?.children ?? []), from, target, earlier, fallback)
   }, [key, removingId])
 }
 
@@ -158,16 +140,6 @@ export function useFocusFallback(
       if (target && !element.contains(target)) target.focus()
     }
   }, [])
-}
-
-/**
- * Focuses a control and says whether focus landed on it. A control that is not shown, or that an
- * ancestor disables, matches a selector and still refuses focus.
- */
-function takesFocus(control: HTMLElement | null | undefined): boolean {
-  if (!control) return false
-  control.focus()
-  return control.ownerDocument.activeElement === control
 }
 
 /** A row's first control a person can reach, or `null`. */

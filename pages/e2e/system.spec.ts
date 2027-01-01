@@ -1,11 +1,18 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, holdTimer, paintedRgb, showArabic } from "./ui/shared.ts"
+import {
+  contrast,
+  expectClosesWhenFocusLeaves,
+  holdTimer,
+  paintedRgb,
+  showArabic,
+} from "./ui/shared.ts"
 
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
@@ -3960,6 +3967,37 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Calendar: PageDown then ArrowRight before redraw leaves April 12 focused and tabbable",
+    pageId: "system",
+    run: async (page) => {
+      const card = `#demo-Calendar [data-e2e="calendar-interactive"]`
+      const grid = page.locator(`${card} [role="grid"]`)
+      await grid.locator('[data-calendar-date="2026-03-11"]').focus()
+      // Dispatch both keys before Preact can redraw, following focus as it moves to the grid.
+      await page.evaluate(() => {
+        for (const key of ["PageDown", "ArrowRight"]) {
+          document.activeElement!.dispatchEvent(
+            new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+          )
+        }
+      })
+      await grid.locator('[data-calendar-date="2026-04-01"]').waitFor()
+      const { focused, stops } = await grid.evaluate((grid) => ({
+        focused: document.activeElement?.getAttribute("data-calendar-date"),
+        stops: Array.from(
+          grid.querySelectorAll('[tabindex="0"]'),
+          (day) => day.getAttribute("data-calendar-date"),
+        ),
+      }))
+      if (focused !== "2026-04-12" || stops.length !== 1 || stops[0] !== focused) {
+        throw new Error(
+          `expected April 12 focused and sole Tab stop, got ${focused} and [${stops}]`,
+        )
+      }
+      return await axeCleanIn(page, card)
+    },
+  },
+  {
     name: "Calendar right to left: ArrowLeft moves to the next day and ArrowRight to the day " +
       "before, as the grid's columns run",
     pageId: "system",
@@ -4549,6 +4587,64 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteHeader at 320 × 568 without scripts: Tab reaches every page and language link " +
+      "in both directions without sideways scrolling",
+    pageId: "system",
+    run: async (page) => {
+      const browser = page.context().browser()
+      if (!browser) throw new Error("no browser for the script-free phone menu")
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: { width: 320, height: 568 },
+      })
+      try {
+        const tab = await context.newPage()
+        await tab.goto(page.url())
+        for (const dir of ["ltr", "rtl"]) {
+          const selector = `#demo-SiteHeader [data-e2e="phone-languages"][dir="${dir}"]`
+          const header = tab.locator(selector)
+          if (await header.count() !== 1) throw new Error(`missing ${dir} phone language demo`)
+          await header.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }))
+          const action = await header.locator("button").boundingBox()
+          if (!action || action.width < 44 || action.height < 44) {
+            throw new Error(`${dir} phone header action must be at least 44 × 44 px`)
+          }
+          await header.locator("summary").press("Enter")
+          const panel = header.locator('[data-e2e="site-header-panel"]')
+          if (!await panel.locator("a[hreflang]").count()) {
+            throw new Error(`no ${dir} language links in the open panel`)
+          }
+          const fits = await panel.evaluate((el) =>
+            el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth &&
+            el.getBoundingClientRect().bottom <= innerHeight + 1 &&
+            document.documentElement.scrollWidth <= innerWidth
+          )
+          if (!fits) throw new Error(`${dir} panel must scroll vertically and fit the phone`)
+          for (const link of await panel.locator("a").all()) {
+            await tab.keyboard.press("Tab")
+            if (!await link.evaluate((el) => el.matches(":focus-visible"))) {
+              throw new Error(`Tab missed ${await link.textContent()} in ${dir}`)
+            }
+            await expectNotCovered(link)
+          }
+        }
+      } finally {
+        await context.close()
+      }
+      const demo = '#demo-SiteHeader [data-e2e="phone-languages"]'
+      await expectFitsInLanguages(page, {
+        width: 360,
+        languages: ["ar", "en"],
+        open: async (language) => {
+          await page.locator(`${demo}[lang="${language}"] summary`).press("Enter")
+        },
+        target: () => page.locator(`${demo} details[open] nav:has(a[hreflang])`),
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      return await axeCleanIn(page, `${demo}[lang="en"]`)
+    },
+  },
+  {
     name: "SiteHeader without links, at 390 and 1280 px: the brand and the action show, with no " +
       "navigation and no menu button, and axe passes",
     pageId: "system",
@@ -4673,6 +4769,53 @@ export const specs: readonly Spec[] = [
         await context.close()
       }
       return "modified clicks left the panel open, a plain click closed it"
+    },
+  },
+  {
+    name: "SiteHeader at 320 and 390 px: the phone menu closes when Tab or Shift+Tab leaves it, " +
+      "and the control Tab reaches is not covered",
+    pageId: "system",
+    run: async (page) => {
+      const header = page.locator(LANGUAGE_HEADER)
+      await expectClosesWhenFocusLeaves(page, {
+        menu: header.locator("details"),
+        before: header.getByRole("button", { name: "Try demo", exact: true }),
+        after: page.locator(`#demo-SiteHeader [data-e2e="site-header-bare-cta"]`),
+      })
+      return "closed at both ends, open in between"
+    },
+  },
+  {
+    name: "SiteHeader at 390 px: Escape in a modal dialog opened from the phone menu closes only " +
+      "the dialog, and focus returns to the control that opened it",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const header = page.locator(LANGUAGE_HEADER)
+      await header.locator(`[data-e2e="site-header-menu-button"]`).click()
+      await header.locator(`[data-e2e="site-header-panel"]`).evaluate((panel) => {
+        const trigger = document.createElement("button")
+        trigger.textContent = "Open a dialog"
+        const dialog = document.createElement("dialog")
+        dialog.dataset.e2e = "above-menu"
+        dialog.innerHTML = "<button>In the dialog</button>"
+        trigger.addEventListener("click", () => dialog.showModal())
+        panel.append(trigger)
+        document.body.append(dialog)
+      })
+      const trigger = header.getByRole("button", { name: "Open a dialog", exact: true })
+      const dialog = page.locator(`dialog[data-e2e="above-menu"]`)
+      await trigger.click()
+      await dialog.and(page.locator(":modal")).waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "hidden" })
+      if (!await header.locator("details").evaluate((menu) => (menu as HTMLDetailsElement).open)) {
+        throw new Error("the menu behind the dialog closed too")
+      }
+      if (!await trigger.evaluate((node) => node === document.activeElement)) {
+        throw new Error("focus is not on the control that opened the dialog")
+      }
+      return "only the dialog closed"
     },
   },
   {

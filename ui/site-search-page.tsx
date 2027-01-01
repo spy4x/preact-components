@@ -47,9 +47,12 @@ export interface SearchPageLabels {
   tryInstead: string
 }
 
+/** Shared directly so a closed trigger can drop both sets of defaults when bundled. */
+export const emptySearchMessage = (query: string): string => `Nothing for “${query}”`
+
 /** English defaults for the {@link SearchPageLabels}. */
 export const defaultSearchPageLabels: Readonly<SearchPageLabels> = {
-  empty: (query) => `Nothing for “${query}”`,
+  empty: emptySearchMessage,
   tryInstead: "Try instead",
 }
 

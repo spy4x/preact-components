@@ -6,19 +6,20 @@ import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import {
   comboboxKey,
+  comboboxStatus,
   leavesCombobox,
   naming,
   openingState,
   typingState,
 } from "./combobox-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
-import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
 import {
   listboxClass,
   listboxHeadingClasses,
   listboxOptionClass,
   listboxPanelClass,
+  placeListbox,
 } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
@@ -48,7 +49,7 @@ import { useLabels } from "./i18n.tsx"
  * | `Home` / `End`        | not consumed, so the caret keeps them      | activates the first / last option       |
  * | `Enter`               | consumed, no-op                           | selects the active option, closes       |
  * | `Escape`              | consumed, no-op, reaches a dialog         | closes, drops the query, stops there    |
- * | `Tab`                 | not consumed anywhere                     | list closes when focus leaves the input |
+ * | `Tab`                 | moves to the next control                 | visits an overflowing message or closes |
  *
  * "Option" in the table means an enabled one: the keys skip a disabled option, and `Enter` on one
  * changes nothing.
@@ -830,32 +831,17 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const positions = itemIndex(items)
   const selectedIndex = selectionIndex(positions, value)
   const hasSelection = selectedIndex >= 0
-  const content = needsVisible
-    ? listboxContent(visible, query, emptyMessage)
-    : { options: [], emptyMessage: undefined }
-  // "No matches" is an answer, and an answer needs a question. A combobox nobody has opened and
-  // nobody has typed in has asked nothing, so it says nothing — which is the whole of the defect
-  // this guards: with an empty `items` list, a page whose options are still arriving over the
-  // network used to render and announce "No matches" on a control nobody had touched. Open, or
-  // with a query in it, the message is the honest answer to a real question and is shown.
-  //
-  // A fetch in flight is not an answer either. An empty list while the caller is still loading
-  // says nothing about the query, and saying "No matches" then — shown, and spoken by the region
-  // below — is a claim the results contradict a moment later, on every keystroke of a search that
-  // fetches per keystroke. So loading takes the empty message's place, under the same question.
-  const answersLoading = loading && (isOpen.value || hasText)
-  // With a Create row on offer, "No matches" would read as a dead end, so the region says what the
-  // row offers instead, and nothing visible repeats it.
-  const answersCreateOnly = creates && visible.length === 0
-  const answersEmpty = !loading && !answersCreateOnly && content.emptyMessage !== undefined &&
-    (isOpen.value || hasText)
-  // The count answers one question — "what did my typing leave?" — so it is narrower than the
-  // message above on purpose: opening the list is answered by the list itself, which a reader
-  // announces along with the highlighted row, and a count repeated on every open would be noise
-  // over the top of it. Nothing to count is not a count of nothing: an empty result is the empty
-  // message's job, and announcing both would say the same thing twice.
-  // Not while loading: the rows on screen are the last query's, so their count is stale news.
-  const announcesCount = !loading && hasText && visible.length > 0
+  const message = needsVisible
+    ? listboxContent(visible, query, emptyMessage).emptyMessage
+    : undefined
+  const [answersLoading, answersCreateOnly, answersEmpty, announcesCount] = comboboxStatus(
+    visible.length,
+    hasText,
+    needsVisible,
+    loading,
+    creates,
+    message,
+  )
   /**
    * The highlight, clamped to the list that is actually on screen.
    *
@@ -991,6 +977,11 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   }
 
   const close = () => apply({ isOpen: false, activeIndex: -1 })
+  const handleBlur = ({ relatedTarget }: FocusEvent) => {
+    const input = inputRef.current
+    if (!input || input.disabled || relatedTarget === messageRef.current) return
+    if (leavesCombobox(input, relatedTarget as Node | null)) close()
+  }
   // Disabling cancels the interaction without asking a search caller to fetch again.
   useLayoutEffect(() => {
     if (!disabled) return
@@ -1095,6 +1086,12 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const handleKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
     // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
     if (isImeKeyPress(event)) return
+    const message = messageRef.current
+    if (event.key === "Tab" && !event.shiftKey && message?.tabIndex === 0) {
+      event.preventDefault()
+      message.focus()
+      return
+    }
     // A closed field shows the chosen item's label, which is not a query. The first character
     // typed into it replaces that label, as in the native pattern, instead of appending to it.
     if (replacesLabel(event)) event.currentTarget.select()
@@ -1164,18 +1161,18 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       autoOpensUp.value = false
       return
     }
-    const up = dropdownOpensUp(
-      field.getBoundingClientRect(),
-      panel.offsetHeight,
-      viewportBottom(),
-    )
-    autoOpensUp.value = up
-    // Marked now, not by the render this write sets off, so effects read the final placement.
-    panel.toggleAttribute("data-opens-up", up)
+    return placeListbox(field, panel, autoOpensUp, close, messageInPanel)
   }, [isOpen.value, messageInPanel, answersLoading, answersEmpty, rows.length, creates])
 
+  // The message can grow with each keystroke without changing the panel's position.
+  useLayoutEffect(() => {
+    const message = messageRef.current
+    if (message?.popover && message.scrollHeight > message.clientHeight) message.tabIndex = 0
+    else message?.removeAttribute("tabindex")
+  })
+
   const messageClass = join(
-    "px-3 py-2 text-center text-sm text-muted",
+    "px-3 py-2 text-center text-sm text-muted focus:outline-2 focus:-outline-offset-4",
     messageInPanel && listboxPanelClass(autoOpensUp.value),
   )
 
@@ -1260,13 +1257,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
           // editable combobox examples and a native select.
           onClick={openList}
           onKeyDown={handleKeyDown}
-          // Only one thing counts as "still here": focus staying on the input. A `Tab` from the input
-          // can land on a descendant, the clear button, and that is a leave, not a stay.
-          onBlur={(event) => {
-            if (event.currentTarget.disabled) return
-            if (!leavesCombobox(event.currentTarget, event.relatedTarget as Node | null)) return
-            close()
-          }}
+          onBlur={handleBlur}
         />
         <div class="pointer-events-none absolute inset-y-0 end-1 flex items-center sm:end-3">
           {!disabled && showClearButton && (hasSelection || hasText) && (
@@ -1440,22 +1431,23 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       */
       }
       <div id={statusId} role="status" aria-live="polite" aria-atomic="true">
-        {answersLoading && (
+        {(answersLoading || answersEmpty) && (
           <p
             ref={messageRef}
             data-opens-up={autoOpensUp.value || undefined}
             class={messageClass}
+            onBlur={handleBlur}
+            onKeyDown={(event) => {
+              const escape = event.key === "Escape"
+              if (escape || (event.key === "Tab" && event.shiftKey)) {
+                event.preventDefault()
+                event.stopPropagation()
+                inputRef.current?.focus()
+                if (escape) close()
+              }
+            }}
           >
-            {text.loading}
-          </p>
-        )}
-        {answersEmpty && (
-          <p
-            ref={messageRef}
-            data-opens-up={autoOpensUp.value || undefined}
-            class={messageClass}
-          >
-            {content.emptyMessage}
+            {answersLoading ? text.loading : message}
           </p>
         )}
         {announcesCount && <span class="sr-only">{text.count(visible.length)}</span>}

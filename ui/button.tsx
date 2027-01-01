@@ -12,10 +12,11 @@ export interface ButtonProps
   /**
    * Control height, defaults to `"md"`: at least 44 px tall on a phone (the `icon` variant a
    * 44 px square) and 36 px from the `sm` breakpoint up; `"lg"` is at least 44 px on a phone too
-   * and 40 px from `sm`; `"sm"` is at least 44 by 44 px on a phone and 32 px from `sm` up. Every
-   * variant is the same height at a size. `"none"` sets no padding, gap, text size or minimum
-   * height (and, on the `icon` variant, no box size), so the caller sizes the button with its own
-   * `class`.
+   * and 40 px from `sm`; `"sm"` is at least 44 px wide (replaced by a caller's `min-w-*`), at least
+   * 44 px tall on a phone and 32 px tall from `sm` up (the `icon` variant a 44 px square on a phone
+   * and 32 px from `sm` up). Every variant is the same height at a size. `"none"` sets no padding,
+   * gap, text size or minimum height (and, on the `icon` variant, no box size), so the caller sizes
+   * the button with its own `class`.
    */
   size?: ButtonSize | "none"
   /**
@@ -23,9 +24,10 @@ export interface ButtonProps
    * padding. Only a utility of the same breakpoint is replaced: on the `md` and `lg` sizes a
    * caller's `size-12` or `min-h-8` replaces the phone value and leaves the `sm:` one (such as
    * `sm:size-9` or `sm:min-h-9`), so pass the `sm:` value too, or use `size="none"`. On the `sm`
-   * size it replaces the desktop value and leaves the phone's 44 px, which only a `max-sm:` value
-   * (such as `max-sm:min-h-0`) replaces. Narrowed from Preact's `Signalish<string>`: this package
-   * never renders a signal in `class`.
+   * size a height or box size (such as `min-h-9` or `size-12`) replaces the desktop value and
+   * leaves the phone's 44 px, which only a `max-sm:` value (such as `max-sm:min-h-0` or
+   * `max-sm:size-12`) replaces; a caller's `min-w-*` replaces `min-w-11` at all widths. Narrowed
+   * from Preact's `Signalish<string>`: this package never renders a signal in `class`.
    */
   class?: string
   children?: ComponentChildren
@@ -87,10 +89,11 @@ export interface ButtonLinkProps extends
   /**
    * Control height, defaults to `"md"`: at least 44 px tall on a phone (the `icon` variant a
    * 44 px square) and 36 px from the `sm` breakpoint up; `"lg"` is at least 44 px on a phone too
-   * and 40 px from `sm`; `"sm"` is at least 44 by 44 px on a phone and 32 px from `sm` up. Every
-   * variant is the same height at a size. `"none"` sets no padding, gap, text size or minimum
-   * height (and, on the `icon` variant, no box size), so the caller sizes the button with its own
-   * `class`.
+   * and 40 px from `sm`; `"sm"` is at least 44 px wide (replaced by a caller's `min-w-*`), at least
+   * 44 px tall on a phone and 32 px tall from `sm` up (the `icon` variant a 44 px square on a phone
+   * and 32 px from `sm` up). Every variant is the same height at a size. `"none"` sets no padding,
+   * gap, text size or minimum height (and, on the `icon` variant, no box size), so the caller sizes
+   * the button with its own `class`.
    */
   size?: ButtonSize | "none"
   /** Utilities merged into the button's own; see {@link ButtonProps.class}. */
@@ -110,8 +113,10 @@ export interface ButtonLinkProps extends
  *
  * @param variant Visual role, defaults to `"primary"`.
  * @param size Control height, defaults to `"md"`, which is at least 44 px on a phone and 36 px
- *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`. The `icon` variant
- *   maps it to a square box. `"none"` adds no padding, gap, text size or box size.
+ *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is at least 44 px
+ *   wide (replaced by a caller's `min-w-*`), at least 44 px tall on a phone and 32 px tall from
+ *   `sm` up (the `icon` variant a 44 px square on a phone and 32 px from `sm` up). `"none"` adds
+ *   no padding, gap, text size or box size.
  * @param className Extra utilities supplied by the caller.
  * @returns The `class` attribute value.
  */

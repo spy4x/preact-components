@@ -14,7 +14,7 @@
  * that holds it, and the shell scrolls to it there.
  *
  * At `lg` and up the navigation is a sticky column beside the page, and at `xl` the page's cards
- * are listed in a second sticky column on the right, "On this page", which marks the card in view.
+ * appear in a second sticky column, "On this page", which marks the card in view.
  * Below `lg` the navigation is a native modal `<dialog>` behind the header's menu button: the button
  * opens it with a click, Enter or Space, Escape closes it, and closing it puts focus back on the
  * button.
@@ -122,7 +122,7 @@ export interface UIGuideLabels {
   star?: string
   /** The author link, in the header from `xl` and in the footer. Defaults to `"Made by <name>"`. */
   madeBy?: (name: string) => string
-  /** The right-hand list's heading. Defaults to `"On this page"`. */
+  /** The page outline's heading. Defaults to `"On this page"`. */
   onThisPage?: string
   /** The theme switch's name in the light palette. Defaults to `"Switch to dark mode"`. */
   switchToDark?: string
@@ -586,7 +586,7 @@ export function UIGuide(
         </a>
 
         <header class="sticky top-0 z-30 h-14 border-b border-subtle bg-surface-overlay backdrop-blur">
-          <div class="mx-auto flex h-full max-w-screen-2xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
+          <div class="mx-auto flex h-full max-w-screen-2xl items-center px-4 max-[22.5rem]:ps-3 max-[22.5rem]:pe-1 min-[22.5rem]:gap-2 sm:gap-4 sm:px-6 lg:px-8">
             <button
               ref={trigger}
               type="button"
@@ -612,7 +612,9 @@ export function UIGuide(
               data-e2e="ui-guide-title"
             >
               {/* Never cut short: a name too long for the bar wraps at its hyphen instead. */}
-              <span class="text-sm leading-tight sm:text-base">{labels.title}</span>
+              <span class="text-xs leading-tight min-[22.5rem]:text-sm sm:text-base">
+                {labels.title}
+              </span>
               {version
                 ? (
                   <span class="hidden shrink-0 rounded-full bg-canvas px-2 text-xs font-medium text-muted lg:inline">
@@ -622,7 +624,7 @@ export function UIGuide(
                 : null}
             </a>
             {/* No gap on a phone: each 44 px target already holds its icon's spacing. */}
-            <div class="ml-auto flex items-center sm:gap-2">
+            <div class="ms-auto flex items-center sm:gap-2">
               <GuideSearch entries={entries} labels={labels} go={go} />
               {author
                 ? (
@@ -695,7 +697,7 @@ export function UIGuide(
               // browser check passes with or without this line; it is here for engines that do not.
               trigger.current?.focus()
             }}
-            class="m-0 h-dvh max-h-none w-[min(20rem,85vw)] max-w-none overflow-y-auto border-r border-subtle bg-surface p-0 text-foreground shadow-xl backdrop:bg-scrim backdrop:backdrop-blur-sm"
+            class="m-0 h-dvh max-h-none w-[min(20rem,85vw)] max-w-none overflow-y-auto border-e border-subtle bg-surface p-0 text-foreground shadow-xl backdrop:bg-scrim backdrop:backdrop-blur-sm"
           >
             <div class="sticky top-0 z-10 flex h-14 items-center justify-between gap-2 border-b border-subtle bg-surface px-4">
               <span class="font-semibold">{labels.title}</span>
@@ -907,7 +909,7 @@ function GuideNav(
                       ? (
                         <ul
                           class={cn(
-                            "flex flex-col gap-2 py-2 pl-3",
+                            "flex flex-col gap-2 py-2 ps-3",
                             pageListBelowXl && "xl:hidden",
                           )}
                         >
@@ -947,7 +949,7 @@ function NavSection(
 ) {
   const sectionHref = routeHref(section.id)
   return (
-    <li class="border-l border-subtle">
+    <li class="border-s border-subtle">
       {titled
         ? (
           <a
@@ -956,7 +958,7 @@ function NavSection(
               ? "true"
               : undefined}
             onClick={(event) => follow(sectionHref, event)}
-            class="-ml-px block border-l border-transparent px-3 py-1 font-medium text-foreground hover:border-strong aria-[current]:border-selected aria-[current]:font-semibold aria-[current]:text-selected"
+            class="-ms-px block border-s border-transparent px-3 py-1 font-medium text-foreground hover:border-strong aria-[current]:border-selected aria-[current]:font-semibold aria-[current]:text-selected"
           >
             {section.title}
           </a>
@@ -973,7 +975,7 @@ function NavSection(
                 aria-current={current ? "true" : undefined}
                 onClick={(event) => follow(href, event)}
                 class={cn(
-                  "-ml-px block border-l px-3 py-1 [overflow-wrap:anywhere]",
+                  "-ms-px block border-s px-3 py-1 [overflow-wrap:anywhere]",
                   current
                     ? "border-selected font-semibold text-selected"
                     : "border-transparent text-muted hover:border-strong hover:text-foreground",
@@ -997,7 +999,7 @@ function cardTitle(section: Pick<CatalogueSection, "kind">, name: string): strin
   return section.kind === "component" ? name : cardLabel(name)
 }
 
-/** The right-hand column: the page's sections and cards, the one in view marked. */
+/** The page outline: the page's sections and cards, the one in view marked. */
 function OnThisPage(
   { label, page, registry, inView, follow }: {
     label: string
@@ -1026,7 +1028,7 @@ function OnThisPage(
                 </a>
               )
               : null}
-            <ul class="border-l border-subtle">
+            <ul class="border-s border-subtle">
               {section.names.filter((name) => name in registry).map((name) => {
                 const href = demoHref(section.id, name)
                 return (
@@ -1035,7 +1037,7 @@ function OnThisPage(
                       href={href}
                       aria-current={inView === name ? "location" : undefined}
                       onClick={(event) => follow(href, event)}
-                      class="-ml-px block border-l border-transparent py-1 pl-3 [overflow-wrap:anywhere] text-muted hover:text-foreground aria-[current]:border-selected aria-[current]:font-medium aria-[current]:text-selected"
+                      class="-ms-px block border-s border-transparent py-1 ps-3 [overflow-wrap:anywhere] text-muted hover:text-foreground aria-[current]:border-selected aria-[current]:font-medium aria-[current]:text-selected"
                     >
                       {cardTitle(section, name)}
                     </a>

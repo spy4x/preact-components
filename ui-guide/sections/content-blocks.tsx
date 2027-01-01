@@ -172,7 +172,7 @@ export const contentBlockDemos: DemoFragment = {
         name: "html",
         type: "string",
         description:
-          "Rendered article HTML, set as `innerHTML`. It must already be safe. Plain inline code can wrap after underscores, slashes and dots without changing the copied text.",
+          "Rendered article HTML, set as `innerHTML`. It must already be safe. Plain inline code can wrap after underscores, slashes and dots without changing the copied text. As you scroll a wide table sideways, the first column stays in view unless the table has merged cells or only one column.",
       },
       {
         name: "children",
@@ -421,7 +421,7 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
   },
   MenuEscape: {
     summary:
-      "Escape closes the open server-rendered menu that holds focus, a `Dropdown`, a `LanguagePicker` menu or `SiteHeader`'s phone menu: renders nothing, so a page that never hydrates them makes it a tiny island.",
+      "Escape closes the open server-rendered menu that holds focus, a `Dropdown`, a `LanguagePicker` menu or `SiteHeader`'s phone menu, and the menu also closes when focus leaves it: renders nothing, so a page that never hydrates them makes it a tiny island.",
     wide: true,
     props: [],
     snippet: `// islands/menu-escape.tsx

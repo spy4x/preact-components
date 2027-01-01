@@ -315,6 +315,36 @@ function coachmarkSpecs(): Spec[] {
         return facts
       },
     })),
+    ...[390, 360].map((width): Spec => ({
+      name: `Coachmark: at ${width} px with a wrapped title, × stays at least 44 by 44 px`,
+      pageId: "ui",
+      run: async (page) => {
+        const { surface, toggle, close } = await coachmarkCard(page, width, 800)
+        await toggle.press("Enter")
+        await surface.and(page.locator(":popover-open")).waitFor()
+        const seen = await close.evaluate((button) => {
+          const heading = button.parentElement!.querySelector("h2")!
+          heading.textContent =
+            "A much longer coachmark heading that wraps onto multiple lines on a phone screen"
+          const box = button.getBoundingClientRect()
+          const lineHeight = parseFloat(getComputedStyle(heading).lineHeight) || 24
+          return {
+            width: box.width,
+            height: box.height,
+            titleHeight: heading.getBoundingClientRect().height,
+            lineHeight,
+          }
+        })
+        const facts = JSON.stringify(seen)
+        if (seen.titleHeight <= seen.lineHeight * 1.5) {
+          throw new Error(`title did not wrap onto multiple lines: ${facts}`)
+        }
+        if (seen.width < 44 || seen.height < 44) {
+          throw new Error(`× was squeezed under 44 px: ${facts}`)
+        }
+        return facts
+      },
+    })),
     {
       name: "Coachmark: a ref target gets the hint on its right; × closes it and focus goes " +
         "back to its opener",

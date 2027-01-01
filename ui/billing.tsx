@@ -5,7 +5,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { type ReadonlySignal, useSignal } from "@preact/signals"
-import { isolate } from "./bdi.tsx"
+import { bidiAmount, isolate } from "./bdi.tsx"
 import { Button, type ButtonLinkProps } from "./button.tsx"
 import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
@@ -226,11 +226,6 @@ export interface PricingTableProps {
 /** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
 const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
-/** Close a Latin currency symbol like US$ with a left-to-right mark so RTL keeps the $ last. */
-function displayPrice(price: string): string {
-  return /^\u200f\p{N}.*\s[A-Z]+\p{Sc}$/u.test(price) ? price + "\u200e" : price
-}
-
 /**
  * Formats a plan's price with {@link PRICE_FORMAT}.
  *
@@ -240,7 +235,7 @@ function displayPrice(price: string): string {
  */
 function formatPrice(plan: string, price: PlanPrice, locale: string): string {
   try {
-    return displayPrice(formatMoney(price.amount, price.currency, locale, PRICE_FORMAT))
+    return bidiAmount(formatMoney(price.amount, price.currency, locale, PRICE_FORMAT))
   } catch (cause) {
     throw new Error(`cannot format the price of plan ${plan}, amount ${price.amount}`, { cause })
   }
@@ -546,6 +541,8 @@ export function PricingTable(
 
 /** Words {@link PlanCard} shows. Each one has an English default. */
 export interface PlanCardLabels {
+  /** Badge under a highlighted plan's name. Defaults to "Recommended". */
+  recommendation?: string
   /**
    * Each status, in words. Defaults to `"Trial"`, `"Active"`, `"Past due"`, `"Cancelled"`,
    * `"Incomplete"` and `"Paused"`, merged key by key, so a caller may pass some alone. A status with
@@ -579,6 +576,7 @@ export interface PlanCardLabels {
 
 /** The English words {@link PlanCard} uses when a caller passes none. */
 export const defaultPlanCardLabels: PlanCardLabels = {
+  recommendation: "Recommended",
   status: statusWords(ENGLISH),
   per: defaultPricingTableLabels.per,
   trialEnds: (date) => `Trial ends on ${date}`,
@@ -629,6 +627,8 @@ export interface PlanComparison {
   priceNote?: string
   /** Spoken before each struck amount, such as `"standard price"`. */
   label: string
+  /** Show the label before each struck amount instead of only reading it aloud. */
+  showLabel?: boolean
   /** The visible line under the prices saying what the struck amounts are. */
   note: string
 }
@@ -639,6 +639,8 @@ export interface StruckPriceProps {
   amount: string
   /** Spoken before the amount, such as `"regular price"`. */
   label: string
+  /** Show the label before the amount instead of only reading it aloud. */
+  showLabel?: boolean
   /** Extra classes, usually the text size. */
   class?: string
 }
@@ -659,12 +661,14 @@ export interface StruckPriceProps {
  * </p>
  * ```
  */
-export function StruckPrice({ amount, label, class: className }: StruckPriceProps): JSX.Element {
+export function StruckPrice(
+  { amount, label, showLabel, class: className }: StruckPriceProps,
+): JSX.Element {
   return (
     <span class={join("relative font-normal wrap-anywhere text-muted", className)}>
-      <span class="sr-only">{`, ${label} `}</span>
+      {showLabel ? `${label} ` : <span class="sr-only">{`, ${label} `}</span>}
       <s>
-        <bdi>{displayPrice(amount)}</bdi>
+        <bdi>{bidiAmount(amount)}</bdi>
       </s>
     </span>
   )
@@ -684,8 +688,8 @@ export interface PlanCardProps {
   /**
    * The plan's price, shown under its name: an amount formatted with `formatMoney`, a whole one
    * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`.
-   * It is shown as given, except that a right-to-left amount ending in a currency symbol such as
-   * `US$` gets a closing left-to-right mark. Left out, the card shows none.
+   * It is shown as given, except that a right-to-left amount gets the invisible marks of
+   * `bidiAmount`, which keep a symbol such as `US$` whole. Left out, the card shows none.
    */
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
@@ -718,6 +722,8 @@ export interface PlanCardProps {
   notes?: ComponentChildren
   /** Draws the card with a stronger border, to set it apart from the cards beside it. */
   highlighted?: boolean
+  /** Show `labels.recommendation` under the name when the card is highlighted. */
+  showRecommendation?: boolean
   /**
    * Joins the rows of the parent grid, so the headers, bodies and footers of the cards in one row
    * line up, their titles and status pills sit at the top of the header and their actions start at
@@ -831,6 +837,7 @@ export function PlanCard(
     action,
     notes,
     highlighted = false,
+    showRecommendation,
     subgrid = false,
     periodEnd,
     cancelAtPeriodEnd = false,
@@ -879,7 +886,7 @@ export function PlanCard(
             {isolatedIf(
               oldPrice,
               typeof price === "string"
-                ? displayPrice(price)
+                ? bidiAmount(price)
                 : formatPrice(`"${planName}"`, price, formatLocale),
             )}
           </span>
@@ -891,6 +898,7 @@ export function PlanCard(
             <StruckPrice
               amount={oldPrice}
               label={compare.label}
+              showLabel={compare.showLabel}
               class={status === undefined ? "text-xl" : "text-sm"}
             />
           )}
@@ -912,7 +920,12 @@ export function PlanCard(
             )
             : priceNote}
           {oldPriceNote && compare && (
-            <StruckPrice amount={oldPriceNote} label={compare.label} class="text-sm" />
+            <StruckPrice
+              amount={oldPriceNote}
+              label={compare.label}
+              showLabel={compare.showLabel}
+              class="text-sm"
+            />
           )}
         </p>
       )}
@@ -935,6 +948,9 @@ export function PlanCard(
       <div class={join("pc-card-header gap-2", subgrid && "items-start")}>
         <div class="flex flex-col gap-1">
           <Heading class="text-lg font-semibold">{planName}</Heading>
+          {highlighted && showRecommendation && words.recommendation && (
+            <span class={join(pillClasses, BADGE_FILLED_ACCENT)}>{words.recommendation}</span>
+          )}
           {description && <p class="text-sm text-muted">{description}</p>}
         </div>
         {statusWord && <span class={join(pillClasses, BADGE_OUTLINE_GRAY)}>{statusWord}</span>}

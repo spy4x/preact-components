@@ -8,6 +8,7 @@ import { dropdownOpensUp, viewportBottom } from "./dropdown-flip.ts"
 import { ariaKeyShortcutList, useApplePlatform } from "./hotkeys.ts"
 import type { KbdLabels } from "./kbd-keys.tsx"
 import { KeyTooltip } from "./key-tooltip.tsx"
+import { liftPanel } from "./lift-panel.ts"
 import { TOUCH_HEIGHT } from "./touch-target.ts"
 import { useDismiss } from "./use-dismiss.ts"
 import { type DateRange, isValidDateRange } from "@spy4x/time/date"
@@ -318,6 +319,10 @@ function rangeText<R extends { from: string; to: string }>(
  * page itself the panel is still open, and pulling focus onto the trigger from there would move the
  * person somewhere they did not go.
  *
+ * In a table cell that scrolls, the panel opens in the browser's top layer so the cell cannot clip
+ * it. Scrolling the trigger away or resizing the window then closes it, and focus that was inside
+ * goes back to the trigger.
+ *
  * `withTime` changes what From and To accept and what the custom fields hand back — `datetime-local`
  * inputs and a {@link DateTimeRange} — and adds the two presets that only make sense with a time of
  * day, `"last-hour"` and `"last-24-hours"`. Everything else in this doc, the whole focus contract
@@ -448,7 +453,8 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     const target = pressed ?? panel.querySelector<HTMLElement>("button, input") ?? panel
     // `useLayoutEffect` marks `data-opens-up` before the re-render applies `bottom-full`; without
     // `preventScroll`, Chromium scrolls the page to the stale downward panel before it flips up.
-    target.focus({ preventScroll: panel.hasAttribute("data-opens-up") })
+    // A lifted panel is already in place, and focus may need to scroll inside it.
+    target.focus({ preventScroll: panel.hasAttribute("data-opens-up") && !panel.popover })
   }
 
   // Measured before paint and before focus moves into the panel, so an upward panel is never
@@ -475,7 +481,18 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
       panel.removeAttribute("data-opens-up")
       return
     }
-    if (top !== "auto" || bottom !== "auto") {
+    const callerSide = top !== "auto" ? "down" : bottom !== "auto" ? "up" : undefined
+    const lifted = liftPanel(trigger, panel, callerSide, () => {
+      // `preventScroll`: focus must not pull back the row the person is scrolling away.
+      if (panel.contains(document.activeElement)) trigger.focus({ preventScroll: true })
+      closePanel(false)
+    })
+    if (lifted) {
+      panelPlacement.value = callerSide ? "caller" : lifted.up ? "up" : "down"
+      panel.toggleAttribute("data-opens-up", lifted.up && !callerSide)
+      return lifted.lower
+    }
+    if (callerSide) {
       panelPlacement.value = "caller"
       panel.removeAttribute("data-opens-up")
       return

@@ -67,19 +67,41 @@ Decisions already taken with the test in `AGENTS.md` ("What belongs in this libr
 - **Regenerate the class lists after a class change.** Every Tailwind class a package renders is
   listed in `theme/classes/<package>.ts`, one generated file per package, and
   `theme/component-classes.ts` joins them into `COMPONENT_CLASSES`. After adding or removing a class
-  in any package, run `deno task --cwd theme generate`; `theme/component-classes.test.ts` names the
-  package whose list is stale.
+  or a library import in any package, run `deno task --cwd theme generate`;
+  `theme/component-classes.test.ts` names the package whose list is stale.
 - **MIT.**
 
 ## Generated llms files
 
-`deno task llms` (`infra/scripts/llms-txt.ts`) writes one committed file per published package,
-`llms/<package>.txt`: one tab-separated line per export (name, kind, import specifier, summary).
-One file per package lets two PRs in different packages merge without a conflict. The site build
+`llms/<package>.txt`, one committed file per published package, holds one tab-separated line per
+export (name, kind, import specifier, summary), read from the exports, their first JSDoc sentences
+and the README tables. Only `deno task release:bump` writes these files, and it deletes the file of
+a package no longer published. They therefore list the exports of the last release, the ones an app
+can install, and no other PR edits them or conflicts on them.
+
+`infra/scripts/llms-txt.test.ts`, part of `check` and `guards`, builds the files in memory. It fails
+on an export with no usable summary, on a search in `RECALL_SEARCHES` (`infra/scripts/llms-txt.ts`)
+that finds nothing, and on a committed line without four fields. `deno task llms:check` runs the
+first two alone.
+
+The site build
 (`pages/build.ts`) joins them with `readLlms` in `infra/scripts/llms-join.ts`: a header and every
 package's lines become `<site>/llms.txt`, a header and every package README become
-`<site>/llms-full.txt`. Neither joined file is committed. `infra/scripts/llms-txt.test.ts` fails
-on a stale, missing or extra file in `llms/`.
+`<site>/llms-full.txt`. Neither joined file is committed. A package added since the last release has
+no file in `llms/` yet, so the site serves its README and none of its exports until the next one.
+
+## Component lists in the READMEs
+
+`ui`, `system`, `crud`, `charts` and `map` list their components in their README, one line each,
+between `<!-- generated:components:start -->` and `<!-- generated:components:end -->`. Parallel pull
+requests that each add a line there would conflict, so a pull request that adds a component leaves
+the list alone: `deno task release:bump` adds ``- `Name` (`subpath`):`` and the component's JSDoc
+summary for each one missing, and changes nothing else. From then on the line is edited by hand: a
+pull request that changes the props or notes of a listed component edits its line, and one that
+removes a component removes its line.
+
+`infra/scripts/export-lists.test.ts` fails on missing or repeated markers, a listed name that is not
+a component of the package, and a wrong subpath, but not on a component the list leaves out.
 
 ## Relationship to other repos
 

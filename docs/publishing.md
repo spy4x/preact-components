@@ -60,8 +60,21 @@ steps changes the recipe in the same pull request. By hand, the steps are:
    example that names an older major of a published package, the ones `docs-claims.test.ts`
    checks. This includes `N.x` and `X.Y.Z-rc.1` style prereleases in package examples. Review the root
    README's publication status, version mentions in prose and links by hand. The task leaves
-   those alone unless they contain a package specifier. `pages/` has no `name` and is
-   never published. The second command
+   those alone unless they contain a package specifier. The task also adds new components to the
+   package READMEs ([`maintaining.md`](./maintaining.md#component-lists-in-the-readmes)), rewrites
+   `llms/<package>.txt` ([`maintaining.md`](./maintaining.md#generated-llms-files)), and adds the
+   new `## <version>` section to `CHANGELOG.md` from conventional commit subjects since the last
+   reachable `v*` tag and any `changelog.d/<slug>.md` notes; commit those files with the bump. Add
+   a `changelog.d/<slug>.md` file (lowercase letters, digits and hyphens, not starting with a
+   hyphen; starting with "- " bullets and containing no `#` heading) only when a commit subject is
+   not enough, such as a breaking change or upgrade step. Other pull requests leave `CHANGELOG.md`
+   alone. The task deletes the notes it used
+   last, after writing every file. It writes and deletes nothing when it refuses the version, a
+   note file is malformed, `CHANGELOG.md` already has a `## <version>` section, git fails, an
+   export has no usable summary, or a README's list markers are wrong. If it is interrupted while
+   writing, a rerun can refuse the version as not greater: run
+   `git checkout . && git clean -f llms/ CHANGELOG.md` first. `pages/` has
+   no `name` and is never published. The second command
    lists the versions the packages declare, and must print exactly one line:
 
    ```bash
@@ -159,6 +172,9 @@ A new package added later is created on jsr.io the same way before the tag that 
   `gh run rerun <id> --failed --repo spy4x/preact-components`, then restart the Woodpecker tag
   pipeline once that run is green. A real failure is fixed in a pull request, and the tag moves to
   the merge commit as above.
+
+  If you push the same tag again on the same commit, `full-run` can see the earlier failure
+  before GitHub lists the new run. Once the new run succeeds, restart the Woodpecker tag pipeline.
 - **`deno publish` names packages that do not exist:** nothing was published. Create them on
   jsr.io, then restart the pipeline.
 - **`deno publish` fails part-way:** the packages published before the failure are on JSR for good.

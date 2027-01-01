@@ -9,8 +9,11 @@ import { MenuEscape } from "./menu-escape.tsx"
 class StubDetails extends EventTarget {
   open = true
   focused = 0
-  closest() {
-    return this
+  closest(selector: string) {
+    return selector.includes("details") ? this : null
+  }
+  contains(other: unknown) {
+    return other === this
   }
   querySelector() {
     return { focus: () => this.focused++ }
@@ -52,6 +55,27 @@ describe("MenuEscape", () => {
     return event.defaultPrevented
   }
 
+  /** Sends one `focusout` to `window`, as focus moves from the menu to `next`. */
+  function moveFocusTo(next: EventTarget | null) {
+    const event = new Event("focusout")
+    for (const [name, value] of Object.entries({ target: menu, relatedTarget: next })) {
+      Object.defineProperty(event, name, { value })
+    }
+    globalThis.dispatchEvent(event)
+  }
+
+  it("closes the menu when focus moves to an element outside it, and moves no focus itself", () => {
+    moveFocusTo(new StubDetails())
+    expect(menu.open).toBe(false)
+    expect(menu.focused).toBe(0)
+  })
+
+  it("leaves the menu open when focus moves within it or goes nowhere, as in another window", () => {
+    moveFocusTo(menu)
+    moveFocusTo(null)
+    expect(menu.open).toBe(true)
+  })
+
   it("closes the menu around a plain Escape and focuses its summary", () => {
     expect(pressEscape()).toBe(true)
     expect(menu.open).toBe(false)
@@ -81,6 +105,7 @@ describe("MenuEscape", () => {
   it("stops listening once unmounted", () => {
     act(() => mountRender(null, host))
     expect(pressEscape()).toBe(false)
+    moveFocusTo(new StubDetails())
     expect(menu.open).toBe(true)
   })
 

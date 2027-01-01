@@ -151,6 +151,56 @@ function languagePickerSpecs(): Spec[] {
       },
     },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+      name: `LanguageDialog: Tab reaches and leaves the fully unavailable list, ${colorScheme}`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page) => {
+        const offline = page.locator("#demo-LanguageDialog").getByRole("button", {
+          name: "Offline",
+        })
+        for (const name of ["Language", "اللغة"]) {
+          if (name === "اللغة") {
+            await offline.click()
+            const { dialog, option } = await openDialog(page)
+            await option("العربية").click()
+            await dialog.getByRole("heading", { name }).waitFor()
+            await page.keyboard.press("Escape")
+          }
+          await offline.click()
+          for (const width of [360, 390]) {
+            await page.setViewportSize({ width, height: 800 })
+            const { dialog, focused, opener } = await openDialog(page)
+            const list = dialog.getByRole("listbox", { name })
+            const initiallyFocused = await list.and(focused).count()
+            await dialog.locator('[data-e2e="language-dialog-done"]').focus()
+            await page.keyboard.press("Shift+Tab")
+            if (!await list.and(focused).count()) {
+              throw new Error("Shift+Tab skipped the offline list")
+            }
+            if (!initiallyFocused) throw new Error("The offline list did not receive autofocus")
+            if (await list.evaluate((element) => getComputedStyle(element).boxShadow === "none")) {
+              throw new Error("The offline list has no focus ring")
+            }
+            if (
+              await list.getAttribute("aria-disabled") !== "true" ||
+              await list.locator('[role="option"]:disabled[aria-selected="false"]').count() !== 2
+            ) {
+              throw new Error("Expected a disabled list with two unavailable languages")
+            }
+            const choices = await recordChoices(list)
+            for (const key of ["ArrowDown", "Enter", "Space"]) await page.keyboard.press(key)
+            await choseNothing(choices, "Keys on the offline list")
+            await axeCleanIn(page, ['dialog[data-e2e="language-dialog"]'])
+            await page.keyboard.press("Tab")
+            await dialog.locator('[data-e2e="language-dialog-done"]').and(focused).waitFor()
+            await page.keyboard.press("Escape")
+            await opener.and(focused).waitFor()
+          }
+        }
+        return "The unavailable list is one tab stop in English and Arabic"
+      },
+    })),
+    ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name:
         `LanguageDialog: axe finds no violation in the open dialog, in Arabic too, ${colorScheme}`,
       pageId: "ui",

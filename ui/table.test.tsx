@@ -281,6 +281,26 @@ describe("Table stacked", () => {
     expect(html).toMatch(/<table role="table" class="[^"]*max-sm:bg-transparent/)
   })
 
+  it('keeps the cards and their labels up to lg with stacked="lg", and nothing changes at sm', () => {
+    const slots = [
+      <td key="ada">
+        <TableCellLabel>Name</TableCellLabel>Ada
+      </td>,
+    ]
+    const phone = render(
+      <Table headerSlot={header} bodySlots={slots} footerSlot={footer} stacked />,
+    )
+    const tablet = render(
+      <Table headerSlot={header} bodySlots={slots} footerSlot={footer} stacked="lg" />,
+    )
+
+    expect(phone).toContain("max-sm:pc-card")
+    expect(tablet).toBe(
+      phone.replaceAll("max-sm:", "max-lg:").replaceAll(" sm:hidden", " lg:hidden"),
+    )
+    expect(tablet).not.toContain("sm:")
+  })
+
   it("keeps the rows' roles when rowProps is spread on them", () => {
     const html = render(
       <Table

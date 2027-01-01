@@ -13,7 +13,7 @@ describe("FaqList", () => {
     const html = render(<FaqList items={ITEMS} />)
     expect(html.match(/<details/g)?.length).toBe(2)
     expect(html).toMatch(
-      /<summary[^>]*><h3[^>]*>Can I export my data\?<\/h3><svg[^>]*aria-hidden="true"/,
+      /<summary class="[^"]*"><h3[^>]*>Can I export my data\?<\/h3><svg[^>]*aria-hidden="true"/,
     )
     expect(html).toContain("<p>Yes, as CSV.</p>")
     expect(html).toContain("Yes, for one person.")
@@ -25,10 +25,17 @@ describe("FaqList", () => {
     expect(html).not.toContain("<h3")
   })
 
-  it("puts an item's id on its details element and leaves it off the others", () => {
+  it("puts an item's id once, on an empty span inside its answer, and adds none to the others", () => {
     const html = render(<FaqList items={ITEMS} />)
-    expect(html).toMatch(/<details id="export"/)
+    expect(html).toMatch(
+      /<div class="[^"]*"><span id="export" class="[^"]*"><\/span><p>Yes, as CSV\.<\/p>/,
+    )
     expect(html.match(/ id="/g)?.length).toBe(1)
+    expect(html.match(/<span/g)?.length).toBe(1)
+  })
+
+  it("renders every question closed", () => {
+    expect(render(<FaqList items={ITEMS} />)).not.toMatch(/<details[^>]* open/)
   })
 
   it("sets the group name on every details element only when one is given", () => {

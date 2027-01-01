@@ -74,7 +74,7 @@ export const WORKSPACE_DIRECTORIES = [
 const ROOT_FILES = ["deno.jsonc", "deno.lock"] as const
 
 /**
- * The generated `llms/<package>.txt` files (`deno task llms`), covered whole: the build joins them,
+ * The generated `llms/<package>.txt` files (`deno task release:bump`), covered whole: the build joins them,
  * with each package's `README.md`, into the site's `llms.txt` and `llms-full.txt`.
  */
 const LLMS_DIRECTORY = "llms"

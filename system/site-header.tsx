@@ -18,7 +18,7 @@ import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { useId } from "preact/hooks"
 import { barFocusOffset, useMobilePanel } from "./mobile-panel.ts"
 import { dataAttributes } from "@spy4x/preact-ui/data-attributes"
-import { MENU_GROUP } from "@spy4x/preact-ui/dropdown"
+import { focusLeavesMenu, MENU_GROUP } from "@spy4x/preact-ui/dropdown"
 import { isPlainClick } from "@spy4x/preact-ui/link"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
@@ -85,6 +85,8 @@ export interface SiteHeaderProps {
    * redraws from data and leaves `actions` where it already is.
    */
   actions?: ComponentChildren
+  /** Content after the phone navigation, rendered once and only when there are links. */
+  phoneMenuFooter?: ComponentChildren
   labels?: SiteHeaderLabels
   /** Utilities merged over the root `<header>`'s own. */
   class?: string
@@ -136,18 +138,22 @@ function SiteHeaderNavLink(
 }
 
 /**
- * A top bar for a public site: `brand` at the start; `links` in the middle from `lg` up, and in a
- * `<details>`-built disclosure below it; `actions` and the menu button at the end, always in view.
+ * A public site's top bar keeps `brand` at the start and `actions` at the end at every width,
+ * with `links` inline in the middle from `lg` up and behind a `<details>` menu button that appears
+ * only below `lg` when there are links.
  * Start and end follow the reading direction, so they swap sides on a right-to-left page.
+ * The menu button shows only below `lg`.
  *
  * **`links` is reachable with no JavaScript.** `<details>`/`<summary>` opens and closes on a native
  * click with no script running at all, so every link is reachable before hydration and with scripts
  * off — `pages/checks/system.ts` proves it by disabling script execution and pressing the button.
  * What JavaScript adds, through `useMobilePanel`, is Escape closing the panel and returning focus to
- * the button, the panel closing itself on a plain click on a link inside it (a click with Ctrl,
+ * the button, the panel closing itself on a plain click on a link from `links` (a click with Ctrl,
  * Cmd, Shift or Alt leaves it open), and an `aria-expanded` kept
- * in step with the disclosure's own state; none of that is needed to open the panel or reach a link
- * inside it, and Chromium already exposes the disclosure's open/closed state natively regardless.
+ * in step with the disclosure's own state. This component adds one more: the panel closes when focus
+ * moves out of it, as when Tab passes its last link, so it never hides the focused control. None of
+ * that is needed to open the panel or reach a link inside it, and Chromium already exposes the
+ * disclosure's open/closed state natively regardless.
  *
  * **The panel overlays the page instead of pushing it down.** Its content is positioned
  * `absolute` against the `<header>` (`position: relative`), spanning the header's full width, so
@@ -178,7 +184,8 @@ function SiteHeaderNavLink(
  * start and `actions` at the end, a single-page tool's top bar.
  */
 export function SiteHeader(props: SiteHeaderProps): JSX.Element {
-  const { links = [], currentPath, brand, actions, labels, class: className } = props
+  const { links = [], currentPath, brand, actions, phoneMenuFooter, labels, class: className } =
+    props
   const hasLinks = links.length > 0
   const translator = useT()
   const menuLabel = labels?.menu ?? translate(translator, "SiteHeader.menu", "Menu")
@@ -220,6 +227,11 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
               class="group lg:hidden"
               name={MENU_GROUP}
               onToggle={handleToggle}
+              onFocusOut={({ currentTarget, relatedTarget }) => {
+                if (currentTarget.open && focusLeavesMenu(currentTarget, relatedTarget)) {
+                  close(false)
+                }
+              }}
             >
               <summary
                 ref={triggerRef}
@@ -235,7 +247,11 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
 
               <div
                 id={panelId}
-                class="absolute inset-x-0 top-full z-10 border-b border-subtle bg-surface px-4 py-4 shadow-popover dark:bg-canvas sm:px-6"
+                class={cn(
+                  "absolute inset-x-0 top-full z-10 border-b border-subtle bg-surface px-4 py-4 shadow-popover dark:bg-canvas sm:px-6",
+                  phoneMenuFooter != null &&
+                    "max-h-[calc(100dvh-100%)] overflow-y-auto scroll-py-4",
+                )}
                 data-e2e="site-header-panel"
               >
                 <nav aria-label={navLabel} class="flex flex-col gap-3">
@@ -250,6 +266,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                     />
                   ))}
                 </nav>
+                {phoneMenuFooter}
               </div>
             </details>
           )}

@@ -16,7 +16,7 @@ deno task check   # check:all (fmt:check, lint, ts:check, test:run) in a heavy.s
 deno task guards  # the repo-wide guards (sleeps, generated files, issue numbers), ~10 s; before review
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
-deno task llms    # rewrite llms/<package>.txt after an export, JSDoc or README change
+deno task llms:check   # every export has a usable summary; also in `check` and `guards`
 deno task --cwd pages build && deno task --cwd pages verify --only=ui   # one package's browser checks
 deno task --cwd pages verify --component=<name>   # one ui component's browser checks and specs
 ```
@@ -60,8 +60,9 @@ Business wording, one app's data model, or a renamed copy of something generic d
   checks it against `PUBLISHED_PACKAGES`) and to `WORKSPACE_DIRECTORIES`
   (`pages/build-fingerprint.ts`; its test checks it against `deno.jsonc`).
 - Add a row to the "Scope" table in `docs/maintaining.md`, a `deno add` line in `docs/usage.md`, a
-  link in the README's "Packages" table and, for a package in `packageIds`, a complete list of its
-  components in its own README; `infra/scripts/export-lists.test.ts` checks all four.
+  link in the README's "Packages" table and, for a package in `packageIds`, a "Components" section
+  with empty list markers in its own README (as in `map/README.md`);
+  `infra/scripts/export-lists.test.ts` checks all four.
 - Every component (a PascalCase function) needs a card under `ui-guide/sections/`, or an entry in
   `COMPONENTS_WITHOUT_CARD` with a sentence saying why, which review challenges. Every helper is
   named in code in the package README (`` `clampProgress(value, max)` ``) with a line on what it
@@ -82,10 +83,17 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 
 ## Checks
 
-- `llms/<package>.txt` is generated from exports, first JSDoc sentences and README tables; never
-  hand-edit it. Every export needs a JSDoc summary sentence. A test fails when a file is stale,
-  missing or extra. The site build joins them, with the READMEs, into `llms.txt` and
-  `llms-full.txt` (`docs/maintaining.md`, "Generated llms files").
+- Only `deno task release:bump` writes `llms/<package>.txt`, so parallel PRs never conflict on it.
+  Any other PR leaves `llms/` alone, a new or removed package included; a branch that changed it
+  restores it with `git checkout origin/main -- llms/`. Every export needs a JSDoc summary
+  sentence: a test builds the files in memory and fails without one (`docs/maintaining.md`,
+  "Generated llms files"). `release:bump` also adds new components to the README component lists: a
+  PR that adds one leaves the list alone; one that changes or removes one edits or removes its line.
+  `release:bump` also writes `CHANGELOG.md` from conventional commit subjects since the last `v*`
+  tag and any `changelog.d/<slug>.md` notes, deleting the notes it used last. Other PRs leave
+  `CHANGELOG.md` alone and add a `changelog.d/<slug>.md` file of "- " bullets (with no `#` heading)
+  only when a commit subject is not enough, such as a breaking change or upgrade step;
+  `infra/scripts/changelog.test.ts` rejects malformed note files.
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has

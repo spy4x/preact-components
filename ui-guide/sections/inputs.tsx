@@ -141,9 +141,9 @@ function LanguageDialogDemo() {
         <LanguageDialog
           open={open.value}
           onClose={() => open.value = false}
-          languages={DEMO_LANGUAGES}
-          current={language.current}
-          automatic={language.automatic}
+          languages={language.offline ? language.unavailable : DEMO_LANGUAGES}
+          current={language.offline ? null : language.current}
+          automatic={language.offline ? undefined : language.automatic}
           pending={language.pending}
           unavailable={language.unavailable}
           failed={language.failed}
@@ -654,7 +654,7 @@ function DropdownDemo() {
               <IconCog6Tooth class="size-4" />
               Settings
             </DropdownItem>
-            <DropdownItem class="text-red-600 dark:text-red-400" onClick={() => {}}>
+            <DropdownItem danger onClick={() => {}}>
               <IconTrashBin class="size-4" />
               Delete
             </DropdownItem>
@@ -1659,7 +1659,10 @@ function PeriodStepperExample(
     <div class="space-y-2" data-e2e={e2e}>
       {title
         ? (
-          <div class="flex flex-wrap items-center justify-end gap-3" data-e2e={`${e2e}-row`}>
+          <div
+            class="flex flex-wrap items-center justify-end gap-3 max-sm:me-1"
+            data-e2e={`${e2e}-row`}
+          >
             {/* It grows into the room the stepper leaves, as `PageHeader`'s title column does. */}
             <span
               class="min-w-0 grow truncate text-xl font-semibold text-foreground"
@@ -2033,7 +2036,7 @@ export const inputDemos = {
   },
   LanguagePicker: {
     summary:
-      "Every language by its own name: a list for an app's settings, or plain links that work without JavaScript, in a row for a website's footer or behind a globe menu for its header.",
+      "Show each language by its own name in a settings list, a website footer or a header menu.",
     wide: false,
     props: [
       {
@@ -2047,7 +2050,7 @@ export const inputDemos = {
         type: `"list" | "links" | "menu"`,
         default: `"list"`,
         description:
-          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
+          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. Links need a network connection but work without JavaScript. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
       },
       {
         name: "onSelect / href",
@@ -2104,7 +2107,7 @@ export const inputDemos = {
   },
   LanguageDialog: {
     summary:
-      "The language list in a dialog: a choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
+      "A choice applies at once and the dialog stays open in the new language, with focus on the chosen row.",
     wide: false,
     props: [
       {
@@ -2121,7 +2124,7 @@ export const inputDemos = {
         name: "automatic / pending / unavailable / failed",
         type: "string / string | null / string[] / string",
         description:
-          "As on `LanguagePicker`: the device's language, and the loading, offline and error states.",
+          "As on `LanguagePicker`: the device's language, and the loading, offline and error states. Turn on Offline to try a list where every language needs a connection. Tab then stops on the list itself.",
       },
       {
         name: "labels / pickerLabels",
@@ -2293,7 +2296,7 @@ export const inputDemos = {
   },
   Dropdown: {
     summary:
-      "A button that opens a menu of actions, which the arrow keys, Home, End and Escape work through, and which opens as a plain disclosure without JavaScript.",
+      "An action menu that opens above scrolling table cells, supports keyboard navigation and falls back to a disclosure without JavaScript.",
     wide: true,
     props: [
       { name: "trigger", type: "ComponentChildren", description: "What the button shows." },
@@ -2457,7 +2460,7 @@ export const inputDemos = {
   },
   Combobox: {
     summary:
-      "A text field that filters a list as you type and picks one item from it, by keyboard or pointer.",
+      "Type to filter the options and pick one from a popup that can extend beyond a scrolling table cell.",
     wide: true,
     props: [
       { name: "items", type: "readonly T[]", description: "Everything that can be picked." },
@@ -2596,7 +2599,7 @@ export const inputDemos = {
   },
   TagInput: {
     summary:
-      "A text field that collects several tags, typed or picked from suggestions, each shown as a removable chip.",
+      "A text field with removable tags and an inset focus ring that stays visible in scrolling cells.",
     wide: true,
     props: [
       { name: "value", type: "readonly string[]", description: "The chosen tags, in order." },
@@ -2609,7 +2612,8 @@ export const inputDemos = {
         name: "suggestions",
         type: "readonly string[]",
         default: "[]",
-        description: "Tags to offer while typing; chosen ones are hidden.",
+        description:
+          "Tags to offer while typing. Chosen tags are hidden. In scrolling table cells, suggestions open in the browser’s top layer.",
       },
       {
         name: "ariaLabel",
@@ -2657,7 +2661,7 @@ export const inputDemos = {
   },
   DateRangePicker: {
     summary:
-      "A filter-bar control that picks a date range from presets such as Last 7 days, or from two date fields.",
+      "A filter-bar control that picks a date range from presets such as Last 7 days, or from two date fields, in a panel that opens above scrolling table cells.",
     wide: true,
     props: [
       {

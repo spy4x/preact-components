@@ -171,6 +171,63 @@ function Chevron({ open }: { open: boolean }): JSX.Element {
   )
 }
 
+/** Keep the fold state when the card temporarily has no context to show. */
+function DecisionContext(
+  { context, contextId, words }: {
+    context: string | undefined
+    contextId: string
+    words: DecisionCardLabels
+  },
+): JSX.Element | null {
+  const contextBox = useRef<HTMLParagraphElement>(null)
+  const folded = useSignal(true)
+  const overflowing = useSignal((context ?? "").split("\n").length > FOLDED_LINES)
+
+  // Hard line breaks are counted during render; a long line that wraps is measured here.
+  useEffect(() => {
+    const element = contextBox.current
+    if (element === null || !folded.value) return
+    const measure = () => {
+      // An observer callback can still arrive after an unfold, with the whole text drawn.
+      if (!folded.peek()) return
+      overflowing.value = element.scrollHeight > element.clientHeight + 1
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [context, folded.value])
+
+  if (context === undefined || context === "") return null
+  return (
+    <div class="flex flex-col gap-2">
+      <p
+        ref={contextBox}
+        id={contextId}
+        data-folded={folded.value ? "" : undefined}
+        class={join(
+          "text-sm whitespace-pre-line text-foreground [overflow-wrap:anywhere]",
+          folded.value && "line-clamp-6",
+        )}
+      >
+        {context}
+      </p>
+      {overflowing.value && (
+        <Button
+          variant="ghost"
+          class={TOGGLE_CLASS}
+          aria-expanded={!folded.value}
+          aria-controls={contextId}
+          onClick={() => folded.value = !folded.value}
+        >
+          {folded.value ? words.more : words.less}
+          <Chevron open={!folded.value} />
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /**
  * The options in the order a {@link DecisionCard} draws them: the recommended ones first, the rest
  * in the caller's order.
@@ -235,14 +292,11 @@ export function DecisionCard(
   const heading = useRef<HTMLHeadingElement>(null)
   const noteField = useRef<HTMLTextAreaElement>(null)
   const focusNote = useRef(false)
-  const contextBox = useRef<HTMLParagraphElement>(null)
 
   // Without options and with `onSend`, the answer field is the card's main action, so it is open.
   const answering = !choosing && onSend !== undefined
   const noteOpen = useSignal(answering || defaultNote !== "")
   const text = useSignal(defaultNote)
-  const folded = useSignal(true)
-  const overflowing = useSignal((context ?? "").split("\n").length > FOLDED_LINES)
   const trimmed = text.value.trim()
   const noticeLine = typeof notice === "function" ? notice(trimmed) || undefined : notice
   const noticeId = noticeLine || noticeLine === 0 ? `${id}-notice` : undefined
@@ -250,21 +304,6 @@ export function DecisionCard(
   useEffect(() => {
     if (autoFocus) heading.current?.focus()
   }, [])
-
-  // Hard line breaks are counted during render; a long line that wraps is measured here.
-  useEffect(() => {
-    const element = contextBox.current
-    if (element === null || !folded.value) return
-    const measure = () => {
-      // An observer callback can still arrive after an unfold, with the whole text drawn.
-      if (!folded.peek()) return
-      overflowing.value = element.scrollHeight > element.clientHeight + 1
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [context, folded.value])
 
   useEffect(() => {
     const field = noteField.current
@@ -323,33 +362,7 @@ export function DecisionCard(
         {meta !== undefined && <div class="text-sm text-muted">{meta}</div>}
       </header>
 
-      {context !== undefined && context !== "" && (
-        <div class="flex flex-col gap-2">
-          <p
-            ref={contextBox}
-            id={contextId}
-            data-folded={folded.value ? "" : undefined}
-            class={join(
-              "text-sm whitespace-pre-line text-foreground [overflow-wrap:anywhere]",
-              folded.value && "line-clamp-6",
-            )}
-          >
-            {context}
-          </p>
-          {overflowing.value && (
-            <Button
-              variant="ghost"
-              class={TOGGLE_CLASS}
-              aria-expanded={!folded.value}
-              aria-controls={contextId}
-              onClick={() => folded.value = !folded.value}
-            >
-              {folded.value ? words.more : words.less}
-              <Chevron open={!folded.value} />
-            </Button>
-          )}
-        </div>
-      )}
+      <DecisionContext context={context} contextId={contextId} words={words} />
 
       {choosing && (
         <div role="group" aria-labelledby={headingId} class="flex flex-col gap-2">

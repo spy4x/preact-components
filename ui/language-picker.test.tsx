@@ -9,7 +9,13 @@ import de from "./i18n/de.ts"
 import ru from "./i18n/ru.ts"
 import zhCN from "./i18n/zh-CN.ts"
 import { I18nContext } from "./i18n.tsx"
-import { LanguageButton, languageName, languageNameIn, LanguagePicker } from "./language-picker.tsx"
+import {
+  LanguageButton,
+  LanguageDialog,
+  languageName,
+  languageNameIn,
+  LanguagePicker,
+} from "./language-picker.tsx"
 
 const LANGUAGES = ["en", "de", "es", "pt-BR", "ru", "ar"]
 
@@ -184,7 +190,21 @@ describe("LanguagePicker under preact-server's active links", () => {
   }
 })
 
+it("describes the interface language without assuming a Formats setting", () => {
+  const html = render(
+    <LanguageDialog open onClose={() => {}} languages={LANGUAGES} current="en" />,
+  )
+  expect(html).toContain(">The language of menus, buttons and messages.</p>")
+})
+
 describe("LanguagePicker list mode", () => {
+  it("leaves an empty list out of the tab order", () => {
+    const html = render(<LanguagePicker languages={[]} current={null} autoFocus />)
+    expect(html).not.toContain('tabindex="0"')
+    expect(html).not.toContain("autofocus")
+    expect(html).not.toContain("aria-disabled")
+  })
+
   it("is a listbox with one tab stop, on the selected row", () => {
     const html = render(<LanguagePicker languages={LANGUAGES} current="ru" onSelect={() => {}} />)
     expect(html).toContain(`role="listbox" aria-label="Language"`)

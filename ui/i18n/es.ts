@@ -414,8 +414,7 @@ export default {
   "Kbd.then": "luego",
   "Kbd.up": "Flecha arriba",
   "LanguageDialog.closeLabel": "Cerrar",
-  "LanguageDialog.description":
-    "El idioma de los menús, los botones y los mensajes. Las fechas y los números siguen lo que elijas en Formatos.",
+  "LanguageDialog.description": "El idioma de los menús, los botones y los mensajes.",
   "LanguageDialog.done": "Listo",
   "LanguageDialog.title": "Idioma",
   "LanguagePicker.automatic": "Automático: {language}, como en este dispositivo",
@@ -502,6 +501,7 @@ export default {
   "PlanCard.pastDue":
     "Tu último pago no se pudo cobrar. Actualiza tu método de pago para mantener tu plan.",
   "PlanCard.pending": "Un momento…",
+  "PlanCard.recommendation": "Recomendado",
   "PlanCard.renews": "Se renueva el {date}",
   "PlanCard.status.active": "Activo",
   "PlanCard.status.canceled": "Cancelado",

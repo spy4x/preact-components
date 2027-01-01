@@ -506,7 +506,7 @@ export const buttonDemos = {
         type: `"sm" | "md" | "lg" | "none"`,
         default: `"md"`,
         description:
-          'The button\'s height and padding. `"md"` is at least 44 px tall on a phone and 36 px from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is at least 44 by 44 px on a phone and 32 px from `sm` up. Every variant is the same height at a size. `"none"` sets no padding, gap, text size or minimum height; size it with `class`.',
+          'The button\'s height and padding. `"md"` is at least 44 px tall on a phone and 36 px from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is at least 44 px wide (replaced by a caller\'s `min-w-*`), at least 44 px tall on a phone and 32 px tall from `sm` up (the `icon` variant is 44 px square on a phone and 32 px from `sm` up). Every variant is the same height at a size. `"none"` sets no padding, gap, text size or minimum height; size it with `class`.',
       },
       {
         name: "href",
@@ -561,7 +561,7 @@ export const buttonDemos = {
         type: "boolean",
         default: "true, false on an icon button",
         description:
-          "Shows the key in a tooltip, on hover and on keyboard focus, with a fine pointer (mouse or trackpad). The shortcut works either way.",
+          "Shows the key in a tooltip, on hover and on keyboard focus, with a fine pointer (mouse or trackpad). The hint follows the visible part of the button as you scroll. The shortcut works either way.",
       },
       {
         name: "kbdLabels",

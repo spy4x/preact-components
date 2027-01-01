@@ -870,6 +870,20 @@ function MoneyDisplayDemo() {
   )
 }
 
+/** Dollars in Arabic, right to left: plain, negative and with a plus. */
+function MoneyDisplayArabicDemo() {
+  return (
+    <div class="flex flex-col gap-1">
+      <DemoNote>US dollars in Arabic, right to left</DemoNote>
+      <div class="flex flex-col gap-1 text-sm" dir="rtl" lang="ar" data-e2e="money-display-arabic">
+        <MoneyDisplay amount={123450} currency="USD" locale="ar" />
+        <MoneyDisplay amount={-5420} currency="USD" locale="ar" tone="negative" />
+        <MoneyDisplay amount={5420} currency="USD" locale="ar" tone="signed" />
+      </div>
+    </div>
+  )
+}
+
 /**
  * The date demos' fixed present and formatters. Fixed instants and explicit zones, so the card
  * prints the same text on the server, in every browser and on every day.
@@ -1183,14 +1197,14 @@ function TableDemo() {
 /**
  * The same transactions with `stacked`: below `sm` each row is a card, and `TableCellLabel` names
  * each value there, since the header is read by screen readers only. From `sm` up it is the table
- * above, net row included.
+ * above, net row included. With `below="lg"` a tablet gets the cards too.
  */
-function StackedTableDemo() {
+function StackedTableDemo({ below }: { below?: "lg" }) {
   return (
     <Table
-      stacked
-      rowDataE2E="ui-guide-stacked-row"
-      caption="February transactions, one card per row on a phone"
+      stacked={below ?? true}
+      rowDataE2E={below ? "ui-guide-stacked-lg-row" : "ui-guide-stacked-row"}
+      caption={`February transactions, one card per row on a phone${below ? " or a tablet" : ""}`}
       captionClass="sr-only"
       headerSlot={
         <>
@@ -1220,7 +1234,7 @@ function StackedTableDemo() {
               tone={row.status ? "success" : "neutral"}
             />
           </td>
-          <td class="tabular-nums sm:text-end">
+          <td class={below ? "tabular-nums lg:text-end" : "tabular-nums sm:text-end"}>
             <TableCellLabel>Amount</TableCellLabel> {row.amount}
           </td>
         </>
@@ -1342,6 +1356,7 @@ function InvoiceLink({ id, opened }: { id: number; opened: Signal<number | undef
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
+  const showAll = useSignal(false)
   // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
   const invoiceKey = (id: number) => id === 14 ? "01" : id
   const focusKey = useSignal<number | string>()
@@ -1383,7 +1398,16 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         >
           {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
         </Button>
+        <Button variant="ghost" onClick={() => count.value = 300}>Load 300 varied invoices</Button>
       </Cluster>
+      {count.value === 300 && (
+        <Checkbox
+          checked={showAll.value}
+          onChange={(event) => showAll.value = event.currentTarget.checked}
+        >
+          Render all 300 rows
+        </Checkbox>
+      )}
       <Input
         ref={input}
         aria-label="Filter by invoice number"
@@ -1420,7 +1444,13 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
               id: "details",
               header: "Details",
               render: (row) =>
-                row.id % 2
+                count.value === 300
+                  ? [
+                    "Delivery",
+                    "Delivery and setup",
+                    "Delivery and installation at the customer's preferred address",
+                  ][Math.floor((row.id - 1) / 9) % 3]
+                  : row.id % 2
                   ? (
                     <>
                       Delivery<br />and setup
@@ -1432,7 +1462,9 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
           sort={sort.value}
           onSortChange={(next) => sort.value = next}
           cursor={{ enabled, onOpen: (row) => opened.value = row.id }}
-          windowing={{ rowHeight: 64, focusKey: focusKey.value }}
+          windowing={count.value === 300 && showAll.value
+            ? undefined
+            : { rowHeight: 64, focusKey: focusKey.value }}
         />
       </div>
     </Stack>
@@ -2319,7 +2351,12 @@ export const displayDemos = {
     snippet: `<MoneyDisplay amount={123456} currency="EUR" />
 <MoneyDisplay amount={-8420} currency="EUR" tone="signed" />
 <MoneyDisplay amount={1} currency="BTC" decimals={8} />`,
-    render: () => <MoneyDisplayDemo />,
+    render: () => (
+      <Stack>
+        <MoneyDisplayDemo />
+        <MoneyDisplayArabicDemo />
+      </Stack>
+    ),
   },
   I18nContext: {
     summary:
@@ -2636,9 +2673,9 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       },
       {
         name: "stacked",
-        type: "boolean",
+        type: 'boolean | "lg"',
         description:
-          "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
+          'On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. "lg" keeps the cards up to `lg`. Off by default.',
       },
       {
         name: "rowProps",
@@ -2673,6 +2710,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       <Stack gap="lg">
         <TableDemo />
         <StackedTableDemo />
+        <StackedTableDemo below="lg" />
       </Stack>
     ),
   },
@@ -2725,7 +2763,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "windowing",
         type: "{ rowHeight, focusKey? }",
         description:
-          "Estimate row height in pixels to render nearby rows. Tab and Shift+Tab reuse a window of rows to find the next control even after you scroll away. Change focusKey to focus a row by its key.",
+          "Estimate row height in pixels to render only nearby rows. The headers and initial rows set column widths, and longer text wraps as you scroll. Tab and Shift+Tab reuse a window of rows to find the next control even after you scroll away. Change focusKey to focus a row by its key.",
       },
       {
         name: "captionHidden",
@@ -3075,8 +3113,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     render: () => <PaginationDemo />,
   },
   Tooltip: {
-    summary:
-      "Hover, tap or press Tab to see a hint (with a thin border in dark mode), then move the pointer away after a click to hide it.",
+    summary: "Hover, tap or press Tab to show a hint, then press Escape to hide it.",
     wide: true,
     props: [
       { name: "content", type: "ComponentChildren", description: "The hint." },
@@ -3663,6 +3700,12 @@ const rows = [
           "The picked option. `alternative` is true for Ctrl/⌘+Enter, a middle click or a Ctrl/⌘+click (a new tab, for a link); `text` is what was typed for a `takesText` row. Focus `onSelect` moves stays where it went.",
       },
       {
+        name: "onSearched",
+        type: "({ query, results, selected?, chosenPosition?, correction? }) => void",
+        description:
+          "Reports a nonempty top-level search once on pick or dismissal. Counts current results, zero until the first answer. The chosen position starts at one.",
+      },
+      {
         name: "onOpenChange",
         type: "(open: boolean) => void",
         description: "Told when the palette opens and once it has closed.",
@@ -3834,6 +3877,7 @@ clearCommandPaletteRecent(recent.storageKey, recent.storage)
 <CommandPalette
   search={(query, signal) => fetch(\`/api/search?q=\${encodeURIComponent(query)}\`, { signal }).then((r) => r.json())}
   hotkeys={[]}
+  onSearched={({ results, chosenPosition }) => recordSearch(results, chosenPosition)}
   onSelect={open}
 />`,
     render: () => <CommandPaletteDemo />,
@@ -4298,6 +4342,7 @@ function paletteNoteSearch(
 function CommandPaletteDemo() {
   const picked = useSignal("nothing yet")
   const pickedRemote = useSignal("nothing yet")
+  const completed = useSignal(0)
   const pickedForgiving = useSignal("nothing yet")
   const searches = useSignal(0)
   const answered = useSignal(0)
@@ -4358,6 +4403,7 @@ function CommandPaletteDemo() {
             hotkeys={[]}
             searchKey={mango.value ? 1 : 0}
             dataE2E="palette-remote"
+            onSearched={() => completed.value++}
             labels={{ placeholder: "Find a fruit…" }}
             onSelect={(option) => pickedRemote.value = option.label}
           />
@@ -4482,7 +4528,9 @@ function CommandPaletteDemo() {
         Jumped to <span data-e2e="palette-local-picked">{picked.value}</span>; open log{" "}
         <span data-e2e="palette-local-open-log">{openLog.value.join(", ") || "none"}</span>; fruit
         {" "}
-        <span data-e2e="palette-remote-picked">{pickedRemote.value}</span>; searches started{" "}
+        <span data-e2e="palette-remote-picked" data-completed={completed.value}>
+          {pickedRemote.value}
+        </span>; searches started{" "}
         <span data-e2e="palette-remote-searches">{searches.value}</span>; answered{" "}
         <span data-e2e="palette-remote-answered">{answered.value}</span>; aborted{" "}
         <span data-e2e="palette-remote-aborted">
@@ -4491,7 +4539,8 @@ function CommandPaletteDemo() {
         <span data-e2e="palette-forgiving-picked">{pickedForgiving.value}</span>; theme{" "}
         <span data-e2e="palette-commands-theme">{theme.value}</span>; ran{" "}
         <span ref={log} tabIndex={-1} data-e2e="palette-commands-ran">{ran.value}</span>. One letter
-        answers slowly, longer queries quickly, “slow” never answers, “dragon” finds a long name,
+        answers slowly, longer queries quickly. Type “slow” to keep “Searching…” above the last
+        results. On a phone the label sits on the field’s lower edge. “dragon” finds a long name,
         and “boom” fails. The field above opens on “combobx”; try “ещфые” or “календарь”. In the
         commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
         lists only commands, Tab enters Account or Add a task, Backspace goes back, PageDown jumps a

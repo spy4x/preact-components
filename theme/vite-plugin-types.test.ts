@@ -21,7 +21,7 @@ const read = () => Promise.resolve("")
 
 /** One value per exported factory, each typed as Vite's own `Plugin`. */
 const plugins: Plugin[] = [
-  preactThemeCss({ stylesheet: "/static/styles.css" }),
+  preactThemeCss({ stylesheet: "/static/styles.css", imports: ["@spy4x/preact-ui/button"] }),
   requireComponentCss(),
   npmSpecifiers({ readTextFile: read }),
   denoModuleIds(),

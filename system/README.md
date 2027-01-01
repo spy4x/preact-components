@@ -25,31 +25,35 @@ Extracted from earlier source applications.
 
 ## Components
 
-| Component             | Subpath                 | Ports / key props                                                                                                                                                                                                                              |
-| --------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AccountMenu`         | `account-menu`          | `user`, `items?`, `language?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `headerHref?`, `headerKeyshortcuts?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?` |
-| `AccountTag`          | `account-menu`          | `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`                                                                                                                                                                     |
-| `AppShell`            | `app-shell`             | `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`                                                                             |
-| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`, `ariaLabel?`                                     |
-| `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
-| `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
-| `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
-| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`                                                                                                                                                       |
-| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                                      |
-| `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)                                                                                                                   |
-| `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
-| `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                                                      |
-| `Rail`                | `rail`                  | `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`                             |
-| `RailCell`            | `rail`                  | `tip`, `children`, `dataE2E?` — a slot's control with the rail's tooltip; `railFocusRing` is its ring                                                                                                                                          |
-| `RailEntry`           | `rail`                  | `item`, `place`, `variant?`, `current?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `counterWords?` — a slot's link drawn exactly as a rail entry                                                                                 |
-| `RailShell`           | `rail-shell`            | `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `sidebarTop?`, `sidebarBottom?`, `moreTab?`, `children`, `labels?`, `class?`                                                       |
-| `SyncStatus`          | `sync-status`           | `online`, `pending`, `syncing?`, `failed?`, `onRetry?`, `labels?`, `class?`                                                                                                                                                                    |
-| `SavedCopyNotice`     | `saved-copy-notice`     | `savedAt`, `formatTime?`, `labels?`, `class?`, other `<div>` attributes                                                                                                                                                                        |
-| `ConflictChooser`     | `conflict-chooser`      | `conflicts`, `onKeepMine`, `onUseTheirs`, `labels?`, `headingLevel?`, `class?`                                                                                                                                                                 |
-| `UnsentChangesDialog` | `unsent-changes-dialog` | `unsent`, `conflicts?`, `sent?`, `state?`, `onSend`, `onSignOut`, `onCancel`, `onReview`, `labels?`, `class?`                                                                                                                                  |
-| `InstallPrompt`       | `install-prompt`        | `mode`, `onInstall`, `onDismiss`, `returnFocus?`, `labels?`, `class?`                                                                                                                                                                          |
-| `PushSettings`        | `push-settings`         | `status`, `busy?`, `failed?`, `sent?`, `onEnable`, `onDisable`, `onTest?`, `labels?`, `class?`                                                                                                                                                 |
-| `SettingsLayout`      | `settings-layout`       | `title`, `href`, `sections`, `current`, `defaultSection?`, `navigate?`, `headingLevel?`, `intro?`, `children?`, `labels?`                                                                                                                      |
+Each line: the component, its subpath, then its ports and key props.
+
+<!-- generated:components:start -->
+
+- `AccountMenu` (`account-menu`): `user`, `items?`, `language?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `headerHref?`, `headerKeyshortcuts?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?`
+- `AccountTag` (`account-menu`): `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`
+- `AppShell` (`app-shell`): `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`
+- `AuthForm` (`auth-form`): `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`, `ariaLabel?`
+- `MailedCodeStep` (`mailed-code-step`): `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`
+- `SEOHead` (`seo-head`): `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`
+- `SWUpdater` (`sw-updater`): `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`
+- `Calendar` (`calendar`): `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`
+- `SiteHeader` (`site-header`): `links?`, `currentPath?`, `brand`, `actions?`, `phoneMenuFooter?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)
+- `SiteFooter` (`site-footer`): `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)
+- `Shell` (deprecated) (`shell`): `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`
+- `StateInit` (`state-init`): `data`, `id?` — paired with `readStateInit(id?, source?)`
+- `Rail` (`rail`): `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`
+- `RailCell` (`rail`): `tip`, `children`, `dataE2E?` — a slot's control with the rail's tooltip; `railFocusRing` is its ring
+- `RailEntry` (`rail`): `item`, `place`, `variant?`, `current?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `counterWords?` — a slot's link drawn exactly as a rail entry
+- `RailShell` (`rail-shell`): `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `sidebarTop?`, `sidebarBottom?`, `moreTab?`, `children`, `labels?`, `class?`
+- `SyncStatus` (`sync-status`): `online`, `pending`, `syncing?`, `failed?`, `onRetry?`, `labels?`, `class?`
+- `SavedCopyNotice` (`saved-copy-notice`): `savedAt`, `formatTime?`, `labels?`, `class?`, other `<div>` attributes
+- `ConflictChooser` (`conflict-chooser`): `conflicts`, `onKeepMine`, `onUseTheirs`, `labels?`, `headingLevel?`, `class?`
+- `UnsentChangesDialog` (`unsent-changes-dialog`): `unsent`, `conflicts?`, `sent?`, `state?`, `onSend`, `onSignOut`, `onCancel`, `onReview`, `labels?`, `class?`
+- `InstallPrompt` (`install-prompt`): `mode`, `onInstall`, `onDismiss`, `returnFocus?`, `labels?`, `class?`
+- `PushSettings` (`push-settings`): `status`, `busy?`, `failed?`, `sent?`, `onEnable`, `onDisable`, `onTest?`, `labels?`, `class?`
+- `SettingsLayout` (`settings-layout`): `title`, `href`, `sections`, `current`, `defaultSection?`, `navigate?`, `headingLevel?`, `intro?`, `children?`, `labels?`
+
+<!-- generated:components:end -->
 
 `head.ts` exports `createHeadStore`, a factory that builds a fresh signal-backed store on every
 call — see below. The pure address and breadcrumb helpers `SEOHead` runs (`normalizeCanonical`,
@@ -655,9 +659,9 @@ into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 ## The `SiteHeader` contract
 
 `SiteHeader` draws a public-site top bar: `brand` at the start; `links` in the middle from `lg`
-up, and in a `<details>` disclosure below it; an optional `actions` slot and the menu button at the
-end, always in view. Start and end follow the reading direction, so they swap sides on a
-right-to-left page. It is the public-site sibling of the app
+up, and in a `<details>` disclosure below it; an optional `actions` slot at the end, always in view,
+with the menu button beside it below `lg`. Start and end follow the reading direction, so they swap
+sides on a right-to-left page. It is the public-site sibling of the app
 shell's side navigation — that one is a signed-in app's frame, this one is a landing page's
 top bar — and the two share the mobile-panel open/close behaviour rather than each writing their
 own; see `mobile-panel.ts` below.
@@ -684,6 +688,11 @@ it — so `actions` stays exactly where it is at every width, next to the menu b
 such limit: both the desktop row and the panel call the same internal renderer over the array, so
 each gets its own markup built from data rather than the same element mounted twice.
 
+**`phoneMenuFooter` follows the phone navigation.** With links, the menu renders this slot once
+after the page links' `<nav>`. A `LanguagePicker` in `mode="links"` keeps its own landmark and
+works without scripts. Both groups scroll together when they exceed the space below the bar.
+The caller supplies any divider, spacing and link handlers. Without links the slot is ignored.
+
 **The active link is decided by exact string equality**, `href === currentPath`, and marked with
 `aria-current="page"`. A prefix match would be right for some route trees and wrong for others —
 `/docs` current while `/docs/intro` is on screen — and this component has no way to know which, so a
@@ -698,9 +707,12 @@ assistive tech on its own**, through the accessibility tree's `expanded` propert
 whatever `aria-expanded` this component also writes — proved by reading that property directly off
 `Accessibility.getPartialAXTree` rather than off the attribute this file controls. `useMobilePanel`
 (`mobile-panel.ts`) layers three things on top of the platform's own behaviour: Escape closes the
-panel and returns focus to the button, a client-side navigation on a link inside the panel closes it
+panel and returns focus to the button, a client-side navigation on a link from `links` closes it
 too, and `aria-expanded` is kept in step with the disclosure's own state as an explicit, redundant
-signal. None of the three is needed to open the panel or reach a link inside it.
+signal. `SiteHeader` adds a fourth: the panel closes when focus moves out of it. None of the four is
+needed to open the panel or reach a link inside it. On a page that never hydrates `SiteHeader`,
+`MenuEscape` from `@spy4x/preact-ui/menu-escape` closes the menu that holds focus on Escape, and
+closes it when focus moves out.
 
 **The menu and its links are touch targets.** The menu button is 44 px square on a phone and 36 px
 from `sm` up, and draws `Button`'s focus ring on keyboard focus. Each link in the panel is at least
@@ -716,6 +728,11 @@ panel is the visitor asking to go somewhere else — under a client-side router,
 leaves the page, but `close(false)` still runs, and it does not pull focus back to a button the
 visitor has already moved past. `mobile-panel.ts`'s own doc names this as the reason `close` takes a
 `returnFocus` argument instead of always returning it.
+
+**The menu closes when focus leaves it.** Tab past its last link, or Shift+Tab from the menu button,
+closes the panel, so it never hides the control that focus reached. Focus stays on that control. The
+panel stays open while focus moves between the button and the links, when the person switches to
+another window, and while a modal dialog opened from the panel has focus.
 
 **Escape closes the menu only while focus is inside it.** The listener lives on `document` so it
 can hear a press from anywhere in the panel, but it acts only when the key event's own target sits

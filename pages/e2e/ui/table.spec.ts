@@ -157,6 +157,35 @@ function stackedTableSpecs(): Spec[] {
   ]
 }
 
+/** `stacked="lg"`: a tablet still gets the cards with their labels, a laptop the ordinary table. */
+function stackedUpToLgSpec(): Spec {
+  return {
+    name: 'Table stacked="lg": cards with labels at 768px, an ordinary table at 1024px',
+    pageId: "ui",
+    run: async (page) => {
+      const rows = page.locator('#demo-Table [data-e2e="ui-guide-stacked-lg-row"]')
+      const seen: string[] = []
+      for (const [width, lines, labels] of [[768, COLUMNS, COLUMNS], [1024, 1, 0]]) {
+        await page.setViewportSize({ width, height: 800 })
+        await rows.first().waitFor()
+        const row = await rows.first().evaluate((node) => ({
+          lines: new Set([...node.children].map((cell) => cell.getBoundingClientRect().top)).size,
+          labels: [...node.querySelectorAll('td > span[aria-hidden="true"].lg\\:hidden')]
+            .filter((label) => label.getBoundingClientRect().width > 0).length,
+        }))
+        if (row.lines !== lines || row.labels !== labels) {
+          throw new Error(
+            `at ${width}px: ${row.lines} lines and ${row.labels} labels, ` +
+              `expected ${lines} and ${labels}`,
+          )
+        }
+        seen.push(`${width}px: ${row.lines} lines, ${row.labels} labels`)
+      }
+      return seen.join("; ")
+    },
+  }
+}
+
 /**
  * A short `Table` ends right under its last row, with no fixed minimum height leaving an empty
  * band below the table (#1799).
@@ -196,5 +225,6 @@ function shortTableHeightSpec(): Spec {
 
 export const specs: readonly Spec[] = [
   ...stackedTableSpecs(),
+  stackedUpToLgSpec(),
   shortTableHeightSpec(),
 ]

@@ -1,4 +1,11 @@
 import { join } from "@spy4x/preact-cn/join"
+import {
+  BUTTON_ICON,
+  BUTTON_ICON_MD,
+  BUTTON_LAYOUT,
+  BUTTON_LOOK,
+  BUTTON_SPACED_LAYOUT,
+} from "./plain-classes.ts"
 
 /**
  * Visual role of a `Button`. `"danger-ghost"` is the quiet destructive action: transparent
@@ -16,10 +23,6 @@ export type ButtonVariant =
 
 /** Control height and text scale of a `Button`. */
 export type ButtonSize = "sm" | "md" | "lg"
-
-const baseLayout = "inline-flex items-center justify-center"
-const baseLook =
-  "rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
 
 const edge = "border border-button"
 const neutral = "text-foreground hover:bg-hover"
@@ -44,7 +47,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   outline:
     `${edge} bg-surface ${neutral} aria-pressed:bg-selected-soft aria-pressed:border-selected`,
   ghost: `bg-transparent ${neutral}`,
-  icon: "bg-transparent text-muted hover:bg-hover hover:text-foreground",
+  icon: BUTTON_ICON,
   danger: "bg-danger-fill text-danger-fill-foreground hover:bg-danger-fill-hover",
   "danger-ghost": "bg-transparent text-danger hover:bg-danger-soft",
 }
@@ -55,9 +58,12 @@ const sizeClasses: Record<ButtonSize | "none", string> = {
   // is one height: at least 44 px on a phone, the tap target of the house design language, and
   // 32, 36 and 40 px for `sm`, `md` and `lg` from the `sm` breakpoint up. The padding only spaces
   // text that wraps past that height.
-  // `sm` sets its phone size with `max-sm:`: callers pass `min-h-9`, which `tailwind-merge`
+  // `sm` sets its phone height with `max-sm:`: callers pass `min-h-9`, which `tailwind-merge`
   // replaces only at the same breakpoint, so an `sm:min-h-8` here would win over it on a desktop.
-  sm: "min-h-8 max-sm:min-h-11 max-sm:min-w-11 px-2 py-1 text-xs",
+  // Its width is plain `min-w-11` so a caller's `min-w-48` (`DateRangePicker`) or `min-w-0`
+  // (`FilterBar`) replaces it at all widths through `tailwind-merge`, instead of sitting beside
+  // a `max-sm:min-w-11` that comes later in the stylesheet and wins on a phone.
+  sm: "min-h-8 max-sm:min-h-11 min-w-11 px-2 py-1 text-xs",
   md: "min-h-11 px-3 py-1 text-sm sm:min-h-9",
   lg: "min-h-11 px-4 py-1 text-base sm:min-h-10",
 }
@@ -65,7 +71,7 @@ const sizeClasses: Record<ButtonSize | "none", string> = {
 const iconSizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
   sm: "size-8 max-sm:size-11",
-  md: "size-11 sm:size-9",
+  md: BUTTON_ICON_MD,
   lg: "size-11 sm:size-10",
 }
 
@@ -79,10 +85,11 @@ const iconSizeClasses: Record<ButtonSize | "none", string> = {
  *
  * @param variant Visual role, defaults to `"primary"`.
  * @param size Control height, defaults to `"md"`, which is at least 44 px on a phone and 36 px
- *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is at least 44 by
- *   44 px on a phone and 32 px from `sm` up. Every variant is the same height at a size. The `icon`
- *   variant maps it to a square box. `"none"` adds no padding, gap, text size, minimum height or
- *   box size.
+ *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is at least 44 px
+ *   wide (replaced by a caller's `min-w-*`), at least 44 px tall on a phone and 32 px tall from
+ *   `sm` up. Every variant is the same height at a size. The `icon` variant maps it to a square
+ *   box (44 px on a phone, 32 px from `sm` up). `"none"` adds no padding, gap, text size, minimum
+ *   height or box size.
  * @param className Extra utilities supplied by the caller, appended last.
  * @returns The `class` attribute value.
  */
@@ -92,10 +99,8 @@ export function buttonClassesJoined(
   className?: string,
 ): string {
   return join(
-    baseLayout,
-    // Every size has the same gap; `"none"` adds none.
-    size !== "none" && "gap-2",
-    baseLook,
+    size === "none" ? BUTTON_LAYOUT : BUTTON_SPACED_LAYOUT,
+    BUTTON_LOOK,
     variantClasses[variant],
     variant === "icon" ? iconSizeClasses[size] : sizeClasses[size],
     className,

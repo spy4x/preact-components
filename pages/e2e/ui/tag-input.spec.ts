@@ -1,7 +1,156 @@
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `TagInput: focus in a scrolling cell (${colorScheme})`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      const input = page.locator("#guide-tag-input")
+      const field = input.locator("..")
+      const remove = field.getByRole("button")
+      const disabled = page.locator("#guide-tag-input-disabled")
+      if (!await disabled.isDisabled()) throw new Error("the disabled input is enabled")
+      await input.focus()
+      const ring = await field.evaluate((node) => getComputedStyle(node).outline)
+      await input.press("Shift+Tab")
+      const chip = await remove.evaluate((button) => {
+        const { width, height } = button.getBoundingClientRect()
+        return button.matches(":focus-visible") && width === 44 && height === 44 &&
+          getComputedStyle(button).boxShadow !== "none"
+      })
+      if (!chip) throw new Error("the 44px remove button lost its keyboard focus cue")
+
+      // A cell flush with its scrollport clips every pixel outside the field.
+      const height = await field.evaluate((node) => {
+        const scroll = document.createElement("div")
+        scroll.style.cssText = "overflow:auto;width:290px"
+        const table = document.createElement("table")
+        table.style.cssText = "table-layout:fixed;width:100%;border-spacing:0"
+        const cell = table.insertRow().insertCell()
+        cell.style.padding = "0"
+        node.before(scroll)
+        scroll.append(table)
+        cell.append(node)
+        return node.getBoundingClientRect().height
+      })
+      await remove.focus()
+      await page.keyboard.press("Tab")
+      await page.keyboard.press("h")
+      if (await input.inputValue() !== "h") throw new Error("Tab missed the input")
+      await field.evaluate((node, { ring, height }) => {
+        const style = getComputedStyle(node)
+        if (
+          style.outlineStyle !== "solid" || style.outlineWidth !== "2px" ||
+          style.outlineOffset !== "-3px" || style.outline !== ring ||
+          style.outlineColor === style.backgroundColor
+        ) {
+          throw new Error(
+            `expected focus inside the border, got ${style.outline} at ${style.outlineOffset}`,
+          )
+        }
+        if (node.getBoundingClientRect().height !== height) {
+          throw new Error("focus changed the field height")
+        }
+      }, { ring, height })
+      // Keep the same content: committing another chip on blur can wrap it to a new row.
+      await input.press("Backspace")
+      await input.press("Tab")
+      await field.evaluate((node, height) => {
+        if (getComputedStyle(node).outlineStyle !== "none") {
+          throw new Error("focus remained after Tab")
+        }
+        if (node.getBoundingClientRect().height !== height) {
+          throw new Error("blur changed the field height")
+        }
+      }, height)
+      await axeCleanIn(page, "#demo-TagInput")
+    },
+  })),
+  ...[390, 1440].flatMap((width) =>
+    ["ltr", "rtl"].map((dir): Spec => ({
+      name: `TagInput in a scrolling cell at ${width}px ${dir} keeps suggestions reachable`,
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 820 })
+        const input = page.locator("#guide-tag-input")
+        const list = page.locator("#guide-tag-input-listbox")
+        const tags = page.locator('#demo-TagInput [data-e2e="controlled-value"]')
+        const height = await input.evaluate(async (node, { dir, width }) => {
+          await document.fonts.ready
+          const root = node.closest(".relative")!
+          const scroller = document.createElement("div")
+          scroller.style.cssText =
+            "position:fixed;left:32px;width:290px;height:60px;overflow:auto;z-index:99"
+          scroller.style.top = width === 390 ? "350px" : "760px"
+          root.before(scroller)
+          const table = document.createElement("table")
+          table.dir = dir
+          table.style.cssText = "table-layout:fixed;width:100%;margin-bottom:100px"
+          scroller.append(table)
+          const cell = table.insertRow().insertCell()
+          cell.style.overflow = "auto"
+          cell.append(root)
+          return cell.offsetHeight
+        }, { dir, width })
+        await input.fill("h")
+        const layout = await list.evaluate((node) => {
+          const cell = node.closest("td")!
+          const field = cell.querySelector("input")!.parentElement!.getBoundingClientRect()
+          const box = node.getBoundingClientRect()
+          return {
+            height: cell.offsetHeight,
+            layered: node.matches(":popover-open"),
+            aligned: Math.abs(field.left - box.left) < 1 && Math.abs(field.right - box.right) < 1,
+            gap: innerWidth === 390 ? box.top - field.bottom : field.top - box.bottom,
+          }
+        })
+        if (
+          layout.height !== height || !layout.layered || !layout.aligned ||
+          Math.abs(layout.gap - 4) >= 1
+        ) throw new Error(`Clipped or misplaced suggestions: ${JSON.stringify(layout)}`)
+        await expectNotCovered(list)
+        const home = list.getByRole("option", { name: "home" })
+        const reachable = await home.evaluate((option) => {
+          const box = option.getBoundingClientRect()
+          return option.contains(
+            document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+          )
+        })
+        if (!reachable) throw new Error("The center of the home suggestion is covered")
+        await axeCleanIn(page, "#guide-tag-input-listbox")
+        await page.keyboard.press("Escape")
+        await list.waitFor({ state: "hidden" })
+        await tags.getByText("tags: work", { exact: true }).waitFor()
+        await input.click()
+        await list.evaluate((node) => {
+          node.style.maxHeight = "100px"
+          node.scrollTop = 20
+        })
+        await page.waitForFunction(() =>
+          document.querySelector("#guide-tag-input-listbox:popover-open")!.scrollTop > 0
+        )
+        await home.click()
+        await tags.getByText("tags: work, home", { exact: true }).waitFor()
+        await input.and(page.locator(":focus")).waitFor()
+        await input.fill("err")
+        await page.keyboard.press("ArrowDown")
+        await page.keyboard.press("Enter")
+        await tags.getByText("tags: work, home, errand", { exact: true }).waitFor()
+        await input.press("ArrowDown")
+        await list.waitFor()
+        await input.evaluate((node) => node.closest("table")!.parentElement!.scrollBy(0, 20))
+        await list.waitFor({ state: "hidden" })
+        await input.press("ArrowDown")
+        await list.waitFor()
+        await input.evaluate((node) => node.closest("tr")!.remove())
+        await page.locator(":popover-open").waitFor({ state: "hidden" })
+      },
+    }))
+  ),
   {
     name:
       "TagInput: a held Backspace clears the typed text and removes no tag, and the next fresh press removes the last tag",
@@ -637,6 +786,50 @@ export const specs: readonly Spec[] = [
         await input.press("Escape")
         await input.blur()
       }
+    },
+  },
+  {
+    name:
+      "TagInput: text typed before hydration satisfies the required field and submits once (#2906)",
+    pageId: "ui",
+    run: async (page) => {
+      const form = page.locator(`[data-e2e="required-form"]`)
+      const input = form.locator("#guide-required-tags")
+      const chips = form.getByRole("button", { name: /^Remove tag / })
+      let typed = false
+      const { before, after } = await beforeAndAfterHydration(page, async () => {
+        if (!typed) {
+          typed = true
+          await input.fill("early")
+          // Focus left here would turn the draft into a tag when the next field takes it.
+          await input.blur()
+        }
+        return await input.inputValue()
+      })
+      if (before !== "early") throw new Error(`the field held "${before}" before hydration`)
+      if (after !== "early") throw new Error(`hydration left "${after}" in the field`)
+
+      // Picking a city needs the hydrated form, so the field has read its text by the check below.
+      await form.locator("#guide-required-price").fill("12")
+      await form.locator("#guide-required-city").click()
+      await form.getByRole("option", { name: "Lisbon", exact: true }).click()
+      await form.getByRole("radio", { name: "Express", exact: true }).check()
+      const value = await input.inputValue()
+      const valid = await input.evaluate((node) => (node as HTMLInputElement).checkValidity())
+      const early = await chips.count()
+      if (value !== "early" || !valid || early !== 0) {
+        throw new Error(`before submit: field "${value}", valid ${valid}, ${early} tags`)
+      }
+
+      await form.locator(`[data-e2e="required-submit"]`).click()
+      await form.getByRole("button", { name: "Remove tag early", exact: true }).waitFor()
+      // The reload started the count at 0.
+      await form.getByText("submits: 1", { exact: true }).waitFor()
+      const count = await chips.count()
+      const left = await input.inputValue()
+      if (count !== 1 || left !== "") throw new Error(`submit left ${count} tags and "${left}"`)
+
+      await form.locator(`[data-e2e="required-reset"]`).click()
     },
   },
 ]

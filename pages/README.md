@@ -281,7 +281,9 @@ not run in CI before the merge: run them before review (`verify --component=<nam
 `--grep="<spec name>"`). A failure that gets through shows in the hourly run on `main` and its
 issue.
 
-**Rollback:** to run browser checks on every pull request again, revert the squash commit of
+**Rollback:** to run browser checks on every pull request again, revert
+[the spec selection cleanup](https://github.com/spy4x/preact-components/pull/2842) first. It
+removed helpers the old planner needs. Then revert
 [the change that stopped them](https://github.com/spy4x/preact-components/pull/2817) through a
 pull request (`git revert <commit>`). The required checks need no change.
 

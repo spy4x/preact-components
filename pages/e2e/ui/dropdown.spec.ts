@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { hold } from "../../checks/harness.ts"
@@ -115,6 +116,7 @@ function itemFocusRingSpecs(): Spec[] {
       await page.keyboard.press("ArrowDown")
       await page.keyboard.press("ArrowDown")
       const button = await ring("Delete")
+      await axeCleanIn(page, `#demo-Dropdown [role="menu"][aria-label="Row actions"]`)
       const seen = JSON.stringify({ link, button })
       for (const item of [link, button]) {
         const { style, width, offset, color, radius } = item.ring
@@ -1088,6 +1090,164 @@ function bottomTabBarSpecs(): Spec[] {
 }
 
 export const specs: readonly Spec[] = [
+  ...[390, 1440].flatMap((width) =>
+    ["ltr", "rtl"].map((dir): Spec => ({
+      name: `Dropdown above a scrolling cell at ${width}px ${dir}: all actions stay reachable`,
+      pageId: "ui",
+      colorScheme: dir === "ltr" ? "light" : "dark",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 820 })
+        const card = page.locator("#demo-Dropdown")
+        const trigger = card.locator('button[aria-label="Row actions"]')
+        const height = await trigger.evaluate(async (button, { dir, width }) => {
+          await document.fonts.ready
+          const root = button.parentElement!
+          const table = document.createElement("table")
+          table.dir = dir
+          table.style.cssText = "position:fixed;left:32px;width:290px;table-layout:fixed;z-index:99"
+          table.style.top = width === 390 ? "350px" : "740px"
+          root.before(table)
+          const cell = table.insertRow().insertCell()
+          cell.style.cssText = "overflow:auto;text-align:center"
+          cell.append(root)
+          return cell.offsetHeight
+        }, { dir, width })
+        const menu = card.getByRole("menu", { name: "Row actions", exact: true })
+        const last = menu.getByRole("menuitem", { name: "Delete" })
+        await trigger.click()
+        await menu.locator(":focus").waitFor()
+        const layout = await menu.evaluate((panel) => {
+          const cell = panel.closest("td")!
+          const box = panel.getBoundingClientRect()
+          const root = panel.parentElement!.getBoundingClientRect()
+          return {
+            height: cell.offsetHeight,
+            scroll: cell.scrollTop,
+            layered: panel.matches(":popover-open"),
+            gap: Math.max(root.top - box.bottom, box.top - root.bottom),
+            end: getComputedStyle(cell).direction === "rtl"
+              ? root.left - box.left
+              : root.right - box.right,
+            up: box.bottom < root.top,
+          }
+        })
+        if (
+          !layout.layered || layout.height !== height || layout.scroll ||
+          Math.abs(layout.end) > 1 ||
+          layout.up !== (width === 1440) || Math.abs(layout.gap - 8) > 1
+        ) {
+          throw new Error(`Menu out of place above the ${height}px cell: ${JSON.stringify(layout)}`)
+        }
+        await expectNotCovered(trigger)
+        await expectNotCovered(last)
+        await axeCleanIn(page, '#demo-Dropdown [role="menu"][aria-label="Row actions"]')
+        await page.keyboard.press("ArrowUp")
+        if (!await last.evaluate((item) => item.matches(":focus"))) {
+          throw new Error("ArrowUp missed Delete")
+        }
+        await page.keyboard.press("Escape")
+        if (!await trigger.evaluate((button) => button.matches(":focus"))) {
+          throw new Error("Escape lost focus")
+        }
+        await trigger.click()
+        await last.click()
+        if (await menu.isVisible()) throw new Error("Delete left the menu open")
+        if (width === 390) {
+          await page.setViewportSize({ width, height: 270 })
+          const up = dir === "ltr"
+          await trigger.evaluate((button, up) => {
+            button.closest("table")!.style.top = up ? "120px" : "76px"
+            document.documentElement.style.scrollPaddingBottom = up ? "0px" : "32px"
+          }, up)
+          await trigger.press("Enter")
+          await menu.locator(":focus").waitFor()
+          await axeCleanIn(page, '#demo-Dropdown [role="menu"][aria-label="Row actions"]')
+          await page.keyboard.press("ArrowUp")
+          const short = await last.evaluate((item) => {
+            const panel = item.closest('[role="menu"]')!
+            const box = panel.getBoundingClientRect()
+            const root = panel.parentElement!.getBoundingClientRect()
+            return {
+              top: box.top,
+              bottom: box.bottom,
+              gap: Math.max(root.top - box.bottom, box.top - root.bottom),
+              focused: item.matches(":focus"),
+              scroll: panel.scrollTop,
+              cell: panel.closest("td")!.scrollTop,
+            }
+          })
+          if (
+            !short.focused || !short.scroll || short.cell || Math.abs(short.gap - 8) > 1 ||
+            (up ? short.top !== 0 : short.bottom !== 238)
+          ) throw new Error(`Short menu missed the available space: ${JSON.stringify(short)}`)
+          await expectNotCovered(trigger)
+          await expectNotCovered(last)
+          await last.click()
+          if (await menu.isVisible()) throw new Error("Delete left the short menu open")
+        }
+        await trigger.click()
+        await menu.locator(":focus").waitFor()
+        await trigger.evaluate(async (button) => {
+          const cell = button.closest("td")!
+          cell.appendChild(document.createElement("div")).style.width = "500px"
+          cell.scrollLeft = getComputedStyle(cell).direction === "rtl" ? -20 : 20
+          if (!cell.scrollLeft) throw new Error("The test cell did not scroll")
+          await new Promise(requestAnimationFrame)
+          await new Promise(requestAnimationFrame)
+        })
+        if (await menu.isVisible()) throw new Error("Scrolling left the menu behind")
+        await trigger.click()
+        await menu.locator(":focus").waitFor()
+        if (
+          await menu.evaluate((panel) => {
+            panel.closest("tr")!.remove()
+            return panel.matches(":popover-open") || panel.getClientRects().length > 0
+          })
+        ) throw new Error("Removing the row left the menu behind")
+      },
+    }))
+  ),
+  {
+    name: "Dropdown above a scrolling cell keeps panelClasses overflow-y-auto scrollable",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const trigger = page.locator('#demo-FilterBar button[data-e2e="filter-event"]')
+      await trigger.evaluate((button) => {
+        const root = button.parentElement!
+        const table = document.createElement("table")
+        table.style.cssText =
+          "position:fixed;top:120px;left:32px;width:290px;table-layout:fixed;z-index:99"
+        root.before(table)
+        const cell = table.insertRow().insertCell()
+        cell.style.cssText = "overflow:auto"
+        cell.append(root)
+      })
+      await trigger.click()
+      const menu = page.locator('#demo-FilterBar [role="menu"][aria-label="Event"]')
+      await menu.waitFor()
+      const state = await menu.evaluate((inner) => {
+        const node = inner.parentElement!
+        node.scrollTop = node.scrollHeight
+        return {
+          layered: node.matches(":popover-open"),
+          overflowY: getComputedStyle(node).overflowY,
+          scrollHeight: node.scrollHeight,
+          clientHeight: node.clientHeight,
+          scrollTop: node.scrollTop,
+        }
+      })
+      if (
+        !state.layered || state.overflowY !== "auto" ||
+        state.scrollHeight <= state.clientHeight || state.scrollTop <= 0
+      ) {
+        throw new Error(
+          `Scrollable dropdown panel lost overflow scrolling: ${JSON.stringify(state)}`,
+        )
+      }
+      await page.keyboard.press("Escape")
+    },
+  },
   ...nestedSpecs,
   ...dropdownSheetSpecs(),
   ...bottomTabBarSpecs(),

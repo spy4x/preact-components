@@ -24,7 +24,7 @@ const CALLER_CLASSES = [undefined, "mt-2", "px-8", "size-12 text-lg"]
  * for the primary fill tokens (#1797), for the pressed toggle's look (#1747) and for the 44 px phone
  * size of `sm` (#2818). Recompute it only for a deliberate change to a button's look.
  */
-const CLASSES_BEFORE_THE_MOVE = "c4200a80de790fd463311553247979cb166c3bfe688134eb3cdd53462cea64c4"
+const CLASSES_BEFORE_THE_MOVE = "050eb7a5ed3d97469767f02d78cfc9d775978be7811c7c091debf632ace17f8d"
 
 describe("buttonClasses", () => {
   it("composes every variant, size and caller class as it did before the move", async () => {
@@ -83,12 +83,23 @@ describe("buttonClassesJoined", () => {
   })
 
   it("makes an sm button at least 44 by 44 px on a phone and 32 px from sm up", () => {
-    expect(buttonClassesJoined("primary", "sm").split(" ")).toEqual(
-      expect.arrayContaining(["min-h-8", "max-sm:min-h-11", "max-sm:min-w-11"]),
+    const classes = buttonClassesJoined("primary", "sm").split(" ")
+    expect(classes).toEqual(
+      expect.arrayContaining(["min-h-8", "max-sm:min-h-11", "min-w-11"]),
     )
+    expect(classes).not.toContain("max-sm:min-w-11")
     expect(buttonClassesJoined("icon", "sm").split(" ")).toEqual(
       expect.arrayContaining(["size-8", "max-sm:size-11"]),
     )
+  })
+
+  it("replaces min-w-11 when a caller passes its own min-w utility on an sm button", () => {
+    for (const minWidth of ["min-w-48", "min-w-0"]) {
+      const classes = buttonClasses("primary", "sm", minWidth).split(" ")
+      expect(classes).toContain(minWidth)
+      expect(classes).not.toContain("min-w-11")
+      expect(classes).not.toContain("max-sm:min-w-11")
+    }
   })
 
   it("keeps a caller's own desktop height on an sm button", () => {

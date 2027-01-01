@@ -451,8 +451,7 @@ export default {
   "Kbd.then": "ثم",
   "Kbd.up": "السهم للأعلى",
   "LanguageDialog.closeLabel": "إغلاق",
-  "LanguageDialog.description":
-    "لغة القوائم والأزرار والرسائل. أما التواريخ والأرقام فتتبع إعداد «التنسيقات».",
+  "LanguageDialog.description": "لغة القوائم والأزرار والرسائل.",
   "LanguageDialog.done": "تم",
   "LanguageDialog.title": "اللغة",
   "LanguagePicker.automatic": "تلقائي: {language}، حسب لغة هذا الجهاز",
@@ -541,6 +540,7 @@ export default {
   "PlanCard.manage": "إدارة الفوترة",
   "PlanCard.pastDue": "تعذّرت آخر دفعة. حدّث طريقة الدفع لتحافظ على خطتك.",
   "PlanCard.pending": "لحظة من فضلك…",
+  "PlanCard.recommendation": "موصى بها",
   "PlanCard.renews": "تتجدد في {date}",
   "PlanCard.status.active": "نشطة",
   "PlanCard.status.canceled": "ملغاة",
