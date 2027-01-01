@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { ComponentChildren } from "preact"
 import { render } from "preact-render-to-string"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { createFormatters } from "@spy4x/time/format"
 import en from "./i18n/en.ts"
@@ -83,6 +84,30 @@ describe("MoneyDisplay", () => {
   it("keeps colorNegative working as the negative tone", () => {
     const html = inRegion("en-US", <MoneyDisplay amount={-500} currency="USD" colorNegative />)
     expect(html).toContain("text-danger")
+  })
+
+  it("keeps US$ whole and the sign on the number in Arabic, from locale and from FormatContext", () => {
+    const cases = [
+      [{ amount: 5420 }, "\u200f54.20\u00a0US$\u200e"],
+      [{ amount: -5420, tone: "negative" }, "\u200f\u200e-54.20\u200f\u00a0US$\u200e"],
+      [{ amount: 5420, tone: "signed" }, "\u200f\u200e+54.20\u200f\u00a0US$\u200e"],
+      [{ amount: -5420, tone: "signed" }, "\u200f\u200e-54.20\u200f\u00a0US$\u200e"],
+      [{ amount: 0, tone: "signed" }, "\u200f0.00\u00a0US$\u200e"],
+    ] as const
+    for (const [props, text] of cases) {
+      expect(inRegion("ar", <MoneyDisplay {...props} currency="USD" />)).toContain(`>${text}<`)
+      expect(inRegion("en-US", <MoneyDisplay {...props} currency="USD" locale="ar" />))
+        .toContain(`>${text}<`)
+    }
+  })
+
+  it("shows formatMoney's own text in left-to-right regions", () => {
+    for (const locale of ["en-US", "de-DE"]) {
+      for (const amount of [5420, -5420, 0]) {
+        expect(inRegion(locale, <MoneyDisplay amount={amount} currency="USD" />))
+          .toContain(`>${formatMoney(amount, "USD", locale)}<`)
+      }
+    }
   })
 
   it("draws tabular figures and passes the caller's class through beside the tone colour", () => {

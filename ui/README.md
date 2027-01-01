@@ -116,7 +116,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ImportMapper` (`import-mapper`): `header` (`null` without one), `sample`, `fields` (`{ key, label, required?, numeric? }`), `value` (field key → column index or `null`), `onChange(key, column)`, `errors?`, `settings?` (`{ key, label, value, options, error? }`), `onSettingsChange?`, `preview` (`{ line, values, errors? }`), `rowCount?`, `pending?`, `labels?`, `id?` — the middle of an import screen: file settings, a column per field, a checked preview
 - `Input` (`input`): native input attrs, `class` (merged); forwards `ref`; `dir="ltr"` on an e-mail, URL or password input, by `type` or `autocomplete`; `dir="auto"` on a username one
 - `InputButton` (`input-button`): `icon`, `iconLabel`, `onClick?`, native input attrs; forwards `ref` to the input
-- `Isolated` (`bdi`): `message` (the sentence, as a label function of the value), `value` — the value drawn in a `<bdi translate="no">`; `isolate(value)` does the same for plain text
+- `Isolated` (`bdi`): `message` (the sentence, as a label function of the value), `value` — the value drawn in a `<bdi translate="no">`; `isolate(value)` does the same for plain text; `bidiAmount(text)` keeps `US$` whole in a formatted right-to-left amount
 - `Kbd` (`kbd`): `keys` (`"mod+k"`, `"g t"`) or `children`, `apple?`, `labels?`
 - `InlineEdit` (`inline-edit`): `value`, `onSave(value, opened)` (may return a promise; `opened` is the value when the field opened), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
 - `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; Move menu, touch or mouse drag, and keyboard moves
@@ -2104,7 +2104,8 @@ lacks its own, such as `8` for `BTC`.
 no role or label of its own. `tone="negative"` colours a negative amount with the danger token;
 `tone="signed"` adds a `+` to income in the success colour and keeps the minus sign of spending in
 the danger colour, and zero gets neither. `colorNegative` still works as `tone="negative"`. Every
-other style is the caller's `class`.
+other style is the caller's `class`. In a right-to-left region its text also carries the invisible
+marks of `bidiAmount` (`@spy4x/preact-ui/bdi`), so Arabic shows `US$` whole.
 
 `MoneyInput` shows the currency code inside its bordered box, after the amount, tied to the input by
 `aria-describedby` with a hidden "Currency: Euro" when `Intl` knows the name. `class` styles
@@ -2208,6 +2209,18 @@ import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 
 <Isolated message={(name) => `Delete ${name}?`} value={file.name} />
 <button aria-label={`Remove ${isolate(file.name)}`}>×</button>
+```
+
+`bidiAmount(text)` adds the invisible marks an amount needs on a right-to-left page, where a plain
+one shows `US$ -54.20` as `$-54.20 US`. `MoneyDisplay` and the plan prices use it already; call it
+for an amount inside a sentence or a label. Left-to-right amounts come back as they are. Keep the
+marks out of text that is copied, compared or put in an input:
+
+```tsx
+import { formatMoney } from "@spy4x/platform/universal/money"
+import { bidiAmount } from "@spy4x/preact-ui/bdi"
+
+<button aria-label={`حذف ${bidiAmount(formatMoney(-5420, "USD", "ar"))}`}>×</button>
 ```
 
 ## When and OnDay
