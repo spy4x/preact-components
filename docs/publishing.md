@@ -60,12 +60,13 @@ steps changes the recipe in the same pull request. By hand, the steps are:
    example that names an older major of a published package, the ones `docs-claims.test.ts`
    checks. This includes `N.x` and `X.Y.Z-rc.1` style prereleases in package examples. Review the root
    README's publication status, version mentions in prose and links by hand. The task leaves
-   those alone unless they contain a package specifier. The task also rewrites `llms/<package>.txt`
-   ([`maintaining.md`](./maintaining.md#generated-llms-files)); commit those files with the bump. It
-   writes nothing when it refuses the version or an export has no usable summary. If it is
-   interrupted while writing, a rerun can refuse the version as not greater: run
-   `git checkout . && git clean -f llms/` first. `pages/` has no `name` and is
-   never published. The second command
+   those alone unless they contain a package specifier. The task also adds new components to the
+   package READMEs ([`maintaining.md`](./maintaining.md#component-lists-in-the-readmes)) and rewrites
+   `llms/<package>.txt` ([`maintaining.md`](./maintaining.md#generated-llms-files)); commit those
+   files with the bump. It writes nothing when it refuses the version, an export has no usable
+   summary or a README's list markers are wrong. If it is interrupted while writing, a rerun can
+   refuse the version as not greater: run `git checkout . && git clean -f llms/` first. `pages/` has
+   no `name` and is never published. The second command
    lists the versions the packages declare, and must print exactly one line:
 
    ```bash

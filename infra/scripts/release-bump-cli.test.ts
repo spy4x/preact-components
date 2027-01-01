@@ -1,10 +1,16 @@
 import { expect } from "@std/expect"
+import { CATALOGUED } from "./export-lists.ts"
 import { PUBLISHED_PACKAGES } from "./private-names.ts"
 
 const DOC = "docs/usage.md"
 
 /** Source of a package whose one export carries `summary` as its JSDoc. */
 const source = (summary: string) => `/** ${summary} */\nexport function clamp(): void {}\n`
+
+/** A package README whose component list holds `lines`, after a doc example of version `example`. */
+const readme = (example: string, lines: string) =>
+  `jsr:@spy4x/preact-theme@^${example}/lint\n\n## Components\n\n` +
+  `<!-- generated:components:start -->\n\n${lines}<!-- generated:components:end -->\n\nAfter.\n`
 
 /** Runs `use` in a temporary workspace that holds the real scripts and one small export a package. */
 async function inWorkspace(use: (root: string) => Promise<void>): Promise<void> {
@@ -41,6 +47,9 @@ async function inWorkspace(use: (root: string) => Promise<void>): Promise<void> 
       const config = { name: `@spy4x/preact-${pkg}`, version: "18.0.0", exports: "./mod.ts" }
       await Deno.writeTextFile(`${root}/${pkg}/deno.json`, JSON.stringify(config, null, 2))
       await Deno.writeTextFile(`${root}/${pkg}/mod.ts`, source("Keeps a value in range."))
+    }
+    for (const pkg of CATALOGUED) {
+      await Deno.writeTextFile(`${root}/${pkg}/README.md`, readme("18.x", ""))
     }
     await Deno.writeTextFile(`${root}/${DOC}`, "jsr:@spy4x/preact-theme@^18.x/lint")
     await Deno.writeTextFile(`${root}/llms/cn.txt`, "old\thelper\t@spy4x/preact-cn\tOld.\n")
@@ -89,6 +98,33 @@ Deno.test("release-bump writes every package config, stale doc example and llms 
     ]))
     // `gone.txt`, of a package no longer published, is deleted.
     expect(await readTree(`${root}/llms`)).toEqual(llms)
+  })
+})
+
+Deno.test("release-bump adds missing components to a README whose doc example it also bumps", async () => {
+  await inWorkspace(async (root) => {
+    const widgets = ["Alpha", "Widget", "Zeta"].map((name) =>
+      `/** Draws ${name}. */\nexport function ${name}(): null {\n  return null\n}\n`
+    )
+    await Deno.writeTextFile(`${root}/ui/mod.ts`, widgets.join("\n"))
+    await Deno.writeTextFile(`${root}/ui/README.md`, readme("18.x", "- `Widget`: `value`\n\n"))
+    const { code, stderr } = await bump(root, "19.2.0")
+    expect(code, stderr).toBe(0)
+    expect(await Deno.readTextFile(`${root}/ui/README.md`)).toBe(
+      readme("19.2.0", "- `Alpha`: Draws Alpha.\n- `Widget`: `value`\n- `Zeta`: Draws Zeta.\n\n"),
+    )
+    expect(await Deno.readTextFile(`${root}/map/README.md`)).toBe(readme("19.2.0", ""))
+  })
+})
+
+Deno.test("release-bump writes nothing when a README has no component markers", async () => {
+  await inWorkspace(async (root) => {
+    await Deno.writeTextFile(`${root}/map/README.md`, "## Components\n")
+    const before = await readTree(root)
+    const { code, stderr } = await bump(root, "19.2.0")
+    expect(await readTree(root)).toEqual(before)
+    expect(stderr).toContain("map/README.md needs exactly one")
+    expect(code).toBe(1)
   })
 })
 
