@@ -95,6 +95,7 @@ export function WindowedTable<T>({
 
   const { index, rowProps } = useRowCursor({
     count: rows.length,
+    rowKeys: bodyKeys,
     enabled: !!cursor && cursor.enabled !== false,
     onOpen: (i) => cursor?.onOpen(rows[i]),
   })
@@ -155,9 +156,15 @@ export function WindowedTable<T>({
   }, [probe])
 
   // Include a requested destination in this commit even when it is far outside the viewport.
-  const previous = useRef(-1)
+  // Track the row's key so prepending or reordering does not scroll to the shifted index.
+  const highlightedKey = index >= 0 ? items[index].key : undefined
+  const previousKey = useRef<string | undefined>(undefined)
   const request = focusKey !== undefined && focusKey !== previousFocus.current
-  const destination = request ? bodyKeys.indexOf(focusKey) : index !== previous.current ? index : -1
+  const destination = request
+    ? bodyKeys.indexOf(focusKey)
+    : highlightedKey !== undefined && highlightedKey !== previousKey.current
+    ? index
+    : -1
   if (destination >= 0 && !visible.includes(destination)) {
     visible.push(destination)
     visible.sort((a, b) => a - b)
@@ -213,12 +220,14 @@ export function WindowedTable<T>({
         return
       }
       sizing.current = { width, columns: columnKey }
+      grid.removeAttribute("data-fixed")
       grid.style.tableLayout = ""
       grid.style.width = ""
       for (const cell of headers) cell.style.width = ""
       const widths = headers.map((cell) => cell.getBoundingClientRect().width)
       grid.style.width = `${grid.getBoundingClientRect().width}px`
       grid.style.tableLayout = "fixed"
+      grid.setAttribute("data-fixed", "")
       headers.forEach((cell, i) => cell.style.width = `${widths[i]}px`)
     }
     measure()
@@ -229,7 +238,7 @@ export function WindowedTable<T>({
 
   useLayoutEffect(() => {
     scanning.current = !!probe?.step
-    previous.current = index
+    previousKey.current = highlightedKey
     // A sorted, filtered or appended list is not followed; an insertion above the reader is.
     committed.current = { bodyKeys, keys }
     if (destination < 0) {

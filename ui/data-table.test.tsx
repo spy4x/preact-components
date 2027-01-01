@@ -1092,6 +1092,93 @@ describe("DataTable", () => {
       )
       expect(html).toContain("No rows to show")
     })
+    it("follows the highlighted row when a row is prepended and Enter opens it (#2985)", () => {
+      using host = tableHost()
+      const opened: string[] = []
+      const draw = (list: Invoice[]) => {
+        act(() => {
+          mountRender(
+            <DataTable
+              caption="Invoices"
+              columns={columns}
+              rows={list}
+              rowKey={(row) => row.id}
+              sort={[]}
+              onSortChange={noop}
+              cursor={{ onOpen: (row) => opened.push(row.id) }}
+            />,
+            host as unknown as Element,
+          )
+        })
+      }
+      draw(rows)
+      pressKey("j")
+      pressKey("j")
+      expect(highlightedKeys(host)).toEqual(["INV-2"])
+      draw([{ id: "INV-0", merchant: "Bakery", amount: 300 }, ...rows])
+      expect(highlightedKeys(host)).toEqual(["INV-2"])
+      pressKey("Enter")
+      expect(opened).toEqual(["INV-2"])
+    })
+    it("clears the highlight when its row is removed and stays clear if it returns (#2985)", () => {
+      using host = tableHost()
+      const opened: string[] = []
+      const draw = (list: Invoice[]) => {
+        act(() => {
+          mountRender(
+            <DataTable
+              caption="Invoices"
+              columns={columns}
+              rows={list}
+              rowKey={(row) => row.id}
+              sort={[]}
+              onSortChange={noop}
+              cursor={{ onOpen: (row) => opened.push(row.id) }}
+            />,
+            host as unknown as Element,
+          )
+        })
+      }
+      draw(rows)
+      pressKey("j")
+      pressKey("j")
+      expect(highlightedKeys(host)).toEqual(["INV-2"])
+      draw([rows[0], rows[2]])
+      expect(highlightedKeys(host)).toEqual([])
+      pressKey("Enter")
+      expect(opened).toEqual([])
+      draw(rows)
+      expect(highlightedKeys(host)).toEqual([])
+    })
+    it("keeps numeric and string row keys distinct when following the cursor (#2985)", () => {
+      using host = tableHost()
+      const opened: (string | number)[] = []
+      const draw = (list: { id: string | number; label: string }[]) => {
+        act(() => {
+          mountRender(
+            <DataTable
+              caption="Keys"
+              columns={[{ id: "label", header: "Label", render: (row) => row.label }]}
+              rows={list}
+              rowKey={(row) => row.id}
+              sort={[]}
+              onSortChange={noop}
+              cursor={{ onOpen: (row) => opened.push(row.id) }}
+            />,
+            host as unknown as Element,
+          )
+        })
+      }
+      draw([{ id: 1, label: "num" }, { id: "1", label: "str" }])
+      pressKey("j")
+      expect(highlightedTexts(host)).toEqual(["num"])
+      draw([{ id: "1", label: "str" }, { id: 1, label: "num" }])
+      expect(highlightedTexts(host)).toEqual(["num"])
+      pressKey("Enter")
+      expect(opened).toEqual([1])
+      draw([{ id: "1", label: "str" }])
+      expect(highlightedTexts(host)).toEqual([])
+    })
   })
 
   describe("announcements", () => {
@@ -1256,6 +1343,7 @@ class StubNode extends EventTarget {
     this.childNodes = value ? [new StubNode(3, "#text")] : []
     if (this.childNodes[0]) this.childNodes[0].data = value
   }
+  scrollIntoView() {}
   rowKeys(): string[] {
     const found: string[] = []
     const key = this.attrs.get(rowKeyAttribute)
@@ -1263,12 +1351,39 @@ class StubNode extends EventTarget {
     for (const child of this.childNodes) found.push(...child.rowKeys())
     return found
   }
+  highlighted(): StubNode[] {
+    const found: StubNode[] = []
+    if (this.attrs.get("aria-current") === "true") found.push(this)
+    for (const child of this.childNodes) found.push(...child.highlighted())
+    return found
+  }
+}
+
+function highlightedKeys(host: StubNode): string[] {
+  return host.highlighted().flatMap((row) => row.rowKeys())
+}
+
+function highlightedTexts(host: StubNode): string[] {
+  return host.highlighted().map((row) => row.textContent)
+}
+
+function pressKey(key: string) {
+  const event = Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), {
+    key,
+    code: "",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+  })
+  act(() => void (globalThis as unknown as { document: EventTarget }).document.dispatchEvent(event))
 }
 
 /** Mount a real Preact tree on the stub document and restore the previous document afterwards. */
 function tableHost() {
   const prevDocument = (globalThis as { document?: unknown }).document
   const doc = Object.assign(new EventTarget(), {
+    querySelector: () => null,
     createElement: (tag: string) => new StubNode(1, tag),
     createElementNS: (_ns: string, tag: string) => new StubNode(1, tag),
     createTextNode: (text: string) => {

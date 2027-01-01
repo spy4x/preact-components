@@ -1361,6 +1361,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   const count = useSignal(3)
   const prepended = useSignal(0)
   const showAll = useSignal(false)
+  const showStatus = useSignal(false)
   // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
   const invoiceKey = (id: number) => id === 14 ? "01" : id
   const focusKey = useSignal<number | string>()
@@ -1415,6 +1416,9 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         >
           Load 300 varied invoices
         </Button>
+        <Button variant="ghost" onClick={() => showStatus.value = !showStatus.value}>
+          {showStatus.value ? "Hide status and price" : "Show status and price"}
+        </Button>
       </Cluster>
       {count.value === 300 && (
         <Checkbox
@@ -1445,7 +1449,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         tabIndex={0}
       >
         <DataTable
-          caption="Invoice history"
+          caption="Windowed invoices"
           captionHidden
           rows={rows}
           rowKey={(row) => invoiceKey(row.id)}
@@ -1460,7 +1464,11 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
               id: "details",
               header: "Details",
               render: (row) =>
-                count.value === 300
+                showStatus.value
+                  ? "Delivery and installation at the customer's preferred address, including " +
+                    "unpacking, placement, testing, and removal of all packaging materials after " +
+                    "confirming access with the site manager"
+                  : count.value === 300
                   ? [
                     "Delivery",
                     "Delivery and setup",
@@ -1474,6 +1482,26 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
                   )
                   : "Delivery",
             },
+            ...(showStatus.value
+              ? [
+                {
+                  id: "status",
+                  header: "Status",
+                  render: (row: { id: number }) =>
+                    row.id % 3 === 1
+                      ? "Failed"
+                      : row.id % 3 === 2
+                      ? <Badge text="Failed" tone="danger" />
+                      : <Badge text="In progress" tone="warning" />,
+                },
+                {
+                  id: "price",
+                  header: "Price",
+                  render: (row: { id: number }) =>
+                    row.id % 2 === 1 ? "$1.50" : <span class="whitespace-nowrap">$1.50</span>,
+                },
+              ]
+              : []),
           ]}
           sort={sort.value}
           onSortChange={(next) => sort.value = next}

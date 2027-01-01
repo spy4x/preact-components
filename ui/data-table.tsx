@@ -680,6 +680,7 @@ function CursorTable<T>(
 ): JSX.Element {
   const { rowProps } = useRowCursor({
     count: rows.length,
+    rowKeys: table.bodyKeys,
     onOpen: (index) => cursor.onOpen(rows[index]),
     enabled: cursor.enabled ?? true,
   })
