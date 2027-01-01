@@ -740,6 +740,11 @@ socket.on(`settings`, (record) => settings.apply(record))
   (wouter's `useHashLocation`) does, and handing the fragment to `navigate` instead would have
   landed it percent-encoded inside that router's query string. No browser check reaches that guard,
   because the demo runs one router; `use-url-filters.test.ts` holds it over the address instead.
+- **Percent-encoded query values are never double-decoded.** `useUrlFilters` reads the raw query
+  string from `router.searchHook(router)` rather than wouter's `useSearchParams()`, whose
+  `useSearch()` calls `decodeURI` before `URLSearchParams` parses it. A query such as
+  `?q=50%2520off` or `?q=a%2526b` keeps its decoded value (`50%20off`, `a%26b`) across loads,
+  reloads and navigation, and unrelated percent-encoded parameters survive filter writes intact.
 - **The one case where the fragment is still lost: a router that defers its navigation.** Putting
   the fragment back runs immediately after the router's write, so it depends on that write having
   already happened. A `<Router>` given an `aroundNav` that defers — wouter's own option, and what a

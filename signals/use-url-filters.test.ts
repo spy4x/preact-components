@@ -128,6 +128,21 @@ describe("readAddress", () => {
     expect(agreed).toBe("q=hello&page=3")
   })
 
+  it("reads percent-encoded query parameters without double-decoding", () => {
+    for (
+      const [search, expected, expectedAgreed] of [
+        ["?q=50%2520off", "50%20off", "q=50%2520off"],
+        ["?q=a%2526b", "a%26b", "q=a%2526b"],
+        ["?q=a%252Bb", "a%2Bb", "q=a%252Bb"],
+      ] as const
+    ) {
+      const { fields, rendered } = searchFields()
+      const agreed = readAddress(fields, search, rendered)
+      expect(fields.q.signal.value).toBe(expected)
+      expect(agreed).toBe(expectedAgreed)
+    }
+  })
+
   it("keeps a value changed since the last read, and loads the rest from the newer address", () => {
     const { fields, rendered: held } = searchFields()
     readAddress(fields, "q=hel&page=2", held)
@@ -286,6 +301,14 @@ describe("filterSearch", () => {
     // same answer as one handing over the router's own `?`-less string.
     expect(filterSearch("?status=open", [{ urlParam: "page", value: "2" }]))
       .toBe("status=open&page=2")
+  })
+
+  it("preserves percent-encoded foreign parameters when another filter changes", () => {
+    expect(
+      filterSearch("other=a%2526b&next=%2Fnotes%3Fq%3D50%2520off", [
+        { urlParam: "status", value: "open" },
+      ]),
+    ).toBe("other=a%2526b&next=%2Fnotes%3Fq%3D50%2520off&status=open")
   })
 })
 

@@ -122,6 +122,48 @@ async function stopClockAt(page: Page, ms: number): Promise<void> {
 }
 
 /**
+ * Navigate to the current guide page with `search` as its query string, then wait for hydration
+ * and the `ui` page's effects.
+ *
+ * @param page The page, already on the guide's `ui` page.
+ * @param search The raw query string, with leading `?`.
+ */
+async function gotoWithSearch(page: Page, search: string): Promise<void> {
+  const url = new URL(page.url())
+  url.search = search
+  await page.goto(url.href)
+  await page.locator(`html[data-hydrated="true"]`).waitFor()
+  await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+}
+
+/**
+ * Reload the current page and wait for hydration and the `ui` page's effects.
+ *
+ * @param page The page, already on the guide's `ui` page.
+ */
+async function reloadGuide(page: Page): Promise<void> {
+  await page.reload()
+  await page.locator(`html[data-hydrated="true"]`).waitFor()
+  await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+}
+
+/**
+ * Wait until the search input holds a value other than `previous`, and return what it holds.
+ * Waiting for any change rather than the expected string lets a wrong value fail with what the
+ * hook actually wrote instead of timing out.
+ *
+ * @param page The page, with the demo mounted.
+ * @param previous The value held before the navigation or reload.
+ */
+async function waitForQueryValue(page: Page, previous = ""): Promise<string> {
+  const handle = await page.waitForFunction(({ selector, not }) => {
+    const value = document.querySelector<HTMLInputElement>(selector)?.value
+    return value !== undefined && value !== not ? { value } : false
+  }, { selector: QUERY, not: previous })
+  return (await handle.jsonValue() as { value: string }).value
+}
+
+/**
  * The typing check for one page: the word typed `RUNS_PER_PAGE` times into the same mounted field,
  * every letter kept and the field never set back on the way.
  *
@@ -387,6 +429,147 @@ export const specs: readonly Spec[] = [
       await page.goBack()
       await queryBecomes(page, "")
       await page.waitForFunction(() => location.search === "?status=closed")
+    },
+  },
+  {
+    name:
+      `useUrlFilters: percent-encoded space (?q=50%2520off) stays "50%20off" on load and reload`,
+    pageId: "ui",
+    run: async (page) => {
+      await gotoWithSearch(page, "?q=50%2520off")
+      const loaded = await waitForQueryValue(page)
+      const loadedSearch = await page.evaluate(() => location.search)
+      if (loaded !== "50%20off" || loadedSearch !== "?q=50%2520off") {
+        throw new Error(`on load: field="${loaded}" search="${loadedSearch}"`)
+      }
+      await reloadGuide(page)
+      const reloaded = await waitForQueryValue(page)
+      const reloadedSearch = await page.evaluate(() => location.search)
+      if (reloaded !== "50%20off" || reloadedSearch !== "?q=50%2520off") {
+        throw new Error(`after reload: field="${reloaded}" search="${reloadedSearch}"`)
+      }
+    },
+  },
+  {
+    name: "useUrlFilters: percent-encoded ampersand and plus (?q=a%2526b, ?q=a%252Bb) are not " +
+      "double-decoded",
+    pageId: "ui",
+    run: async (page) => {
+      await gotoWithSearch(page, "?q=a%2526b")
+      const ampValue = await waitForQueryValue(page)
+      const ampState = await page.evaluate(() => ({
+        search: location.search,
+        keys: [...new URLSearchParams(location.search).keys()],
+      }))
+      if (
+        ampValue !== "a%26b" || ampState.search !== "?q=a%2526b" || ampState.keys.join() !== "q"
+      ) {
+        throw new Error(
+          `?q=a%2526b: field="${ampValue}" search="${ampState.search}" keys=${ampState.keys.join()}`,
+        )
+      }
+
+      const entries = await page.evaluate(() => history.length)
+      await page.evaluate(() => history.pushState(null, "", `?q=a%252Bb${location.hash}`))
+      const plusValue = await waitForQueryValue(page, ampValue)
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const plusState = await page.evaluate(() => ({
+        search: location.search,
+        entries: history.length,
+      }))
+      if (
+        plusValue !== "a%2Bb" || plusState.search !== "?q=a%252Bb" ||
+        plusState.entries !== entries + 1
+      ) {
+        throw new Error(
+          `?q=a%252Bb: field="${plusValue}" search="${plusState.search}" ` +
+            `entries=${plusState.entries - entries} (expected 1)`,
+        )
+      }
+    },
+  },
+  {
+    name: "useUrlFilters: typing a percent-encoded value (50%20off) adds one history entry and " +
+      "survives reload",
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator(QUERY)
+      await stopClockAt(page, 0)
+      const before = await page.evaluate(() => ({ entries: history.length, hash: location.hash }))
+      await field.pressSequentially("50%20off", { delay: KEY_DELAY_MS })
+      await queryBecomes(page, "50%20off")
+      const typed = await page.evaluate(() => ({
+        entries: history.length,
+        search: location.search,
+        hash: location.hash,
+      }))
+      if (
+        typed.entries !== before.entries + 1 || typed.search !== "?q=50%2520off" ||
+        typed.hash !== before.hash
+      ) {
+        throw new Error(
+          `after typing: entries=${typed.entries - before.entries} search="${typed.search}" ` +
+            `hash="${typed.hash}" (expected "${before.hash}")`,
+        )
+      }
+      await reloadGuide(page)
+      const reloaded = await waitForQueryValue(page)
+      const reloadedSearch = await page.evaluate(() => location.search)
+      if (reloaded !== "50%20off" || reloadedSearch !== "?q=50%2520off") {
+        throw new Error(`after reload: field="${reloaded}" search="${reloadedSearch}"`)
+      }
+    },
+  },
+  {
+    name: "useUrlFilters: a filter write preserves percent-encoded foreign parameters and hash " +
+      "fragment",
+    pageId: "ui",
+    run: async (page) => {
+      await gotoWithSearch(page, "?other=a%2526b&next=%2Fnotes%3Fq%3D50%2520off")
+      const before = await page.evaluate(() => ({ entries: history.length, hash: location.hash }))
+      await page.locator(SET_CLOSED).click()
+      await page.locator(`[data-e2e="url-filters-status"]`).filter({ hasText: "closed" }).waitFor()
+      await page.waitForFunction(() => location.search.includes("status=closed"))
+      const after = await page.evaluate(() => ({
+        entries: history.length,
+        search: location.search,
+        hash: location.hash,
+      }))
+      const expectedSearch = "?other=a%2526b&next=%2Fnotes%3Fq%3D50%2520off&status=closed"
+      if (
+        after.search !== expectedSearch || after.hash !== before.hash ||
+        after.entries !== before.entries + 1
+      ) {
+        throw new Error(
+          `after write: search="${after.search}" (expected "${expectedSearch}") ` +
+            `hash="${after.hash}" (expected "${before.hash}") ` +
+            `entries=${after.entries - before.entries} (expected 1)`,
+        )
+      }
+    },
+  },
+  {
+    name: "useUrlFilters: a filter write after a pathname change keeps the new pathname",
+    pageId: "ui",
+    run: async (page) => {
+      const beforeHash = await page.evaluate(() => location.hash)
+      await page.evaluate(() => history.pushState(null, "", `/other-path${location.hash}`))
+      await page.locator(SET_CLOSED).click()
+      await page.locator(`[data-e2e="url-filters-status"]`).filter({ hasText: "closed" }).waitFor()
+      await page.waitForFunction(() => location.search === "?status=closed")
+      const after = await page.evaluate(() => ({
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      }))
+      if (after.pathname !== "/other-path" || after.hash !== beforeHash) {
+        throw new Error(
+          `after write: pathname="${after.pathname}" (expected "/other-path") ` +
+            `hash="${after.hash}" (expected "${beforeHash}")`,
+        )
+      }
     },
   },
 ]
