@@ -4,6 +4,9 @@
  */
 
 import { EXPORTS, MODULES } from "./component-classes.ts"
+import { parse } from "@std/jsonc"
+import { fromFileUrl } from "@std/path"
+import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 
 /** One published module, keyed by its path in the repository, such as `ui/button.tsx`. */
 export interface LibraryModule {
@@ -50,33 +53,53 @@ export function classesOf(modules: Iterable<string>): string {
   return [...new Set([...modules].flatMap((module) => MODULES[module].classes))].sort().join(" ")
 }
 
-/** The checkout this file is in, when it runs from one and not from JSR. */
-const CHECKOUT = new URL("../", import.meta.url).pathname
+/** Map a linked directory to its path in the library, caching misses as well as matches. */
+async function libraryDirectory(dir: string, cache: Map<string, string>): Promise<string> {
+  const cached = cache.get(dir)
+  if (cached !== undefined) return cached
+  const slash = dir.lastIndexOf("/")
+  if (slash < 0) return ""
+  const manifest = await runtimeFileSystem.readText(`${dir}/deno.json`)
+  let prefix = ""
+  if (manifest === null) {
+    const parent = await libraryDirectory(dir.slice(0, slash), cache)
+    if (parent) prefix = parent + dir.slice(slash)
+  } else {
+    const { name } = parse(manifest) as { name?: string }
+    prefix = /^@spy4x\/preact-([a-z-]+)$/.exec(name ?? "")?.[1] ?? ""
+  }
+  cache.set(dir, prefix)
+  return prefix
+}
 
-/**
- * The library module a Vite module id names, or `undefined` for any other id.
- *
- * It knows a module by its `jsr.io` URL, or by its path when the app links a checkout of this
- * repository. A copy from JSR's npm registry (`@jsr/spy4x__preact-*`) is not recognised.
- */
-function moduleOf(id: string): string | undefined {
-  const path = id.split(/[?#]/)[0]
-  const jsr = /.*\/\/jsr\.io\/@spy4x\/preact-([a-z-]+)\/[^/]+\/(.+)$/.exec(path)
+/** Use the resolved URL in a Deno id, even when the original specifier names another package. */
+async function moduleOf(id: string, cache: Map<string, string>): Promise<string | undefined> {
+  const resolved = /^\0deno::[^:]+::.*?::(.+)$/.exec(id)?.[1] ?? id
+  let path = resolved.split(/[?#]/)[0]
+  const jsr = /^https:\/\/jsr\.io\/@spy4x\/preact-([a-z-]+)\/[^/]+\/(.+)$/.exec(path)
   if (jsr) return `${jsr[1]}/${jsr[2]}`
-  const start = path.lastIndexOf(CHECKOUT)
-  return start < 0 ? undefined : path.slice(start + CHECKOUT.length)
+  if (path.startsWith("file:///")) path = fromFileUrl(path).replaceAll("\\", "/")
+  if (!/^(?:[A-Za-z]:)?\//.test(path) || path.includes("/node_modules/")) return
+  const slash = path.lastIndexOf("/")
+  const prefix = await libraryDirectory(path.slice(0, slash), cache)
+  if (prefix) return prefix + path.slice(slash)
 }
 
 /**
- * The modules of a Vite build that render classes and are not in `reached`, sorted.
+ * Unreached styled modules and modules absent from this theme's data, sorted.
  *
  * @param ids Every module id of the build.
  */
-export function uncoveredModules(ids: Iterable<string>, reached: ReadonlySet<string>): string[] {
+export async function uncoveredModules(
+  ids: Iterable<string>,
+  reached: ReadonlySet<string>,
+): Promise<string[]> {
   const uncovered = new Set<string>()
+  const directories = new Map<string, string>()
   for (const id of ids) {
-    const module = moduleOf(id)
-    if (module && MODULES[module]?.classes.length && !reached.has(module)) uncovered.add(module)
+    const module = await moduleOf(id, directories)
+    if (!module || module.startsWith("theme/") || reached.has(module)) continue
+    if (MODULES[module]?.classes.length !== 0) uncovered.add(module)
   }
   return [...uncovered].sort()
 }
