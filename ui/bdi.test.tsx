@@ -95,11 +95,15 @@ describe("bidiAmount", () => {
       .toBe("\u2068\u200f4\u00a0US$ / month\u200e\u2069")
   })
 
-  it("leaves an amount with an Arabic currency name as it is", () => {
+  it("isolates an amount with an Arabic currency name without adding extra marks", () => {
     for (const text of amounts("ar", "EGP")) {
       expect(text.endsWith("\u200f")).toBe(true)
-      expect(bidiAmount(text)).toBe(text)
+      expect(bidiAmount(text)).toBe(isolate(text))
     }
+  })
+
+  it("isolates an already-marked right-to-left amount without adding a duplicate mark", () => {
+    expect(bidiAmount("\u200f4\u00a0US$\u200e")).toBe("\u2068\u200f4\u00a0US$\u200e\u2069")
   })
 
   for (const locale of ["fa", "ur", "en", "de", "fr", "ja", "es", "pt-BR"]) {
@@ -111,7 +115,12 @@ describe("bidiAmount", () => {
   }
 
   it("gives the same text applied twice as applied once", () => {
-    for (const text of ["ar", "ar-EG", "he"].flatMap((locale) => amounts(locale, "USD"))) {
+    const cases = [
+      ...["ar", "ar-EG", "he"].flatMap((locale) => amounts(locale, "USD")),
+      ...amounts("ar", "EGP"),
+      "\u200f4\u00a0US$\u200e",
+    ]
+    for (const text of cases) {
       const once = bidiAmount(text)
       expect(bidiAmount(once)).toBe(once)
     }

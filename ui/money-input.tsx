@@ -11,6 +11,7 @@ import {
 import type { JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { bidiAmount } from "./bdi.tsx"
 import { CurrencyField } from "./currency-field.tsx"
 import { dropdownShiftX } from "./dropdown.tsx"
 import { useFormat } from "./format.tsx"
@@ -150,7 +151,7 @@ function rangeWords(
   locale: string,
   decimals?: number,
 ): string {
-  const money = (amount: number) => formatMoney(amount, currency, locale, { decimals })
+  const money = (amount: number) => bidiAmount(formatMoney(amount, currency, locale, { decimals }))
   if (min !== undefined && max !== undefined) {
     return translate(
       translator,

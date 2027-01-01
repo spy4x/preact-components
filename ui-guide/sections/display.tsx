@@ -880,6 +880,9 @@ function MoneyDisplayArabicDemo() {
         <MoneyDisplay amount={-5420} currency="USD" locale="ar" tone="negative" />
         <MoneyDisplay amount={5420} currency="USD" locale="ar" tone="signed" />
       </div>
+      <p class="text-sm" dir="ltr" data-e2e="money-display-egp-ltr">
+        <MoneyDisplay amount={5420} currency="EGP" locale="ar" /> · 12%
+      </p>
     </div>
   )
 }
@@ -2350,7 +2353,8 @@ export const displayDemos = {
     ],
     snippet: `<MoneyDisplay amount={123456} currency="EUR" />
 <MoneyDisplay amount={-8420} currency="EUR" tone="signed" />
-<MoneyDisplay amount={1} currency="BTC" decimals={8} />`,
+<MoneyDisplay amount={1} currency="BTC" decimals={8} />
+<MoneyDisplay amount={-5420} currency="USD" locale="ar" tone="negative" />`,
     render: () => (
       <Stack>
         <MoneyDisplayDemo />

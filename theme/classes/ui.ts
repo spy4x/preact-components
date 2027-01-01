@@ -3933,6 +3933,7 @@ export const PACKAGE: LibraryPackage = {
       "imports": [
         "cn/cn.ts",
         "icons/+index.tsx",
+        "ui/bdi.tsx",
         "ui/currency-field.tsx",
         "ui/dropdown.tsx",
         "ui/format.tsx",
