@@ -646,7 +646,7 @@ export const specs: readonly Spec[] = [
       const { panel } = await loadInvoices(page)
       await panel.evaluate((node) => {
         const cell = node.querySelector("td")!
-        cell.scrollIntoView({ block: "center" })
+        cell.scrollIntoView({ block: "center", behavior: "instant" })
         const child = document.createElement("div")
         child.style.width = "600px"
         child.textContent = "Delivery and installation"
@@ -672,7 +672,7 @@ export const specs: readonly Spec[] = [
       await panel.evaluate((node) => {
         const menu = document.querySelector('#demo-MoreMenu [aria-haspopup="menu"]')!
         const cell = node.querySelectorAll("tbody tr:has(td)")[1].firstElementChild!
-        cell.scrollIntoView({ block: "center" })
+        cell.scrollIntoView({ block: "center", behavior: "instant" })
         const child = document.createElement("div")
         child.style.width = "600px"
         child.textContent = "Delivery and installation"
