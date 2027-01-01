@@ -59,6 +59,8 @@ table because the content has no columns to be one.
 
 Each line: the component, its subpath, then its ports and key props.
 
+<!-- generated:components:start -->
+
 - `AttachmentList` (`attachment-list`): `id`, `items` (`{ id, name, size, type?, status, progress?, thumbnailSrc?, src?, detail?, link?, error? }[]`), `onDownload?`, `onRemove?`, `onCancel?`, `onRetry?`, `removingId?`, `focusAfterLast?`, `labels?`, `lightboxLabels?` — a ready image opens in `Lightbox`, and a polite status region announces completed and failed uploads
 - `Avatar` (`avatar`): `name`, `src`, `alt`, `size`
 - `AvatarGroup` (`avatar`): `items`, `max`, `label`, `size` (a `role="group"`, not a list)
@@ -214,6 +216,8 @@ Each line: the component, its subpath, then its ports and key props.
 - `WindowFrame` (`window-frame`): `variant` (`"plain"`, `"browser"`, `"terminal"`, `"phone"`), `title?` (address or terminal title; names the terminal's output), `children`, `caption?` (a `<figcaption>`), `class?`
 - `YouTubeVideo` (`youtube-video`): `videoId`, `poster` (`{ src, srcset?, sizes?, width, height }`, the caller's own file), `title` (names the link "Play video: {title}" and the player), `playLabel?`, `eager?`, `class?`, any other attribute (`id`, `data-*`) on the play link — YouTube's player only after the press
 - `ZoomableImages` (`zoomable-images`): `containerSelector?`, `imageSelector?`, `fallbackAlt?`, `zoomLabel?`, `previousLabel?`, `nextLabel?`, `onOpen?`
+
+<!-- generated:components:end -->
 
 ## Usage
 

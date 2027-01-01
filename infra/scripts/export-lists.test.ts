@@ -7,7 +7,34 @@ import {
   type PackageSurface,
   readDocs,
   readPackages,
+  renderComponents,
 } from "./export-lists.ts"
+
+const START = "<!-- generated:components:start -->"
+const END = "<!-- generated:components:end -->"
+
+/** A package README with prose around a "Components" block that holds `lines`. */
+function readmeOf(...lines: string[]): string {
+  const block = lines.length ? [START, "", ...lines, "", END] : [START, "", END]
+  return ["# Title", "", "## Components", "", "Each line.", "", ...block, "", "After.", ""]
+    .join("\n")
+}
+
+const MARKER_PROBLEM = "crud/README.md needs exactly one " +
+  `"${START}" line, then one "${END}" line, under "## Components"`
+
+/** Each way a README's marker pair can be wrong, with a README that has the fault. */
+function brokenMarkers(): [fault: string, text: string][] {
+  const good = readmeOf("- `Widget` (`widget`): `value`")
+  return [
+    ["missing", good.replace(`${START}\n`, "").replace(`${END}\n`, "")],
+    ["missing the end", good.replace(`${END}\n`, "")],
+    ["duplicated", good + good],
+    ["reversed", good.replace(START, "x").replace(END, START).replace("x", END)],
+    ["under another heading", good.replace("Each line.", "## Usage")],
+    ["around another heading", good.replace(END, `## Usage\n\n${END}`)],
+  ]
+}
 
 /** One package per catalogued id plus `cn`, each exporting one component from its own subpath. */
 function packages(): Record<string, PackageSurface> {
@@ -35,13 +62,7 @@ function docs(): Docs {
   const summary = ["| Directory | Contents |", "| --- | --- |", ...rows].join("\n")
   const packageReadmes: Record<string, string> = {}
   for (const id of CATALOGUED) {
-    packageReadmes[id] = [
-      "## Components",
-      "",
-      "| Component | Subpath | Props |",
-      "| --- | --- | --- |",
-      "| `Widget` | `widget` | `value` |",
-    ].join("\n")
+    packageReadmes[id] = readmeOf("- `Widget` (`widget`): `value`")
   }
   return {
     readme: [
@@ -152,19 +173,26 @@ describe("export lists", () => {
     ])
   })
 
-  it("reports a component the package README leaves out", () => {
+  it("accepts a component the block does not list, which the release adds", () => {
     const surfaces = packages()
     surfaces.ui.names.push("Gadget")
     surfaces.ui.components.push("Gadget")
-    expect(exportListProblems(docs(), surfaces)).toEqual([
-      "ui exports the component `Gadget`, and ui/README.md does not list it",
-    ])
+    expect(exportListProblems(docs(), surfaces)).toEqual([])
   })
 
-  it("reports a component the package README lists and the package does not export", () => {
+  it("accepts the empty block of a new package", () => {
     const input = docs()
-    input.packageReadmes.system += "\n| `Nav` | | `items` |"
-    expect(exportListProblems(input, packages())).toEqual([
+    input.packageReadmes.ui = readmeOf()
+    expect(exportListProblems(input, packages())).toEqual([])
+  })
+
+  it("reports a listed name the package does not export, inside the block and outside it", () => {
+    const input = docs()
+    input.packageReadmes.system = readmeOf("- `Nav`: `items`") +
+      "\n| Component | Subpath |\n| --- | --- |\n| `Gone` | |\n\n- `Lost`: `items`\n"
+    expect(exportListProblems(input, packages()).toSorted()).toEqual([
+      "system/README.md lists the component `Gone`, which system does not export",
+      "system/README.md lists the component `Lost`, which system does not export",
       "system/README.md lists the component `Nav`, which system does not export",
     ])
   })
@@ -172,8 +200,8 @@ describe("export lists", () => {
   it("checks every component a Components row names, not only the first", () => {
     const input = docs()
     input.packageReadmes.ui = input.packageReadmes.ui.replace(
-      "| `Widget` |",
-      "| `Widget`, `Gadget` |",
+      "- `Widget` (",
+      "- `Widget`, `Gadget` (",
     )
     expect(exportListProblems(input, packages())).toEqual([
       "ui/README.md says `widget` exports `Gadget`, and it does not",
@@ -191,7 +219,7 @@ describe("export lists", () => {
     const surfaces = packages()
     surfaces.ui.names.push("Interval")
     const input = docs()
-    input.packageReadmes.ui += "\n| `Interval` | | |"
+    input.packageReadmes.ui = readmeOf("- `Interval`: `value`")
     expect(exportListProblems(input, surfaces)).toEqual([
       "ui/README.md lists `Interval` as a component, and it is not one: name it among the helpers " +
       "instead",
@@ -214,32 +242,110 @@ describe("export lists", () => {
     ])
   })
 
-  it("reports a catalogued package whose README has no Components table or list", () => {
+  for (const [fault, text] of brokenMarkers()) {
+    it(`reports a README whose markers are ${fault}`, () => {
+      const input = docs()
+      input.packageReadmes.crud = text
+      expect(exportListProblems(input, packages())).toEqual([MARKER_PROBLEM])
+    })
+  }
+
+  it("does not read a parenthesised name after the colon as the subpath", () => {
     const input = docs()
-    input.packageReadmes.crud = "## Usage\n\n| `Widget` | `widget` | |"
-    expect(exportListProblems(input, packages())).toEqual([
-      `crud/README.md has no "## Components" table or list`,
-    ])
+    input.packageReadmes.map = readmeOf("- `Widget`: wraps one of the two (`gadget`): either")
+    expect(exportListProblems(input, packages())).toEqual([])
+  })
+})
+
+describe("renderComponents", () => {
+  /** A package that exports each name from a subpath of its own, except `Root`. */
+  const surface = (...names: string[]): PackageSurface => ({
+    names,
+    components: names,
+    subpaths: Object.fromEntries(
+      names.filter((name) => name !== "Root").map((name) => [name.toLowerCase(), [name]]),
+    ),
+  })
+  const summaries = new Map(
+    ["Alpha", "Beta", "Delta", "Omega", "Root"].map((name) => [name, `Draws ${name}.`]),
+  )
+  const BETA = "- `Beta` (`beta`): `value`"
+  const OMEGA = "- `Omega` (`omega`): `value`"
+
+  it("adds a missing component before the first listed name that sorts after it", () => {
+    expect(
+      renderComponents("ui", readmeOf(BETA, OMEGA), surface("Beta", "Delta", "Omega"), summaries),
+    )
+      .toBe(readmeOf(BETA, "- `Delta` (`delta`): Draws Delta.", OMEGA))
   })
 
-  it("reads a Components list item as a row of its component and subpath", () => {
-    const input = docs()
-    input.packageReadmes.ui =
-      "## Components\n\n- `Widget` (`widget`): `value`\n- `Gadget` (`widget`)"
-    expect(exportListProblems(input, packages())).toEqual([
-      "ui/README.md says `widget` exports `Gadget`, and it does not",
-      "ui/README.md lists the component `Gadget`, which ui does not export",
-    ])
+  it("adds several missing components in sorted order", () => {
+    const all = surface("Root", "Omega", "Delta", "Beta", "Alpha")
+    expect(renderComponents("ui", readmeOf(BETA), all, summaries)).toBe(readmeOf(
+      "- `Alpha` (`alpha`): Draws Alpha.",
+      BETA,
+      "- `Delta` (`delta`): Draws Delta.",
+      "- `Omega` (`omega`): Draws Omega.",
+      "- `Root`: Draws Root.",
+    ))
   })
 
-  it("reports a component a Components list leaves out", () => {
-    const input = docs()
-    input.packageReadmes.ui = "## Components\n\n- `Widget` (`widget`): `value`"
-    const surfaces = packages()
-    surfaces.ui.names.push("Gadget")
-    surfaces.ui.components.push("Gadget")
-    expect(exportListProblems(input, surfaces)).toEqual([
-      "ui exports the component `Gadget`, and ui/README.md does not list it",
-    ])
+  it("leaves out the subpath of a component only the package root exports", () => {
+    expect(renderComponents("map", readmeOf(BETA), surface("Beta", "Root"), summaries))
+      .toBe(readmeOf(BETA, "- `Root`: Draws Root."))
+  })
+
+  it("keeps listed lines in their order, their text and their continuation lines", () => {
+    const lines = [OMEGA, `${BETA}\n  and more`]
+    expect(
+      renderComponents("ui", readmeOf(...lines), surface("Beta", "Omega", "Root"), summaries),
+    ).toBe(readmeOf(...lines, "- `Root`: Draws Root."))
+  })
+
+  it("fills an empty block", () => {
+    expect(renderComponents("ui", readmeOf(), surface("Beta", "Alpha"), summaries)).toBe(
+      readmeOf("- `Alpha` (`alpha`): Draws Alpha.", "- `Beta` (`beta`): Draws Beta."),
+    )
+  })
+
+  it("returns the same text when no component is missing, several in one row included", () => {
+    const readme = readmeOf("- `Omega`, `Alpha` (`omega`): `value`", BETA)
+    expect(renderComponents("ui", readme, surface("Alpha", "Beta", "Omega"), new Map()))
+      .toBe(readme)
+  })
+
+  it("adds a component that only a row outside the block names", () => {
+    const outside = "\n- `Alpha`: see below\n"
+    expect(renderComponents("ui", readmeOf(BETA) + outside, surface("Alpha", "Beta"), summaries))
+      .toBe(readmeOf("- `Alpha` (`alpha`): Draws Alpha.", BETA) + outside)
+  })
+
+  it("refuses a missing component that has no summary, naming the README", () => {
+    expect(() => renderComponents("ui", readmeOf(BETA), surface("Beta", "Delta"), new Map()))
+      .toThrow("ui/README.md")
+  })
+
+  for (const [fault, text] of brokenMarkers()) {
+    it(`refuses a README whose markers are ${fault}`, () => {
+      expect(() => renderComponents("crud", text, surface("Beta"), summaries))
+        .toThrow(MARKER_PROBLEM)
+    })
+  }
+
+  it("lists every component of the real READMEs and changes nothing outside the markers", async () => {
+    const real = await readPackages()
+    const { packageReadmes } = await readDocs(Object.keys(real))
+    const outside = (text: string) => [text.split(START)[0], text.split(END)[1]]
+    for (const id of CATALOGUED) {
+      const { names, subpaths } = real[id]
+      const components = [...real[id].components, "Aaa", "Zzz"]
+      const stubs = new Map(components.map((name) => [name, "A stub."]))
+      const before = packageReadmes[id]
+      const after = renderComponents(id, before, { names, components, subpaths }, stubs)
+      expect(outside(after)).toEqual(outside(before))
+      const block = after.split(START)[1].split(END)[0]
+      const unlisted = components.filter((name) => !block.includes(`\`${name}\``))
+      expect(unlisted, `${id}/README.md lists every component`).toEqual([])
+    }
   })
 })

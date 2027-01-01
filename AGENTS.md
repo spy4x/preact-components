@@ -60,8 +60,9 @@ Business wording, one app's data model, or a renamed copy of something generic d
   checks it against `PUBLISHED_PACKAGES`) and to `WORKSPACE_DIRECTORIES`
   (`pages/build-fingerprint.ts`; its test checks it against `deno.jsonc`).
 - Add a row to the "Scope" table in `docs/maintaining.md`, a `deno add` line in `docs/usage.md`, a
-  link in the README's "Packages" table and, for a package in `packageIds`, a complete list of its
-  components in its own README; `infra/scripts/export-lists.test.ts` checks all four.
+  link in the README's "Packages" table and, for a package in `packageIds`, a "Components" section
+  with empty list markers in its own README (as in `map/README.md`);
+  `infra/scripts/export-lists.test.ts` checks all four.
 - Every component (a PascalCase function) needs a card under `ui-guide/sections/`, or an entry in
   `COMPONENTS_WITHOUT_CARD` with a sentence saying why, which review challenges. Every helper is
   named in code in the package README (`` `clampProgress(value, max)` ``) with a line on what it
@@ -86,7 +87,8 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   Any other PR leaves `llms/` alone, a new or removed package included; a branch that changed it
   restores it with `git checkout origin/main -- llms/`. Every export needs a JSDoc summary
   sentence: a test builds the files in memory and fails without one (`docs/maintaining.md`,
-  "Generated llms files").
+  "Generated llms files"). `release:bump` also adds new components to the README component lists: a
+  PR that adds one leaves the list alone; one that changes or removes one edits or removes its line.
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has
