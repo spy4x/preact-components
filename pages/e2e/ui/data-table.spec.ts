@@ -613,6 +613,80 @@ function prependAnchorSpecs(): Spec[] {
       },
     },
     {
+      name: "DataTable prepend anchor: holds row 1 when scrolled slightly into the header",
+      pageId: "ui",
+      run: async (page) => {
+        const { demo, panel } = await loadInvoices(page)
+        await page.addStyleTag({ content: NO_ANCHORING })
+        const summary = await panel.evaluate(async (panel) => {
+          const painted = () =>
+            new Promise<void>((done) =>
+              requestAnimationFrame(() => {
+                const channel = new MessageChannel()
+                channel.port1.onmessage = () => done()
+                channel.port2.postMessage(0)
+              })
+            )
+          panel.scrollTop = 20
+          for (let i = 0; i < 6; i++) await painted()
+          const box = panel.getBoundingClientRect()
+          const row1 = panel.querySelector<HTMLElement>('tr[data-key="1"]')
+          if (!row1) throw new Error("Row 1 was not rendered")
+          const before = row1.getBoundingClientRect().top
+          if (panel.scrollTop !== 20 || before <= box.top) {
+            throw new Error(
+              `Expected row 1 below panel top at scrollTop 20, got scrollTop ${panel.scrollTop}, ` +
+                `row1 ${before.toFixed(1)}, panel ${box.top.toFixed(1)}`,
+            )
+          }
+          const addAtTop = Array.from(
+            panel.closest('[data-e2e="windowed-invoices"]')!.querySelectorAll("button"),
+          ).find((button) => button.textContent?.trim() === "Add at top")!
+          addAtTop.click()
+          for (let frame = 1; frame <= 6; frame++) {
+            await painted()
+            const current = panel.querySelector<HTMLElement>('tr[data-key="1"]')
+            if (!current) throw new Error(`Frame ${frame}: row 1 unmounted`)
+            const moved = current.getBoundingClientRect().top - before
+            if (Math.abs(moved) > 1) {
+              throw new Error(`Frame ${frame}: row 1 moved ${moved.toFixed(1)} px`)
+            }
+          }
+          if (!panel.querySelector('tr[data-key="0"]')) {
+            throw new Error("Row 0 was not rendered after Add at top")
+          }
+          return `Row 1 stayed within 1 px at scrollTop ${panel.scrollTop} (before 20)`
+        })
+        await demo.getByText("1001 invoices", { exact: false }).waitFor()
+        return summary
+      },
+    },
+    {
+      name: "DataTable prepend anchor: resets prepended rows when loading 300 varied invoices",
+      pageId: "ui",
+      run: async (page) => {
+        const demo = page.locator('[data-e2e="windowed-invoices"]')
+        const panel = page.locator(HISTORY)
+        await demo.getByRole("button", { name: "Add at top", exact: true }).click()
+        await demo.getByText("4 invoices", { exact: false }).waitFor()
+        await demo.getByRole("button", { name: "Load 300 varied invoices", exact: true }).click()
+        await demo.getByText("300 invoices", { exact: false }).waitFor()
+        return await panel.evaluate((panel) => {
+          const first = panel.querySelector<HTMLElement>("tr[data-key]")
+          if (!first) throw new Error("No rows rendered after loading 300 varied invoices")
+          const details = first.querySelectorAll("td")[1]?.textContent?.trim() ?? ""
+          if (first.dataset.key !== "1" || !details) {
+            throw new Error(
+              `Expected first row key "1" with non-empty Details, got key ${
+                JSON.stringify(first.dataset.key)
+              } and details ${JSON.stringify(details)}`,
+            )
+          }
+          return `300 invoices, first row #${first.dataset.key} Details: ${details}`
+        })
+      },
+    },
+    {
       name: "DataTable prepend anchor: does not scroll when rows are appended at the end",
       pageId: "ui",
       run: async (page) => {

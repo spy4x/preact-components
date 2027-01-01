@@ -189,7 +189,9 @@ export function WindowedTable<T>({
       committed.current.keys,
       keys,
       (held.row as HTMLElement).dataset.key!,
-      held.top >= (area?.top ?? 0),
+      scrollArea.current
+        ? scrollArea.current.scrollTop <= 0
+        : (body.current?.closest("table")?.getBoundingClientRect().top ?? 0) >= 0,
     )
     : -1
   if (anchor >= 0 && !visible.includes(anchor)) {

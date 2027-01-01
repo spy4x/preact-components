@@ -95,7 +95,7 @@ describe("anchorIndex", () => {
     expect(anchorIndex(keys([1]), keys([0, 1]), windowedRowKey(1), false)).toBe(1)
   })
 
-  it("scales linearly on 10,000 keys", () => {
+  it("handles 10,000 keys", () => {
     const prev = keys(Array.from({ length: 10_000 }, (_, i) => i))
     const prepended = keys([-1, ...Array.from({ length: 10_000 }, (_, i) => i)])
     const batch = Array.from({ length: 25 }, (_, i) => i - 25)
@@ -122,7 +122,7 @@ function makeRect(top: number, height: number, width = 600): Rect {
 }
 
 /** Minimal stub DOM for mounting WindowedTable and inspecting scrollBy calls and mounted rows. */
-function windowedHost(initialScrollTop: number, rowHeight = 64) {
+function windowedHost(initialScrollTop: number, rowHeight = 64, headHeight = 0) {
   let scrollTop = initialScrollTop
   const scrollCalls: number[] = []
   let rowCount = 0
@@ -176,12 +176,15 @@ function windowedHost(initialScrollTop: number, rowHeight = 64) {
       const row = head?.childNodes.find((c) => c.localName === "tr")
       return row ? { rows: [{ cells: row.childNodes.filter((c) => c.localName === "th") }] } : null
     }
+    get scrollTop(): number {
+      return this === panel ? scrollTop : 0
+    }
     getBoundingClientRect(): Rect {
       if (this === panel) return makeRect(0, 288)
-      if (this.localName === "tbody") return makeRect(-scrollTop, rowCount * rowHeight)
+      if (this.localName === "tbody") return makeRect(headHeight - scrollTop, rowCount * rowHeight)
       if (this.attrs.has("data-key")) {
         const at = Number(this.attrs.get("aria-rowindex")) - 2
-        return makeRect(at * rowHeight - scrollTop, rowHeight)
+        return makeRect(headHeight + at * rowHeight - scrollTop, rowHeight)
       }
       return makeRect(0, 40, 200)
     }
@@ -460,5 +463,67 @@ describe("WindowedTable anchoring", () => {
     expect(host.scrollCalls).toEqual([])
     expect((document.activeElement as unknown as { dataset?: { key?: string } })?.dataset?.key)
       .toBe("90")
+  })
+
+  it("does not scroll when parked at the top and a row is prepended", () => {
+    using host = windowedHost(0, 64, 44)
+    const draw = (ids: number[]) => {
+      host.setRowCount(ids.length)
+      act(() => {
+        mountRender(
+          <WindowedTable
+            caption="Invoices"
+            headerSlot={<th>Invoice</th>}
+            rows={ids}
+            bodyKeys={ids}
+            columnKey="id"
+            rowHeight={64}
+            previousFocus={{ current: undefined }}
+            renderRow={(i) => <td>#{ids[i]}</td>}
+          />,
+          host.panel as unknown as Element,
+        )
+      })
+    }
+    const initial = Array.from({ length: 10 }, (_, i) => i + 1)
+    draw(initial)
+    host.scrollCalls.length = 0
+
+    draw([0, ...initial])
+    expect(host.panel.querySelectorAll("tr[data-key]").some((r) => r.dataset.key === "0")).toBe(
+      true,
+    )
+    expect(host.scrollCalls).toEqual([])
+  })
+
+  it("scrolls to hold row 1 when scrolled slightly into thead and a row is prepended", () => {
+    using host = windowedHost(0, 64, 44)
+    const draw = (ids: number[]) => {
+      host.setRowCount(ids.length)
+      act(() => {
+        mountRender(
+          <WindowedTable
+            caption="Invoices"
+            headerSlot={<th>Invoice</th>}
+            rows={ids}
+            bodyKeys={ids}
+            columnKey="id"
+            rowHeight={64}
+            previousFocus={{ current: undefined }}
+            renderRow={(i) => <td>#{ids[i]}</td>}
+          />,
+          host.panel as unknown as Element,
+        )
+      })
+    }
+    const initial = Array.from({ length: 10 }, (_, i) => i + 1)
+    draw(initial)
+    act(() => host.setScrollTop(20))
+    const row1 = host.panel.querySelectorAll("tr[data-key]").find((r) => r.dataset.key === "1")!
+    expect(row1.getBoundingClientRect().top).toBeGreaterThan(0)
+    host.scrollCalls.length = 0
+
+    draw([0, ...initial])
+    expect(host.scrollCalls).toEqual([64])
   })
 })

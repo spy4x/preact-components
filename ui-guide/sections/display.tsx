@@ -1406,7 +1406,15 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         >
           {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
         </Button>
-        <Button variant="ghost" onClick={() => count.value = 300}>Load 300 varied invoices</Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            prepended.value = 0
+            count.value = 300
+          }}
+        >
+          Load 300 varied invoices
+        </Button>
       </Cluster>
       {count.value === 300 && (
         <Checkbox
