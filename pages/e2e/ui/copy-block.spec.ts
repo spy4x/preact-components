@@ -45,4 +45,40 @@ export const specs: readonly Spec[] = [
       return `the stop before the copy button is a ${stop}`
     },
   },
+  ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `CopyBlock: hovering the copy control in ${palette} paints the theme's hover token, ` +
+      "distinct from the block background",
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" })
+      const button = page.locator(`#demo-CopyBlock button[aria-label="Copy command"]`)
+      await button.waitFor()
+      const tokens = await button.evaluate((node) => {
+        const probe = (value: string) => {
+          const span = document.createElement("span")
+          span.style.backgroundColor = value
+          node.parentElement!.append(span)
+          const colour = getComputedStyle(span).backgroundColor
+          span.remove()
+          return colour
+        }
+        return {
+          canvas: getComputedStyle(node.parentElement!).backgroundColor,
+          track: probe("var(--color-track)"),
+          hover: probe("var(--color-hover)"),
+        }
+      })
+      await button.hover()
+      const actual = await button.evaluate((node) => getComputedStyle(node).backgroundColor)
+      const expected = palette === "light" ? tokens.track : tokens.hover
+      if (actual !== expected || actual === tokens.canvas) {
+        throw new Error(
+          `in ${palette}, hover fill was ${actual}; expected ${expected} and distinct from ` +
+            `canvas ${tokens.canvas}`,
+        )
+      }
+      return `hover ${actual} on canvas ${tokens.canvas}`
+    },
+  })),
 ]
