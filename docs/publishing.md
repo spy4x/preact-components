@@ -65,9 +65,10 @@ steps changes the recipe in the same pull request. By hand, the steps are:
    `llms/<package>.txt` ([`maintaining.md`](./maintaining.md#generated-llms-files)), and adds the
    new `## <version>` section to `CHANGELOG.md` from conventional commit subjects since the last
    reachable `v*` tag and any `changelog.d/<slug>.md` notes; commit those files with the bump. Add
-   a `changelog.d/<slug>.md` file (lowercase letters, digits and hyphens, containing "- " bullets
-   and no `#` heading) only when a commit subject is not enough, such as a breaking change or
-   upgrade step. Other pull requests leave `CHANGELOG.md` alone. The task deletes the notes it used
+   a `changelog.d/<slug>.md` file (lowercase letters, digits and hyphens, not starting with a
+   hyphen; starting with "- " bullets and containing no `#` heading) only when a commit subject is
+   not enough, such as a breaking change or upgrade step. Other pull requests leave `CHANGELOG.md`
+   alone. The task deletes the notes it used
    last, after writing every file. It writes and deletes nothing when it refuses the version, a
    note file is malformed, `CHANGELOG.md` already has a `## <version>` section, git fails, an
    export has no usable summary, or a README's list markers are wrong. If it is interrupted while
