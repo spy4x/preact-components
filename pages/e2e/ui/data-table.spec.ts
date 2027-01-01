@@ -730,12 +730,13 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await page.setViewportSize({ width, height: 900 })
       await page.getByRole("button", { name: "Load 300 varied invoices" }).click()
+      await page.getByText("300 invoices").waitFor()
       const panel = page.locator(HISTORY)
       await panel.hover()
       const widths = await panel.evaluate((node) =>
         Array.from(node.querySelectorAll("th"), (cell) => cell.getBoundingClientRect().width)
       )
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 150; i++) {
         const before = await panel.evaluate((node) => node.scrollTop)
         await page.mouse.wheel(0, 300)
         await page.waitForFunction(
@@ -765,6 +766,7 @@ export const specs: readonly Spec[] = [
       await page.setViewportSize({ width, height: 1000 })
       await page.addStyleTag({ content: `${HISTORY} { height: 800px }` })
       await page.getByRole("button", { name: "Load 300 varied invoices" }).click()
+      await page.getByText("300 invoices").waitFor()
       const panel = page.locator(HISTORY)
       await panel.hover()
       const windowed = await paintedGaps(page)

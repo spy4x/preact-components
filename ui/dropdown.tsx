@@ -695,11 +695,12 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     if (!cell || !/auto|scroll/.test(getComputedStyle(cell).overflow)) return
     const before = root.getBoundingClientRect()
     const box = panel.getBoundingClientRect()
+    const overflow = getComputedStyle(panel).overflow
     const style = panel.style.cssText
     panel.popover = "manual"
     // UA [popover] sets overflow: auto, which clips unpadded items at the panel's rounded corners.
     panel.style.cssText =
-      `position:fixed;inset:auto;margin:0;width:${box.width}px;color:inherit;overflow:visible`
+      `position:fixed;inset:auto;margin:0;width:${box.width}px;color:inherit;overflow:${overflow}`
     panel.showPopover()
     // Removing the panel from the cell can remove its scrollbar and shift the trigger.
     const anchor = root.getBoundingClientRect()
