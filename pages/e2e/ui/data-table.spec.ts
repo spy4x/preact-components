@@ -850,6 +850,13 @@ export const specs: readonly Spec[] = [
         return found
       })
       if (issues.length) throw new Error(issues.join("; "))
+      await axeCleanIn(page, [HISTORY])
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.evaluate(() =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        )
+      )
       return await axeCleanIn(page, [HISTORY])
     },
   },
