@@ -671,7 +671,7 @@ function prependAnchorSpecs(): Spec[] {
         await demo.getByText("4 invoices", { exact: false }).waitFor()
         await demo.getByRole("button", { name: "Load 300 varied invoices", exact: true }).click()
         await demo.getByText("300 invoices", { exact: false }).waitFor()
-        return await panel.evaluate((panel) => {
+        const initial = await panel.evaluate((panel) => {
           const first = panel.querySelector<HTMLElement>("tr[data-key]")
           if (!first) throw new Error("No rows rendered after loading 300 varied invoices")
           const details = first.querySelectorAll("td")[1]?.textContent?.trim() ?? ""
@@ -682,8 +682,24 @@ function prependAnchorSpecs(): Spec[] {
               } and details ${JSON.stringify(details)}`,
             )
           }
-          return `300 invoices, first row #${first.dataset.key} Details: ${details}`
+          return details
         })
+        await demo.getByRole("button", { name: "Add at top", exact: true }).click()
+        await demo.getByText("301 invoices", { exact: false }).waitFor()
+        const prepended = await panel.evaluate((panel) => {
+          const first = panel.querySelector<HTMLElement>("tr[data-key]")
+          if (!first) throw new Error("No rows rendered after Add at top on 300 varied invoices")
+          const details = first.querySelectorAll("td")[1]?.textContent?.trim() ?? ""
+          if (first.dataset.key !== "0" || !details) {
+            throw new Error(
+              `Expected first row key "0" with non-empty Details, got key ${
+                JSON.stringify(first.dataset.key)
+              } and details ${JSON.stringify(details)}`,
+            )
+          }
+          return details
+        })
+        return `300 invoices (#1: ${initial}), then #0: ${prepended}`
       },
     },
     {

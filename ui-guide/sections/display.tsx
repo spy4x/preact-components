@@ -1465,7 +1465,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
                     "Delivery",
                     "Delivery and setup",
                     "Delivery and installation at the customer's preferred address",
-                  ][Math.floor((row.id - 1) / 9) % 3]
+                  ][((Math.floor((row.id - 1) / 9) % 3) + 3) % 3]
                   : row.id % 2
                   ? (
                     <>
