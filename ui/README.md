@@ -57,7 +57,8 @@ table because the content has no columns to be one.
 
 ## Components
 
-Each line: the component, its subpath, then its ports and key props.
+Each line: the component, its subpath, then its ports and key props. A line the release added holds
+a one-sentence summary until someone edits it.
 
 <!-- generated:components:start -->
 
@@ -3761,7 +3762,7 @@ summary. Escape does nothing while focus is outside the menu, and a dialog opene
 alone. The menu also closes when focus moves out of it, by Tab, Shift+Tab or a click on another
 control, and focus stays where it went. It stays open when the person switches to another window and
 while a dialog above it has focus. A hydrated menu closes on Escape and when focus leaves it by
-itself. `MenuEscape` adds no arrow keys and no close on an outside press.
+itself. `MenuEscape` adds no arrow keys and no close on an outside press that takes no focus.
 
 ### Checklist (`./checklist`)
 
