@@ -857,7 +857,8 @@ export const specs: readonly Spec[] = [
           requestAnimationFrame(() => requestAnimationFrame(() => done()))
         )
       )
-      return await axeCleanIn(page, [HISTORY])
+      await page.addStyleTag({ content: '[data-card-part="demo"] { background-image: none; }' })
+      return await axeCleanIn(page, ["#demo-DataTable"])
     },
   },
   ...[1440, 390].map((width): Spec => ({

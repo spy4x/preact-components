@@ -1440,7 +1440,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         tabIndex={0}
       >
         <DataTable
-          caption="Invoices"
+          caption="Windowed invoices"
           captionHidden
           rows={rows}
           rowKey={(row) => invoiceKey(row.id)}
