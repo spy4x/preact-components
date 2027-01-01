@@ -90,6 +90,19 @@ package's lines become `<site>/llms.txt`, a header and every package README beco
 `<site>/llms-full.txt`. Neither joined file is committed. A package added since the last release has
 no file in `llms/` yet, so the site serves its README and none of its exports until the next one.
 
+## Component lists in the READMEs
+
+`ui`, `system`, `crud`, `charts` and `map` list their components in their README, one line each,
+between `<!-- generated:components:start -->` and `<!-- generated:components:end -->`. Parallel pull
+requests that each add a line there would conflict, so a pull request that adds a component leaves
+the list alone: `deno task release:bump` adds ``- `Name` (`subpath`):`` and the component's JSDoc
+summary for each one missing, and changes nothing else. From then on the line is edited by hand: a
+pull request that changes the props or notes of a listed component edits its line, and one that
+removes a component removes its line.
+
+`infra/scripts/export-lists.test.ts` fails on missing or repeated markers, a listed name that is not
+a component of the package, and a wrong subpath, but not on a component the list leaves out.
+
 ## Relationship to other repos
 
 - `spy4x/ts-libs` — framework-agnostic TypeScript, published on JSR as `@spy4x/*`. No workspace

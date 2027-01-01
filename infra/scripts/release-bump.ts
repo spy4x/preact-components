@@ -1,9 +1,10 @@
 /**
  * Sets one new version in every published package's `deno.json`, and on a major release in every
- * doc version example that names an older major, and rewrites `llms/<package>.txt`
+ * doc version example that names an older major, adds each component a package README's list
+ * leaves out (`renderComponents` in `export-lists.ts`), and rewrites `llms/<package>.txt`
  * (`llms-txt.ts`), the first step of a release (`docs/publishing.md`). It writes nothing when a
- * config refuses the version or the llms files cannot be built. The background lead runs it from
- * `.ringmaster/release.json`.
+ * config refuses the version, the llms files cannot be built or a README has no proper pair of list
+ * markers. The background lead runs it from `.ringmaster/release.json`.
  *
  * ```bash
  * deno task release:bump 16.7.0
@@ -13,6 +14,7 @@
  */
 import { greaterThan, parse } from "@std/semver"
 import { readDocs, rewriteStaleVersions } from "./docs-claims.ts"
+import { CATALOGUED, readPackages, renderComponents } from "./export-lists.ts"
 import { LLMS_DIRECTORY } from "./llms-join.ts"
 import { generate } from "./llms-txt.ts"
 import { PUBLISHED_PACKAGES } from "./private-names.ts"
@@ -94,14 +96,46 @@ export async function plannedDocBumps(version: string): Promise<Map<URL, string>
 }
 
 /**
- * The new text of every `llms/<package>.txt`, without writing anything.
+ * The planned docs, with every missing component added to its package README's list (see
+ * {@link renderComponents}), without writing anything. A README that already has a planned text
+ * gets the lines in that text, so each file is written once.
  *
+ * @param docs Each changed doc's URL with its new text, from {@link plannedDocBumps}.
+ * @param files The text of each `llms/<package>.txt`, whose component lines hold the summaries.
+ * @returns Each changed doc's URL with its new text.
+ * @throws When a README's markers are wrong or a missing component has no summary.
+ */
+async function withComponentLists(
+  docs: Map<URL, string>,
+  files: Record<string, string>,
+): Promise<Map<URL, string>> {
+  const packages = await readPackages()
+  const planned = new Map(docs)
+  for (const id of CATALOGUED) {
+    const file = new URL(`${id}/README.md`, ROOT)
+    const url = [...docs.keys()].find(({ href }) => href === file.href) ?? file
+    const text = docs.get(url) ?? await Deno.readTextFile(url)
+    const summaries = new Map(
+      files[`${id}.txt`].split("\n").map((line) => line.split("\t"))
+        .filter(([, kind]) => kind === "component")
+        .map(([name, , , summary]) => [name, summary]),
+    )
+    const rendered = renderComponents(id, text, packages[id], summaries)
+    if (rendered !== text) planned.set(url, rendered)
+  }
+  return planned
+}
+
+/**
+ * Where each `llms/<package>.txt` goes, without writing anything.
+ *
+ * @param files The text of each file, keyed by its name.
  * @returns Each file's URL with its new text, and the files there whose package is no longer
  *   published.
- * @throws When the files cannot be built (see {@link generate}).
  */
-async function plannedLlms(): Promise<{ files: Map<URL, string>; extra: URL[] }> {
-  const { files } = await generate()
+async function plannedLlms(
+  files: Record<string, string>,
+): Promise<{ files: Map<URL, string>; extra: URL[] }> {
   const directory = new URL(`${LLMS_DIRECTORY}/`, ROOT)
   const extra: URL[] = []
   for await (const { name } of Deno.readDir(directory)) {
@@ -122,8 +156,11 @@ if (import.meta.main) {
   let planned: Map<URL, string>
   let llms: Awaited<ReturnType<typeof plannedLlms>>
   try {
-    planned = new Map([...await plannedBumps(version), ...await plannedDocBumps(version)])
-    llms = await plannedLlms()
+    const configs = await plannedBumps(version)
+    const docs = await plannedDocBumps(version)
+    const { files } = await generate()
+    planned = new Map([...configs, ...await withComponentLists(docs, files)])
+    llms = await plannedLlms(files)
   } catch (error) {
     console.error(`Version bump refused: ${(error as Error).message}`)
     Deno.exit(1)
@@ -140,6 +177,7 @@ if (import.meta.main) {
     Deno.exit(1)
   }
   console.log(
-    `Set ${version} in all ${PUBLISHED_PACKAGES.length} packages and rewrote ${LLMS_DIRECTORY}/.`,
+    `Set ${version} in all ${PUBLISHED_PACKAGES.length} packages, filled in the component lists ` +
+      `and rewrote ${LLMS_DIRECTORY}/.`,
   )
 }
