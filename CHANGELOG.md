@@ -4,6 +4,18 @@ Release notes per version. Only `deno task release:bump` writes this file: add a
 `changelog.d/<slug>.md` file with "- " bullets when a commit subject is not enough, such as a
 breaking change or upgrade step.
 
+## 20.13.5
+
+### Changes
+
+- fix(charts): match ranked link underlines to pc-link (#2994)
+- fix(ui): DataTable loses its highlighted row and splits words (#2988)
+- test(ui): pass plain ThemeToggleStore in island fixture
+- fix(theme): use decoration-strong for pc-link underlines
+- perf(ui): use join-only buttons in four components
+- perf(ui): join-only buttons in four ui components
+- fix(theme): darken light-mode link underlines
+
 ## 20.13.4
 
 ### Changes
