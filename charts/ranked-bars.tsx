@@ -103,7 +103,7 @@ function printed(value: number | null | undefined, format: (value: number) => st
 const rowControl =
   "cursor-pointer text-start outline-hidden after:absolute after:inset-0 after:z-10 after:rounded-sm hover:underline focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
 
-/** A link name is underlined at rest, in `pc-link`'s colours, so a touch screen shows it opens. */
+/** A link name is underlined at rest, using `pc-link`'s underline colour, so a touch screen shows it opens. */
 const rowLink = `${rowControl} underline decoration-strong`
 
 /** A number cell: right-aligned in tabular figures, level with the label's first line. */
