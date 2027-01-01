@@ -25,6 +25,11 @@ export interface ImageElementLike {
    * `data-lightbox-webp` and `data-lightbox-alt` attributes that name a full file to open instead.
    */
   getAttribute?: (name: string) => string | null
+  /**
+   * Visibility reader (`Element.checkVisibility`), used to skip hidden images when building a
+   * lightbox sequence. Absent on unit stubs, which are treated as visible.
+   */
+  checkVisibility?: (options?: { visibilityProperty?: boolean }) => boolean
 }
 
 /**

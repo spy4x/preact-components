@@ -375,6 +375,201 @@ const zoomableGainsAltSpec: Spec = {
   },
 }
 
+/**
+ * Throws when a single-image lightbox exposes paging controls or a multi-image counter.
+ */
+async function expectSingleImageDialog(
+  dialog: ReturnType<Page["locator"]>,
+  alt: string,
+): Promise<void> {
+  await dialog.locator(`img[alt="${alt}"]`).waitFor()
+  const nextCount = await dialog.getByRole("button", { name: "Next image" }).count()
+  const prevCount = await dialog.getByRole("button", { name: "Previous image" }).count()
+  const counterCount = await dialog.getByText(/^\d+ of \d+$/).count()
+  if (nextCount !== 0 || prevCount !== 0 || counterCount !== 0) {
+    throw new Error(
+      `expected single-image dialog for "${alt}", found next=${nextCount} prev=${prevCount} ` +
+        `counter=${counterCount}`,
+    )
+  }
+}
+
+/**
+ * Sibling images hidden by `display: none`, a `display: none` ancestor, the HTML `hidden`
+ * attribute, or `visibility: hidden` are excluded from the lightbox sequence.
+ */
+const zoomableHiddenSiblingsSpec: Spec = {
+  name: "ZoomableImages: display: none (self and ancestor), hidden, and visibility: hidden " +
+    "siblings are excluded from the lightbox sequence",
+  pageId: "ui",
+  run: async (page) => {
+    const card = page.locator("#demo-ZoomableImages")
+    const second = card.locator(`[data-e2e="lightbox-second"]`)
+    const dialog = card.locator("dialog").and(page.locator(":modal"))
+    await card.locator(`[data-e2e="lightbox-second-image"][tabindex="0"]`).waitFor()
+    await second.evaluate((container, dot) =>
+      container.insertAdjacentHTML(
+        "beforeend",
+        `<img data-e2e="hidden-display" alt="Hidden display" src="${dot}" style="display: none">` +
+          `<div style="display: none">` +
+          `<img data-e2e="hidden-ancestor" alt="Hidden ancestor" src="${dot}">` +
+          `</div>` +
+          `<img data-e2e="hidden-attr" alt="Hidden attribute" src="${dot}" hidden>` +
+          `<img data-e2e="hidden-visibility" alt="Hidden visibility" src="${dot}" style="visibility: hidden">` +
+          `<img data-e2e="visible-after" alt="Visible after" src="${dot}">`,
+      ), DOT)
+    const after = second.locator(`[data-e2e="visible-after"]`)
+    await after.and(page.locator(`[data-lightbox-zoom][tabindex="0"]`)).waitFor()
+    await after.click()
+    await dialog.locator(`img[alt="Visible after"]`).waitFor()
+    await dialog.getByText("2 of 2", { exact: true }).waitFor()
+    await dialog.getByRole("button", { name: "Next image" }).click()
+    await dialog.locator(`img[alt="A placeholder image in the second container"]`).waitFor()
+    await dialog.getByText("1 of 2", { exact: true }).waitFor()
+    await dialog.getByRole("button", { name: "Next image" }).click()
+    await dialog.locator(`img[alt="Visible after"]`).waitFor()
+    await dialog.getByText("2 of 2", { exact: true }).waitFor()
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "detached" })
+    return "4 hidden siblings skipped; sequence cycled 2 of 2 → 1 of 2 → 2 of 2"
+  },
+}
+
+/**
+ * In a responsive `hidden sm:block` / `block sm:hidden` pair, only the shot visible at the current
+ * viewport enters the lightbox sequence.
+ */
+const zoomableResponsivePairSpec: Spec = {
+  name: "ZoomableImages: only the visible image of a hidden sm:block / block sm:hidden pair " +
+    "enters the lightbox sequence",
+  pageId: "ui",
+  run: async (page) => {
+    const card = page.locator("#demo-ZoomableImages")
+    const second = card.locator(`[data-e2e="lightbox-second"]`)
+    const dialog = card.locator("dialog").and(page.locator(":modal"))
+    await card.locator(`[data-e2e="lightbox-second-image"][tabindex="0"]`).waitFor()
+    await second.evaluate((container, dot) => {
+      container.innerHTML = `<div data-e2e="responsive-pair">` +
+        `<style>` +
+        `[data-e2e="responsive-pair"] .hidden { display: none; }` +
+        `[data-e2e="responsive-pair"] .block { display: block; }` +
+        `@media (min-width: 640px) {` +
+        `[data-e2e="responsive-pair"] .sm\\:block { display: block; }` +
+        `[data-e2e="responsive-pair"] .sm\\:hidden { display: none; }` +
+        `}` +
+        `</style>` +
+        `<img data-e2e="shot-desktop" class="hidden sm:block" alt="Desktop shot" src="${dot}">` +
+        `<img data-e2e="shot-mobile" class="block sm:hidden" alt="Mobile shot" src="${dot}">` +
+        `</div>`
+    }, DOT)
+    const desktop = second.locator(`[data-e2e="shot-desktop"]`)
+    const mobile = second.locator(`[data-e2e="shot-mobile"]`)
+    await desktop.and(page.locator(`[data-lightbox-zoom][tabindex="0"]`)).waitFor({
+      state: "attached",
+    })
+    await mobile.and(page.locator(`[data-lightbox-zoom][tabindex="0"]`)).waitFor({
+      state: "attached",
+    })
+
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await desktop.click()
+    await expectSingleImageDialog(dialog, "Desktop shot")
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "detached" })
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mobile.click()
+    await expectSingleImageDialog(dialog, "Mobile shot")
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "detached" })
+    return "desktop opened only Desktop shot; mobile opened only Mobile shot"
+  },
+}
+
+/**
+ * An image initially hidden via CSS `:has()` stays marked by `markZoomable`, so switching a radio
+ * chip with no DOM mutation leaves it immediately keyboard-reachable and opening alone.
+ */
+const zoomableHasRevealSpec: Spec = {
+  name: "ZoomableImages: an image hidden via CSS :has() stays marked, is keyboard-reachable when " +
+    "revealed without DOM mutation, and opens alone",
+  pageId: "ui",
+  run: async (page) => {
+    const card = page.locator("#demo-ZoomableImages")
+    const second = card.locator(`[data-e2e="lightbox-second"]`)
+    const dialog = card.locator("dialog").and(page.locator(":modal"))
+    await card.locator(`[data-e2e="lightbox-second-image"][tabindex="0"]`).waitFor()
+    await second.evaluate((container, dot) => {
+      container.innerHTML = `<div data-e2e="has-switcher">` +
+        `<style>` +
+        `[data-e2e="has-switcher"]:not(:has(input[value="up"]:checked)) img[data-state="up"],` +
+        `[data-e2e="has-switcher"]:not(:has(input[value="down"]:checked)) img[data-state="down"] {` +
+        ` display: none; }` +
+        `</style>` +
+        `<label><input type="radio" name="state-pick" value="up" checked> Up</label> ` +
+        `<label><input type="radio" name="state-pick" value="down"> Down</label>` +
+        `<img data-state="up" alt="Up state" src="${dot}">` +
+        `<img data-state="down" alt="Down state" src="${dot}">` +
+        `</div>`
+    }, DOT)
+    const up = second.locator(`img[data-state="up"]`)
+    const down = second.locator(`img[data-state="down"]`)
+    await up.and(page.locator(`[data-lightbox-zoom][tabindex="0"]`)).waitFor({
+      state: "attached",
+    })
+    await down.and(page.locator(`[data-lightbox-zoom][tabindex="0"]`)).waitFor({
+      state: "attached",
+    })
+
+    const beforeSwitch = await second.evaluate(() => {
+      const switcher = document.querySelector(`[data-e2e="has-switcher"]`)!
+      const downImg = switcher.querySelector(`img[data-state="down"]`)!
+      const state = { mutations: 0 }
+      const observer = new MutationObserver((records) => {
+        state.mutations += records.length
+      })
+      observer.observe(switcher, { childList: true, subtree: true, attributes: true })
+      ;(globalThis as { __hasObserver?: MutationObserver; __hasState?: typeof state })
+        .__hasObserver = observer
+      ;(globalThis as { __hasObserver?: MutationObserver; __hasState?: typeof state })
+        .__hasState = state
+      return downImg.checkVisibility({ visibilityProperty: true })
+    })
+    if (beforeSwitch) throw new Error("Down image was visible before selecting Down")
+
+    await second.locator(`input[value="down"]`).click()
+    const afterSwitch = await second.evaluate(() => {
+      const switcher = document.querySelector(`[data-e2e="has-switcher"]`)!
+      const upImg = switcher.querySelector(`img[data-state="up"]`)!
+      const downImg = switcher.querySelector(`img[data-state="down"]`) as HTMLElement
+      const observer = (globalThis as { __hasObserver?: MutationObserver }).__hasObserver
+      const state = (globalThis as { __hasState?: { mutations: number } }).__hasState!
+      state.mutations += observer?.takeRecords().length ?? 0
+      observer?.disconnect()
+      downImg.focus()
+      return {
+        upVisible: upImg.checkVisibility({ visibilityProperty: true }),
+        downVisible: downImg.checkVisibility({ visibilityProperty: true }),
+        mutations: state.mutations,
+        focused: document.activeElement === downImg,
+      }
+    })
+    if (
+      afterSwitch.upVisible || !afterSwitch.downVisible || afterSwitch.mutations !== 0 ||
+      !afterSwitch.focused
+    ) {
+      throw new Error(`unexpected :has() switch state: ${JSON.stringify(afterSwitch)}`)
+    }
+
+    await page.keyboard.press("Enter")
+    await expectSingleImageDialog(dialog, "Down state")
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "detached" })
+    const axe = await axeCleanIn(page, [`#demo-ZoomableImages [data-e2e="lightbox-second"]`])
+    return `revealed with 0 DOM mutations; opened alone via Enter; ${axe}`
+  },
+}
+
 export const specs: readonly Spec[] = [
   zoomableCropSpec,
   zoomableFocusSpec,
@@ -385,4 +580,7 @@ export const specs: readonly Spec[] = [
   zoomableOutsideLinkSpec,
   zoomableUnmountLinkSpec,
   zoomableGainsAltSpec,
+  zoomableHiddenSiblingsSpec,
+  zoomableResponsivePairSpec,
+  zoomableHasRevealSpec,
 ]

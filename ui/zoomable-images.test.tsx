@@ -295,6 +295,81 @@ describe("collectSequence", () => {
       }
     })
   })
+
+  describe("with hidden elements", () => {
+    const hidden = () =>
+      element({
+        src: "https://acme.example/img/hidden.png",
+        alt: "Hidden",
+        checkVisibility: () => false,
+      })
+
+    it("skips hidden elements, passes visibilityProperty without opacityProperty, and adjusts the index", () => {
+      const seenOptions: Array<{ visibilityProperty?: boolean } | undefined> = []
+      const hiddenEl = element({
+        src: "https://acme.example/img/hidden.png",
+        alt: "Hidden",
+        checkVisibility: (options) => {
+          seenOptions.push(options)
+          return false
+        },
+      })
+      const visibleEl = element({
+        src: "https://acme.example/img/visible.png",
+        alt: "Visible",
+        checkVisibility: (options) => {
+          seenOptions.push(options)
+          return true
+        },
+      })
+      const result = collectSequence([hiddenEl, visibleEl, product], product)
+
+      expect(result.images).toEqual([
+        { src: "https://acme.example/img/visible.png", alt: "Visible" },
+        { src: "https://acme.example/img/product.png", alt: "A product" },
+      ])
+      expect(result.index).toBe(1)
+      expect(seenOptions).toEqual([
+        { visibilityProperty: true },
+        { visibilityProperty: true },
+      ])
+    })
+
+    it("returns -1 when the activated target itself is hidden", () => {
+      const hiddenTarget = hidden()
+      const result = collectSequence([hero, hiddenTarget, product], hiddenTarget)
+
+      expect(result.index).toBe(-1)
+      expect(result.images).toEqual([
+        { src: "https://acme.example/img/hero.png", alt: "A hero" },
+        { src: "https://acme.example/img/product.png", alt: "A product" },
+      ])
+    })
+
+    it("treats stubs without checkVisibility as visible", () => {
+      const result = collectSequence([hidden(), hero, team], team)
+
+      expect(result.images).toEqual([
+        { src: "https://acme.example/img/hero.png", alt: "A hero" },
+        { src: "https://acme.example/img/team.png", alt: "The team" },
+      ])
+      expect(result.index).toBe(1)
+    })
+
+    it("excludes hidden and undescribed images together before computing index", () => {
+      const bare = element({ src: "https://acme.example/img/bare.png", alt: "" })
+      const alpha = element({ src: "https://acme.example/img/alpha.png", alt: "Alpha" })
+      const gamma = element({ src: "https://acme.example/img/gamma.png", alt: "Gamma" })
+
+      const result = collectSequence([hidden(), bare, alpha, gamma], alpha, "img", "")
+
+      expect(result.images).toEqual([
+        { src: "https://acme.example/img/alpha.png", alt: "Alpha" },
+        { src: "https://acme.example/img/gamma.png", alt: "Gamma" },
+      ])
+      expect(result.index).toBe(0)
+    })
+  })
 })
 
 describe("ZoomableImages", () => {
