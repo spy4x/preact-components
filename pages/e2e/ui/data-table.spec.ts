@@ -738,6 +738,121 @@ export const specs: readonly Spec[] = [
       return "Long label wraps"
     },
   },
+  {
+    name: "DataTable windowed cursor follows its row on prepend without scrolling and clears on " +
+      "removal (#2985)",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 800 })
+      await page.addStyleTag({ content: NO_ANCHORING })
+      const { demo, panel } = await loadInvoices(page)
+      const readout = demo.locator('[data-e2e="invoice-count"]')
+      await demo.getByRole("checkbox", { name: "Use j, k and Enter for this table" }).check()
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+
+      // Highlight row 2, then scroll far below so row 2 is offscreen above.
+      await page.keyboard.press("j")
+      await page.keyboard.press("j")
+      await panel.locator('tr[aria-current="true"] td[data-row-key="2"]').waitFor()
+      await panel.evaluate((node) => {
+        node.scrollTop = 1400
+      })
+      await panel.locator('td[data-row-key="20"]').waitFor()
+      const before = await panel.evaluate((node) => node.scrollTop)
+
+      // Prepend via DOM click so Playwright does not scroll the page or panel.
+      await demo.getByRole("button", { name: "Prepend 1" }).evaluate((button) =>
+        (button as HTMLButtonElement).click()
+      )
+      await readout.getByText("1001 invoices · Opened: none", { exact: true }).waitFor()
+      await page.evaluate(() =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        )
+      )
+      const after = await panel.evaluate((node) => node.scrollTop)
+      if (Math.abs(after - before) > 1) {
+        throw new Error(`Prepending scrolled the panel from ${before} to ${after}`)
+      }
+      await page.keyboard.press("Enter")
+      await readout.getByText("1001 invoices · Opened: 2", { exact: true }).waitFor()
+      await scrollHistory(page, { top: 0 })
+      await panel.locator('tr[aria-current="true"] td[data-row-key="2"]').waitFor()
+
+      // Filtering out the highlighted row clears aria-current and keeps it cleared when restored.
+      const filter = demo.getByRole("textbox")
+      await filter.fill("99")
+      await panel.locator('td[data-row-key="99"]').waitFor()
+      if (await panel.locator("tr[aria-current]").count()) {
+        throw new Error("Removed row left a highlight behind")
+      }
+      await filter.blur()
+      await page.keyboard.press("Enter")
+      await readout.getByText("19 invoices · Opened: 2", { exact: true }).waitFor()
+      await filter.fill("")
+      await panel.locator('td[data-row-key="2"]').waitFor()
+      if (await panel.locator("tr[aria-current]").count()) {
+        throw new Error("Restored row was highlighted again")
+      }
+      return await axeCleanIn(page, [HISTORY])
+    },
+  },
+  {
+    name: "DataTable windowed keeps status words, badges and prices on one line at 1440px (#2985)",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const demo = page.locator('[data-e2e="windowed-invoices"]')
+      const panel = page.locator(HISTORY)
+      await demo.getByRole("button", { name: "Show status and price" }).click()
+      await panel.locator('td[data-row-key="3"]').waitFor()
+      await page.evaluate(() =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        )
+      )
+      const issues = await panel.evaluate((node) => {
+        const lineCount = (el: Element): number => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          let max = 0
+          for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+            if (!text.textContent?.trim()) continue
+            const range = document.createRange()
+            range.selectNodeContents(text)
+            max = Math.max(max, range.getClientRects().length)
+          }
+          return max
+        }
+        const found: string[] = []
+        for (const id of ["1", "2", "3"]) {
+          const row = node.querySelector(`td[data-row-key="${id}"]`)?.closest("tr")
+          if (!row) {
+            found.push(`missing row ${id}`)
+            continue
+          }
+          const status = row.children[2]
+          const price = row.children[3]
+          const statusLines = lineCount(status)
+          const priceLines = lineCount(price)
+          if (statusLines !== 1) {
+            found.push(
+              `row ${id} status "${status.textContent}" took ${statusLines} lines ` +
+                `(cell ${status.getBoundingClientRect().width.toFixed(1)}px)`,
+            )
+          }
+          if (priceLines !== 1) {
+            found.push(
+              `row ${id} price "${price.textContent}" took ${priceLines} lines ` +
+                `(cell ${price.getBoundingClientRect().width.toFixed(1)}px)`,
+            )
+          }
+        }
+        return found
+      })
+      if (issues.length) throw new Error(issues.join("; "))
+      return await axeCleanIn(page, [HISTORY])
+    },
+  },
   ...[1440, 390].map((width): Spec => ({
     name: `DataTable window size keeps columns stable at ${width}px through 300 varied invoices`,
     pageId: "ui",

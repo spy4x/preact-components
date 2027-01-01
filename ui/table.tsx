@@ -261,7 +261,7 @@ export function Table(
                   class={cn(
                     "text-sm *:px-6 *:py-4 hover:bg-hover",
                     bodyWindow &&
-                      "*:wrap-anywhere [&>td>:is(bdi,span).whitespace-nowrap]:whitespace-normal",
+                      "*:wrap-break-word in-data-fixed:[&>td>:is(bdi,span).whitespace-nowrap]:whitespace-normal",
                     bodyWindow && "[&>td]:overflow-auto",
                     phone("row"),
                     extra?.class,

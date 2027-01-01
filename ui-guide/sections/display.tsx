@@ -1359,7 +1359,9 @@ function InvoiceLink({ id, opened }: { id: number; opened: Signal<number | undef
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
+  const prepended = useSignal(0)
   const showAll = useSignal(false)
+  const showStatus = useSignal(false)
   // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
   const invoiceKey = (id: number) => id === 14 ? "01" : id
   const focusKey = useSignal<number | string>()
@@ -1370,8 +1372,10 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   useEffect(() => {
     filter.value = input.current!.value
   }, [])
-  const rows = Array.from({ length: count.value }, (_, i) => ({ id: i + 1 }))
-    .filter((row) => String(row.id).includes(filter.value))
+  const rows = Array.from(
+    { length: count.value + prepended.value },
+    (_, i) => ({ id: i + 1 - prepended.value }),
+  ).filter((row) => String(row.id).includes(filter.value))
   const opened = useSignal<number>()
   const sort = useSignal<SortRule<"id">[]>([])
   return (
@@ -1383,6 +1387,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         Use j, k and Enter for this table
       </Checkbox>
       <Cluster>
+        <Button variant="outline" onClick={() => prepended.value += 1}>Prepend 1</Button>
         <Button variant="outline" onClick={() => count.value += 10}>Add 10</Button>
         <Button
           onClick={() => {
@@ -1402,6 +1407,9 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
           {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
         </Button>
         <Button variant="ghost" onClick={() => count.value = 300}>Load 300 varied invoices</Button>
+        <Button variant="ghost" onClick={() => showStatus.value = !showStatus.value}>
+          {showStatus.value ? "Hide status and price" : "Show status and price"}
+        </Button>
       </Cluster>
       {count.value === 300 && (
         <Checkbox
@@ -1447,7 +1455,11 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
               id: "details",
               header: "Details",
               render: (row) =>
-                count.value === 300
+                showStatus.value
+                  ? "Delivery and installation at the customer's preferred address, including " +
+                    "unpacking, placement, testing, and removal of all packaging materials after " +
+                    "confirming access with the site manager"
+                  : count.value === 300
                   ? [
                     "Delivery",
                     "Delivery and setup",
@@ -1461,6 +1473,26 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
                   )
                   : "Delivery",
             },
+            ...(showStatus.value
+              ? [
+                {
+                  id: "status",
+                  header: "Status",
+                  render: (row: { id: number }) =>
+                    row.id % 3 === 1
+                      ? "Failed"
+                      : row.id % 3 === 2
+                      ? <Badge text="Failed" tone="danger" />
+                      : <Badge text="In progress" tone="warning" />,
+                },
+                {
+                  id: "price",
+                  header: "Price",
+                  render: (row: { id: number }) =>
+                    row.id % 2 === 1 ? "$1.50" : <span class="whitespace-nowrap">$1.50</span>,
+                },
+              ]
+              : []),
           ]}
           sort={sort.value}
           onSortChange={(next) => sort.value = next}
