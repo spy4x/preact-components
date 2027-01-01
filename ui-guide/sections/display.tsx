@@ -873,10 +873,13 @@ function MoneyDisplayDemo() {
 /** Dollars in Arabic, right to left: plain, negative and with a plus. */
 function MoneyDisplayArabicDemo() {
   return (
-    <div class="flex flex-col gap-1 text-sm" dir="rtl" lang="ar" data-e2e="money-display-arabic">
-      <MoneyDisplay amount={123450} currency="USD" locale="ar" />
-      <MoneyDisplay amount={-5420} currency="USD" locale="ar" tone="negative" />
-      <MoneyDisplay amount={5420} currency="USD" locale="ar" tone="signed" />
+    <div class="flex flex-col gap-1">
+      <DemoNote>US dollars in Arabic, right to left</DemoNote>
+      <div class="flex flex-col gap-1 text-sm" dir="rtl" lang="ar" data-e2e="money-display-arabic">
+        <MoneyDisplay amount={123450} currency="USD" locale="ar" />
+        <MoneyDisplay amount={-5420} currency="USD" locale="ar" tone="negative" />
+        <MoneyDisplay amount={5420} currency="USD" locale="ar" tone="signed" />
+      </div>
     </div>
   )
 }

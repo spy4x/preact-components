@@ -88,11 +88,11 @@ describe("MoneyDisplay", () => {
 
   it("keeps US$ whole and the sign on the number in Arabic, from locale and from FormatContext", () => {
     const cases = [
-      [{ amount: 5420 }, "\u200f54.20\u00a0US$\u200e"],
-      [{ amount: -5420, tone: "negative" }, "\u200f\u200e-54.20\u200f\u00a0US$\u200e"],
-      [{ amount: 5420, tone: "signed" }, "\u200f\u200e+54.20\u200f\u00a0US$\u200e"],
-      [{ amount: -5420, tone: "signed" }, "\u200f\u200e-54.20\u200f\u00a0US$\u200e"],
-      [{ amount: 0, tone: "signed" }, "\u200f0.00\u00a0US$\u200e"],
+      [{ amount: 5420 }, "\u2068\u200f54.20\u00a0US$\u200e\u2069"],
+      [{ amount: -5420, tone: "negative" }, "\u2068\u200f\u200e-54.20\u200f\u00a0US$\u200e\u2069"],
+      [{ amount: 5420, tone: "signed" }, "\u2068\u200f\u200e+54.20\u200f\u00a0US$\u200e\u2069"],
+      [{ amount: -5420, tone: "signed" }, "\u2068\u200f\u200e-54.20\u200f\u00a0US$\u200e\u2069"],
+      [{ amount: 0, tone: "signed" }, "\u2068\u200f0.00\u00a0US$\u200e\u2069"],
     ] as const
     for (const [props, text] of cases) {
       expect(inRegion("ar", <MoneyDisplay {...props} currency="USD" />)).toContain(`>${text}<`)

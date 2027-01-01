@@ -220,7 +220,7 @@ function paintedText(element: Element): string {
     range.setStart(text, index)
     range.setEnd(text, index + 1)
     return { character, left: range.getBoundingClientRect().left }
-  }).filter(({ character }) => !/[\u200e\u200f]/.test(character))
+  }).filter(({ character }) => !/[\u200e\u200f\u2068\u2069]/.test(character))
     .sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
     .replaceAll("\u00a0", " ")
 }
@@ -331,7 +331,14 @@ function currencySpecs(): Spec[] {
         const shown = painted.join(", ")
         const expected = "US$ 1,234.50, US$ -54.20, US$ +54.20"
         if (shown !== expected) throw new Error(`painted "${shown}", not "${expected}"`)
-        return `${shown}; axe: ${await axeCleanIn(page, selector)}`
+        const axe = await axeCleanIn(page, selector)
+        await amounts.first().evaluate((element) => {
+          element.append(" · 12%")
+          element.normalize()
+        })
+        const beside = await amounts.first().evaluate(paintedText)
+        if (beside !== "12% · US$ 1,234.50") throw new Error(`with text after it: "${beside}"`)
+        return `${shown}; ${beside}; axe: ${axe}`
       },
     },
     rewards(390, "light"),

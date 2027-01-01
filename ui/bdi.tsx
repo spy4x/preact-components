@@ -59,15 +59,16 @@ export function isolate(value: string): string {
 /**
  * An amount already formatted as text, such as `formatMoney`'s result, with the invisible marks
  * that keep it in order on a right-to-left page: Arabic shows `US$ -54.20`, not `$-54.20 US`. A
- * left-to-right mark at the end keeps a symbol such as `US$` whole, and a right-to-left mark after
- * a signed number keeps the symbol on its own side. Left-to-right amounts, other text and amounts
- * that already end in a mark come back as they are. For display only: the marks are part of the
- * text, so text to copy, compare or put in an input stays without them.
+ * left-to-right mark at the end keeps a symbol such as `US$` whole, a right-to-left mark after a
+ * signed number keeps the symbol on its own side, and {@link isolate} keeps both marks from moving
+ * the text around the amount. Left-to-right amounts, other text and amounts that already end in a
+ * mark come back as they are. For display only: the marks are part of the text, so text to copy,
+ * compare or put in an input stays without them.
  *
  * @param text The amount as `Intl.NumberFormat` writes it.
  */
 export function bidiAmount(text: string): string {
   const open = /^[\u200f\u061c]\u200e?[+-]?\u200f?\p{N}/u.test(text) &&
     !/[\u200e\u200f]$/.test(text)
-  return open ? text.replace(/^\u200f\u200e\S+/, "$&\u200f") + "\u200e" : text
+  return open ? isolate(text.replace(/^\u200f\u200e\S+/, "$&\u200f") + "\u200e") : text
 }

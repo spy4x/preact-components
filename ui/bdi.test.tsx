@@ -60,24 +60,39 @@ function amounts(locale: string, currency: string): string[] {
 
 describe("bidiAmount", () => {
   it("closes an Arabic dollar amount or zero with a left-to-right mark, so US$ stays whole", () => {
-    expect(bidiAmount("\u200f54.20\u00a0US$")).toBe("\u200f54.20\u00a0US$\u200e")
-    expect(bidiAmount("\u200f0.00\u00a0US$")).toBe("\u200f0.00\u00a0US$\u200e")
+    expect(bidiAmount("\u200f54.20\u00a0US$")).toBe("\u2068\u200f54.20\u00a0US$\u200e\u2069")
+    expect(bidiAmount("\u200f0.00\u00a0US$")).toBe("\u2068\u200f0.00\u00a0US$\u200e\u2069")
   })
 
   it("marks the end of a signed Arabic number too, so US$ stays on its own side", () => {
     for (const sign of ["-", "+"]) {
       expect(bidiAmount(`\u200f\u200e${sign}54.20\u00a0US$`))
-        .toBe(`\u200f\u200e${sign}54.20\u200f\u00a0US$\u200e`)
+        .toBe(`\u2068\u200f\u200e${sign}54.20\u200f\u00a0US$\u200e\u2069`)
     }
   })
 
   it("only closes an amount in Arabic-Indic digits, positive or negative", () => {
-    expect(bidiAmount("\u200f٥٤٫٢٠\u00a0US$")).toBe("\u200f٥٤٫٢٠\u00a0US$\u200e")
-    expect(bidiAmount("\u061c-\u200f٥٤٫٢٠\u00a0US$")).toBe("\u061c-\u200f٥٤٫٢٠\u00a0US$\u200e")
+    expect(bidiAmount("\u200f٥٤٫٢٠\u00a0US$")).toBe("\u2068\u200f٥٤٫٢٠\u00a0US$\u200e\u2069")
+    expect(bidiAmount("\u061c-\u200f٥٤٫٢٠\u00a0US$")).toBe(
+      "\u2068\u061c-\u200f٥٤٫٢٠\u00a0US$\u200e\u2069",
+    )
   })
 
   it("closes a Hebrew amount in Brazilian reais, so R$ stays whole", () => {
-    expect(bidiAmount("\u200f54.20\u00a0\u200fR$")).toBe("\u200f54.20\u00a0\u200fR$\u200e")
+    expect(bidiAmount("\u200f54.20\u00a0\u200fR$")).toBe(
+      "\u2068\u200f54.20\u00a0\u200fR$\u200e\u2069",
+    )
+  })
+
+  it("isolates an amount with a one-character symbol, so text after it keeps its place", () => {
+    expect(bidiAmount("\u200f54.20\u00a0€")).toBe("\u2068\u200f54.20\u00a0€\u200e\u2069")
+    expect(bidiAmount("\u200f54.20\u00a0\u200f₪"))
+      .toBe("\u2068\u200f54.20\u00a0\u200f₪\u200e\u2069")
+  })
+
+  it("isolates an amount together with the words that follow it", () => {
+    expect(bidiAmount("\u200f4\u00a0US$ / month"))
+      .toBe("\u2068\u200f4\u00a0US$ / month\u200e\u2069")
   })
 
   it("leaves an amount with an Arabic currency name as it is", () => {
@@ -112,7 +127,7 @@ describe("bidiAmount", () => {
     for (const long of ["1".repeat(100_000), "1\u200f".repeat(50_000) + "1"]) {
       const start = performance.now()
       const marked = bidiAmount(`\u200f\u200e-${long}`)
-      expect(marked === `\u200f\u200e-${long}\u200f\u200e`).toBe(true)
+      expect(marked === `\u2068\u200f\u200e-${long}\u200f\u200e\u2069`).toBe(true)
       expect(performance.now() - start).toBeLessThan(1000)
     }
   })

@@ -2213,8 +2213,9 @@ import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 
 `bidiAmount(text)` adds the invisible marks an amount needs on a right-to-left page, where a plain
 one shows `US$ -54.20` as `$-54.20 US`. `MoneyDisplay` and the plan prices use it already; call it
-for an amount inside a sentence or a label. Left-to-right amounts come back as they are. Keep the
-marks out of text that is copied, compared or put in an input:
+for an amount inside a sentence or a label: text beside the amount keeps its place. Left-to-right
+amounts come back as they are. Keep the marks out of text that is copied, compared or put in an
+input:
 
 ```tsx
 import { formatMoney } from "@spy4x/platform/universal/money"
