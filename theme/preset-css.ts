@@ -435,6 +435,11 @@ export const PRESET_CSS: string = `/*
   border-color: var(--color-border-button, oklch(0.64 0.025 264.364));
 }
 
+/* Resting link underlines and marks that need 3:1 against the page and a card. */
+@utility decoration-strong {
+  text-decoration-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
+}
+
 @utility decoration-control {
   text-decoration-color: var(--color-border-control, oklch(0.872 0.01 258.338));
 }
@@ -563,8 +568,7 @@ export const PRESET_CSS: string = `/*
  * Focused with the keyboard, the link draws the components' ring, not the browser's thin outline.
  */
 @utility pc-link {
-  @apply rounded-sm underline decoration-gray-300 hover:text-primary hover:no-underline
-    dark:decoration-gray-600;
+  @apply rounded-sm underline decoration-strong hover:text-primary hover:no-underline;
   color: var(--color-muted-foreground, oklch(0.446 0.03 256.802));
 
   &:focus-visible {

@@ -68,8 +68,30 @@ describe("OrderBar", () => {
 
   it("draws the secondary action as its icon alone on a phone, a 44 px square named by its words", () => {
     const html = render(<OrderBar message={MESSAGE} actions={[TELEGRAM]} secondary={ADD} />)
-    const add = controls(html)[1]
-    expect(add).toContain("min-h-11 justify-center min-w-11")
+    const [link, add] = controls(html)
+    const linkClasses = link.match(/class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    const addClasses = add.match(/class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    expect(linkClasses).toEqual(expect.arrayContaining([
+      "min-h-11",
+      "justify-center",
+      "sm:min-h-10",
+      "flex-1",
+      "lg:w-full",
+      "lg:flex-none",
+    ]))
+    expect(addClasses).toEqual(expect.arrayContaining([
+      "min-h-11",
+      "justify-center",
+      "min-w-11",
+      "gap-2",
+      "px-2",
+      "py-2",
+      "text-base",
+      "lg:w-full",
+      "lg:px-4",
+    ]))
+    expect(new Set(linkClasses).size).toBe(linkClasses.length)
+    expect(new Set(addClasses).size).toBe(addClasses.length)
     expect(html).toContain(
       '<svg data-icon="plus"></svg><span class="max-lg:sr-only">Add to list</span>',
     )

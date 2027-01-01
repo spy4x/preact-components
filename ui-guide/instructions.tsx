@@ -95,6 +95,7 @@ export const documentedClasses: Record<string, string[]> = {
     "border-strong",
     "border-button",
     "border-frame",
+    "decoration-strong",
     "decoration-control",
     "border-surface",
     "ring-surface",
