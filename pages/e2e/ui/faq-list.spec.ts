@@ -12,23 +12,26 @@ const ITEMS = [
   { question: "First question", answer: "First answer.", id: "first" },
   {
     question: "Linked question, long enough to wrap onto several lines on a phone. ".repeat(4),
-    answer: "Linked answer.",
+    answer: h("p", { id: "inside" }, "Linked answer."),
     id: "linked",
   },
   { question: "Question without an id", answer: "Last answer." },
 ]
 
 /**
- * Opens a 390 px page of its own at `fragment`, with a server-rendered `FaqList` below the fold and
- * a sticky header holding a link to the second question. The guide routes by the fragment, so a
+ * Opens a page of its own, 390 px wide by default, at `fragment`. A server-rendered `FaqList` sits
+ * below the fold, under a paragraph of the same width, and a sticky header links to the second
+ * question and to an element inside its answer. The guide routes by the fragment, so a
  * fresh load of the guide at a question's id lands on another page.
  */
 async function onFaqPage(
   page: Page,
-  { scripts = false, fragment = "", name }: {
+  { scripts = false, fragment = "", name, palette = "light", width = 390 }: {
     scripts?: boolean
     fragment?: string
     name?: string
+    palette?: "light" | "dark"
+    width?: number
   },
   use: (faq: Page) => Promise<void>,
 ): Promise<void> {
@@ -36,15 +39,21 @@ async function onFaqPage(
     links.map((link) => `<link rel="stylesheet" href="${(link as HTMLLinkElement).href}">`)
   )
   if (sheets.length === 0) throw new Error("the guide links no stylesheet")
-  const html = `<!doctype html><html lang="en"><head><title>FAQ</title>${sheets.join("")}</head>
-    <body><header style="position: sticky; top: 0; z-index: 1; height: ${HEADER_HEIGHT}px">
-    <a href="#linked">Go to the question</a></header><div style="height: 1500px"></div>
-    ${render(h(FaqList, { items: ITEMS, name }))}<div style="height: 2000px"></div></body></html>`
+  const html = `<!doctype html><html lang="en" class="${palette}"><head><title>FAQ</title>${
+    sheets.join("")
+  }</head>
+    <body><header style="position: sticky; top: 0; z-index: 1; height: ${HEADER_HEIGHT}px;
+    background: Canvas"><a href="#linked">Go to the question</a>
+    <a href="#inside">Go inside the answer</a></header><div style="height: 1500px"></div>
+    <main style="padding: 0 16px"><p>Text above the list.</p>
+    ${
+    render(h(FaqList, { items: ITEMS, name }))
+  }</main><div style="height: 2000px"></div></body></html>`
   const browser = page.context().browser()
   if (browser === null) throw new Error("the page has no browser")
   const context = await browser.newContext({
     javaScriptEnabled: scripts,
-    viewport: { width: 390, height: 800 },
+    viewport: { width, height: 800 },
   })
   try {
     await context.route(
@@ -65,9 +74,12 @@ function questions(faq: Page): Promise<string[]> {
     all.map((details) => {
       const heading = details.querySelector("h3")!.getBoundingClientRect()
       const top = document.elementFromPoint(heading.left + 2, heading.top + 2)
+      const [row, answer] = [...details.children].map((part) =>
+        getComputedStyle(part).backgroundColor === "rgba(0, 0, 0, 0)" ? "plain" : "highlighted"
+      )
       return [
         (details as HTMLDetailsElement).open ? "open" : "closed",
-        getComputedStyle(details).backgroundColor === "rgba(0, 0, 0, 0)" ? "plain" : "highlighted",
+        row === answer ? row : `row ${row} but answer ${answer}`,
         top !== null && details.contains(top)
           ? `in view at ${Math.round(details.getBoundingClientRect().top)}`
           : "not in view",
@@ -90,6 +102,67 @@ async function expectLinkedShown(faq: Page, step: string): Promise<void> {
       `${step}: expected only the second question "${wanted}", got ${seen.join(" | ")}`,
     )
   }
+}
+
+/**
+ * Waits for the focused question to be painted right: a square 2 px outline just inside its row,
+ * and the ground, the page or the highlight, in one piece from 8 px left of the text to 8 px right
+ * of it. Reads a screenshot in columns 4, 8 and 9 px outside the text, from the row's top down to
+ * the answer's end, as runs such as `outline 2, highlight 52`.
+ */
+async function expectOutlineInRow(
+  faq: Page,
+  index: number,
+  ground: "page" | "highlight",
+  step: string,
+): Promise<void> {
+  let seen = { got: "", wanted: "" }
+  const right = await poll(async () => {
+    const png = (await faq.screenshot()).toString("base64")
+    seen = await faq.locator("details").nth(index).evaluate(async (details, { png, ground }) => {
+      const image = new Image()
+      image.src = "data:image/png;base64," + png
+      await image.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext("2d", { willReadFrequently: true })!
+      context.drawImage(image, 0, 0)
+      const pixel = (x: number, y: number) => context.getImageData(x, y, 1, 1).data.join()
+
+      const text = document.querySelector("main > p")!.getBoundingClientRect()
+      const [row, answer] = [...details.children].map((part) => part.getBoundingClientRect())
+      // A closed question's answer still reports a height, though none of it is drawn.
+      const shown = (details as HTMLDetailsElement).open ? answer.height : 0
+      const names = new Map([
+        [pixel(text.left - 4, row.top + 8), "highlight"],
+        [pixel(text.left - 8, row.top), "outline"],
+        [pixel(0, row.top), "page"],
+      ])
+      const column = (x: number) => {
+        const runs: [string, number][] = []
+        for (let y = row.top; y < row.top + row.height + shown; y++) {
+          const name = names.get(pixel(x, y)) ?? "another colour"
+          if (runs.at(-1)?.[0] === name) runs.at(-1)![1]++
+          else runs.push([name, 1])
+        }
+        return runs.map((run) => run.join(" ")).join(", ")
+      }
+      const below = shown > 0 ? `, ${ground} ${shown}` : ""
+      const wanted = [
+        `outline 2, ${ground} ${row.height - 4}, outline 2${below}`,
+        `outline ${row.height}${below}`,
+        `page ${row.height + shown}`,
+      ]
+      const sides = [(d: number) => text.left - d, (d: number) => text.right - 1 + d]
+      return {
+        got: sides.map((side) => [4, 8, 9].map((d) => column(side(d))).join(" | ")).join(" || "),
+        wanted: [wanted, wanted].map((side) => side.join(" | ")).join(" || "),
+      }
+    }, { png, ground })
+    return seen.got === seen.wanted
+  }, 5000)
+  if (!right) throw new Error(`${step}: expected ${seen.wanted}, got ${seen.got}`)
 }
 
 export const specs: readonly Spec[] = [
@@ -156,6 +229,102 @@ export const specs: readonly Spec[] = [
         })
       }
     },
+  },
+  {
+    name: "FaqList: a link to an element inside an answer opens and highlights its question",
+    pageId: "ui",
+    run: (page) =>
+      onFaqPage(page, {}, async (faq) => {
+        await faq.getByRole("link", { name: "Go inside the answer" }).click()
+        let seen: string[] = []
+        const shown = await poll(async () => {
+          seen = await questions(faq)
+          return seen[1].startsWith("open, highlighted") && seen[0].startsWith("closed, plain") &&
+            seen[2].startsWith("closed, plain")
+        }, 5000)
+        if (!shown) {
+          throw new Error(`expected only the second question highlighted, got ${seen.join(" | ")}`)
+        }
+      }),
+  },
+  {
+    name: "FaqList: in a list inside another open details, a link highlights only its own question",
+    pageId: "ui",
+    run: (page) =>
+      onFaqPage(page, {}, async (faq) => {
+        await faq.locator("main").evaluate((main) => {
+          const outer = document.createElement("details")
+          outer.open = true
+          outer.append(main.lastElementChild!)
+          main.append(outer)
+        })
+        await faq.getByRole("link", { name: "Go to the question" }).click()
+        await faq.locator("details details[open]").waitFor()
+        const plain = await faq.locator("details details > summary").evaluateAll((rows) =>
+          rows.map((row) => getComputedStyle(row).backgroundColor === "rgba(0, 0, 0, 0)")
+        )
+        if (plain.join() !== "true,false,true") {
+          throw new Error(`expected only the second row highlighted, got plain: ${plain.join()}`)
+        }
+      }),
+  },
+  ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `FaqList: the focus outline stays inside the row, clear of the answer and the header, ` +
+      `and the highlight reaches 8 px past the text, ${palette}`,
+    pageId: "ui",
+    run: async (page) => {
+      for (const width of [390, 1440]) {
+        await onFaqPage(page, { palette, width }, async (faq) => {
+          await faq.getByRole("link", { name: "Go inside the answer" }).focus()
+          await faq.keyboard.press("Tab")
+          await expectOutlineInRow(faq, 0, "page", `closed at ${width} px`)
+          await faq.keyboard.press("Enter")
+          await faq.locator("details[open]").waitFor()
+          await expectOutlineInRow(faq, 0, "page", `open at ${width} px`)
+          await faq.getByRole("link", { name: "Go to the question" }).click()
+          await faq.locator("details[open]").nth(1).waitFor()
+          await faq.keyboard.press("Shift+Tab")
+          await expectOutlineInRow(faq, 1, "highlight", `linked at ${width} px`)
+          const top = await faq.locator("details").nth(1).evaluate((details) =>
+            details.getBoundingClientRect().top
+          )
+          if (top !== HEADER_HEIGHT) {
+            throw new Error(
+              `linked at ${width} px: the row's top is at ${top}, not below the header`,
+            )
+          }
+        })
+      }
+    },
+  })),
+  {
+    name: "FaqList: questions, answers and dividers line up with the text around the list, and a " +
+      "390 px page does not scroll sideways",
+    pageId: "ui",
+    run: (page) =>
+      onFaqPage(page, { fragment: "#linked" }, async (faq) => {
+        const edges = await faq.evaluate(() => {
+          const box = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect()
+          const list = box("details[open]")
+          const root = document.documentElement
+          return {
+            left: [list.left, box("details[open] h3").left, box("#inside").left],
+            right: [list.right, box("details[open] svg").right, box("#inside").right],
+            text: [box("main > p").left, box("main > p").right],
+            overflow: root.scrollWidth - root.clientWidth,
+          }
+        })
+        const [left, right] = edges.text
+        if (
+          edges.overflow > 0 || edges.left.some((x) => x !== left) ||
+          edges.right.some((x) => x !== right)
+        ) {
+          throw new Error(
+            `expected every edge at ${left} or ${right} and no overflow: ${JSON.stringify(edges)}`,
+          )
+        }
+      }),
   },
   ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
     name: `FaqList: axe finds no violation in the question a link opened, ${palette}`,
