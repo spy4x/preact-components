@@ -32,7 +32,7 @@ const item = "group/faq relative"
  * On the row and the answer: 8 px of room on each side for the focus ring and the highlight, which
  * reach past the list so the text stays in line with what is around it.
  */
-const part = "-mx-2 px-2 [details:has(:target)_&]:bg-selected-soft"
+const part = "-mx-2 px-2 [details:has(:target)>&]:bg-selected-soft"
 
 /** At the top of the question, so the browser scrolls there and not to the answer. */
 const target = "absolute top-0 scroll-mt-16"

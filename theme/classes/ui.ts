@@ -2004,7 +2004,7 @@ export const PACKAGE: LibraryPackage = {
       "classes": [
         "-mx-2",
         "[&::-webkit-details-marker]:hidden",
-        "[details:has(:target)_&]:bg-selected-soft",
+        "[details:has(:target)>&]:bg-selected-soft",
         "absolute",
         "border-subtle",
         "border-y",

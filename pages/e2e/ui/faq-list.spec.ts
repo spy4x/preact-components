@@ -247,6 +247,27 @@ export const specs: readonly Spec[] = [
         }
       }),
   },
+  {
+    name: "FaqList: in a list inside another open details, a link highlights only its own question",
+    pageId: "ui",
+    run: (page) =>
+      onFaqPage(page, {}, async (faq) => {
+        await faq.locator("main").evaluate((main) => {
+          const outer = document.createElement("details")
+          outer.open = true
+          outer.append(main.lastElementChild!)
+          main.append(outer)
+        })
+        await faq.getByRole("link", { name: "Go to the question" }).click()
+        await faq.locator("details details[open]").waitFor()
+        const plain = await faq.locator("details details > summary").evaluateAll((rows) =>
+          rows.map((row) => getComputedStyle(row).backgroundColor === "rgba(0, 0, 0, 0)")
+        )
+        if (plain.join() !== "true,false,true") {
+          throw new Error(`expected only the second row highlighted, got plain: ${plain.join()}`)
+        }
+      }),
+  },
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `FaqList: the focus outline stays inside the row, clear of the answer and the header, ` +
       `and the highlight reaches 8 px past the text, ${palette}`,
