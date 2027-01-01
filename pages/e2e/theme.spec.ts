@@ -917,6 +917,7 @@ export const specs: readonly Spec[] = [
   accentGamutSpec("blue", ACCENTS.blue.color),
   accentGamutSpec("green", ACCENTS.green.color),
   ...btnFocusRingSpecs(),
+  ...linkUnderlineSpecs(),
   {
     name: "theme checkbox and radio demos have label spacing and theme accent colour (#2500)",
     pageId: "theme",
@@ -1452,6 +1453,106 @@ function btnFocusRingSpecs(): Spec[] {
           )
         }
         summary.push(`${variant} ${ratio.toFixed(2)}:1`)
+      }
+      return summary.join(", ")
+    },
+  }))
+}
+
+/**
+ * Specs proving a resting `.pc-link` on a card and `.decoration-strong` draw their underline in
+ * `--color-border-strong` at 3:1 or more against the card surface at desktop (1280 px) and phone
+ * (390 px) widths, while `.decoration-control` stays on `--color-border-control`.
+ *
+ * @returns One spec per palette (`light`, `dark`, `ink`).
+ */
+function linkUnderlineSpecs(): Spec[] {
+  return RING_PALETTES.map((palette): Spec => ({
+    name: `theme: resting .pc-link and .decoration-strong underline in --color-border-strong at ` +
+      `3:1 on card, decoration-control stays --color-border-control, ${palette}`,
+    pageId: "theme",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const summary: string[] = []
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        const seen = await page.evaluate(() => {
+          const link = document.querySelector("#demo-class-card .pc-link")
+          const card = link?.closest(".pc-card")
+          const strong = document.querySelector("#demo-class-token-classes .decoration-strong")
+          const control = document.querySelector("#demo-class-token-classes .decoration-control")
+          if (!link || !card || !strong || !control) {
+            throw new Error(
+              "missing .pc-link, .pc-card, .decoration-strong, or .decoration-control",
+            )
+          }
+          const resolve = (value: string) => {
+            const probe = document.createElement("span")
+            probe.style.color = value
+            link.after(probe)
+            const colour = getComputedStyle(probe).color
+            probe.remove()
+            return colour
+          }
+          const linkStyle = getComputedStyle(link)
+          return {
+            linkLine: linkStyle.textDecorationLine,
+            linkColor: linkStyle.textDecorationColor,
+            strongColor: getComputedStyle(strong).textDecorationColor,
+            controlColor: getComputedStyle(control).textDecorationColor,
+            cardBg: getComputedStyle(card).backgroundColor,
+            borderStrong: resolve("var(--color-border-strong)"),
+            borderControl: resolve("var(--color-border-control)"),
+            surface: resolve("var(--color-surface)"),
+          }
+        })
+        if (!seen.linkLine.includes("underline")) {
+          throw new Error(
+            `${palette} ${width}px: .pc-link line is "${seen.linkLine}", expected underline`,
+          )
+        }
+        if (seen.linkColor !== seen.borderStrong) {
+          throw new Error(
+            `${palette} ${width}px: .pc-link underline is ${seen.linkColor}, wanted --color-border-strong (${seen.borderStrong})`,
+          )
+        }
+        if (seen.strongColor !== seen.borderStrong) {
+          throw new Error(
+            `${palette} ${width}px: .decoration-strong is ${seen.strongColor}, wanted --color-border-strong (${seen.borderStrong})`,
+          )
+        }
+        if (
+          seen.controlColor !== seen.borderControl || seen.controlColor === seen.borderStrong
+        ) {
+          throw new Error(
+            `${palette} ${width}px: .decoration-control is ${seen.controlColor}, wanted --color-border-control (${seen.borderControl})`,
+          )
+        }
+        const [linkRgb, strongRgb, cardRgb, surfaceRgb] = await paintedRgb(
+          page,
+          [[seen.linkColor], [seen.strongColor], [seen.cardBg], [seen.surface]],
+        )
+        const linkRatio = Math.min(contrast(linkRgb, cardRgb), contrast(linkRgb, surfaceRgb))
+        const strongRatio = Math.min(contrast(strongRgb, cardRgb), contrast(strongRgb, surfaceRgb))
+        if (linkRatio < 3) {
+          throw new Error(
+            `${palette} ${width}px: .pc-link underline contrast ${
+              linkRatio.toFixed(2)
+            }:1 is below 3:1`,
+          )
+        }
+        if (strongRatio < 3) {
+          throw new Error(
+            `${palette} ${width}px: .decoration-strong contrast ${
+              strongRatio.toFixed(2)
+            }:1 is below 3:1`,
+          )
+        }
+        summary.push(`${width}px link ${linkRatio.toFixed(2)}:1 strong ${strongRatio.toFixed(2)}:1`)
       }
       return summary.join(", ")
     },

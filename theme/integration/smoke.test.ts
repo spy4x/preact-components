@@ -2154,6 +2154,39 @@ describe("theme preset", () => {
   it("does not ship a utility with no declarations", async () => {
     expect(/\.[a-z][a-z0-9-]* \{\s*\}/.test(await preset())).toBe(false)
   })
+
+  it("draws resting pc-link and decoration-strong underlines from --color-border-strong and leaves decoration-control on --color-border-control", async () => {
+    const css = await compilePreset(entrypointCss(), [
+      "pc-link",
+      "decoration-strong",
+      "decoration-control",
+    ])
+    expect(declarationsOf(css, ".decoration-strong")).toContain(
+      "text-decoration-color: var(--color-border-strong, oklch(0.64 0.025 264.364))",
+    )
+    const pcLink = declarationsOf(css, ".pc-link")
+    expect(pcLink).toContain(
+      "text-decoration-color: var(--color-border-strong, oklch(0.64 0.025 264.364))",
+    )
+    expect(pcLink).not.toContain("--color-gray-300")
+    expect(pcLink).not.toContain("--color-gray-600")
+    expect(declarationsOf(css, ".decoration-control")).toContain(
+      "text-decoration-color: var(--color-border-control, oklch(0.872 0.01 258.338))",
+    )
+
+    const withoutTokens = await compilePreset(
+      `@import "tailwindcss/theme.css";\n@import "tailwindcss/preflight.css";\n` +
+        `@import "./preset.css";\n@import "tailwindcss/utilities.css";\n`,
+      ["pc-link", "decoration-strong"],
+      ["preset.css"],
+    )
+    expect(declarationsOf(withoutTokens, ".pc-link")).toContain(
+      "text-decoration-color: var(--color-border-strong, oklch(0.64 0.025 264.364))",
+    )
+    expect(declarationsOf(withoutTokens, ".decoration-strong")).toContain(
+      "text-decoration-color: var(--color-border-strong, oklch(0.64 0.025 264.364))",
+    )
+  })
 })
 
 describe("the gate reader", () => {

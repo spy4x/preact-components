@@ -453,6 +453,7 @@ function TokenClassesDemo() {
         </span>
         <span class={`bg-surface-overlay ${swatch}`}>bg-surface-overlay</span>
         <span class={`border-strong border px-2 py-1 text-xs`}>border-strong</span>
+        <span class="decoration-strong text-xs underline">decoration-strong</span>
         <span class="decoration-control text-xs underline">decoration-control</span>
         <span class={`border-surface bg-canvas border-2 px-2 py-1 text-xs`}>border-surface</span>
         <span class={`ring-surface ring-offset-surface ring-2 ring-offset-2 ${swatch}`}>
@@ -682,6 +683,7 @@ export const surfaceDemos = {
       "border-on-scrim",
       "text-on-scrim-muted",
       "border-strong",
+      "decoration-strong",
       "decoration-control",
       "border-surface",
       "ring-surface",
