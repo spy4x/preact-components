@@ -603,35 +603,59 @@ function shellFormItems(page: Page): Promise<string> {
 const LANGUAGE_HEADER = `#demo-SiteHeader [data-e2e="site-header-language-demo"]`
 
 /**
- * Open the system page in a context of its own, with JavaScript on or off, at a phone's width,
- * laid out in `dir`, and scroll the language header into view. The caller closes the context.
+ * Reuses the runner's hydrated page when `javaScriptEnabled` is true, or opens the system page in
+ * a separate context with JavaScript off, at a phone's width, laid out in `dir`, and scrolls the
+ * language header into view. The caller awaits `close` in `finally`.
  */
 async function openLanguageHeader(
   page: Page,
   javaScriptEnabled: boolean,
   dir: "ltr" | "rtl",
+  operation: (name: string) => void,
 ) {
-  const browser = page.context().browser()
-  if (browser === null) throw new Error("the spec's page has no browser to open a context in")
-  const context = await browser.newContext({
-    javaScriptEnabled,
-    viewport: { width: 390, height: 844 },
-  })
-  const tab = await context.newPage()
-  await tab.goto(page.url())
-  if (javaScriptEnabled) await tab.locator(`html[data-hydrated="true"]`).waitFor()
-  await tab.evaluate((value) => document.documentElement.dir = value, dir)
-  const header = tab.locator(LANGUAGE_HEADER)
-  await header.scrollIntoViewIfNeeded()
-  return {
-    context,
-    tab,
-    header,
-    globe: header.locator(`[data-e2e="language-menu"]`),
-    // The panel follows the trigger in both forms: the `<summary>` and the hydrated button.
-    languages: header.locator(`[data-e2e="language-menu"] + div`),
-    menuButton: header.locator(`[data-e2e="site-header-menu-button"]`),
-    links: header.locator(`[data-e2e="site-header-panel"]`),
+  const mode = javaScriptEnabled ? "with JavaScript" : "without JavaScript"
+  let tab = page
+  let close = () => Promise.resolve()
+  if (javaScriptEnabled) {
+    operation(`setting phone viewport ${mode}`)
+    await tab.setViewportSize({ width: 390, height: 844 })
+  } else {
+    const browser = page.context().browser()
+    if (browser === null) throw new Error("the spec's page has no browser to open a context in")
+    operation(`opening context ${mode}`)
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 390, height: 844 },
+    })
+    close = () => context.close()
+    try {
+      tab = await context.newPage()
+      operation(`loading system page ${mode}`)
+      await tab.goto(page.url())
+    } catch (error) {
+      await context.close()
+      throw error
+    }
+  }
+  try {
+    operation(`setting ${dir} direction ${mode}`)
+    await tab.evaluate((value) => document.documentElement.dir = value, dir)
+    const header = tab.locator(LANGUAGE_HEADER)
+    operation(`scrolling language header into view ${mode}`)
+    await header.scrollIntoViewIfNeeded()
+    return {
+      close,
+      tab,
+      header,
+      globe: header.locator(`[data-e2e="language-menu"]`),
+      // The panel follows the trigger in both forms: the `<summary>` and the hydrated button.
+      languages: header.locator(`[data-e2e="language-menu"] + div`),
+      menuButton: header.locator(`[data-e2e="site-header-menu-button"]`),
+      links: header.locator(`[data-e2e="site-header-panel"]`),
+    }
+  } catch (error) {
+    await close()
+    throw error
   }
 }
 
@@ -4669,24 +4693,33 @@ export const specs: readonly Spec[] = [
       return await axeCleanIn(page, bare)
     },
   },
-  {
-    name: "SiteHeader with a LanguagePicker menu, at 320 and 390 px: the open language panel " +
-      "stays 16 px inside both edges of the bar and of the screen, left to right and right to " +
-      "left, with JavaScript and without",
-    pageId: "system",
-    run: async (page) => {
-      const seen: string[] = []
-      for (const javaScriptEnabled of [true, false]) {
-        for (const dir of ["ltr", "rtl"] as const) {
-          const { context, tab, header, globe, languages } = await openLanguageHeader(
-            page,
-            javaScriptEnabled,
-            dir,
-          )
-          try {
+  ...([true, false] as const).map((javaScriptEnabled): Spec => {
+    const mode = javaScriptEnabled ? "with JavaScript" : "without JavaScript"
+    return {
+      name: "SiteHeader with a LanguagePicker menu, at 320 and 390 px: the open language panel " +
+        "stays 16 px inside both edges of the bar and of the screen, left to right and right to " +
+        `left, ${mode}`,
+      pageId: "system",
+      run: async (page, operation) => {
+        const seen: string[] = []
+        const { close, tab, header, globe, languages } = await openLanguageHeader(
+          page,
+          javaScriptEnabled,
+          "ltr",
+          operation,
+        )
+        try {
+          for (const dir of ["ltr", "rtl"] as const) {
+            if (dir === "rtl") {
+              operation(`switching to ${dir} at 390 px (${mode})`)
+              await tab.setViewportSize({ width: 390, height: 844 })
+              await tab.evaluate((value) => document.documentElement.dir = value, dir)
+            }
+            operation(`opening language panel (${dir}, ${mode})`)
             await globe.click()
             await languages.waitFor()
             for (const width of [390, 320]) {
+              operation(`measuring language panel at ${width} px (${dir}, ${mode})`)
               await tab.setViewportSize({ width, height: 844 })
               const [box, bar] = [await languages.boundingBox(), await header.boundingBox()]
               const where = `${width} px, ${dir}, JavaScript ${javaScriptEnabled ? "on" : "off"}`
@@ -4700,42 +4733,49 @@ export const specs: readonly Spec[] = [
               }
               seen.push(`${start}-${end} in ${barStart}-${barEnd}`)
             }
-          } finally {
-            await context.close()
+            operation(`closing language panel (${dir}, ${mode})`)
+            await globe.click()
+            await languages.waitFor({ state: "hidden" })
           }
+        } finally {
+          await close()
         }
-      }
-      return `panel spans ${seen.join(", ")} px`
-    },
-  },
+        return `panel spans ${seen.join(", ")} px`
+      },
+    }
+  }),
   {
     name: "SiteHeader with a LanguagePicker menu at 390 px: opening the language menu closes " +
       "the links' menu and opening the links' menu closes the language menu, with JavaScript " +
       "and without",
     pageId: "system",
-    run: async (page) => {
+    run: async (page, operation) => {
       for (const javaScriptEnabled of [true, false]) {
-        const { context, globe, languages, menuButton, links } = await openLanguageHeader(
+        const { close, globe, languages, menuButton, links } = await openLanguageHeader(
           page,
           javaScriptEnabled,
           "ltr",
+          operation,
         )
         const mode = `JavaScript ${javaScriptEnabled ? "on" : "off"}`
         try {
+          operation(`opening links' menu (${mode})`)
           await menuButton.click()
           await links.waitFor()
+          operation(`opening language menu (${mode})`)
           await globe.click()
           await languages.waitFor()
           await links.waitFor({ state: "hidden" }).catch(() => {
             throw new Error(`the links' menu stayed open under the language menu, ${mode}`)
           })
+          operation(`reopening links' menu (${mode})`)
           await menuButton.click()
           await links.waitFor()
           await languages.waitFor({ state: "hidden" }).catch(() => {
             throw new Error(`the language menu stayed open under the links' menu, ${mode}`)
           })
         } finally {
-          await context.close()
+          await close()
         }
       }
       return "each menu closed the other, with JavaScript and without"
@@ -4745,8 +4785,8 @@ export const specs: readonly Spec[] = [
     name: "SiteHeader at 390 px: a Ctrl-click or Shift-click on a link in the phone panel leaves " +
       "the panel open, and a plain click closes it",
     pageId: "system",
-    run: async (page) => {
-      const { context, menuButton, links } = await openLanguageHeader(page, true, "ltr")
+    run: async (page, operation) => {
+      const { close, menuButton, links } = await openLanguageHeader(page, true, "ltr", operation)
       try {
         await menuButton.click()
         await links.waitFor()
@@ -4766,7 +4806,7 @@ export const specs: readonly Spec[] = [
           throw new Error(`a plain click on a panel link left the panel open`)
         })
       } finally {
-        await context.close()
+        await close()
       }
       return "modified clicks left the panel open, a plain click closed it"
     },
