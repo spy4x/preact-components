@@ -4,6 +4,14 @@ Release notes per version. Only `deno task release:bump` writes this file: add a
 `changelog.d/<slug>.md` file with "- " bullets when a commit subject is not enough, such as a
 breaking change or upgrade step.
 
+## 20.13.3
+
+### Changes
+
+- fix(ui): keep money in order in mixed-direction text (#2972)
+- test(pages): use instant scroll in DataTable wide-child specs (#2978)
+- ci: batch releases every three hours (#2976)
+
 ## 20.13.2
 
 ### Changes
