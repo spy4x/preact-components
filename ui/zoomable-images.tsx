@@ -25,10 +25,11 @@
  *
  * **Previous and next page through the container's other zoomable images.** Which images those are
  * is decided once, at the moment one is opened: {@link collectSequence} reads every element the
- * container's `imageSelector` currently matches, in DOM order, and that snapshot is what Left,
- * Right and the lightbox's own buttons page through for as long as the dialog stays open. An image
- * that arrives in the container afterward, or gains a description there, becomes zoomable — the
- * click layer and the `MutationObserver` still cover it — but is not spliced into a sequence
+ * container's `imageSelector` currently matches that is currently visible
+ * (`checkVisibility({ visibilityProperty: true }) !== false`), in DOM order, and that snapshot is
+ * what Left, Right and the lightbox's own buttons page through for as long as the dialog stays open.
+ * An image that arrives in the container afterward, or gains a description there, becomes zoomable
+ * — the click layer and the `MutationObserver` still cover it — but is not spliced into a sequence
  * already being viewed, the same way the source click layer already treats an image arriving after
  * hydration: it works once mounted, not retroactively.
  *
@@ -109,8 +110,8 @@ export interface ImageSequence {
   /** Every zoomable image the container held at the moment one was opened, in DOM order. */
   images: LightboxImage[]
   /**
-   * Position of the activated image in {@link ImageSequence.images}; `-1` if it did not resolve to
-   * an image at all, or resolved but was then dropped for having no description.
+   * Position of the activated image in {@link ImageSequence.images}; `-1` if it was hidden, did not
+   * resolve to an image at all, or resolved but was then dropped for having no description.
    */
   index: number
 }
@@ -119,13 +120,16 @@ export interface ImageSequence {
  * Build the sequence a lightbox pages through, and the position of the image that was opened.
  *
  * Pure: given the container's zoomable elements, already read, and the one that was activated, it
- * decides which resolve to real images, which of those `Lightbox` will actually show, and where the
- * activated one landed among the ones that survive. That is not simply "the position in `elements`"
- * for two reasons stacked on each other. First, {@link resolveImage} can refuse an element with no
- * usable `src`, and an element `elements` still lists then never reaches this function's own list at
- * all. Second, {@link describedImages} — the same function `Lightbox` itself applies to `images`
- * before it renders anything — is applied here too, before the index is worked out, not after: with
- * a non-empty `fallbackAlt` (the default) this never removes anything, because `resolveImage` has
+ * decides which are visible, which resolve to real images, which of those `Lightbox` will actually
+ * show, and where the activated one landed among the ones that survive. That is not simply "the
+ * position in `elements`" for three reasons stacked on each other. First, an element whose
+ * `checkVisibility({ visibilityProperty: true })` returns `false` is skipped (without passing
+ * `opacityProperty`, so fade-in transitions stay included; stubs lacking `checkVisibility` stay
+ * visible). Second, {@link resolveImage} can refuse an element with no usable `src`, and an element
+ * `elements` still lists then never reaches this function's own list at all. Third,
+ * {@link describedImages} — the same function `Lightbox` itself applies to `images` before it
+ * renders anything — is applied here too, before the index is worked out, not after: with a
+ * non-empty `fallbackAlt` (the default) this never removes anything, because `resolveImage` has
  * already substituted it for a missing `alt`, but a caller who passes `fallbackAlt=""` can produce a
  * resolved image whose `alt` is still empty, and that image must be missing from this function's
  * `images` at the same position it will be missing from `Lightbox`'s. Filtering afterward, in the
@@ -137,9 +141,9 @@ export interface ImageSequence {
  * @param imageSelector Selector an image must match — see {@link resolveImage}.
  * @param fallbackAlt `alt` used when an image has none. An empty string opts out of the
  * substitution, which is what lets `describedImages` drop an image here.
- * @returns `index` is `-1` both when the activated element did not resolve to an image at all and
- * when it resolved but was then dropped for having no description — the caller does not need to
- * tell those two apart, since neither is an image to open.
+ * @returns `index` is `-1` when the activated element was hidden, did not resolve to an image at
+ * all, or resolved and was then dropped for having no description — the caller does not need to
+ * tell those apart, since none is an image to open.
  */
 export function collectSequence(
   elements: readonly ImageElementLike[],
@@ -149,6 +153,7 @@ export function collectSequence(
 ): ImageSequence {
   const resolved: Array<{ element: ImageElementLike; image: LightboxImage }> = []
   for (const element of elements) {
+    if (element.checkVisibility?.({ visibilityProperty: true }) === false) continue
     const image = resolveImage(element, imageSelector, fallbackAlt)
     if (image) resolved.push({ element, image })
   }
