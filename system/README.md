@@ -25,7 +25,8 @@ Extracted from earlier source applications.
 
 ## Components
 
-Each line: the component, its subpath, then its ports and key props.
+Each line: the component, its subpath, then its ports and key props. A line the release added holds
+a one-sentence summary until someone edits it.
 
 <!-- generated:components:start -->
 

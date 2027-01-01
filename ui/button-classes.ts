@@ -86,7 +86,7 @@ const iconSizeClasses: Record<ButtonSize | "none", string> = {
  * @param variant Visual role, defaults to `"primary"`.
  * @param size Control height, defaults to `"md"`, which is at least 44 px on a phone and 36 px
  *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is at least 44 px
- *   wide (replaced by a caller's `min-w-*`), at least 44 px tall on a phone and 32 px tall from
+ *   wide, at least 44 px tall on a phone and 32 px tall from
  *   `sm` up. Every variant is the same height at a size. The `icon` variant maps it to a square
  *   box (44 px on a phone, 32 px from `sm` up). `"none"` adds no padding, gap, text size, minimum
  *   height or box size.

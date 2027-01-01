@@ -24,10 +24,11 @@ export interface ButtonProps
    * padding. Only a utility of the same breakpoint is replaced: on the `md` and `lg` sizes a
    * caller's `size-12` or `min-h-8` replaces the phone value and leaves the `sm:` one (such as
    * `sm:size-9` or `sm:min-h-9`), so pass the `sm:` value too, or use `size="none"`. On the `sm`
-   * size a height or box size (such as `min-h-9` or `size-12`) replaces the desktop value and
-   * leaves the phone's 44 px, which only a `max-sm:` value (such as `max-sm:min-h-0` or
-   * `max-sm:size-12`) replaces; a caller's `min-w-*` replaces `min-w-11` at all widths. Narrowed
-   * from Preact's `Signalish<string>`: this package never renders a signal in `class`.
+   * size a caller's `min-h-9` on a text variant, or `size-12` on the `icon` variant, replaces the
+   * desktop value and leaves the phone's 44 px, which only a `max-sm:` value (such as
+   * `max-sm:min-h-0` or `max-sm:size-12`) replaces; a caller's `min-w-*` replaces `min-w-11` at all
+   * widths. Narrowed from Preact's `Signalish<string>`: this package never renders a signal in
+   * `class`.
    */
   class?: string
   children?: ComponentChildren
