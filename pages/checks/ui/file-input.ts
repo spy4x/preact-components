@@ -1,5 +1,6 @@
-import { check, type Devtools, poll, pressKey, scaleTimeout, settledScroll } from "../harness.ts"
+import { check, type Devtools, poll, pressKey, scaleTimeout } from "../harness.ts"
 import { elementCenter, requestBody, waitForNavigation, waitForRequest } from "./shared-forms.ts"
+import { restoreHydratedPage } from "./shared-links.ts"
 
 /** Card and element selectors {@link fileInputChecks} drives. */
 const FILE_INPUT_CARD = "#demo-FileInput"
@@ -749,27 +750,7 @@ async function fileInputFormPostCheck(
         : `method "${request.method}", body ${JSON.stringify(body.slice(0, 200))}`,
     )
   } finally {
-    await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-    await waitForNavigation(devtools)
-    let rehydrated = await poll(
-      () =>
-        devtools.evaluate<boolean>(`document.documentElement.dataset.hydrated === "true"`)
-          .catch(() => false),
-      10_000,
-    )
-    if (!rehydrated) {
-      await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-      await waitForNavigation(devtools)
-      rehydrated = await poll(
-        () =>
-          devtools.evaluate<boolean>(`document.documentElement.dataset.hydrated === "true"`)
-            .catch(() => false),
-        10_000,
-      )
-    }
-    check("the catalogue rehydrates once FileInput's plain-form post navigates back", rehydrated)
-    await settledScroll(devtools)
+    await restoreHydratedPage(devtools, restoreUrl, "FileInput's plain-form post")
   }
 }
 
