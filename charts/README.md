@@ -66,7 +66,7 @@ the axis and data helpers behind them.
 ## Components
 
 Each line: the component, its subpath, its key props and ports, then what is interactive in a
-browser.
+browser. A line the release added holds a one-sentence summary until someone edits it.
 
 <!-- generated:components:start -->
 
