@@ -101,11 +101,11 @@ describe("MoneyDisplay", () => {
     }
   })
 
-  it("shows formatMoney's own text in left-to-right regions", () => {
+  it("shows formatMoney's own text inside a bdi in left-to-right regions", () => {
     for (const locale of ["en-US", "de-DE"]) {
       for (const amount of [5420, -5420, 0]) {
         expect(inRegion(locale, <MoneyDisplay amount={amount} currency="USD" />))
-          .toContain(`>${formatMoney(amount, "USD", locale)}<`)
+          .toContain(`<bdi>${formatMoney(amount, "USD", locale)}</bdi>`)
       }
     }
   })

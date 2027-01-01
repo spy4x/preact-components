@@ -222,6 +222,31 @@ describe("resolveMoneyInputEdit", () => {
     expect(edit.message).toBe("Enter an amount between $1.00 and $5.00")
   })
 
+  it("keeps Arabic US$ whole and isolates Arabic EGP in range messages, leaving English unchanged", () => {
+    expect(resolveMoneyInputEdit("4.00", "USD", "ar", { min: 500 }, INVALID).message)
+      .toBe("Enter \u2068\u200f5.00\u00a0US$\u200e\u2069 or more")
+    expect(resolveMoneyInputEdit("6.00", "USD", "ar", { max: 500 }, INVALID).message)
+      .toBe("Enter \u2068\u200f5.00\u00a0US$\u200e\u2069 or less")
+    expect(resolveMoneyInputEdit("6.00", "USD", "ar", { min: 100, max: 500 }, INVALID).message)
+      .toBe(
+        "Enter an amount between \u2068\u200f1.00\u00a0US$\u200e\u2069 and " +
+          "\u2068\u200f5.00\u00a0US$\u200e\u2069",
+      )
+
+    expect(resolveMoneyInputEdit("4.00", "EGP", "ar", { min: 500 }, INVALID).message)
+      .toBe("Enter \u2068\u200f5.00\u00a0ج.م.\u200f\u2069 or more")
+    expect(resolveMoneyInputEdit("6.00", "EGP", "ar", { max: 500 }, INVALID).message)
+      .toBe("Enter \u2068\u200f5.00\u00a0ج.م.\u200f\u2069 or less")
+    expect(resolveMoneyInputEdit("6.00", "EGP", "ar", { min: 100, max: 500 }, INVALID).message)
+      .toBe(
+        "Enter an amount between \u2068\u200f1.00\u00a0ج.م.\u200f\u2069 and " +
+          "\u2068\u200f5.00\u00a0ج.م.\u200f\u2069",
+      )
+
+    expect(resolveMoneyInputEdit("6.00", "USD", "en", { min: 100, max: 500 }, INVALID).message)
+      .toBe("Enter an amount between $1.00 and $5.00")
+  })
+
   it("accepts an amount exactly at min and exactly at max", () => {
     expect(resolveMoneyInputEdit("5.00", "USD", "en", { min: 500, max: 500 }, INVALID)).toEqual({
       value: 500,

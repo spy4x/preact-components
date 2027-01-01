@@ -4,6 +4,7 @@ import { IconAlertTriangle } from "@spy4x/preact-icons"
 import { render } from "preact-render-to-string"
 import type { ComponentChildren } from "preact"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { isolate } from "./bdi.tsx"
 import {
   BillingInterval,
   PlanCard,
@@ -671,7 +672,7 @@ describe("PlanCard on offer", () => {
     const html = render(<PlanCard {...offer} />)
 
     expect(html).toMatch(
-      /<span class="font-semibold text-3xl">\$4 a month<\/span><\/p><p class="text-sm text-muted">or \$40 a year, 2 months free</,
+      /<span class="font-semibold text-3xl">\$4 a month<\/span><\/p><p class="text-sm text-muted"><bdi>or \$40 a year, 2 months free<\/bdi></,
     )
   })
 
@@ -680,7 +681,7 @@ describe("PlanCard on offer", () => {
     const html = render(<PlanCard {...offer} secondPrice={secondPrice} />)
 
     expect(html).toMatch(
-      /\$4 a month<\/span><\/p><p class="text-sm text-muted">or \$40 a year, 2 months free<\/p><\/div><div[^>]*><p class="text-xl font-semibold">or \$99 once<\/p><p class="text-sm text-muted">Pay once<\/p><p class="text-sm text-muted">Kept for good<\/p><\/div><\/div><\/div><ul /,
+      /\$4 a month<\/span><\/p><p class="text-sm text-muted"><bdi>or \$40 a year, 2 months free<\/bdi><\/p><\/div><div[^>]*><p class="text-xl font-semibold"><bdi>or \$99 once<\/bdi><\/p><p class="text-sm text-muted">Pay once<\/p><p class="text-sm text-muted">Kept for good<\/p><\/div><\/div><\/div><ul /,
     )
   })
 
@@ -688,7 +689,7 @@ describe("PlanCard on offer", () => {
     const html = render(<PlanCard {...offer} />)
 
     expect(html).toMatch(/<div class="pc-card-body[^"]*"><p class="flex flex-wrap/)
-    expect(html).toMatch(/2 months free<\/p><ul /)
+    expect(html).toMatch(/2 months free<\/bdi><\/p><ul /)
   })
 
   it("keeps the current plan's price smaller than a plan on offer's", () => {
@@ -804,7 +805,9 @@ describe("PlanCard on offer", () => {
     const html = render(<PlanCard {...offer} price="" />)
 
     expect(html).not.toContain("text-3xl")
-    expect(html).toMatch(/<div class="pc-card-body[^"]*"><p class="text-sm text-muted">or \$40/)
+    expect(html).toMatch(
+      /<div class="pc-card-body[^"]*"><p class="text-sm text-muted"><bdi>or \$40/,
+    )
   })
 
   it("spaces the checklist off the price only when a price line sits above it", () => {
@@ -970,9 +973,31 @@ describe("PlanCard with compare", () => {
     }
   })
 
-  it("preserves marked prices, Arabic currency names and custom text", () => {
-    for (const price of ["\u200f4\u00a0US$\u200e", "\u200f٤\u00a0ج.م.\u200f", "\u200fPay in US$"]) {
-      expect(render(<PlanCard {...offer} price={price} />)).toContain(`>${price}<`)
+  it("isolates marked prices and Arabic currency names without extra marks, and preserves custom text", () => {
+    for (const price of ["\u200f4\u00a0US$\u200e", "\u200f٤\u00a0ج.م.\u200f"]) {
+      expect(render(<PlanCard {...offer} price={price} />)).toContain(`>${isolate(price)}<`)
+    }
+    const custom = "\u200fPay in US$"
+    expect(render(<PlanCard {...offer} price={custom} />)).toContain(`>${custom}<`)
+  })
+
+  it("wraps priceNote and secondPrice.price in bdi and runs bidiAmount on them", () => {
+    const cases = [
+      ["\u200f30\u00a0US$", "\u2068\u200f30\u00a0US$\u200e\u2069"],
+      ["\u200f٣٠\u00a0ج.م.\u200f", "\u2068\u200f٣٠\u00a0ج.م.\u200f\u2069"],
+      ["or $30 a year", "or $30 a year"],
+    ] as const
+    for (const [input, expected] of cases) {
+      const plain = render(
+        <PlanCard planName="Pro" price="$9" priceNote={input} secondPrice={{ price: input }} />,
+      )
+      expect(plain).toContain(`<p class="text-sm text-muted"><bdi>${expected}</bdi></p>`)
+      expect(plain).toContain(`<p class="text-xl font-semibold"><bdi>${expected}</bdi></p>`)
+
+      const compared = render(
+        <PlanCard planName="Pro" price="$9" priceNote={input} compare={compare} />,
+      )
+      expect(compared).toContain(`<span><bdi>${expected}</bdi></span>`)
     }
   })
 
@@ -998,7 +1023,7 @@ describe("PlanCard with compare", () => {
       const html = render(<PlanCard {...props} compare={comparison} />)
 
       expect(html).toBe(render(<PlanCard {...props} />))
-      expect(html).not.toMatch(/<s>|<bdi>/)
+      expect(html).not.toContain("<s>")
     }
   })
 
@@ -1017,6 +1042,6 @@ describe("PlanCard with compare", () => {
     )
 
     // The three closing tags are the second column, the grid and its container.
-    expect(html).toMatch(/or \$150 once<\/p>(<\/div>){3}<p[^>]*>Launch offer\./)
+    expect(html).toMatch(/<bdi>or \$150 once<\/bdi><\/p>(<\/div>){3}<p[^>]*>Launch offer\./)
   })
 })

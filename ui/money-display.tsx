@@ -44,8 +44,11 @@ export interface MoneyDisplayProps {
  * `decimals={8}` gives a coin its own. In a right-to-left region the text also carries the
  * invisible marks of `bidiAmount`, so Arabic shows `US$` whole.
  *
- * A bare `<span>` with tabular figures, so a column of amounts lines up: this is text, not a
- * control, so it carries no role or label of its own. `tone` is the only styling decision it makes
+ * A `<span>` holding a `<bdi>` with tabular figures, so a column of amounts lines up and a
+ * left-to-right amount keeps its sign in place on a right-to-left page (and a right-to-left amount
+ * keeps trailing text in place on a left-to-right page), while keeping the `<span>` as the flex
+ * item so wrapped lines follow the page's direction. This is text, not a control, so it carries no
+ * role or label of its own. `tone` is the only styling decision it makes
  * for the caller; size, weight and alignment are `class`. The tone colours are the status tokens,
  * which reach 4.5:1 on the canvas and the surface in every theme; a caller that puts a toned amount
  * on a tinted background (a selected row, a `*-soft` fill) checks the contrast there.
@@ -67,7 +70,11 @@ export function MoneyDisplay(
     decimals,
     signDisplay: tone === "signed" ? "exceptZero" : "auto",
   }))
-  return <span class={cn("tabular-nums", toneClass(tone, amount), className)}>{text}</span>
+  return (
+    <span class={cn("tabular-nums", toneClass(tone, amount), className)}>
+      <bdi>{text}</bdi>
+    </span>
+  )
 }
 
 /** The colour class `tone` gives `amount`, or nothing for the surrounding colour. */
