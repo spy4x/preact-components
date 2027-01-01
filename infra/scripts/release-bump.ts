@@ -1,10 +1,13 @@
 /**
  * Sets one new version in every published package's `deno.json`, and on a major release in every
  * doc version example that names an older major, adds each component a package README's list
- * leaves out (`renderComponents` in `export-lists.ts`), and rewrites `llms/<package>.txt`
- * (`llms-txt.ts`), the first step of a release (`docs/publishing.md`). It writes nothing when a
- * config refuses the version, the llms files cannot be built or a README has no proper pair of list
- * markers. The background lead runs it from `.ringmaster/release.json`.
+ * leaves out (`renderComponents` in `export-lists.ts`), rewrites `llms/<package>.txt`
+ * (`llms-txt.ts`), and adds the new `## <version>` section to `CHANGELOG.md` from conventional
+ * commit subjects since the last `v*` tag and `changelog.d/<slug>.md` notes (`changelog.ts`),
+ * deleting the consumed notes last. It writes and deletes nothing when a config refuses the
+ * version, a note file is malformed, `CHANGELOG.md` already has that version, git fails, the llms
+ * files cannot be built, or a README has no proper pair of list markers. The background lead runs it
+ * from `.ringmaster/release.json`.
  *
  * ```bash
  * deno task release:bump 16.7.0
@@ -13,6 +16,7 @@
  * @module
  */
 import { greaterThan, parse } from "@std/semver"
+import { plannedChangelog } from "./changelog.ts"
 import { readDocs, rewriteStaleVersions } from "./docs-claims.ts"
 import { CATALOGUED, readPackages, renderComponents } from "./export-lists.ts"
 import { LLMS_DIRECTORY } from "./llms-join.ts"
@@ -155,8 +159,10 @@ if (import.meta.main) {
   const version = Deno.args[0]
   let planned: Map<URL, string>
   let llms: Awaited<ReturnType<typeof plannedLlms>>
+  let changelog: Awaited<ReturnType<typeof plannedChangelog>>
   try {
     const configs = await plannedBumps(version)
+    changelog = await plannedChangelog(version)
     const docs = await plannedDocBumps(version)
     const { files } = await generate()
     planned = new Map([...configs, ...await withComponentLists(docs, files)])
@@ -166,7 +172,9 @@ if (import.meta.main) {
     Deno.exit(1)
   }
   for (const [url, text] of [...planned, ...llms.files]) await Deno.writeTextFile(url, text)
+  await Deno.writeTextFile(changelog.url, changelog.text)
   for (const url of llms.extra) await Deno.remove(url)
+  for (const url of changelog.consumed) await Deno.remove(url)
   const versions: Record<string, string | undefined> = {}
   for (const pkg of PUBLISHED_PACKAGES) {
     versions[pkg] = (await readConfig(await memberConfig(pkg))).version
@@ -177,7 +185,7 @@ if (import.meta.main) {
     Deno.exit(1)
   }
   console.log(
-    `Set ${version} in all ${PUBLISHED_PACKAGES.length} packages, filled in the component lists ` +
-      `and rewrote ${LLMS_DIRECTORY}/.`,
+    `Set ${version} in all ${PUBLISHED_PACKAGES.length} packages, filled in the component ` +
+      `lists, rewrote ${LLMS_DIRECTORY}/ and updated CHANGELOG.md.`,
   )
 }

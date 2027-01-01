@@ -22,6 +22,7 @@ async function inWorkspace(use: (root: string) => Promise<void>): Promise<void> 
     for (
       const path of [
         "infra/scripts/release-bump.ts",
+        "infra/scripts/changelog.ts",
         "infra/scripts/docs-claims.ts",
         "infra/scripts/private-names.ts",
         "infra/scripts/release-tag.ts",
@@ -54,9 +55,23 @@ async function inWorkspace(use: (root: string) => Promise<void>): Promise<void> 
     await Deno.writeTextFile(`${root}/${DOC}`, "jsr:@spy4x/preact-theme@^18.x/lint")
     await Deno.writeTextFile(`${root}/llms/cn.txt`, "old\thelper\t@spy4x/preact-cn\tOld.\n")
     await Deno.writeTextFile(`${root}/llms/gone.txt`, "gone\thelper\t@spy4x/preact-gone\tGone.\n")
+    await git(root, "init")
+    await git(root, "config", "user.name", "Test")
+    await git(root, "config", "user.email", "test@example.invalid")
+    await git(root, "add", ".")
+    await git(root, "commit", "-m", "chore: initial release")
+    await git(root, "tag", "v18.0.0")
     await use(root)
   } finally {
     await Deno.remove(root, { recursive: true })
+  }
+}
+
+/** Runs a git command inside `root` and fails with stderr on non-zero exit. */
+async function git(root: string, ...args: string[]): Promise<void> {
+  const { code, stderr } = await new Deno.Command("git", { cwd: root, args }).output()
+  if (code !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(stderr)}`)
   }
 }
 
@@ -64,7 +79,7 @@ async function inWorkspace(use: (root: string) => Promise<void>): Promise<void> 
 async function run(root: string, ...args: string[]): Promise<{ code: number; stderr: string }> {
   const { code, stderr } = await new Deno.Command(Deno.execPath(), {
     cwd: root,
-    args: ["run", "--no-prompt", "--allow-read", "--allow-run=deno", ...args],
+    args: ["run", "--no-prompt", "--allow-read", "--allow-run=deno,git", ...args],
   }).output()
   return { code, stderr: new TextDecoder().decode(stderr) }
 }
@@ -72,10 +87,11 @@ async function run(root: string, ...args: string[]): Promise<{ code: number; std
 const bump = (root: string, version: string) =>
   run(root, "--allow-write=.", "infra/scripts/release-bump.ts", version)
 
-/** Every file under `directory`, keyed by path, with its text. */
+/** Every file under `directory`, keyed by path, with its text (skipping `.git`). */
 async function readTree(directory: string): Promise<Record<string, string>> {
   const files: Record<string, string> = {}
   for await (const { name, isDirectory } of Deno.readDir(directory)) {
+    if (name === ".git") continue
     const path = `${directory}/${name}`
     if (isDirectory) Object.assign(files, await readTree(path))
     else files[path] = await Deno.readTextFile(path)
@@ -157,12 +173,135 @@ Deno.test("release-bump refuses a bad version before it builds the llms files", 
   await inWorkspace(async (root) => {
     // The blank summary would be the reported reason if the llms files were built first.
     await Deno.writeTextFile(`${root}/ui/mod.ts`, source(""))
+    await Deno.mkdir(`${root}/changelog.d`)
+    await Deno.writeTextFile(`${root}/changelog.d/note.md`, "- Keep this note.\n")
     const before = await readTree(root)
     for (const [version, reason] of [["19.2", "not a plain X.Y.Z"], ["18.0.0", "not greater"]]) {
       const { code, stderr } = await bump(root, version)
       expect(stderr).toContain(reason)
       expect(code).toBe(1)
     }
+    expect(await readTree(root)).toEqual(before)
+  })
+})
+
+Deno.test("release-bump writes CHANGELOG.md from notes and commits since the last tag, deleting notes", async () => {
+  await inWorkspace(async (root) => {
+    await git(root, "checkout", "-b", "side")
+    await git(root, "commit", "--allow-empty", "-m", "feat(ui): add side feature")
+    await git(root, "checkout", "-")
+    await git(root, "merge", "--no-ff", "-m", "feat: merge side branch", "side")
+    await git(root, "commit", "--allow-empty", "-m", "fix: patch main")
+    await git(root, "commit", "--allow-empty", "-m", "wip non-conventional commit")
+    await Deno.mkdir(`${root}/changelog.d`)
+    await Deno.writeTextFile(`${root}/changelog.d/z-upgrade.md`, "- Run migration.\n")
+    await Deno.writeTextFile(`${root}/changelog.d/a-break.md`, "- Breaking: rename prop.\n")
+
+    const { code, stderr } = await bump(root, "19.2.0")
+    expect(code, stderr).toBe(0)
+    expect(await Deno.readTextFile(`${root}/CHANGELOG.md`)).toBe(
+      `# Changelog
+
+Release notes per version. Only \`deno task release:bump\` writes this file: add a
+\`changelog.d/<slug>.md\` file with "- " bullets when a commit subject is not enough, such as a
+breaking change or upgrade step.
+
+## 19.2.0
+
+### Notes
+
+- Breaking: rename prop.
+- Run migration.
+
+### Changes
+
+- fix: patch main
+- feat(ui): add side feature
+`,
+    )
+    expect(await readTree(`${root}/changelog.d`)).toEqual({})
+  })
+})
+
+Deno.test("release-bump prepends a new section above an existing CHANGELOG.md release", async () => {
+  await inWorkspace(async (root) => {
+    const existing = `# Changelog
+
+Intro.
+
+## 19.2.0
+
+### Changes
+
+- feat: older release
+`
+    await Deno.writeTextFile(`${root}/CHANGELOG.md`, existing)
+    await git(root, "commit", "--allow-empty", "-m", "fix: follow-up fix")
+
+    const { code, stderr } = await bump(root, "19.2.1")
+    expect(code, stderr).toBe(0)
+    expect(await Deno.readTextFile(`${root}/CHANGELOG.md`)).toBe(
+      `# Changelog
+
+Intro.
+
+## 19.2.1
+
+### Changes
+
+- fix: follow-up fix
+
+## 19.2.0
+
+### Changes
+
+- feat: older release
+`,
+    )
+  })
+})
+
+Deno.test("release-bump refuses a malformed note before building llms files and keeps all files", async () => {
+  await inWorkspace(async (root) => {
+    await Deno.writeTextFile(`${root}/ui/mod.ts`, source(""))
+    await Deno.mkdir(`${root}/changelog.d`)
+    await Deno.writeTextFile(`${root}/changelog.d/bad.md`, "No bullet prefix.\n")
+    const before = await readTree(root)
+
+    const { code, stderr } = await bump(root, "19.2.0")
+    expect(code).toBe(1)
+    expect(stderr).toContain("changelog.d/bad.md")
+    expect(await readTree(root)).toEqual(before)
+  })
+})
+
+Deno.test("release-bump refuses a duplicate CHANGELOG.md version and changes no file", async () => {
+  await inWorkspace(async (root) => {
+    await Deno.writeTextFile(
+      `${root}/CHANGELOG.md`,
+      "# Changelog\n\n## 19.2.0\n\n- Already here.\n",
+    )
+    await Deno.mkdir(`${root}/changelog.d`)
+    await Deno.writeTextFile(`${root}/changelog.d/note.md`, "- Keep me.\n")
+    const before = await readTree(root)
+
+    const { code, stderr } = await bump(root, "19.2.0")
+    expect(code).toBe(1)
+    expect(stderr).toContain("19.2.0")
+    expect(await readTree(root)).toEqual(before)
+  })
+})
+
+Deno.test("release-bump keeps changelog.d notes when llms generation fails", async () => {
+  await inWorkspace(async (root) => {
+    await Deno.writeTextFile(`${root}/ui/mod.ts`, source(""))
+    await Deno.mkdir(`${root}/changelog.d`)
+    await Deno.writeTextFile(`${root}/changelog.d/keep.md`, "- Keep me.\n")
+    const before = await readTree(root)
+
+    const { code, stderr } = await bump(root, "19.2.0")
+    expect(code).toBe(1)
+    expect(stderr).toContain("@spy4x/preact-ui: clamp (empty summary)")
     expect(await readTree(root)).toEqual(before)
   })
 })

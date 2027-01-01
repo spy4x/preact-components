@@ -89,6 +89,11 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   sentence: a test builds the files in memory and fails without one (`docs/maintaining.md`,
   "Generated llms files"). `release:bump` also adds new components to the README component lists: a
   PR that adds one leaves the list alone; one that changes or removes one edits or removes its line.
+  `release:bump` also writes `CHANGELOG.md` from conventional commit subjects since the last `v*`
+  tag and any `changelog.d/<slug>.md` notes, deleting the notes it used last. Other PRs leave
+  `CHANGELOG.md` alone and add a `changelog.d/<slug>.md` file of "- " bullets (with no `#` heading)
+  only when a commit subject is not enough, such as a breaking change or upgrade step;
+  `infra/scripts/changelog.test.ts` rejects malformed note files.
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has
