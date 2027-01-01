@@ -655,7 +655,9 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press("Tab")
       await button.and(page.locator(":focus")).waitFor()
       const ring = await button.evaluate((element) => getComputedStyle(element).boxShadow)
-      if (ring === "none") throw new Error("the copy button shows no focus ring")
+      if (ring === "none" || !ring.includes("inset")) {
+        throw new Error(`the copy button needs an inset focus ring, got: ${ring}`)
+      }
 
       await page.keyboard.press("Enter")
       await status.filter({ hasText: /^Copied$/ }).waitFor()

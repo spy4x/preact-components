@@ -60,7 +60,7 @@ describe("Prose", () => {
     expect(proseCss).not.toMatch(/(?:text|bg|border)-(?:gray|slate|zinc|neutral|black|white)\b/)
     // Only the copy button's dark hover override uses `dark:`; every other rule flips via tokens.
     const withoutCopyDark = proseCss.replace(
-      /(& \[data-prose-copy\] \{[^}]*)\bdark:hover:bg-hover\b/,
+      /(& \[data-prose-copy\] \{[^}]*)\bdark:hover:bg-hover(?=\s|;)/,
       "$1",
     )
     expect(withoutCopyDark).not.toContain("dark:")
@@ -175,9 +175,9 @@ describe("Prose", () => {
     const html = render(<Prose html="<pre><code>a</code></pre>" copyCode />)
     expect(html).toContain('aria-label="Copy" title="Copy" data-copied="Copied"')
     expect(html).toContain(`data-failed="Couldn't copy"`)
-    expect(/& \[data-prose-copy\]:focus-visible \{([^}]*)\}/.exec(proseCss)?.[1]).toContain(
-      "ring-2 ring-focus",
-    )
+    const focusRule = /& \[data-prose-copy\]:focus-visible \{([^}]*)\}/.exec(proseCss)?.[1] ?? ""
+    expect(focusRule).toContain("ring-2 ring-focus")
+    expect(focusRule).toContain("ring-inset")
   })
 
   it("styles the copy button with a phone touch target, theme-aware hover and success colour", () => {

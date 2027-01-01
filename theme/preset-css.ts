@@ -694,7 +694,7 @@ export const PRESET_CSS: string = `/*
     @apply hidden;
   }
   & [data-prose-copy]:focus-visible {
-    @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
+    @apply outline-hidden ring-2 ring-focus ring-inset;
   }
   & [data-prose-copy] > svg {
     @apply hidden;
