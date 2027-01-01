@@ -198,26 +198,74 @@ function statsPieceSpecs(): Spec[] {
     },
   })
 
+  const underlineSpec = (colorScheme: "light" | "dark"): Spec => ({
+    name: "RankedBars: a row's link matches pc-link underline at rest, while button and plain " +
+      `labels have none in the ${colorScheme} palette`,
+    pageId: "charts",
+    colorScheme,
+    run: async (page) => {
+      const ranked = page.locator(`[data-e2e="bars-ranked"]`)
+      await ranked.scrollIntoViewIfNeeded()
+      await page.mouse.move(0, 0)
+      const link = ranked.getByRole("link", { name: "Linen shirt, sand", exact: true })
+      const button = ranked.getByRole("button", { name: "Zalo group A", exact: true })
+      const plainRow = ranked.getByRole("row").filter({ hasText: "Other items" })
+      await plainRow.waitFor()
+      const plainControls = await plainRow.locator("a, button").count()
+      if (plainControls !== 0) {
+        throw new Error(`plain row rendered ${plainControls} link/button controls`)
+      }
+      const seen = await link.evaluate((el) => {
+        const borderProbe = document.createElement("span")
+        borderProbe.style.color = "var(--color-border-strong)"
+        const pcLinkProbe = document.createElement("a")
+        pcLinkProbe.className = "pc-link"
+        pcLinkProbe.href = "#probe"
+        el.after(borderProbe, pcLinkProbe)
+        try {
+          const style = getComputedStyle(el)
+          return {
+            linkLine: style.textDecorationLine,
+            linkColor: style.textDecorationColor,
+            borderStrong: getComputedStyle(borderProbe).color,
+            pcLinkLine: getComputedStyle(pcLinkProbe).textDecorationLine,
+            pcLinkColor: getComputedStyle(pcLinkProbe).textDecorationColor,
+          }
+        } finally {
+          borderProbe.remove()
+          pcLinkProbe.remove()
+        }
+      })
+      const buttonLine = await button.evaluate((el) => getComputedStyle(el).textDecorationLine)
+      const plainLine = await plainRow.getByText("Other items", { exact: true }).evaluate((el) =>
+        getComputedStyle(el).textDecorationLine
+      )
+      if (seen.linkLine !== "underline" || seen.pcLinkLine !== "underline") {
+        throw new Error(
+          `${colorScheme}: link line is "${seen.linkLine}", pc-link line is "${seen.pcLinkLine}"`,
+        )
+      }
+      if (seen.linkColor !== seen.borderStrong || seen.linkColor !== seen.pcLinkColor) {
+        throw new Error(
+          `${colorScheme}: link underline ${seen.linkColor}, expected --color-border-strong ` +
+            `(${seen.borderStrong}) and pc-link (${seen.pcLinkColor})`,
+        )
+      }
+      if (buttonLine !== "none" || plainLine !== "none") {
+        throw new Error(
+          `${colorScheme}: at rest button is "${buttonLine}", plain label is "${plainLine}"`,
+        )
+      }
+      return `${colorScheme}: link ${seen.linkColor} ` +
+        "(matches pc-link and --color-border-strong), button none, plain none"
+    },
+  })
+
   return [
     ringClearanceSpec("light"),
     ringClearanceSpec("dark"),
-    {
-      name: "RankedBars: a row's link name is underlined at rest, a button's name is not",
-      pageId: "charts",
-      run: async (page) => {
-        const ranked = page.locator(`[data-e2e="bars-ranked"]`)
-        const underline = (role: "link" | "button", name: string) =>
-          ranked.getByRole(role, { name, exact: true }).evaluate((el) =>
-            getComputedStyle(el).textDecorationLine
-          )
-        await page.mouse.move(0, 0)
-        const link = await underline("link", "Linen shirt, sand")
-        const button = await underline("button", "Zalo group A")
-        if (link !== "underline" || button !== "none") {
-          throw new Error(`at rest: the link is "${link}", the button "${button}"`)
-        }
-      },
-    },
+    underlineSpec("light"),
+    underlineSpec("dark"),
     {
       name: "RankedBars: a row's button sets the filter by Enter and by a click anywhere " +
         "on its row, and its focus ring is drawn",

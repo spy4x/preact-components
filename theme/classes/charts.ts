@@ -499,7 +499,7 @@ export const PACKAGE: LibraryPackage = {
         "border-subtle",
         "border-t",
         "cursor-pointer",
-        "decoration-control",
+        "decoration-strong",
         "flex",
         "flex-1",
         "flex-col",

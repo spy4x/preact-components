@@ -149,6 +149,36 @@ describe("RankedBars", () => {
     expect(chosen).toMatch(/<button type="button" class="[^"]*">Chosen<\/button>/)
   })
 
+  it("underlines only safe linked rows with decoration-strong, leaving buttons, plain labels and unsafe links unstyled", () => {
+    const html = render(
+      <RankedBars
+        data={[
+          sources[0],
+          { label: "Instagram", value: 90, values: [2, 2.2], onSelect: () => {} },
+          { label: "Other items", value: 12, values: [1, 1] },
+          { label: "Unsafe", value: 4, values: [0, 0], href: "javascript:alert(1)" },
+        ]}
+        columns={columns}
+      />,
+    )
+    const [link, button, plain, unsafe] = bodyRows(html)
+    const tokens = (fragment: string) =>
+      [...fragment.matchAll(/class="([^"]*)"/g)].flatMap((match) => match[1].split(/\s+/))
+    const anchor = link.match(/<a [^>]*>/)?.[0] ?? ""
+    expect(tokens(anchor)).toContain("underline")
+    expect(tokens(anchor)).toContain("decoration-strong")
+    expect(tokens(anchor)).not.toContain("decoration-control")
+
+    for (const row of [button, plain, unsafe]) {
+      expect(tokens(row)).not.toContain("underline")
+      expect(tokens(row)).not.toContain("decoration-strong")
+      expect(tokens(row)).not.toContain("decoration-control")
+    }
+    expect(button).toContain("<button")
+    expect(plain).not.toMatch(/<(a|button)\b/)
+    expect(unsafe).not.toMatch(/<(a|button)\b/)
+  })
+
   it("routes a plain click on a row link through navigate, as Link does", () => {
     const calls: string[] = []
     const links: VNode<{ href: string; navigate?: (href: string) => void }>[] = []
