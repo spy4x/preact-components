@@ -117,6 +117,20 @@ Deno.test("release-bump adds missing components to a README whose doc example it
   })
 })
 
+Deno.test("release-bump adds a missing component on a minor release, which bumps no doc", async () => {
+  await inWorkspace(async (root) => {
+    await Deno.writeTextFile(
+      `${root}/ui/mod.ts`,
+      `/** Draws Alpha. */\nexport function Alpha(): null {\n  return null\n}\n`,
+    )
+    const { code, stderr } = await bump(root, "18.1.0")
+    expect(code, stderr).toBe(0)
+    expect(await Deno.readTextFile(`${root}/ui/README.md`)).toBe(
+      readme("18.x", "- `Alpha`: Draws Alpha.\n\n"),
+    )
+  })
+})
+
 Deno.test("release-bump writes nothing when a README has no component markers", async () => {
   await inWorkspace(async (root) => {
     await Deno.writeTextFile(`${root}/map/README.md`, "## Components\n")
