@@ -542,7 +542,7 @@ export const specs: readonly Spec[] = [
       const releaseDecisionGuard = await holdTimer(page, 350)
       await note.focus()
       await page.keyboard.press("ControlOrMeta+Enter")
-      await topLast.getByText("Last answer: Marked done (checked)", { exact: true }).waitFor()
+      await readoutIs(topLast, "Last answer: Marked done (checked)")
       await topDialog.locator("h2:focus").filter({ hasText: "Release the billing fix today?" })
         .waitFor()
       const moreBeforePaint = await page.evaluate(() =>
