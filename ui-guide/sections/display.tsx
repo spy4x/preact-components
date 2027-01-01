@@ -1359,6 +1359,7 @@ function InvoiceLink({ id, opened }: { id: number; opened: Signal<number | undef
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   // Keep the same rows visible before and after the browser measures the panel.
   const count = useSignal(3)
+  const prepended = useSignal(0)
   const showAll = useSignal(false)
   // Invoice 14 has a text key that stays distinct from invoice 1 in `data-row-key`.
   const invoiceKey = (id: number) => id === 14 ? "01" : id
@@ -1370,8 +1371,10 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   useEffect(() => {
     filter.value = input.current!.value
   }, [])
-  const rows = Array.from({ length: count.value }, (_, i) => ({ id: i + 1 }))
-    .filter((row) => String(row.id).includes(filter.value))
+  const rows = [
+    ...Array.from({ length: prepended.value }, (_, i) => ({ id: i - prepended.value + 1 })),
+    ...Array.from({ length: count.value }, (_, i) => ({ id: i + 1 })),
+  ].filter((row) => String(row.id).includes(filter.value))
   const opened = useSignal<number>()
   const sort = useSignal<SortRule<"id">[]>([])
   return (
@@ -1384,6 +1387,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
       </Checkbox>
       <Cluster>
         <Button variant="outline" onClick={() => count.value += 10}>Add 10</Button>
+        <Button variant="outline" onClick={() => prepended.value += 1}>Add at top</Button>
         <Button
           onClick={() => {
             focusKey.value = invoiceKey(count.value + 1)
@@ -1396,12 +1400,21 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
           variant="ghost"
           onClick={() => {
             focusKey.value = undefined
+            prepended.value = 0
             count.value = count.value === 3 ? 1000 : 3
           }}
         >
           {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
         </Button>
-        <Button variant="ghost" onClick={() => count.value = 300}>Load 300 varied invoices</Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            prepended.value = 0
+            count.value = 300
+          }}
+        >
+          Load 300 varied invoices
+        </Button>
       </Cluster>
       {count.value === 300 && (
         <Checkbox
@@ -1452,7 +1465,7 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
                     "Delivery",
                     "Delivery and setup",
                     "Delivery and installation at the customer's preferred address",
-                  ][Math.floor((row.id - 1) / 9) % 3]
+                  ][((Math.floor((row.id - 1) / 9) % 3) + 3) % 3]
                   : row.id % 2
                   ? (
                     <>
