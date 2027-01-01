@@ -1243,8 +1243,8 @@ export const PACKAGE: LibraryPackage = {
         "text-sm",
       ],
       "imports": [
-        "ui/button.tsx",
         "ui/i18n.tsx",
+        "ui/joined-button.tsx",
         "ui/modal.tsx",
       ],
     },
@@ -1294,10 +1294,9 @@ export const PACKAGE: LibraryPackage = {
       ],
       "imports": [
         "icons/+index.tsx",
-        "ui/button-base.tsx",
-        "ui/button-classes.ts",
         "ui/copy-text.ts",
         "ui/i18n.tsx",
+        "ui/joined-button.tsx",
       ],
     },
     "ui/copy-button.tsx": {
@@ -2756,7 +2755,7 @@ export const PACKAGE: LibraryPackage = {
         "cn/join.ts",
         "icons/+index.tsx",
         "icons/registry.tsx",
-        "ui/button.tsx",
+        "ui/button-classes.ts",
         "ui/field-error.tsx",
         "ui/hint-bubble.ts",
         "ui/i18n.tsx",
@@ -2962,6 +2961,13 @@ export const PACKAGE: LibraryPackage = {
       "imports": [
         "cn/cn.ts",
         "ui/forward-ref.ts",
+      ],
+    },
+    "ui/joined-button.tsx": {
+      "classes": [],
+      "imports": [
+        "ui/button-base.tsx",
+        "ui/button-classes.ts",
       ],
     },
     "ui/kanban-board.tsx": {
@@ -4176,7 +4182,6 @@ export const PACKAGE: LibraryPackage = {
         "gap-1",
         "gap-2",
         "gap-3",
-        "justify-center",
         "lg:bg-transparent",
         "lg:border-0",
         "lg:bottom-auto",
@@ -4212,7 +4217,7 @@ export const PACKAGE: LibraryPackage = {
       ],
       "imports": [
         "cn/join.ts",
-        "ui/button.tsx",
+        "ui/button-classes.ts",
         "ui/i18n.tsx",
       ],
     },
@@ -5841,9 +5846,9 @@ export const PACKAGE: LibraryPackage = {
       "imports": [
         "cn/join.ts",
         "icons/+index.tsx",
-        "ui/button.tsx",
         "ui/hint-bubble.ts",
         "ui/i18n.tsx",
+        "ui/joined-button.tsx",
       ],
     },
     "ui/timeline.tsx": {

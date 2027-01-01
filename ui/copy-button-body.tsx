@@ -1,7 +1,6 @@
 import type { JSX } from "preact"
 import { IconCheck, IconCopy, IconXMark } from "@spy4x/preact-icons"
-import { createButton } from "./button-base.tsx"
-import { buttonClassesJoined } from "./button-classes.ts"
+import { JoinedButton } from "./joined-button.tsx"
 import type { HotkeyProps } from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import type { CopyPort } from "./copy-text.ts"
@@ -86,12 +85,6 @@ function StatusIcon(
   if (status === "failed") return <IconXMark class={`size-4 ${danger}`.trim()} />
   return <IconCopy class="size-4" />
 }
-
-/**
- * `Button` with its classes composed by `join`: rendering `Button` itself would bring `cn`, and
- * with it `tailwind-merge`, into every island that renders a `CopyButton`.
- */
-const JoinedButton = createButton(buttonClassesJoined)
 
 /** The English words of `CopyButton`, each one a prop of its own. */
 const COPY_BUTTON_LABELS: Required<

@@ -1,7 +1,7 @@
 import { join } from "@spy4x/preact-cn/join"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
-import { buttonClasses, type ButtonVariant } from "./button.tsx"
+import { buttonClassesJoined, type ButtonVariant } from "./button-classes.ts"
 import { useLabels } from "./i18n.tsx"
 
 /** One button of an {@link OrderBar}: a link to a chat, or a submit button of the page's form. */
@@ -184,15 +184,12 @@ function useScrollRoomFor(bar: { current: HTMLElement | null }, form?: string): 
 /** A button's look, a 44 px target on a phone, by its role in the bar. */
 function actionClasses(variant: ButtonVariant, iconOnly: boolean): string {
   // An icon-only button sizes itself: the `"lg"` size's padding would make it wider than tall.
-  return buttonClasses(
+  return buttonClassesJoined(
     variant,
     iconOnly ? "none" : "lg",
-    join(
-      "min-h-11 justify-center",
-      iconOnly
-        ? "min-w-11 gap-2 px-2 py-2 text-base lg:w-full lg:px-4"
-        : "flex-1 lg:w-full lg:flex-none",
-    ),
+    iconOnly
+      ? "min-h-11 min-w-11 gap-2 px-2 py-2 text-base lg:w-full lg:px-4"
+      : "flex-1 lg:w-full lg:flex-none",
   )
 }
 

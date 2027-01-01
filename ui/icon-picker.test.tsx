@@ -13,6 +13,7 @@ import ja from "./i18n/ja.ts"
 import ptBR from "./i18n/pt-BR.ts"
 import ru from "./i18n/ru.ts"
 import { I18nContext } from "./i18n.tsx"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { IconPicker } from "./icon-picker.tsx"
 
 /** Each radio's opening tag, in the order of the tiles. */
@@ -198,6 +199,35 @@ describe("IconPicker", () => {
         act(() => mountRender(null, host as unknown as Element))
       }
       expect(missing).toEqual([])
+    } finally {
+      act(() => mountRender(null, host as unknown as Element))
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
+    }
+  })
+
+  it("renders the empty-search clear button as type=button with ghost sm button classes", () => {
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = new StubDocument()
+    const host = doc.createElement("div")
+    doc.body.appendChild(host)
+    Object.assign(globalThis, { document: doc })
+    try {
+      act(() => {
+        mountRender(
+          <IconPicker value={null} onChange={noop} icons={[]} />,
+          host as unknown as Element,
+        )
+      })
+      const buttons: StubNode[] = []
+      const walk = (node: StubNode) => {
+        if (node.localName === "button") buttons.push(node)
+        for (const child of node.childNodes) walk(child)
+      }
+      walk(host)
+      const clear = buttons.find((button) => button.textContent === "Clear search")
+      expect(clear?.getAttribute("type")).toBe("button")
+      expect(clear?.getAttribute("class")).toBe(buttonClassesJoined("ghost", "sm"))
     } finally {
       act(() => mountRender(null, host as unknown as Element))
       if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document

@@ -5,7 +5,7 @@ import { searchEntries } from "@spy4x/platform/universal/text"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
-import { Button } from "./button.tsx"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { FieldError } from "./field-error.tsx"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
 import { translate, type UiKey, useLabels, useT } from "./i18n.tsx"
@@ -316,7 +316,9 @@ export function IconPicker(
         : (
           <div class="flex flex-col items-start gap-2 py-3">
             <p class="text-sm text-muted">{text.empty(query.value.trim())}</p>
-            <Button variant="ghost" size="sm" onClick={clear}>{text.clearSearch}</Button>
+            <button type="button" class={buttonClassesJoined("ghost", "sm")} onClick={clear}>
+              {text.clearSearch}
+            </button>
           </div>
         )}
       <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
