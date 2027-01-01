@@ -457,8 +457,10 @@ still reads it as an unavailable link.
 
 `size="none"` sets no padding, gap, text size or minimum height (and no box size on the `icon`
 variant), so the caller sizes the button through `class`. Every other size sets a minimum height
-that every variant shares: `sm` is 32 px; `md` and `lg` are at least 44 px below the `sm`
-breakpoint, and 36 and 40 px from `sm` up.
+that every variant shares: at least 44 px below the `sm` breakpoint, and 32, 36 and 40 px for
+`sm`, `md` and `lg` from `sm` up. Text `sm` buttons also carry `min-w-11` (44 px minimum width at
+all widths, replaced by a caller's `min-w-*`), and icon `sm` buttons are 44 px on a phone and 32 px
+from `sm` up.
 
 ```tsx
 <Button href="/reports" navigate={router.navigate}>Reports</Button>

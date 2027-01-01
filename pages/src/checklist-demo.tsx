@@ -156,8 +156,8 @@ export function ChecklistDemo() {
           </div>
         ))}
       </div>
-      {/* `min-h-8` is the small button's height, so Clear and Undo appearing move nothing below. */}
-      <div class="mt-3 flex min-h-8 items-center gap-3">
+      {/* `min-h-11 sm:min-h-8` is the small button's height, so Clear and Undo appearing move nothing below. */}
+      <div class="mt-3 flex min-h-11 items-center gap-3 sm:min-h-8">
         <p data-e2e="checklist-count" class="shrink-0 text-sm text-muted">
           {`${checked.value} of ${TOTAL} checked`}
         </p>
