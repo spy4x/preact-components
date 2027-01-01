@@ -109,7 +109,9 @@ describe("PricingTable", () => {
 
   it("keeps US$ together in Arabic pricing without changing English", () => {
     const plans = [{ ...proMonth, amount: 400, currency: "USD" }]
-    expect(render(<PricingTable plans={plans} locale="ar" />)).toContain(">\u200f4\u00a0US$\u200e<")
+    expect(render(<PricingTable plans={plans} locale="ar" />)).toContain(
+      ">\u2068\u200f4\u00a0US$\u200e\u2069<",
+    )
     expect(render(<PricingTable plans={plans} locale="en" />)).toContain(">$4<")
   })
 
@@ -960,8 +962,11 @@ describe("PlanCard with compare", () => {
     const old = { ...compare, price: "\u200f8\u00a0US$", priceNote: "\u200f80\u00a0US$" }
     for (const price of [{ amount: 400, currency: "USD" }, "\u200f4\u00a0US$"]) {
       const html = render(<PlanCard {...offer} price={price} compare={old} locale="ar" />)
-      expect(html).toContain("<bdi>\u200f4\u00a0US$\u200e</bdi>")
-      expect(struck(html)).toEqual(["\u200f8\u00a0US$\u200e", "\u200f80\u00a0US$\u200e"])
+      expect(html).toContain("<bdi>\u2068\u200f4\u00a0US$\u200e\u2069</bdi>")
+      expect(struck(html)).toEqual([
+        "\u2068\u200f8\u00a0US$\u200e\u2069",
+        "\u2068\u200f80\u00a0US$\u200e\u2069",
+      ])
     }
   })
 

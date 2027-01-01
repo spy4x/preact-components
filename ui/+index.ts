@@ -41,7 +41,7 @@ export {
   type BadgeType,
   type BadgeVariant,
 } from "./badge.tsx"
-export { isolate, Isolated } from "./bdi.tsx"
+export { bidiAmount, isolate, Isolated } from "./bdi.tsx"
 export {
   type BillingHeadingLevel,
   BillingInterval,

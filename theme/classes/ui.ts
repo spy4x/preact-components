@@ -3847,6 +3847,7 @@ export const PACKAGE: LibraryPackage = {
       ],
       "imports": [
         "cn/cn.ts",
+        "ui/bdi.tsx",
         "ui/format.tsx",
       ],
     },
