@@ -58,7 +58,12 @@ describe("Prose", () => {
       ]
     ) expect(proseCss).toContain(`& ${selector} {`)
     expect(proseCss).not.toMatch(/(?:text|bg|border)-(?:gray|slate|zinc|neutral|black|white)\b/)
-    expect(proseCss).not.toContain("dark:")
+    // Only the copy button's dark hover override uses `dark:`; every other rule flips via tokens.
+    const withoutCopyDark = proseCss.replace(
+      /(& \[data-prose-copy\] \{[^}]*)\bdark:hover:bg-hover(?=\s|;)/,
+      "$1",
+    )
+    expect(withoutCopyDark).not.toContain("dark:")
   })
 
   it("scrolls a long code line inside its block, which is a Tab stop, instead of wrapping it", () => {
@@ -170,9 +175,31 @@ describe("Prose", () => {
     const html = render(<Prose html="<pre><code>a</code></pre>" copyCode />)
     expect(html).toContain('aria-label="Copy" title="Copy" data-copied="Copied"')
     expect(html).toContain(`data-failed="Couldn't copy"`)
-    expect(/& \[data-prose-copy\]:focus-visible \{([^}]*)\}/.exec(proseCss)?.[1]).toContain(
-      "ring-2 ring-focus",
-    )
+    const focusRule = /& \[data-prose-copy\]:focus-visible \{([^}]*)\}/.exec(proseCss)?.[1] ?? ""
+    expect(focusRule).toContain("ring-2 ring-focus")
+    expect(focusRule).toContain("ring-inset")
+  })
+
+  it("styles the copy button with a phone touch target, theme-aware hover and success colour", () => {
+    const copyRule = /\n {2}& \[data-prose-copy\] \{\s*@apply ([^;]*);/.exec(proseCss)?.[1] ?? ""
+    const classes = copyRule.split(/\s+/)
+    for (
+      const utility of [
+        "end-1",
+        "top-1",
+        "size-11",
+        "rounded-md",
+        "bg-surface",
+        "transition-colors",
+        "hover:bg-track",
+        "dark:hover:bg-hover",
+        "sm:end-2",
+        "sm:top-2",
+        "sm:size-9",
+      ]
+    ) expect(classes).toContain(utility)
+    expect(/& \[data-prose-copy\]\[data-status="copied"\] \{([^}]*)\}/.exec(proseCss)?.[1])
+      .toContain("@apply text-success;")
   })
 
   it("puts each table in a focusable region named by the heading before it", () => {

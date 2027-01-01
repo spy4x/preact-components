@@ -1,10 +1,11 @@
 import type { Locator, Page } from "playwright-core"
 import { expectNotCovered } from "@spy4x/preact-playwright"
 import { poll } from "../../checks/harness.ts"
+import { COPY_BUTTON_CHECKMARK } from "../../checks/ui/shared.ts"
 import type { Spec } from "../runner.ts"
 import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
+import { beforeAndAfterHydration, contrast, paintedRgb, withoutScripts } from "./shared.ts"
 
 /** Minimum gap between visible text and the button at the start, middle and end of a scroll. */
 function clearance(card: Locator, dir: "ltr" | "rtl") {
@@ -654,7 +655,9 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press("Tab")
       await button.and(page.locator(":focus")).waitFor()
       const ring = await button.evaluate((element) => getComputedStyle(element).boxShadow)
-      if (ring === "none") throw new Error("the copy button shows no focus ring")
+      if (ring === "none" || !ring.includes("inset")) {
+        throw new Error(`the copy button needs an inset focus ring, got: ${ring}`)
+      }
 
       await page.keyboard.press("Enter")
       await status.filter({ hasText: /^Copied$/ }).waitFor()
@@ -669,6 +672,105 @@ export const specs: readonly Spec[] = [
       await axeCleanIn(page, `[data-e2e="prose-code-copy"]`)
       return `ring ${ring}, ${wide.lines} lines tall, scrolled text ${gaps["left-to-right"]} px ` +
         `clear of the button, ${gaps["right-to-left"]} px on a right-to-left page`
+    },
+  })),
+  ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `Prose with copyCode, ${palette}: copy button matches IconCopy, hovers distinctly, ` +
+      "colours copied state in text-success at 3:1 or better, and meets target sizes",
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" })
+      const card = page.locator(`[data-e2e="prose-code-copy"]`)
+      const button = card.getByRole("button", { name: "Copy", exact: true })
+      await button.waitFor()
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      const phoneBox = await button.boundingBox()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const desktopBox = await button.boundingBox()
+      if (!phoneBox || phoneBox.width < 44 || phoneBox.height < 44) {
+        throw new Error(`390 px copy button is ${JSON.stringify(phoneBox)}, wanted >= 44x44`)
+      }
+      if (!desktopBox || desktopBox.width < 36 || desktopBox.height < 36) {
+        throw new Error(`1440 px copy button is ${JSON.stringify(desktopBox)}, wanted >= 36x36`)
+      }
+
+      const idle = await button.evaluate((node) => {
+        const svg = node.querySelector("svg:nth-child(1)")
+        const rect = svg?.querySelector("rect")
+        const path = svg?.querySelector("path")
+        const probe = (prop: "color" | "backgroundColor", value: string) => {
+          const span = document.createElement("span")
+          span.style[prop] = value
+          node.parentElement!.append(span)
+          const colour = getComputedStyle(span)[prop]
+          span.remove()
+          return colour
+        }
+        return {
+          rectWidth: rect?.getAttribute("width"),
+          rectHeight: rect?.getAttribute("height"),
+          strokeWidth: svg?.getAttribute("stroke-width"),
+          path: path?.getAttribute("d"),
+          surface: getComputedStyle(node.parentElement!).backgroundColor,
+          track: probe("backgroundColor", "var(--color-track)"),
+          hover: probe("backgroundColor", "var(--color-hover)"),
+          success: probe("color", "var(--color-success)"),
+        }
+      })
+      if (idle.rectWidth !== "13" || idle.rectHeight !== "13" || idle.strokeWidth !== "2") {
+        throw new Error(`idle copy glyph attrs ${JSON.stringify(idle)}, wanted 13x13 stroke 2`)
+      }
+
+      await button.hover()
+      const hoverFill = await button.evaluate((node) => getComputedStyle(node).backgroundColor)
+      const expectedHover = palette === "light" ? idle.track : idle.hover
+      if (hoverFill !== expectedHover || hoverFill === idle.surface) {
+        throw new Error(
+          `in ${palette}, hover fill was ${hoverFill}; expected ${expectedHover} and distinct ` +
+            `from surface ${idle.surface}`,
+        )
+      }
+
+      await page.mouse.move(0, 0)
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: { writeText: () => Promise.resolve() },
+        })
+        document.execCommand = () => false
+      })
+      await button.evaluate((node) => (node as HTMLElement).click())
+      await card.locator(`[data-prose-copy][data-status="copied"]`).waitFor()
+      const copied = await button.evaluate((node) => {
+        const check = node.querySelector("svg:nth-child(2)")
+        return {
+          color: getComputedStyle(node).color,
+          ground: getComputedStyle(node).backgroundColor,
+          checkDisplay: check ? getComputedStyle(check).display : null,
+          checkPath: check?.querySelector("path")?.getAttribute("d") ?? null,
+        }
+      })
+      if (copied.checkDisplay !== "block" || copied.checkPath !== COPY_BUTTON_CHECKMARK) {
+        throw new Error(`copied icon state: ${JSON.stringify(copied)}`)
+      }
+      const [fg, surfaceRgb, hoverRgb] = await paintedRgb(page, [
+        [copied.color],
+        [copied.ground],
+        [expectedHover],
+      ])
+      const onSurface = contrast(fg, surfaceRgb)
+      const onHover = contrast(fg, hoverRgb)
+      if (copied.color !== idle.success || onSurface < 3 || onHover < 3) {
+        throw new Error(
+          `copied colour ${copied.color} (expected ${idle.success}), contrast ${
+            onSurface.toFixed(2)
+          }:1 on surface and ${onHover.toFixed(2)}:1 on hover in ${palette}`,
+        )
+      }
+      return `390px ${phoneBox.width}x${phoneBox.height}, 1440px ${desktopBox.width}x${desktopBox.height}, ` +
+        `hover ${hoverFill}, copied ${onSurface.toFixed(2)}:1/${onHover.toFixed(2)}:1`
     },
   })),
 ]

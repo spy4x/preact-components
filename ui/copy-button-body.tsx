@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { IconCheck, IconXMark } from "@spy4x/preact-icons"
+import { IconCheck, IconCopy, IconXMark } from "@spy4x/preact-icons"
 import { createButton } from "./button-base.tsx"
 import { buttonClassesJoined } from "./button-classes.ts"
 import type { HotkeyProps } from "./hotkeys.ts"
@@ -79,24 +79,12 @@ export interface CopyButtonBodyProps extends Omit<CopyButtonProps, "copy" | "cop
 }
 
 /** The glyph for each status: a clipboard, a checkmark, a cross. */
-function StatusIcon({ status, danger }: { status: CopyStatus; danger: string }): JSX.Element {
-  if (status === "copied") return <IconCheck class="size-4" />
+function StatusIcon(
+  { status, danger, success }: { status: CopyStatus; danger: string; success: string },
+): JSX.Element {
+  if (status === "copied") return <IconCheck class={`size-4 ${success}`.trim()} />
   if (status === "failed") return <IconXMark class={`size-4 ${danger}`.trim()} />
-  return (
-    <svg
-      class="size-4 shrink-0"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="9" y="9" width="11" height="11" rx="2" />
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-    </svg>
-  )
+  return <IconCopy class="size-4" />
 }
 
 /**
@@ -151,8 +139,10 @@ export function CopyButtonBody(
   )
   const message = status === "copied" ? copiedLabel : status === "failed" ? failedLabel : ""
   const text = visibleText ?? title
-  // The danger colour has no contrast on the primary fill: there the cross alone marks a failure.
+  // The danger and success colours have no contrast on the primary fill: there the glyph alone marks
+  // the outcome.
   const danger = text && variant === "primary" ? "" : "text-danger"
+  const success = text && variant === "primary" ? "" : "text-success"
   return (
     <>
       <JoinedButton
@@ -167,12 +157,14 @@ export function CopyButtonBody(
           onPress()
         }}
       >
-        <StatusIcon status={status} danger={danger} />
+        <StatusIcon status={status} danger={danger} success={success} />
         {text === undefined
           ? null
+          : status === "copied"
+          ? <span class={success || undefined}>{copiedLabel}</span>
           : status === "failed"
           ? <span class={danger || undefined}>{failedLabel}</span>
-          : message || text}
+          : text}
       </JoinedButton>
       <span role="status" aria-live="polite" class="sr-only">{message}</span>
     </>

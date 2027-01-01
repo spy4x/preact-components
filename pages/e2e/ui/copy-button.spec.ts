@@ -49,6 +49,16 @@ interface Noted {
   copyLog: RegionChange[]
   copied: string[]
   copyContrast?: { label: Painted; cross: Painted; labelColor: string }
+  copySuccessContrast?: {
+    label: Painted
+    icon: Painted
+    titledIcon: Painted
+    labelColor: string
+    iconColor: string
+    hasLabelClass: boolean
+    hasIconClass: boolean
+    hasTitledIconClass: boolean
+  }
   slowReject?: (reason: unknown) => void
 }
 
@@ -305,6 +315,101 @@ export const specs: readonly Spec[] = [
       }:1`
       if (label < 4.5 || cross < 3) {
         throw new Error(`${evidence} in ${palette}; wanted label >= 4.5:1 and cross >= 3:1`)
+      }
+      return evidence
+    },
+  })),
+  ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `CopyButton: a copied CopyButton's green label reaches 4.5:1 and its green check 3:1, ` +
+      `in ${palette}`,
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      await arm(page, "resolves")
+      await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" })
+      await page.evaluate((checkmarkPath) => {
+        const iconButton = document.querySelector(`[data-check-copy="icon"]`)!
+        const titledButton = document.querySelector(`[data-check-copy="titled"]`)!
+        const card = titledButton.closest("#demo-CopyButton")!
+        const painted = (element: Element, colour: string): Painted => {
+          const chain: Element[] = []
+          for (let node: Element | null = element; node; node = node.parentElement) {
+            chain.unshift(node)
+          }
+          let opacity = 1
+          const ground: Layer[] = ["white"]
+          for (const node of chain) {
+            const style = getComputedStyle(node)
+            opacity *= Number(style.opacity)
+            ground.push([style.backgroundColor, opacity])
+          }
+          return { ground, text: [...ground, [colour, opacity]] }
+        }
+        const observer = new MutationObserver(() => {
+          const iconCheck = iconButton.querySelector("svg")
+          const titledCheck = titledButton.querySelector("svg")
+          if (
+            iconButton.nextElementSibling?.textContent !== "Copied" ||
+            titledButton.nextElementSibling?.textContent !== "Copied" ||
+            iconCheck?.querySelector("path")?.getAttribute("d") !== checkmarkPath
+          ) {
+            return
+          }
+          observer.disconnect()
+          const labelSpan = titledButton.querySelector("span")
+          const labelTarget = labelSpan ?? titledButton
+          const labelColor = getComputedStyle(labelTarget).color
+          const iconColor = getComputedStyle(iconCheck!).color
+          ;(globalThis as unknown as Noted).copySuccessContrast = {
+            label: painted(labelTarget, labelColor),
+            icon: painted(iconCheck!, iconColor),
+            titledIcon: painted(titledCheck!, getComputedStyle(titledCheck!).color),
+            labelColor,
+            iconColor,
+            hasLabelClass: labelSpan?.classList.contains("text-success") ?? false,
+            hasIconClass: iconCheck!.classList.contains("text-success"),
+            hasTitledIconClass: titledCheck!.classList.contains("text-success"),
+          }
+        })
+        observer.observe(card, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          characterData: true,
+        })
+        ;(iconButton as HTMLElement).click()
+        ;(titledButton as HTMLElement).click()
+      }, COPY_BUTTON_CHECKMARK)
+      await page.waitForFunction(() => (globalThis as unknown as Noted).copySuccessContrast)
+      const seen =
+        (await page.evaluate(() => (globalThis as unknown as Noted).copySuccessContrast))!
+      const [labelText, labelGround, iconText, iconGround, titledText, titledGround] =
+        await paintedRgb(page, [
+          seen.label.text,
+          seen.label.ground,
+          seen.icon.text,
+          seen.icon.ground,
+          seen.titledIcon.text,
+          seen.titledIcon.ground,
+        ])
+      const label = contrast(labelText, labelGround)
+      const icon = contrast(iconText, iconGround)
+      const titledIcon = contrast(titledText, titledGround)
+      const evidence = `label ${
+        label.toFixed(2)
+      }:1 (${seen.labelColor}, class=${seen.hasLabelClass}), icon ${
+        icon.toFixed(2)
+      }:1 (${seen.iconColor}, class=${seen.hasIconClass}), titledIcon ${
+        titledIcon.toFixed(2)
+      }:1 (class=${seen.hasTitledIconClass})`
+      if (
+        !seen.hasLabelClass || !seen.hasIconClass || !seen.hasTitledIconClass ||
+        label < 4.5 || icon < 3 || titledIcon < 3
+      ) {
+        throw new Error(
+          `${evidence} in ${palette}; wanted text-success on all three, label >= 4.5:1 and ` +
+            "icons >= 3:1",
+        )
       }
       return evidence
     },
