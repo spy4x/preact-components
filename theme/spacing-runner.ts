@@ -14,7 +14,7 @@
  */
 
 import { fromFileUrl } from "@std/path"
-import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
+import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 import type { FileSystemPort } from "@spy4x/platform/server/ports"
 import { findOffScaleSpacing, findPhysicalDirection } from "./spacing.ts"
 
@@ -68,7 +68,10 @@ export interface GuardWalkOptions {
    * skip list cannot quietly drop the files that matter most.
    */
   requiredFiles?: readonly string[]
-  /** File access. Defaults to Deno's file system. */
+  /**
+   * File access. Defaults to `runtimeFileSystem` from `@spy4x/platform/server/runtime-fs` (works
+   * on Deno, Node and Bun).
+   */
   fs?: GuardFileSystem
 }
 
@@ -110,7 +113,7 @@ export function guardRoot(root: string | URL): string {
  *   files twice or leave the root), or when one of `options.requiredFiles` was not found.
  */
 export async function guardFiles(options: GuardWalkOptions): Promise<string[]> {
-  const fs = options.fs ?? denoFileSystem
+  const fs = options.fs ?? runtimeFileSystem
   const root = guardRoot(options.root)
   const skipped = options.skipDirectories ?? DEFAULT_SKIPPED_DIRECTORIES
   const wanted = (name: string) =>
@@ -181,7 +184,7 @@ export async function guardFiles(options: GuardWalkOptions): Promise<string[]> {
  * ```
  */
 export function registerSpacingTests(options: SpacingRunnerOptions): void {
-  const fs = options.fs ?? denoFileSystem
+  const fs = options.fs ?? runtimeFileSystem
   const root = guardRoot(options.root)
   const extensions = options.extensions ?? DEFAULT_SPACING_EXTENSIONS
   const where = options.directories.join(", ")

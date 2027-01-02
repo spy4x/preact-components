@@ -1,6 +1,7 @@
 /**
- * A `deno lint` plugin for an app that translates its UI. Its one rule, `ui-text/no-literal`, flags
- * text a person reads or hears that is written into the JSX instead of taken from a translation:
+ * A `deno lint` and `oxlint` plugin for an app that translates its UI. Its one rule,
+ * `ui-text/no-literal`, flags text a person reads or hears that is written into the JSX instead of
+ * taken from a translation:
  *
  * - JSX text with a letter in it (`<p>Saved</p>`), and a string or template literal written as a
  *   child (`<p>{"Saved"}</p>`);
@@ -12,7 +13,8 @@
  * descendants. A `deno-lint-ignore ui-text/no-literal` line comment skips the next line. In JSX,
  * a block comment skips the rest of its line or, on a line by itself, the next line.
  *
- * An app lists `jsr:@spy4x/preact-theme@<version>/lint` under `lint.plugins` in its `deno.json`,
+ * An app lists `jsr:@spy4x/preact-theme@<version>/lint` under `lint.plugins` in its `deno.json`
+ * (or loads this module under `jsPlugins` in `.oxlintrc.json` with `"ui-text/no-literal": "error"`),
  * and starts each file it has yet to translate with a `deno-lint-ignore-file ui-text/no-literal`
  * comment (README → "Untranslated text").
  *
@@ -46,6 +48,54 @@ export interface DenoLintNode {
   parent?: unknown
 }
 
+/** One point in a source file: 1-based line and 0-based UTF-16 code unit column. */
+export interface LintPosition {
+  /** 1-based line number. */
+  line: number
+  /** 0-based UTF-16 code unit offset from the start of the line. */
+  column: number
+}
+
+/** Start and end line/column positions of a lint finding. */
+export interface LintLocation {
+  /** Position of the first character in the finding. */
+  start: LintPosition
+  /** Position just after the last character in the finding. */
+  end: LintPosition
+}
+
+/**
+ * Convert a `[start, end]` UTF-16 offset range in `source` into 1-based lines and 0-based UTF-16
+ * columns. Treats `\r\n` as a single break alongside `\n`, `\r`, `\u2028` and `\u2029`, and clamps
+ * out-of-range or inverted offsets to `[0, source.length]`.
+ */
+export function rangeToLoc(source: string, range: [number, number]): LintLocation {
+  const start = Math.max(0, Math.min(source.length, range[0]))
+  const end = Math.max(start, Math.min(source.length, range[1]))
+  let line = 1
+  let column = 0
+  let startPos: LintPosition = { line: 1, column: 0 }
+  for (let i = 0; i < end; i++) {
+    if (i === start) startPos = { line, column }
+    const code = source.charCodeAt(i)
+    if (code === 13) {
+      if (source.charCodeAt(i + 1) === 10) {
+        column++
+      } else {
+        line++
+        column = 0
+      }
+    } else if (code === 10 || code === 0x2028 || code === 0x2029) {
+      line++
+      column = 0
+    } else {
+      column++
+    }
+  }
+  const endPos: LintPosition = { line, column }
+  return { start: start === end ? endPos : startPos, end: endPos }
+}
+
 /** What a rule gets from Deno's linter: the file, its source and comments, and a way to report. */
 export interface DenoLintRuleContext {
   /** Absolute path of the module being linted. */
@@ -59,14 +109,21 @@ export interface DenoLintRuleContext {
     /** Every comment in the source, with its kind (`"Line"` or `"Block"`) and text. */
     getAllComments(): { type: string; value: string; range: [number, number] }[]
   }
-  /** Record one finding over a range of the source. */
-  report(finding: { range: [number, number]; message: string; hint?: string }): void
+  /** Record one finding over a range (and optional line/column location) of the source. */
+  report(finding: {
+    range: [number, number]
+    loc?: LintLocation
+    message: string
+    hint?: string
+  }): void
 }
 
 /** A Deno lint plugin, typed as far as these rules build one. */
 export interface DenoLintPlugin {
   /** The plugin name; a rule's id is `<name>/<rule>`. */
   name: string
+  /** Plugin metadata read by ESLint-compatible runners such as oxlint. */
+  meta?: { name: string }
   /** Each rule builds its node visitors from the context. */
   rules: Record<string, {
     create(context: DenoLintRuleContext): Record<string, (node: DenoLintNode) => void>
@@ -117,7 +174,9 @@ function literalText(node: unknown): string | undefined {
   if (type === "Literal" && typeof value === "string") return value
   const quasis = field(node, "quasis")
   if (type === "TemplateLiteral" && Array.isArray(quasis)) {
-    return quasis.map((quasi) => String(field(quasi, "cooked") ?? "")).join(" ")
+    return quasis.map((quasi) =>
+      String(field(quasi, "cooked") ?? field(field(quasi, "value"), "cooked") ?? "")
+    ).join(" ")
   }
   return undefined
 }
@@ -179,8 +238,13 @@ function createNoLiteral(
     const after = source.slice(range[1], end === -1 ? source.length : end).trim()
     const standalone = (before === "{" && after === "}") || (!before && !after)
     const target = standalone && end !== -1 ? source.indexOf("\n", end + 1) : end
-    if (ignored.has(target)) context.report({ range, message: "Unused ui-text/no-literal ignore" })
-    else ignored.set(target, { range, used: false })
+    if (ignored.has(target)) {
+      context.report({
+        range,
+        loc: rangeToLoc(source, range),
+        message: "Unused ui-text/no-literal ignore",
+      })
+    } else ignored.set(target, { range, used: false })
   }
 
   /** Report `text` at `node` unless it has no letter, is ignored or sits in an exempt element. */
@@ -197,6 +261,7 @@ function createNoLiteral(
     }
     context.report({
       range: [start, end],
+      loc: rangeToLoc(source, [start, end]),
       message: `${where} "${quote(text)}" is not translated`,
       hint: HINT,
     })
@@ -221,7 +286,13 @@ function createNoLiteral(
   return {
     "Program:exit"() {
       for (const { range, used } of ignored.values()) {
-        if (!used) context.report({ range, message: "Unused ui-text/no-literal ignore" })
+        if (!used) {
+          context.report({
+            range,
+            loc: rangeToLoc(source, range),
+            message: "Unused ui-text/no-literal ignore",
+          })
+        }
       }
     },
     JSXText(node) {
@@ -241,11 +312,12 @@ function createNoLiteral(
 }
 
 /**
- * The `ui-text` plugin for `deno lint`, with its one rule, `no-literal`. Its name has letters and
- * a hyphen only, because `deno lint` refuses a plugin name with a digit in it.
+ * The `ui-text` plugin for `deno lint` and `oxlint`, with its one rule, `no-literal`. Its name has
+ * letters and a hyphen only, because `deno lint` refuses a plugin name with a digit in it.
  */
 const plugin: DenoLintPlugin = {
   name: "ui-text",
+  meta: { name: "ui-text" },
   rules: { "no-literal": { create: createNoLiteral } },
 }
 
