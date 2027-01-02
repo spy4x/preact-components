@@ -392,6 +392,13 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
       "because their demo rows pass that validation. The `div` leaves out the list's result " +
       "region, a `p` that is empty on both sides until a search",
   },
+  "demo-DecisionCard": {
+    selector: `[data-e2e="decision-card-top"] button[aria-controls$="-context"]`,
+    parts: 1,
+    reason: "DecisionContext measures wrapped-line overflow in useLayoutEffect, so the " +
+      "decision-card-top card's More button exists only in the browser; the other two cards " +
+      "match the served document",
+  },
   "demo-HoverCard": {
     selector: `[data-hover-card]`,
     parts: 3,
