@@ -459,7 +459,8 @@ imports no test framework: you pass your own `test` function, and a failure is a
 - `DEFAULT_SKIPPED_DIRECTORIES` is `node_modules`, `dist`, `build`, `.vite` and `_fresh`;
   `DEFAULT_SPACING_EXTENSIONS` is `.ts`, `.tsx`, `.css` and `.html`.
 - `SpacingRunnerOptions` and `GuardWalkOptions` type the options, `GuardTest` the test function and
-  `GuardFileSystem` the reader passed as `fs` (Deno's file system by default).
+  `GuardFileSystem` the reader passed as `fs` (defaults to `runtimeFileSystem` from
+  `@spy4x/platform/server/runtime-fs`, which works on Deno, Node and Bun).
 
 ### Logical sides
 
@@ -490,9 +491,10 @@ exact shape of a spacing class, so "a gap-free layout" or "top-5 results" is nev
 
 ## Untranslated text
 
-`@spy4x/preact-theme/lint` exports a `deno lint` plugin as its `default`, named `ui-text`, with one rule, `no-literal`, for an
-app that translates its UI. It flags text a person reads or hears that is written into the JSX
-instead of taken from the app's translations:
+`@spy4x/preact-theme/lint` exports a `deno lint` and `oxlint` plugin as its `default`, named
+`ui-text` (with `meta: { name: "ui-text" }` for ESLint-compatible runners), with one rule,
+`no-literal`, for an app that translates its UI. It flags text a person reads or hears that is
+written into the JSX instead of taken from the app's translations:
 
 - JSX text with a letter in it, in any script (`<p>Saved</p>`), and a string or template literal
   written as a child (`<p>{"Saved"}</p>`);
@@ -522,6 +524,23 @@ the import map, so the version is written out here:
 }
 ```
 
+In `oxlint`, load the module under `jsPlugins` (no alias needed, because `meta.name` is `"ui-text"`)
+and turn the rule on under `rules`:
+
+```json
+{
+  "jsPlugins": ["@spy4x/preact-theme/lint"],
+  "rules": {
+    "ui-text/no-literal": "error"
+  }
+}
+```
+
+The JSR npm package maps `@spy4x/preact-theme/lint` to compiled `lint.js`, which matters because
+`oxlint` loads plugins through Node and Node refuses to strip TypeScript types under
+`node_modules`. If installed without the `@spy4x/preact-theme` alias, pass
+`"./node_modules/@jsr/spy4x__preact-theme/lint.js"`.
+
 A file the app has yet to translate starts with `// deno-lint-ignore-file ui-text/no-literal`.
 That keeps every other lint rule on the file, unlike `lint.exclude`, and once the file has no
 literal left, `deno lint` reports the comment as unused (`ban-unused-ignore`), so the list of
@@ -530,6 +549,10 @@ untranslated files can only shrink.
 The plugin runs on `deno lint` with no flag; this repository checks it on Deno 2.9.7. This
 repository does not turn it on for itself: the guide's demos and the tests spell out their sample
 text in English on purpose.
+
+`rangeToLoc(source, range)` converts a `[start, end]` UTF-16 offset range into a `LintLocation`
+(`{ start, end }` of `LintPosition`, 1-based `line` and 0-based UTF-16 `column`), treating `\r\n` as
+a single break and clamping offsets to `[0, source.length]`.
 
 `DenoLintPlugin`, `DenoLintRuleContext` and `DenoLintNode` type the slice of Deno's lint API shared
 by this plugin and `@spy4x/preact-system/boundary` (Deno declares the full API only in its unstable
