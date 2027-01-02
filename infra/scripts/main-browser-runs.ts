@@ -21,7 +21,6 @@ const runList = type({
     event: "string",
     status: "string",
     conclusion: "string | null",
-    created_at: "string.date.iso",
     path: "string",
     html_url: "string",
   }).array(),

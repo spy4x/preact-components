@@ -8,7 +8,6 @@ const row = (run_number: number, conclusion: string | null = "success", rest = {
   event: "push",
   status: conclusion ? "completed" : "in_progress",
   conclusion,
-  created_at: "2027-01-01T00:00:00Z",
   path: ".github/workflows/browser.yml",
   html_url: `https://github.example.test/runs/${run_number}`,
   ...rest,

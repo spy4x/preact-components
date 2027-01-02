@@ -195,7 +195,8 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
     "fail-fast": false,
     matrix: { part: "${{ fromJSON(needs.changes.outputs.parts) }}" },
   })
-  expect(verify["timeout-minutes"]).toBe(25)
+  // Two tries of the slowest part take up to 35 minutes.
+  expect(verify["timeout-minutes"]).toBe("${{ github.ref == 'refs/heads/main' && 40 || 25 }}")
   expect(verify.if).toBe("needs.changes.outputs.parts != '[]'")
   const last = verify.steps.at(-1)!
   expect(last.run).toContain(
