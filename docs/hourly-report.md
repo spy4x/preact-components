@@ -2,7 +2,8 @@
 
 [Report failed hourly checks](../.github/workflows/hourly-report.yml) runs at minute 23
 of each hour, independently of pull requests. It reads public Woodpecker history for
-`hourly` on `main`, and the scheduled runs of [browser.yml](../.github/workflows/browser.yml).
+`hourly` on `main`, and the runs of [browser.yml](../.github/workflows/browser.yml) for pushes to
+`main`.
 A failed run of either opens a `p1-critical` issue as `github-actions[bot]`.
 The owner must triage bot reports. Check the linked runs and close the issue after verifying
 the fix. Later failures go into comments while the issue stays open.

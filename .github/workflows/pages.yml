@@ -5,7 +5,7 @@ name: Pages
 # deployed by a GitHub workflow, which is why this file exists at all.
 #
 # Once a day, after the nightly run, or by hand. `infra/scripts/pages-source.ts` picks the newest
-# commit whose checks passed in Woodpecker and whose scheduled browser run passed on GitHub, and
+# commit whose checks passed in Woodpecker and whose browser run of `main` passed on GitHub, and
 # never goes back without `rollback`. The live commit
 # is in the URL of the newest successful `github-pages` deployment. How to hotfix or roll back:
 # `pages/README.md`, "Deploy".

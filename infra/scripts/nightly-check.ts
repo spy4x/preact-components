@@ -4,13 +4,13 @@
  * default).
  *
  * Woodpecker runs this from `.woodpecker/nightly-check.yml` on a separate `nightly-check` cron so a
- * killed or cancelled `nightly` pipeline cannot silence its own alert. It also alerts when the
- * scheduled browser runs of `main` on GitHub are red, missing or overdue.
+ * killed or cancelled `nightly` pipeline cannot silence its own alert. It also alerts when GitHub's
+ * browser run of `main` is red or missing.
  *
  * @module
  */
 
-import { type BrowserRun, fetchScheduledRuns, results } from "./main-browser-runs.ts"
+import { type BrowserRun, fetchMainTip, fetchRunsPage, finished } from "./main-browser-runs.ts"
 
 /** Default maximum age of the newest `nightly` run before alerting (26 hours). */
 export const DEFAULT_MAX_AGE_SECONDS = 26 * 3600
@@ -310,58 +310,45 @@ export function evaluateNightlyPipelines(
   }
 }
 
-/** What the scheduled browser runs say about `main`. */
-export type BrowserEvaluation =
-  | { ok: true; run: string }
-  | { ok: false; title: string; message: string }
+/** What the browser runs of pushes to `main` say. */
+export type BrowserEvaluation = { ok: true } | { ok: false; title: string; message: string }
+
+/** How long `main`'s tip may have no run: GitHub creates one within minutes of a push. */
+const TIP_GRACE_SECONDS = 3600
 
 /**
- * Fails when no scheduled run started within `maxAgeSeconds`, when the newest tested commit is red
- * or there is none, or when commits after it have waited that long for a result.
+ * Fails when the newest finished run is red, or when `main`'s tip has had no finished, running or
+ * waiting run for an hour.
  */
 export function evaluateBrowserRuns(
   runs: readonly BrowserRun[],
+  tip: { sha: string; committedAt: string },
   nowSeconds: number,
-  maxAgeSeconds: number,
 ): BrowserEvaluation {
   const fail = (kind: string, message: string) => ({
     ok: false as const,
     title: `preact-components: main browser run ${kind}`,
     message,
   })
-  const age = (run: BrowserRun) => nowSeconds - Date.parse(run.created_at) / 1000
-  const newest = [...runs].sort((a, b) => b.run_number - a.run_number)[0]
-  if (!newest) return fail("missing", "No scheduled run of browser.yml on main.")
-  if (age(newest) > maxAgeSeconds) {
-    return fail(
-      "overdue",
-      `The newest scheduled run started ${formatHours(age(newest))}h ago. ${newest.html_url}`,
-    )
+  const newestFirst = [...runs].sort((a, b) => b.run_number - a.run_number)
+  const latest = newestFirst.find(finished)
+  if (latest && latest.conclusion !== "success") {
+    return fail("failure", `${latest.head_sha} ended ${latest.conclusion}. ${latest.html_url}`)
   }
-  const done = [...results(runs).values()].filter((run) => run.status === "completed")
-    .sort((a, b) => b.run_number - a.run_number)
-  const tested = done[0]
-  if (!tested) return fail("missing", `No scheduled run has a result yet. ${newest.html_url}`)
-  if (tested.conclusion !== "success") {
-    return fail("failure", `${tested.head_sha} ended ${tested.conclusion}. ${tested.html_url}`)
-  }
-  const covered = new Set(done.map((run) => run.head_sha))
-  const waiting = runs.find((run) =>
-    run.run_number > tested.run_number && !covered.has(run.head_sha) && age(run) > maxAgeSeconds
+  const own = newestFirst.find((run) => run.head_sha === tip.sha)
+  if (own && (own.status !== "completed" || finished(own))) return { ok: true }
+  const age = nowSeconds - Date.parse(tip.committedAt) / 1000
+  if (age <= TIP_GRACE_SECONDS) return { ok: true }
+  return fail(
+    "missing",
+    `${tip.sha} has been main's tip for ${formatHours(age)}h and ` +
+      (own ? `its run ended ${own.conclusion}. ${own.html_url}` : "has no run."),
   )
-  if (waiting) {
-    return fail(
-      "overdue",
-      `${waiting.head_sha} has waited ${formatHours(age(waiting))}h for a result. ` +
-        waiting.html_url,
-    )
-  }
-  return { ok: true, run: tested.html_url }
 }
 
 /**
- * Reads the scheduled runs from GitHub's public API, without a token, and alerts when they fail
- * {@link evaluateBrowserRuns} or cannot be read. Returns `0` when healthy, else `1`.
+ * Reads the newest runs and `main`'s tip from GitHub's public API, without a token, and alerts when
+ * they fail {@link evaluateBrowserRuns} or cannot be read. Returns `0` when healthy, else `1`.
  */
 async function runBrowserCheck(
   getEnv: (name: string) => string | undefined,
@@ -371,10 +358,12 @@ async function runBrowserCheck(
   const fetchImpl = options.fetchImpl ?? fetch
   let evaluation: BrowserEvaluation
   try {
+    // One page: every run shares the address's 60 requests an hour with the release's wait.
+    const { runs } = await fetchRunsPage(fetchImpl, 1)
     evaluation = evaluateBrowserRuns(
-      await fetchScheduledRuns(fetchImpl),
+      runs,
+      await fetchMainTip(fetchImpl),
       options.nowSeconds ?? Math.floor(Date.now() / 1000),
-      parseMaxAgeSeconds(getEnv("NIGHTLY_MAX_AGE_HOURS")),
     )
   } catch (error) {
     evaluation = {
@@ -385,7 +374,7 @@ async function runBrowserCheck(
   }
   if (evaluation.ok) {
     const log = options.log ?? console.log
-    log(`Main's browser run passed: ${evaluation.run}`)
+    log("Main's browser runs are fine.")
     return 0
   }
   errorLog(evaluation.message)

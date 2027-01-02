@@ -204,7 +204,7 @@ alone do not fail the audit. A separate cron
 [`infra/scripts/nightly-check.ts`](../infra/scripts/nightly-check.ts)) checks the latest `nightly`
 pipeline through the Woodpecker API and sends an ntfy alert if it is missing, not `success`, or
 older than 26 hours, so a killed or cancelled run cannot silence its own alert. The same step also
-checks the scheduled browser runs of `main` on GitHub. Neither the audit nor
+checks GitHub's browser runs of `main`. Neither the audit nor
 the pull request checks enforce the dependency allowlist.
 
 The consequence, stated plainly: **a PR could add `@radix-ui/react-dialog` to the root import map at

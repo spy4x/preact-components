@@ -18,7 +18,7 @@ const run = (number: number, commit: string, rest: Record<string, unknown> = {})
 })
 const hourly = (number: number, commit: string, status: string) =>
   run(number, commit, { cron: "hourly", status })
-/** A scheduled run of `browser.yml` on GitHub. */
+/** A run of `browser.yml` for a push to `main` on GitHub. */
 const browserRun = (
   run_number: number,
   head_sha: string,
@@ -27,7 +27,7 @@ const browserRun = (
   run_number,
   head_sha,
   head_branch: "main",
-  event: "schedule",
+  event: "push",
   status: conclusion ? "completed" : "in_progress",
   conclusion,
   created_at: "2027-01-01T00:00:00Z",
@@ -53,7 +53,7 @@ interface World {
   /** Deployment records in the order GitHub returns them, instead of `live`. */
   deployments?: Deployment[]
   history?: () => Promise<Response>
-  /** GitHub's scheduled browser runs; every commit passed one unless set. */
+  /** GitHub's browser runs of `main`; every commit passed one unless set. */
   browser?: unknown[]
   /** The commit that moved the browser parts from Woodpecker to GitHub. */
   movedAt?: string
@@ -309,8 +309,9 @@ Deno.test("a Woodpecker error or malformed row stops the deploy", async () => {
   }
 })
 
-Deno.test("a commit whose browser run is red, unfinished or missing is not deployed", async () => {
-  for (const browser of [[browserRun(1, newest, "failure")], [browserRun(1, newest, null)], []]) {
+Deno.test("a commit whose browser run is red, cancelled, unfinished or missing is not deployed", async () => {
+  const runs = ["failure", "cancelled", null].map((end) => [browserRun(1, newest, end)])
+  for (const browser of [...runs, []]) {
     const rows = [run(1, newest)]
     expect((await pick({ rows, browser })).chosen).toBeNull()
     await expect(pick({ rows, browser, inputs: { commit: newest } }))
@@ -318,8 +319,8 @@ Deno.test("a commit whose browser run is red, unfinished or missing is not deplo
   }
 })
 
-Deno.test("a later green browser run that ran nothing does not cover the red first one", async () => {
-  const browser = [browserRun(2, newest), browserRun(1, newest, "failure")]
+Deno.test("the newer of two browser runs of one commit decides", async () => {
+  const browser = [browserRun(2, newest, "failure"), browserRun(1, newest)]
   expect((await pick({ rows: [run(1, newest)], browser })).chosen).toBeNull()
 })
 

@@ -262,13 +262,14 @@ reports them as the one check `browser`, which is green only when every part tha
 passed. A `v*` tag runs all ten parts and every spec, and the tag build publishes only after that
 run passed ([publishing](../docs/publishing.md)). Woodpecker (`.woodpecker/woodpecker.yml`) runs
 `deno task check` and `deno task publish:dry` on every ready pull request and every push to
-`main`, and scans a pull request's own commits for secrets. On `main`, the build and all ten parts
-run once per commit, on the hourly schedule of `browser.yml`; the Woodpecker crons run the other
-checks. See the [workflow](../.woodpecker/woodpecker.yml) to set up or disable the hourly cron.
-A red scheduled browser run and a red hourly run each open an issue
-([hourly report](../docs/hourly-report.md)). The nightly check alerts on ntfy when the scheduled
-browser run is red, missing or overdue. The Pages deploy takes only a commit whose Woodpecker run
-and scheduled browser run passed ([Deploy](#deploy)).
+`main`, and scans a pull request's own commits for secrets. A push to `main` runs the build and all
+ten parts in `browser.yml`; a running run finishes, and only the newest waiting one is kept, so a
+commit replaced while waiting ends as `cancelled` and is not tested. The Woodpecker crons run the
+other checks. See the [workflow](../.woodpecker/woodpecker.yml) to set up or disable the hourly
+cron. A red browser run on `main` and a red hourly run each open an issue
+([hourly report](../docs/hourly-report.md)). The nightly check alerts on ntfy when the browser run
+of `main` is red or missing. The Pages deploy takes only a commit whose Woodpecker run and browser
+run passed ([Deploy](#deploy)).
 
 **An ordinary pull request runs no browser check.** A pull request that changes sign-in, payment or
 migration code runs all ten parts and every spec; the paths that count are the `SENSITIVE` pattern
@@ -276,8 +277,8 @@ in `infra/scripts/browser-plan.ts`, matched against every changed file but Markd
 server TypeScript, `llms/*.txt` and unit tests. So does a list of changed files that is empty or
 cannot be read. Any other pull request merges on the quick checks, and its changed browser specs do
 not run in CI before the merge: run them before review (`verify --component=<name>` or
-`--grep="<spec name>"`). A failure that gets through shows in the scheduled browser run on `main`
-and its issue.
+`--grep="<spec name>"`). A failure that gets through shows in the browser run on `main` and its
+issue.
 
 **Rollback:** to run browser checks on every pull request again, revert
 [the spec selection cleanup](https://github.com/spy4x/preact-components/pull/2842) first. It
@@ -616,19 +617,17 @@ publish dry run only.
 
 **Daily**, at 08:40 UTC, `infra/scripts/pages-source.ts` picks the newest commit of `main` whose
 checks passed: the latest of its Woodpecker `nightly` runs and its first `hourly` run must be a
-success, and so must the first scheduled `browser.yml` run of the commit. A later run of either
-kind skips the suite, so it does not count. A commit from before the browser parts moved to GitHub
-needs Woodpecker alone. The job
-builds that commit. The live commit is in the URL of the newest successful `github-pages` deployment
+success, and so must the `browser.yml` run of its push to `main`. A later `hourly` run of the same
+commit skips the suite, so it does not count. A commit from before the browser parts moved to GitHub
+needs Woodpecker alone. The job builds that commit. The live commit is in the URL of the newest successful `github-pages` deployment
 (`https://ui.antonshubin.com/?commit=<sha>`), read from GitHub's deployment records. When nothing
 newer than it has passed, the job deploys nothing. It fails, and deploys nothing, when Woodpecker or
 GitHub cannot be read, or when that URL names no commit.
 
 **Hotfix.** In Woodpecker, open Settings → Crons → `hourly` → run now. If the head of `main` already
-had an `hourly` run, the new one is skipped: run the `nightly` cron instead. Its browser checks
-cannot be started by hand: wait for the next scheduled `browser.yml` run, which GitHub may start
-hours late. A red one is retried with "Re-run" on that run. Then deploy the commit; the workflow
-refuses one whose checks have not passed:
+had an `hourly` run, the new one is skipped: run the `nightly` cron instead. The merge itself
+started the browser checks; a red or cancelled run is retried with "Re-run" on it. Then deploy the
+commit; the workflow refuses one whose checks have not passed:
 
 ```bash
 gh workflow run pages.yml --repo spy4x/preact-components -f commit=<full sha>

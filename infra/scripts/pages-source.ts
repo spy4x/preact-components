@@ -1,6 +1,6 @@
 import { type } from "arktype"
 import { cronHistory } from "./hourly-report.ts"
-import { fetchScheduledRuns, results } from "./main-browser-runs.ts"
+import { fetchPushRuns } from "./main-browser-runs.ts"
 import { DEFAULT_REQUEST_TIMEOUT_MS } from "./nightly-check.ts"
 
 const deploymentsApi = "https://api.github.com/repos/spy4x/preact-components/deployments"
@@ -54,10 +54,10 @@ async function liveCommit({ fetch, token }: Deps): Promise<string | null> {
  * The commit GitHub Pages should deploy now, or `null` to leave the site as it is.
  *
  * A commit has passed when the highest-numbered of its `nightly` runs and its first `hourly` run
- * succeeded in Woodpecker, and so did the scheduled browser run that owns it on GitHub
- * (`main-browser-runs.ts`): a later `hourly` or browser run of the same commit skips the suite and
- * is green regardless. A commit from before `movedAt` needs Woodpecker alone. Without `rollback`
- * the result is never older than the live commit.
+ * succeeded in Woodpecker (a later `hourly` run of the same commit skips the suite and is green
+ * regardless), and so did the browser run of its push to `main` on GitHub. A commit from before
+ * `movedAt` needs Woodpecker alone. Without `rollback` the result is never older than the live
+ * commit.
  */
 export async function pagesSource(
   { commit, rollback = false }: { commit?: string; rollback?: boolean },
@@ -80,7 +80,9 @@ export async function pagesSource(
     } else if (run.cron !== "nightly") continue
     verdicts.set(run.commit, run.status)
   }
-  const browser = results(await fetchScheduledRuns(fetch, deps.token))
+  const browser = new Map(
+    (await fetchPushRuns(fetch, deps.token)).map((run) => [run.head_sha, run]),
+  )
   const movedAt = deps.movedAt ? commits.indexOf(deps.movedAt) : -1
   const passed = (candidate: string) =>
     verdicts.get(candidate) === "success" &&
@@ -124,7 +126,7 @@ if (import.meta.main) {
     if (!result.success) throw new Error(`git ${args[0]} exited ${result.code}`)
     return new TextDecoder().decode(result.stdout).trim().split("\n")
   }
-  // The commit that added the reader of the scheduled runs is the one that moved the parts.
+  // The commit that added the reader of `main`'s browser runs is the one that moved the parts.
   const added = await git(
     "log",
     "--first-parent",

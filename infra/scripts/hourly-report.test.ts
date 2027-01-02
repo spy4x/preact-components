@@ -18,7 +18,7 @@ const browserRun = (run_number: number, conclusion: string | null, head_sha = co
   run_number,
   head_sha,
   head_branch: "main",
-  event: "schedule",
+  event: "push",
   status: conclusion ? "completed" : "in_progress",
   conclusion,
   created_at: "2027-01-01T00:00:00Z",
@@ -76,7 +76,7 @@ function fixture() {
   return { browser, issues, comments, writes, poll }
 }
 
-Deno.test("a red scheduled browser run is reported once, with its commit and URL", async () => {
+Deno.test("a red browser run of main is reported once, with its commit and URL", async () => {
   const { poll, browser, issues, writes } = fixture()
   browser.push(browserRun(12, "failure"), browserRun(13, "timed_out", "b".repeat(40)))
   await poll()
@@ -92,11 +92,12 @@ Deno.test("green, unfinished, cancelled and repeat browser runs create nothing",
   const { poll, browser, writes } = fixture()
   browser.push(
     browserRun(1, "success"),
-    // The same commit again: the first run owns its result.
-    browserRun(2, "failure"),
     browserRun(3, null, "b".repeat(40)),
+    // A waiting run a newer push replaced.
     browserRun(4, "cancelled", "c".repeat(40)),
+    browserRun(5, "skipped", "d".repeat(40)),
   )
+  await poll()
   await poll()
   expect(writes).toEqual([])
 })

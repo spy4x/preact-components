@@ -899,59 +899,67 @@ describe("runNightlyCheckCli", () => {
 })
 
 const sha = (digit: string) => digit.repeat(40)
-/** A scheduled browser run on GitHub, `hours` old. */
+/** A run of `browser.yml` for a push to `main` on GitHub. */
 const browserRun = (
   run_number: number,
   commit: string,
-  hours: number,
   conclusion: string | null = "success",
+  status = conclusion ? "completed" : "in_progress",
 ) => ({
   run_number,
   head_sha: commit,
   head_branch: "main",
-  event: "schedule",
-  status: conclusion ? "completed" : "in_progress",
+  event: "push",
+  status,
   conclusion,
-  created_at: new Date((NOW - hours * 3600) * 1000).toISOString(),
+  created_at: "2027-01-01T00:00:00Z",
   path: ".github/workflows/browser.yml",
   html_url: `https://github.example.test/runs/${run_number}`,
 })
-const evaluate = (...runs: ReturnType<typeof browserRun>[]) =>
-  evaluateBrowserRuns(runs, NOW, DEFAULT_MAX_AGE_SECONDS)
+/** `main`'s tip, committed `hours` before now. */
+const tip = (commit: string, hours: number) => ({
+  sha: commit,
+  committedAt: new Date((NOW - hours * 3600) * 1000).toISOString(),
+})
 
 describe("evaluateBrowserRuns", () => {
-  it("passes a recent run whose commit was tested green, however long ago", () => {
-    expect(evaluate(browserRun(1, sha("a"), 200), browserRun(2, sha("a"), 1)).ok).toBe(true)
-    // A new commit still running, after a quiet week.
-    expect(evaluate(browserRun(1, sha("a"), 200), browserRun(2, sha("b"), 1, null)).ok).toBe(true)
+  const evaluate = (commit: string, hours: number, ...runs: ReturnType<typeof browserRun>[]) =>
+    evaluateBrowserRuns(runs, tip(commit, hours), NOW)
+  const failure = { ok: false, title: "preact-components: main browser run failure" }
+  const missing = { ok: false, title: "preact-components: main browser run missing" }
+
+  it("passes a green tip, however long ago it was pushed", () => {
+    expect(evaluate(sha("a"), 200, browserRun(1, sha("a")))).toEqual({ ok: true })
   })
 
-  it("reports a red commit, even when a later run of it is green", () => {
-    const result = evaluate(browserRun(1, sha("a"), 2, "failure"), browserRun(2, sha("a"), 1))
-    expect(result).toMatchObject({
-      ok: false,
-      title: "preact-components: main browser run failure",
-    })
-    expect(!result.ok && result.message).toContain("https://github.example.test/runs/1")
+  it("does not call a running or waiting run of the tip missing", () => {
+    for (const status of ["in_progress", "queued", "pending"]) {
+      const runs = [browserRun(1, sha("a")), browserRun(2, sha("b"), null, status)]
+      expect(evaluate(sha("b"), 20, ...runs)).toEqual({ ok: true })
+    }
   })
 
-  it("reports no run at all, and a schedule that stopped", () => {
-    expect(evaluate()).toMatchObject({ title: "preact-components: main browser run missing" })
-    expect(evaluate(browserRun(1, sha("a"), 27))).toMatchObject({
-      title: "preact-components: main browser run overdue",
-    })
-    expect(evaluate(browserRun(1, sha("a"), 1, null))).toMatchObject({
-      title: "preact-components: main browser run missing",
-    })
-  })
-
-  it("reports commits that have waited a day for a result", () => {
+  it("reports the newest finished run when it is red, whatever runs or waits after it", () => {
     const result = evaluate(
-      browserRun(1, sha("a"), 60),
-      browserRun(2, sha("b"), 30, "cancelled"),
-      browserRun(3, sha("c"), 1, "cancelled"),
+      sha("c"),
+      2,
+      browserRun(3, sha("c"), null),
+      browserRun(2, sha("b"), "cancelled"),
+      browserRun(1, sha("a"), "failure"),
     )
-    expect(result).toMatchObject({ title: "preact-components: main browser run overdue" })
+    expect(result).toMatchObject(failure)
+    expect(!result.ok && result.message).toContain("https://github.example.test/runs/1")
+    expect(evaluate(sha("b"), 2, browserRun(1, sha("a"), "failure"), browserRun(2, sha("b"))))
+      .toEqual({ ok: true })
+  })
+
+  it("reports a tip with no finished run after an hour, and not before", () => {
+    const green = browserRun(1, sha("a"))
+    const cancelled = browserRun(2, sha("b"), "cancelled")
+    expect(evaluate(sha("b"), 2, green)).toMatchObject(missing)
+    expect(evaluate(sha("b"), 2, green, cancelled)).toMatchObject(missing)
+    expect(evaluate(sha("b"), 2)).toMatchObject(missing)
+    expect(evaluate(sha("b"), 0.5, green)).toEqual({ ok: true })
   })
 })
 
@@ -975,7 +983,10 @@ describe("runChecks", () => {
         if (url.startsWith("https://api.github.com/")) {
           // The step has no GitHub token.
           expect(new Headers(init?.headers).get("authorization")).toBeNull()
-          return Promise.resolve(github())
+          const answer = github()
+          if (!url.endsWith("/commits/main") || !answer.ok) return Promise.resolve(answer)
+          const { sha: head, committedAt: date } = tip(sha("a"), 2)
+          return Promise.resolve(Response.json({ sha: head, commit: { committer: { date } } }))
         }
         alerts.push(new Headers(init?.headers).get("Title"))
         return Promise.resolve(new Response("ok"))
@@ -985,7 +996,7 @@ describe("runChecks", () => {
   }
   const nightly = () => Response.json([pipeline()])
   const runs = (conclusion: string) => () =>
-    Response.json({ total_count: 1, workflow_runs: [browserRun(1, sha("a"), 1, conclusion)] })
+    Response.json({ workflow_runs: [browserRun(1, sha("a"), conclusion)] })
 
   it("is quiet when both the nightly and main's browser run passed", async () => {
     expect(await check(nightly, runs("success"))).toEqual({ code: 0, alerts: [] })

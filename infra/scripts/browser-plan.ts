@@ -1,14 +1,11 @@
 /**
  * Decides which browser parts `.github/workflows/browser.yml` runs: all of them for a pull request
  * that changes sign-in, payment or migration code and none for any other, whose browser checks the
- * scheduled run on `main` covers. That one runs all of them once per commit. Anything else, such as
- * a release tag, runs all of them. On a pull request it runs on the merge commit, whose first
- * parent is the base.
+ * run for the push to `main` covers. Anything else, such as that push or a release tag, runs all of
+ * them. On a pull request it runs on the merge commit, whose first parent is the base.
  *
  * @module
  */
-
-import { fetchRunsPage, results } from "./main-browser-runs.ts"
 
 /** One part of `pages/verify.ts`. */
 export interface Part {
@@ -74,36 +71,7 @@ export function plan(files: readonly string[] | undefined): BrowserPlan {
       reason: `all: ${sensitive} is sign-in, payment or migration code`,
     }
   }
-  return { parts: [], reason: "none: ordinary change, checked hourly on main" }
-}
-
-/**
- * A scheduled run tests a commit once: it plans no part when an earlier scheduled run of the commit
- * owns its result. When GitHub does not answer, every part runs.
- *
- * @param env Reads `GITHUB_SHA`, `GITHUB_RUN_NUMBER` and `GITHUB_TOKEN`.
- */
-export async function scheduledPlan(
-  env: (key: string) => string | undefined,
-  fetchImpl: typeof fetch,
-): Promise<BrowserPlan> {
-  const sha = env("GITHUB_SHA")
-  const number = Number(env("GITHUB_RUN_NUMBER"))
-  const token = env("GITHUB_TOKEN")
-  if (!sha || !number || !token) {
-    throw new Error("Missing GITHUB_SHA, GITHUB_RUN_NUMBER or GITHUB_TOKEN")
-  }
-  try {
-    // The newest 100 runs of the commit hold an earlier one whenever there is one to find.
-    const { runs } = await fetchRunsPage(fetchImpl, `&head_sha=${sha}`, token)
-    const owner = results(runs.filter((run) => run.head_sha === sha)).get(sha)
-    if (owner && owner.run_number < number) {
-      return { parts: [], reason: `none: this commit's result is ${owner.html_url}` }
-    }
-    return { parts: PARTS, reason: "all: no earlier scheduled run covered this commit" }
-  } catch (error) {
-    return { parts: PARTS, reason: `all: the earlier runs are unknown: ${error}` }
-  }
+  return { parts: [], reason: "none: ordinary change, checked on main after the merge" }
 }
 
 /** The paths a `git diff --name-only -z` printed, or `undefined` when it failed. */
@@ -122,11 +90,9 @@ export async function changedFiles(
 if (import.meta.main) {
   const output = Deno.env.get("GITHUB_OUTPUT")
   if (!output) throw new Error("GITHUB_OUTPUT is not set")
-  // Only a pull request and a scheduled run can skip parts. A release tag, or any other event,
-  // runs every part: a release commit changes package versions alone, which would otherwise plan
-  // no part at all.
-  const event = Deno.env.get("GITHUB_EVENT_NAME")
-  const changed = event === "pull_request"
+  // Only a pull request can skip parts. A release tag, or any other event, runs every part: a
+  // release commit changes package versions alone, which would otherwise plan no part at all.
+  const changed = Deno.env.get("GITHUB_EVENT_NAME") === "pull_request"
     ? await changedFiles(() =>
       new Deno.Command("git", {
         // `--no-renames` lists a renamed file's old path too.
@@ -135,9 +101,7 @@ if (import.meta.main) {
       }).output()
     )
     : undefined
-  const { parts, reason } = event === "schedule"
-    ? await scheduledPlan((key) => Deno.env.get(key), fetch)
-    : plan(changed)
+  const { parts, reason } = plan(changed)
   console.log(`Changed: ${changed ? JSON.stringify(changed) : "unknown"}`)
   console.log(`Plan: ${reason}`)
   console.log(`Parts: ${parts.map((part) => part.name).join(", ") || "none"}`)

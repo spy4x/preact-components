@@ -1,5 +1,5 @@
 import { type } from "arktype"
-import { fetchScheduledRuns, results } from "./main-browser-runs.ts"
+import { fetchPushRuns, finished } from "./main-browser-runs.ts"
 import { DEFAULT_REQUEST_TIMEOUT_MS } from "./nightly-check.ts"
 
 const ci = "https://ci.antonshubin.com"
@@ -38,7 +38,7 @@ export async function cronHistory(fetchImpl: typeof fetch) {
 
 /**
  * Each serialized poll reconciles all failed runs against bot posts, including closed issues: the
- * hourly cron's on Woodpecker and the scheduled browser runs' on GitHub.
+ * hourly cron's on Woodpecker and the browser runs of pushes to `main` on GitHub.
  */
 export async function reportHourly(token: string, fetchImpl: typeof fetch = fetch) {
   // The key marks the run as reported; the value is its line.
@@ -54,8 +54,8 @@ export async function reportHourly(token: string, fetchImpl: typeof fetch = fetc
       fail(`hourly-run:${run.number}`, link, run.commit)
     }
   }
-  for (const run of results(await fetchScheduledRuns(fetchImpl, token)).values()) {
-    if (run.status === "completed" && run.conclusion !== "success") {
+  for (const run of await fetchPushRuns(fetchImpl, token)) {
+    if (finished(run) && run.conclusion !== "success") {
       const link = `[Browser run ${run.run_number}](${run.html_url})`
       fail(`browser-run:${run.run_number}`, link, run.head_sha)
     }

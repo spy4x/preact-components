@@ -67,8 +67,8 @@ matrix:
 
 # The browser checks (the demo build and the ten parts of `pages` `verify`) run on GitHub Actions
 # alone (`.github/workflows/browser.yml`), whose machines are free for a public repository: on a
-# `v*` tag, on a pull request that changes sign-in, payment or migration code, and once for each
-# commit of `main`, on an hourly schedule. The crons here run everything else.
+# `v*` tag, on a pull request that changes sign-in, payment or migration code, and on a push to
+# `main`. The crons here run everything else.
 variables:
   # The agent lane of each event. A release tag and `now/<slug>` pull requests take the reserved
   # `now/` lane, so a release never waits behind the queue of pull requests. On a push or a cron
