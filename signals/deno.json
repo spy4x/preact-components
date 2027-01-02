@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-signals",
-  "version": "20.13.6",
+  "version": "20.14.0",
   "exports": {
     ".": "./+index.ts",
     "./build-model-store": "./build-model-store.ts",

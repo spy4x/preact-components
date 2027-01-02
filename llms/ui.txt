@@ -117,6 +117,7 @@ DateTimeFieldLabels	type	@spy4x/preact-ui	The words a `DateTimeField` shows.
 DateTimeOccurrences	type	@spy4x/preact-ui	The occurrence chosen for each end of a range; an end left out means `"earlier"`.
 DateTimeRange	type	@spy4x/preact-ui	Inclusive wall-clock range, minute precision, in the caller's zone.
 DecisionCard	component	@spy4x/preact-ui	One item of a queue a person answers: a decision with options, a question with an open answer, or a to-do to mark done.
+DecisionCardActionsPlacement	type	@spy4x/preact-ui	Where a tick-off `DecisionCard` places its "Add a note" and "Mark done" actions.
 DecisionCardHeadingLevel	type	@spy4x/preact-ui	The heading level of a `DecisionCard`'s question.
 DecisionCardLabels	type	@spy4x/preact-ui	The words a `DecisionCard` shows.
 DecisionCardOption	type	@spy4x/preact-ui	One answer a `DecisionCard` offers.

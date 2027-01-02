@@ -4,6 +4,13 @@ Release notes per version. Only `deno task release:bump` writes this file: add a
 `changelog.d/<slug>.md` file with "- " bullets when a commit subject is not enough, such as a
 breaking change or upgrade step.
 
+## 20.14.0
+
+### Changes
+
+- feat(ui): prepare DecisionCard for a full-page queue (#3005)
+- test(pages): stabilize restoreHydratedPage retry and timeout (#3003)
+
 ## 20.13.6
 
 ### Changes
