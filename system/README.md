@@ -1630,7 +1630,9 @@ a 24 px band above the bar, the bar's own surface faded in, takes taps for neith
 half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks.
 With a `footer`, which ends the page right above the bar, there is no band. One case stays open: a link peeking out under the bar's last pixels,
 past the window's foot, still fails that rule where the device reports no bottom inset.
-`tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
+`tabBarNotice` is drawn right above the bar on the bar's solid surface (`bg-surface`), such as an
+offline strip, so translucent notice backgrounds never let scrolling page content bleed through.
+Inside a bounded, scrolling
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes
 what both stick to.
 

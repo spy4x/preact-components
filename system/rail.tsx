@@ -237,7 +237,9 @@ export interface RailProps {
   moreTab?: RailMoreTab
   /**
    * A one-line notice docked on top of the tab bar, inside the same sticky element, so it never
-   * covers the page: an offline strip, for instance. Shown below `md` only.
+   * covers the page: an offline strip, for instance. Shown below `md` only. Sits on the bar's
+   * solid surface (`bg-surface`), so a translucent notice background never lets scrolling page
+   * content bleed through.
    */
   tabBarNotice?: ComponentChildren
   /** The page. Lands inside a `<main>` this component owns, the skip link's target. */
@@ -643,7 +645,7 @@ export function Rail(props: RailProps): JSX.Element {
             data-e2e="rail-shell-dock-fade"
           />
         )}
-        {tabBarNotice}
+        {!isEmptySlot(tabBarNotice) && <div class={surface}>{tabBarNotice}</div>}
         <nav
           aria-label={navLabel}
           class={cn("border-t pb-safe", rule, surface)}
