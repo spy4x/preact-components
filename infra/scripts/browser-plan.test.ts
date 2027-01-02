@@ -215,9 +215,11 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
 Deno.test("a failed part runs a second time on main alone, with a warning", async () => {
   const run = workflow.jobs.verify.steps.at(-1)!.run!
   const verify = async (ref: string, failures: number) => {
-    // GitHub runs a step's script with `sh -e` in a container.
-    const result = await new Deno.Command("sh", {
+    // GitHub falls back to `sh -e` in a container without bash; POSIX mode keeps the script
+    // portable while running under `test:run`'s `--allow-run=bash,deno`.
+    const result = await new Deno.Command("bash", {
       args: [
+        "--posix",
         "-ec",
         `n=0; deno() { n=$((n + 1)); echo "deno $*"; [ "$n" -gt ${failures} ]; }\n${run}`,
       ],
