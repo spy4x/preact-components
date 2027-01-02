@@ -116,12 +116,14 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   and `verify-rest`) only on a PR, `[WIP]` included, that changes sign-in, payment or migration
   code (`infra/scripts/browser-plan.ts`), so run an ordinary PR's browser specs locally
   (`pages/README.md`). A `v*` tag runs all ten parts, and the tag build publishes only after that
-  run passed. Woodpecker repeats all ten parts on `main`
-  every night and on the first hourly run of each SHA (setup in `.woodpecker/woodpecker.yml`).
+  run passed. A push to `main` runs all ten parts; a running run finishes, and only the newest
+  waiting one is kept, so a commit replaced while waiting ends as `cancelled` and is not tested.
+  Woodpecker's `nightly` and `hourly` crons run the other checks on `main`.
   A separate cron (`.woodpecker/nightly-check.yml`, `infra/scripts/nightly-check.ts`)
   checks the latest `nightly` run from outside the pipeline and alerts on ntfy if it failed, was
-  killed, is missing, or is older than 26 hours. GitHub Actions deploys a `main` commit that
-  passed one of these full runs to Pages, daily or by hand (`pages/README.md`, "Deploy").
+  killed, is missing, or is older than 26 hours, and alerts the same way when GitHub's browser run
+  of `main` is red or missing. GitHub Actions deploys to Pages a `main` commit that
+  passed both, daily or by hand (`pages/README.md`, "Deploy").
 
 ## Releases
 

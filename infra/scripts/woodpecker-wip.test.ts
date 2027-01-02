@@ -11,7 +11,10 @@ interface When {
 
 interface Workflow {
   when: When[]
-  steps: Record<string, { when?: When | When[]; depends_on?: string[]; commands?: string[] }>
+  steps: Record<
+    string,
+    { image?: string; when?: When | When[]; depends_on?: string[]; commands?: string[] }
+  >
 }
 
 const read = async (name: string) =>
@@ -57,10 +60,12 @@ describe("the [WIP] pull request workflows", () => {
     expect(missing).toEqual([])
   })
 
-  it("keeps all eleven browser steps for scheduled runs", () => {
-    const browser = Object.keys(full.steps)
-      .filter((name) => name === "pages-build" || name.startsWith("verify-"))
-    expect(browser.length).toBe(11)
+  it("runs no browser step: GitHub runs them", () => {
+    const browser = Object.entries(full.steps).filter(([name, step]) =>
+      name === "pages-build" || name.startsWith("verify-") || step.image?.includes("playwright") ||
+      step.commands?.some((command) => /--cwd[= ]pages|pages\/verify/.test(command))
+    ).map(([name]) => name)
+    expect(browser, "In woodpecker.yml, leave the browser parts to browser.yml").toEqual([])
   })
 
   it("keeps wip.yml's check step equal to woodpecker.yml's", () => {
@@ -110,14 +115,6 @@ Deno.test("only nightly and hourly on main trigger scheduled checks", () => {
   }
 })
 
-Deno.test("the browser steps run on both crons alone: GitHub runs them on pull requests", () => {
-  for (const [name, step] of Object.entries(full.steps)) {
-    if (name !== "pages-build" && !name.startsWith("verify-")) continue
-    expect(step.when, `In woodpecker.yml, run ${name} on nightly and hourly on main`)
-      .toEqual(schedules)
-  }
-})
-
 Deno.test("hourly skips nightly maintenance and tag publishing", () => {
   const nightly = { event: "cron", cron: "nightly" }
   const tag = { event: "tag", ref: "refs/tags/v*" }
@@ -155,26 +152,6 @@ Deno.test("publish waits for main ancestry and the tagged commit's full browser 
   }
 })
 
-Deno.test("nightly browser steps run one at a time in sequence", () => {
-  const expected: Record<string, string[]> = {
-    "pages-build": ["check"],
-    "verify-ui": ["pages-build"],
-    "verify-rest": ["verify-ui"],
-    "verify-e2e-1": ["verify-rest"],
-    "verify-e2e-2": ["verify-e2e-1"],
-    "verify-e2e-3": ["verify-e2e-2"],
-    "verify-e2e-4": ["verify-e2e-3"],
-    "verify-e2e-5": ["verify-e2e-4"],
-    "verify-e2e-6": ["verify-e2e-5"],
-    "verify-e2e-7": ["verify-e2e-6"],
-    "verify-e2e-8": ["verify-e2e-7"],
-    "notify-nightly": ["publish-dry", "verify-e2e-8", "audit"],
-  }
-  const actual = Object.fromEntries(
-    Object.keys(expected).map((name) => [name, full.steps[name]?.depends_on]),
-  )
-  expect(
-    actual,
-    "In woodpecker.yml, chain nightly browser steps sequentially and alert after verify-e2e-8",
-  ).toEqual(expected)
+Deno.test("the nightly alert waits for publish-dry and audit", () => {
+  expect(full.steps["notify-nightly"].depends_on).toEqual(["publish-dry", "audit"])
 })

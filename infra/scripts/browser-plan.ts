@@ -1,13 +1,13 @@
 /**
  * Decides which browser parts `.github/workflows/browser.yml` runs: all of them for a pull request
  * that changes sign-in, payment or migration code and none for any other, whose browser checks the
- * hourly run on `main` covers. Anything else, such as a release tag, runs all of them. On a pull
- * request it runs on the merge commit, whose first parent is the base.
+ * run for the push to `main` covers. Anything else, such as that push or a release tag, runs all of
+ * them. On a pull request it runs on the merge commit, whose first parent is the base.
  *
  * @module
  */
 
-/** One part of `pages/verify.ts`, the same as the `woodpecker.yml` step of that name. */
+/** One part of `pages/verify.ts`. */
 export interface Part {
   name: string
   args: string
@@ -21,7 +21,7 @@ function e2eParts(count: number): Part[] {
   }))
 }
 
-/** The ten parts. `browser-plan.test.ts` holds them equal to the nightly's steps. */
+/** The ten parts. */
 export const PARTS: readonly Part[] = [
   { name: "verify-ui", args: "--only=ui" },
   ...e2eParts(8),
@@ -71,7 +71,7 @@ export function plan(files: readonly string[] | undefined): BrowserPlan {
       reason: `all: ${sensitive} is sign-in, payment or migration code`,
     }
   }
-  return { parts: [], reason: "none: ordinary change, checked hourly on main" }
+  return { parts: [], reason: "none: ordinary change, checked on main after the merge" }
 }
 
 /** The paths a `git diff --name-only -z` printed, or `undefined` when it failed. */

@@ -1,4 +1,5 @@
 import { type } from "arktype"
+import { fetchPushRuns, finished } from "./main-browser-runs.ts"
 import { DEFAULT_REQUEST_TIMEOUT_MS } from "./nightly-check.ts"
 
 const ci = "https://ci.antonshubin.com"
@@ -35,14 +36,29 @@ export async function cronHistory(fetchImpl: typeof fetch) {
   }
 }
 
-/** Each serialized poll reconciles all failed runs against bot posts, including closed issues. */
+/**
+ * Each serialized poll reconciles all failed runs against bot posts, including closed issues: the
+ * hourly cron's on Woodpecker and the browser runs of pushes to `main` on GitHub.
+ */
 export async function reportHourly(token: string, fetchImpl: typeof fetch = fetch) {
-  const failures = new Map<number, string>()
+  // The key marks the run as reported; the value is its line.
+  const failures = new Map<string, string>()
+  const fail = (key: string, link: string, sha: string) =>
+    failures.set(key, `- ${link} failed on ${sha}. <!-- ${key} -->`)
   for (const run of await cronHistory(fetchImpl)) {
     if (
       run.event === "cron" && run.branch === "main" && run.cron === "hourly" &&
       (run.status === "failure" || run.status === "error")
-    ) failures.set(run.number, run.commit)
+    ) {
+      const link = `[Run ${run.number}](${ci}/repos/9/pipeline/${run.number})`
+      fail(`hourly-run:${run.number}`, link, run.commit)
+    }
+  }
+  for (const run of await fetchPushRuns(fetchImpl, token)) {
+    if (finished(run) && run.conclusion !== "success") {
+      const link = `[Browser run ${run.run_number}](${run.html_url})`
+      fail(`browser-run:${run.run_number}`, link, run.head_sha)
+    }
   }
   if (!failures.size) return
 
@@ -59,8 +75,8 @@ export async function reportHourly(token: string, fetchImpl: typeof fetch = fetc
   }
 
   function acknowledge(body: string) {
-    for (const match of body.matchAll(/<!-- hourly-run:(\d+) -->/g)) {
-      failures.delete(Number(match[1]))
+    for (const match of body.matchAll(/<!-- ((?:hourly|browser)-run:\d+) -->/g)) {
+      failures.delete(match[1])
     }
   }
 
@@ -90,9 +106,7 @@ export async function reportHourly(token: string, fetchImpl: typeof fetch = fetc
   if (!failures.size) return
 
   // Bound each post below GitHub's body limit. Later polls drain any remaining backlog.
-  const lines = Array.from(failures).slice(0, 200).map(([number, sha]) =>
-    `- [Run ${number}](${ci}/repos/9/pipeline/${number}) failed on ${sha}. <!-- hourly-run:${number} -->`
-  )
+  const lines = Array.from(failures.values()).slice(0, 200)
   const agent = "<!-- agent -->"
   if (open) {
     await request(`/${open}/comments`, { body: [agent, ...lines].join("\n") })
@@ -102,7 +116,7 @@ export async function reportHourly(token: string, fetchImpl: typeof fetch = fetc
       labels: ["p1-critical"],
       body: [
         agent,
-        '<!-- issue-origin {"v":1,"provider":"unknown","model":"unknown","effort":"unknown","actor":"background","trigger":"other","why":"Hourly Woodpecker checks failed on main."} -->',
+        '<!-- issue-origin {"v":1,"provider":"unknown","model":"unknown","effort":"unknown","actor":"background","trigger":"other","why":"Hourly checks failed on main."} -->',
         marker,
         "Inspect the failed checks and close this issue after verifying the fix.",
         "",

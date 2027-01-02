@@ -4,9 +4,11 @@ import { parse } from "@std/yaml"
 import {
   DEFAULT_MAX_AGE_SECONDS,
   DEFAULT_REQUEST_TIMEOUT_MS,
+  evaluateBrowserRuns,
   evaluateNightlyPipelines,
   parseMaxAgeSeconds,
   parseWoodpeckerTarget,
+  runChecks,
   runNightlyCheck,
   runNightlyCheckCli,
   sendNtfyAlert,
@@ -893,6 +895,134 @@ describe("runNightlyCheckCli", () => {
     expect(ntfyCalls).toBe(1)
     expect(errors).toHaveLength(1)
     expect(errors[0]).toContain("503 Unavailable")
+  })
+})
+
+const sha = (digit: string) => digit.repeat(40)
+/** A run of `browser.yml` for a push to `main` on GitHub. */
+const browserRun = (
+  run_number: number,
+  commit: string,
+  conclusion: string | null = "success",
+  status = conclusion ? "completed" : "in_progress",
+) => ({
+  run_number,
+  head_sha: commit,
+  head_branch: "main",
+  event: "push",
+  status,
+  conclusion,
+  created_at: "2027-01-01T00:00:00Z",
+  path: ".github/workflows/browser.yml",
+  html_url: `https://github.example.test/runs/${run_number}`,
+})
+/** `main`'s tip, committed `hours` before now. */
+const tip = (commit: string, hours: number) => ({
+  sha: commit,
+  committedAt: new Date((NOW - hours * 3600) * 1000).toISOString(),
+})
+
+describe("evaluateBrowserRuns", () => {
+  const evaluate = (commit: string, hours: number, ...runs: ReturnType<typeof browserRun>[]) =>
+    evaluateBrowserRuns(runs, tip(commit, hours), NOW)
+  const failure = { ok: false, title: "preact-components: main browser run failure" }
+  const missing = { ok: false, title: "preact-components: main browser run missing" }
+
+  it("passes a green tip, however long ago it was pushed", () => {
+    expect(evaluate(sha("a"), 200, browserRun(1, sha("a")))).toEqual({ ok: true })
+  })
+
+  it("does not call a running or waiting run of the tip missing", () => {
+    for (const status of ["in_progress", "queued", "pending"]) {
+      const runs = [browserRun(1, sha("a")), browserRun(2, sha("b"), null, status)]
+      expect(evaluate(sha("b"), 20, ...runs)).toEqual({ ok: true })
+    }
+  })
+
+  it("reports the newest finished run when it is red, whatever runs or waits after it", () => {
+    const result = evaluate(
+      sha("c"),
+      2,
+      browserRun(3, sha("c"), null),
+      browserRun(2, sha("b"), "cancelled"),
+      browserRun(1, sha("a"), "failure"),
+    )
+    expect(result).toMatchObject(failure)
+    expect(!result.ok && result.message).toContain("https://github.example.test/runs/1")
+    expect(evaluate(sha("b"), 2, browserRun(1, sha("a"), "failure"), browserRun(2, sha("b"))))
+      .toEqual({ ok: true })
+  })
+
+  it("reports a tip with no finished run after an hour, and not before", () => {
+    const green = browserRun(1, sha("a"))
+    const cancelled = browserRun(2, sha("b"), "cancelled")
+    expect(evaluate(sha("b"), 2, green)).toMatchObject(missing)
+    expect(evaluate(sha("b"), 2, green, cancelled)).toMatchObject(missing)
+    expect(evaluate(sha("b"), 2)).toMatchObject(missing)
+    expect(evaluate(sha("b"), 0.5, green)).toEqual({ ok: true })
+  })
+})
+
+describe("runChecks", () => {
+  const env = envFrom({
+    WOODPECKER_URL: BASE_URL,
+    WOODPECKER_REPO_ID: REPO_ID,
+    NTFY_URL: "https://ntfy.example.test",
+    NTFY_TOPIC: "ci-alerts",
+    NTFY_TOKEN: "tk_test",
+  })
+  const check = async (woodpecker: () => Response, github: () => Response) => {
+    const alerts: (string | null)[] = []
+    const code = await runChecks(env, {
+      nowSeconds: NOW,
+      log: () => {},
+      errorLog: () => {},
+      fetchImpl: (input, init) => {
+        const url = String(input)
+        if (url.startsWith(BASE_URL)) return Promise.resolve(woodpecker())
+        if (url.startsWith("https://api.github.com/")) {
+          // The step has no GitHub token.
+          expect(new Headers(init?.headers).get("authorization")).toBeNull()
+          const answer = github()
+          if (!url.endsWith("/commits/main") || !answer.ok) return Promise.resolve(answer)
+          const { sha: head, committedAt: date } = tip(sha("a"), 2)
+          return Promise.resolve(Response.json({ sha: head, commit: { committer: { date } } }))
+        }
+        alerts.push(new Headers(init?.headers).get("Title"))
+        return Promise.resolve(new Response("ok"))
+      },
+    })
+    return { code, alerts }
+  }
+  const nightly = () => Response.json([pipeline()])
+  const runs = (conclusion: string) => () =>
+    Response.json({ workflow_runs: [browserRun(1, sha("a"), conclusion)] })
+
+  it("is quiet when both the nightly and main's browser run passed", async () => {
+    expect(await check(nightly, runs("success"))).toEqual({ code: 0, alerts: [] })
+  })
+
+  it("alerts on a red browser run while the nightly is green", async () => {
+    expect(await check(nightly, runs("failure"))).toEqual({
+      code: 1,
+      alerts: ["preact-components: main browser run failure"],
+    })
+  })
+
+  it("checks the browser runs even when Woodpecker cannot be read", async () => {
+    const { code, alerts } = await check(
+      () => new Response(null, { status: 500 }),
+      runs("failure"),
+    )
+    expect(code).toBe(1)
+    expect(alerts).toContain("preact-components: main browser run failure")
+  })
+
+  it("alerts when GitHub cannot be read", async () => {
+    expect(await check(nightly, () => new Response(null, { status: 403 }))).toEqual({
+      code: 1,
+      alerts: ["preact-components: main browser runs unknown"],
+    })
   })
 })
 

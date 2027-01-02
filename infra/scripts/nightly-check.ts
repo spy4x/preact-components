@@ -4,10 +4,13 @@
  * default).
  *
  * Woodpecker runs this from `.woodpecker/nightly-check.yml` on a separate `nightly-check` cron so a
- * killed or cancelled `nightly` pipeline cannot silence its own alert.
+ * killed or cancelled `nightly` pipeline cannot silence its own alert. It also alerts when GitHub's
+ * browser run of `main` is red or missing.
  *
  * @module
  */
+
+import { type BrowserRun, fetchMainTip, fetchRunsPage, finished } from "./main-browser-runs.ts"
 
 /** Default maximum age of the newest `nightly` run before alerting (26 hours). */
 export const DEFAULT_MAX_AGE_SECONDS = 26 * 3600
@@ -307,6 +310,94 @@ export function evaluateNightlyPipelines(
   }
 }
 
+/** What the browser runs of pushes to `main` say. */
+export type BrowserEvaluation = { ok: true } | { ok: false; title: string; message: string }
+
+/** How long `main`'s tip may have no run: GitHub creates one within minutes of a push. */
+const TIP_GRACE_SECONDS = 3600
+
+/**
+ * Fails when the newest finished run is red, or when `main`'s tip has had no finished, running or
+ * waiting run for an hour.
+ */
+export function evaluateBrowserRuns(
+  runs: readonly BrowserRun[],
+  tip: { sha: string; committedAt: string },
+  nowSeconds: number,
+): BrowserEvaluation {
+  const fail = (kind: string, message: string) => ({
+    ok: false as const,
+    title: `preact-components: main browser run ${kind}`,
+    message,
+  })
+  const newestFirst = [...runs].sort((a, b) => b.run_number - a.run_number)
+  const latest = newestFirst.find(finished)
+  if (latest && latest.conclusion !== "success") {
+    return fail("failure", `${latest.head_sha} ended ${latest.conclusion}. ${latest.html_url}`)
+  }
+  const own = newestFirst.find((run) => run.head_sha === tip.sha)
+  if (own && (own.status !== "completed" || finished(own))) return { ok: true }
+  const age = nowSeconds - Date.parse(tip.committedAt) / 1000
+  if (age <= TIP_GRACE_SECONDS) return { ok: true }
+  return fail(
+    "missing",
+    `${tip.sha} has been main's tip for ${formatHours(age)}h and ` +
+      (own ? `its run ended ${own.conclusion}. ${own.html_url}` : "has no run."),
+  )
+}
+
+/**
+ * Reads the newest runs and `main`'s tip from GitHub's public API, without a token, and alerts when
+ * they fail {@link evaluateBrowserRuns} or cannot be read. Returns `0` when healthy, else `1`.
+ */
+async function runBrowserCheck(
+  getEnv: (name: string) => string | undefined,
+  options: NightlyCheckCliOptions,
+): Promise<number> {
+  const errorLog = options.errorLog ?? console.error
+  const fetchImpl = options.fetchImpl ?? fetch
+  let evaluation: BrowserEvaluation
+  try {
+    // One page: every run shares the address's 60 requests an hour with the release's wait.
+    const { runs } = await fetchRunsPage(fetchImpl, 1)
+    evaluation = evaluateBrowserRuns(
+      runs,
+      await fetchMainTip(fetchImpl),
+      options.nowSeconds ?? Math.floor(Date.now() / 1000),
+    )
+  } catch (error) {
+    evaluation = {
+      ok: false,
+      title: "preact-components: main browser runs unknown",
+      message: formatSafeError(error),
+    }
+  }
+  if (evaluation.ok) {
+    const log = options.log ?? console.log
+    log("Main's browser runs are fine.")
+    return 0
+  }
+  errorLog(evaluation.message)
+  const ntfy = readOptionalNtfyConfig(getEnv)
+  if (ntfy) {
+    try {
+      await sendNtfyAlert(ntfy, evaluation.title, evaluation.message, fetchImpl, options.timeoutMs)
+    } catch (error) {
+      errorLog(`Failed to send ${STEP_NAME} error alert: ${formatSafeError(error)}`)
+    }
+  }
+  return 1
+}
+
+/** Runs the nightly pipeline's check, then the browser runs' check, whatever the first says. */
+export async function runChecks(
+  getEnv: (name: string) => string | undefined,
+  options: NightlyCheckCliOptions = {},
+): Promise<number> {
+  const nightly = await runNightlyCheckCli(getEnv, options)
+  return Math.max(nightly, await runBrowserCheck(getEnv, options))
+}
+
 /** Sends a Bearer-authenticated notification to an ntfy topic without leaking the token. */
 export async function sendNtfyAlert(
   config: NtfyConfig,
@@ -486,5 +577,5 @@ export async function runNightlyCheckCli(
 }
 
 if (import.meta.main) {
-  Deno.exit(await runNightlyCheckCli((name) => Deno.env.get(name)))
+  Deno.exit(await runChecks((name) => Deno.env.get(name)))
 }

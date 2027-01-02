@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { cronHistory } from "./hourly-report.ts"
+import { fetchPushRuns } from "./main-browser-runs.ts"
 import { DEFAULT_REQUEST_TIMEOUT_MS } from "./nightly-check.ts"
 
 const deploymentsApi = "https://api.github.com/repos/spy4x/preact-components/deployments"
@@ -9,10 +10,12 @@ const statusRows = type({ state: "string", environment_url: "string" }).array()
 
 interface Deps {
   fetch: typeof fetch
-  /** GitHub token that can read the repository's deployments. */
+  /** GitHub token that can read the repository's deployments and workflow runs. */
   token: string
   /** `main`'s first-parent commits, newest first. */
   commits: string[]
+  /** The commit that moved the browser parts to GitHub; older ones ran them on Woodpecker. */
+  movedAt?: string
   log: (line: string) => void
 }
 
@@ -51,8 +54,10 @@ async function liveCommit({ fetch, token }: Deps): Promise<string | null> {
  * The commit GitHub Pages should deploy now, or `null` to leave the site as it is.
  *
  * A commit has passed when the highest-numbered of its `nightly` runs and its first `hourly` run
- * succeeded: a later `hourly` run of the same commit skips the suite and is green regardless.
- * Without `rollback` the result is never older than the live commit.
+ * succeeded in Woodpecker (a later `hourly` run of the same commit skips the suite and is green
+ * regardless), and so did the browser run of its push to `main` on GitHub. A commit from before
+ * `movedAt` needs Woodpecker alone. Without `rollback` the result is never older than the live
+ * commit.
  */
 export async function pagesSource(
   { commit, rollback = false }: { commit?: string; rollback?: boolean },
@@ -75,7 +80,14 @@ export async function pagesSource(
     } else if (run.cron !== "nightly") continue
     verdicts.set(run.commit, run.status)
   }
-  const passed = (candidate: string) => verdicts.get(candidate) === "success"
+  const browser = new Map(
+    (await fetchPushRuns(fetch, deps.token)).map((run) => [run.head_sha, run]),
+  )
+  const movedAt = deps.movedAt ? commits.indexOf(deps.movedAt) : -1
+  const passed = (candidate: string) =>
+    verdicts.get(candidate) === "success" &&
+    (browser.get(candidate)?.conclusion === "success" ||
+      (movedAt >= 0 && commits.indexOf(candidate) > movedAt))
   if (commit && !passed(commit)) throw new Error(`${commit} has not passed a full run`)
   if (rollback) return commit!
 
@@ -109,11 +121,20 @@ if (import.meta.main) {
   if (!output) throw new Error("Missing GITHUB_OUTPUT")
   const token = Deno.env.get("GITHUB_TOKEN")
   if (!token) throw new Error("Missing GITHUB_TOKEN")
-  const git = await new Deno.Command("git", {
-    args: ["rev-list", "--first-parent", "HEAD"],
-    stderr: "inherit",
-  }).output()
-  if (!git.success) throw new Error(`git rev-list exited ${git.code}`)
+  const git = async (...args: string[]) => {
+    const result = await new Deno.Command("git", { args, stderr: "inherit" }).output()
+    if (!result.success) throw new Error(`git ${args[0]} exited ${result.code}`)
+    return new TextDecoder().decode(result.stdout).trim().split("\n")
+  }
+  // The commit that added the reader of `main`'s browser runs is the one that moved the parts.
+  const added = await git(
+    "log",
+    "--first-parent",
+    "--diff-filter=A",
+    "--format=%H",
+    "--",
+    "infra/scripts/main-browser-runs.ts",
+  )
   const chosen = await pagesSource(
     {
       commit: Deno.env.get("COMMIT") || undefined,
@@ -122,7 +143,8 @@ if (import.meta.main) {
     {
       fetch,
       token,
-      commits: new TextDecoder().decode(git.stdout).trim().split("\n"),
+      commits: await git("rev-list", "--first-parent", "HEAD"),
+      movedAt: added.at(-1) || undefined,
       log: console.log,
     },
   )

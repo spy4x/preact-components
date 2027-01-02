@@ -112,14 +112,12 @@ Deno.test("reads git's NUL separated list, and knows nothing when git fails", as
   expect(await changedFiles(() => Promise.reject(new Error("no git")))).toBeUndefined()
 })
 
-Deno.test("GitHub runs the same ten parts and commands as the nightly, each shard once", () => {
-  const nightly = Object.entries(woodpecker.steps)
-    .filter(([name]) => name.startsWith("verify-"))
-    .map(([name, step]) => [name, step.commands.at(-1)])
-  expect(
-    PARTS.map((part) => [part.name, `deno task --cwd pages verify ${part.args}`]).sort(),
-    "Keep PARTS in infra/scripts/browser-plan.ts equal to woodpecker.yml's verify steps",
-  ).toEqual(nightly.sort())
+Deno.test("GitHub runs ten parts of verify: ui, eight e2e shards and the rest", () => {
+  expect(PARTS.map((part) => `${part.name} ${part.args}`)).toEqual([
+    "verify-ui --only=ui",
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `verify-e2e-${i} --only=e2e --e2e-shard=${i}/8`),
+    "verify-rest --except=ui,e2e",
+  ])
   const shards = PARTS.flatMap((part) => {
     const found = /--e2e-shard=(\d+)\/(\d+)/.exec(part.args)
     return found ? [{ index: Number(found[1]), count: Number(found[2]) }] : []
@@ -139,7 +137,7 @@ Deno.test("only duplicate hourly runs skip every heavy step after checking histo
       cron: "hourly",
       commit,
     }))
-    const steps = ["check", "publish-dry", "pages-build", ...PARTS.map((part) => part.name)]
+    const steps = ["check", "publish-dry"]
     // Leave the duplicate's marker in place for the nightly and pull request.
     const scenarios = [
       ["cron", true, 1, false],
@@ -197,11 +195,12 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
     "fail-fast": false,
     matrix: { part: "${{ fromJSON(needs.changes.outputs.parts) }}" },
   })
-  expect(verify["timeout-minutes"]).toBe(25)
+  // Two tries of the slowest part take up to 35 minutes.
+  expect(verify["timeout-minutes"]).toBe("${{ github.ref == 'refs/heads/main' && 40 || 25 }}")
   expect(verify.if).toBe("needs.changes.outputs.parts != '[]'")
   const last = verify.steps.at(-1)!
-  expect(last.run?.trim()).toBe(
-    `export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"\ndeno task --cwd pages verify $ARGS`,
+  expect(last.run).toContain(
+    `export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"\n`,
   )
   expect(last.env).toEqual({
     ARGS: "${{ matrix.part.args }}",
@@ -211,6 +210,37 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   expect(changes.steps[0].with?.["fetch-depth"]).toBe(2)
   expect(changes.steps.at(-1)!.run).toContain("--allow-read")
   expect(changes.steps.at(-1)!.run).toContain("infra/scripts/browser-plan.ts")
+})
+
+Deno.test("a failed part runs a second time on main alone, with a warning", async () => {
+  const run = workflow.jobs.verify.steps.at(-1)!.run!
+  const verify = async (ref: string, failures: number) => {
+    // GitHub falls back to `sh -e` in a container without bash; POSIX mode keeps the script
+    // portable while running under `test:run`'s `--allow-run=bash,deno`.
+    const result = await new Deno.Command("bash", {
+      args: [
+        "--posix",
+        "-ec",
+        `n=0; deno() { n=$((n + 1)); echo "deno $*"; [ "$n" -gt ${failures} ]; }\n${run}`,
+      ],
+      clearEnv: true,
+      env: { PATH: "/usr/bin:/bin", GITHUB_REF: ref, ARGS: "--e2e --shard=6/8" },
+    }).output()
+    const lines = new TextDecoder().decode(result.stdout).trim().split("\n")
+    return {
+      success: result.success,
+      runs:
+        lines.filter((line) => line === "deno task --cwd pages verify --e2e --shard=6/8").length,
+      warnings: lines.filter((line) => line.startsWith("::warning")).length,
+    }
+  }
+  const main = "refs/heads/main"
+  expect(await verify(main, 0)).toEqual({ success: true, runs: 1, warnings: 0 })
+  expect(await verify(main, 1)).toEqual({ success: true, runs: 2, warnings: 1 })
+  expect(await verify(main, 2)).toEqual({ success: false, runs: 2, warnings: 1 })
+  for (const ref of ["refs/pull/1/merge", "refs/tags/v1.0.0"]) {
+    expect(await verify(ref, 1), ref).toEqual({ success: false, runs: 1, warnings: 0 })
+  }
 })
 
 Deno.test("no job or step in browser.yml can ignore a failure or skip unexpectedly", () => {
@@ -331,12 +361,16 @@ Deno.test("the CLI plans from the diff on a pull request alone, and runs every p
   }
 })
 
-Deno.test("the workflow runs on pull request code changes and release tags, never on an edit", () => {
+Deno.test("the workflow runs on code changes, main and tags, never on an edit", () => {
   expect(workflow.on, "A newer run replaces the older one, so add no `types` or other trigger")
-    .toEqual({ pull_request: { branches: ["main"] }, push: { tags: ["v*"] } })
+    .toEqual({
+      pull_request: { branches: ["main"] },
+      push: { branches: ["main"], tags: ["v*"] },
+    })
+  // A running run of `main` is left to finish: GitHub keeps only the newest waiting one.
   expect(workflow.concurrency).toEqual({
     group: "browser-${{ github.event.pull_request.number || github.ref }}",
-    "cancel-in-progress": true,
+    "cancel-in-progress": "${{ github.ref != 'refs/heads/main' }}",
   })
   expect(workflow.jobs.changes.steps.at(-1)!.run).toContain(
     "--allow-env=GITHUB_OUTPUT,GITHUB_EVENT_NAME",
@@ -349,10 +383,12 @@ Deno.test("the workflow holds no secret and can only read the repository", () =>
   for (const job of Object.values(workflow.jobs)) expect(job.permissions).toBeUndefined()
 })
 
-Deno.test("GitHub and Woodpecker use the same Playwright image and Deno version", () => {
-  expect(workflow.jobs.verify.container?.image).toBe(woodpecker.steps["verify-ui"].image)
+Deno.test("GitHub uses playwright-core's image and Woodpecker's Deno version", async () => {
+  const pin = /playwright-core@([\d.]+)/.exec(await read("pages/deno.json"))![1]
+  expect(workflow.jobs.verify.container?.image).toMatch(
+    new RegExp(`^mcr\\.microsoft\\.com/playwright:v${pin}-noble@sha256:[0-9a-f]{64}$`),
+  )
   const deno = /denoland\/deno:([\d.]+)/.exec(woodpecker.steps.check.image)![1]
-  expect(woodpecker.steps["pages-build"].commands[1]).toContain(`/download/v${deno}/`)
   const setups = [...Object.values(workflow.jobs), pages.jobs.deploy]
     .flatMap((job) => job.steps)
     .filter((step) => step.uses?.startsWith("denoland/setup-deno@"))
