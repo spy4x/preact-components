@@ -62,7 +62,8 @@ describe("the [WIP] pull request workflows", () => {
 
   it("runs no browser step: GitHub runs them, on the schedule too", () => {
     const browser = Object.entries(full.steps).filter(([name, step]) =>
-      name === "pages-build" || name.startsWith("verify-") || step.image?.includes("playwright")
+      name === "pages-build" || name.startsWith("verify-") || step.image?.includes("playwright") ||
+      step.commands?.some((command) => /--cwd[= ]pages|pages\/verify/.test(command))
     ).map(([name]) => name)
     expect(browser, "In woodpecker.yml, leave the browser parts to browser.yml").toEqual([])
   })
