@@ -4,6 +4,13 @@ Release notes per version. Only `deno task release:bump` writes this file: add a
 `changelog.d/<slug>.md` file with "- " bullets when a commit subject is not enough, such as a
 breaking change or upgrade step.
 
+## 20.14.1
+
+### Changes
+
+- fix(system): give the offline strip a solid base (#3013)
+- ci: run main's browser parts on each push (#3012)
+
 ## 20.14.0
 
 ### Changes
