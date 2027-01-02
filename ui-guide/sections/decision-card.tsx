@@ -128,6 +128,19 @@ function QueueCard(
   )
 }
 
+/** Delay used by the guarded queue demo so Playwright can hold the timer deterministically. */
+const TOP_GUARD_MS = 350
+
+/** Single wrapped paragraph long enough to exceed 6 lines at both 390 px and 1440 px. */
+const TOP_CONTEXT =
+  "The registrar renews the primary domain automatically thirty days before expiry, using the corporate card that ends in 4821. Before confirming the renewal, check that the billing contact address matches the latest invoice, that DNSSEC remains enabled at the registry, and that the transfer lock is still turned on for both the apex domain and its wildcard records. If the card has been replaced since the last billing cycle, update it in the registrar portal before the retry window closes so email routing and certificate renewals keep running without interruption. Once confirmed, record the invoice number in the finance ledger, verify that the updated expiry date propagates across the secondary nameservers, and archive the renewal receipt with the quarterly infrastructure records so nothing is missed during the next audit."
+
+/** Queue shown in the guarded top-actions dialog: a tick-off item followed by a decision. */
+const TOP_QUEUE: readonly QueueItem[] = [
+  { ...QUEUE[2], context: TOP_CONTEXT },
+  QUEUE[0],
+]
+
 function DecisionCardDemo() {
   const index = useSignal(0)
   const last = useSignal("")
@@ -138,6 +151,15 @@ function DecisionCardDemo() {
   const savedDraft = useSignal("Check Falkenstein first")
   const draftCalls = useSignal(0)
   const draftSent = useSignal("")
+  const topOpen = useSignal(false)
+  const topIndex = useSignal(0)
+  const topLast = useSignal("")
+  const topItem = TOP_QUEUE[topIndex.value]
+  const finishTop = (answer: string) => {
+    topLast.value = answer
+    topIndex.value = (topIndex.value + 1) % TOP_QUEUE.length
+  }
+  const withNote = (answer: string, note: string) => note === "" ? answer : `${answer} (${note})`
   const state = { index, last, drafts, noteCalls, pending: pending.value }
   return (
     <Stack gap="md">
@@ -191,6 +213,37 @@ function DecisionCardDemo() {
           </Stack>
         </CardBody>
       </Card>
+      <Card data-e2e="decision-card-top">
+        <CardBody>
+          <DecisionCard
+            kind="To-do"
+            position="Item 1 of 4"
+            title="Renew the domain before it lapses"
+            meta="Due in 9 days"
+            context={TOP_CONTEXT}
+            actionsPlacement="top"
+            onDone={(note) => topLast.value = withNote("Marked done", note)}
+            notice="Answers stay in this demo; nothing is sent."
+            pending={pending.value}
+            hotkeys={false}
+          />
+        </CardBody>
+      </Card>
+      <Cluster>
+        <Button
+          variant="secondary"
+          data-e2e="decision-card-top-open"
+          onClick={() => {
+            topIndex.value = 0
+            topOpen.value = true
+          }}
+        >
+          Open guarded queue
+        </Button>
+      </Cluster>
+      <p role="status" class="text-sm text-muted" data-e2e="decision-card-top-last">
+        {topLast.value === "" ? "No answer yet." : `Last answer: ${topLast.value}`}
+      </p>
       {open.value && (
         <Modal
           open
@@ -201,6 +254,34 @@ function DecisionCardDemo() {
           dataE2E="decision-card-dialog"
         >
           <QueueCard state={state} live />
+        </Modal>
+      )}
+      {topOpen.value && (
+        <Modal
+          open
+          ariaLabel="Guarded queue"
+          onClose={() => {
+            topOpen.value = false
+          }}
+          dataE2E="decision-card-top-dialog"
+        >
+          <DecisionCard
+            key={topItem.id}
+            kind={topItem.kind}
+            position={`Item ${topIndex.value + 1} of ${TOP_QUEUE.length}`}
+            title={topItem.title}
+            meta={topItem.meta}
+            context={topItem.context}
+            options={topItem.options}
+            actionsPlacement="top"
+            guardMs={TOP_GUARD_MS}
+            onChoose={topItem.options &&
+              ((option, note) => finishTop(withNote(option.label, note)))}
+            onDone={topItem.done ? (note) => finishTop(withNote("Marked done", note)) : undefined}
+            pending={pending.value}
+            autoFocus
+            hotkeys
+          />
         </Modal>
       )}
     </Stack>
@@ -248,7 +329,8 @@ export const decisionCardDemos: DemoFragment = {
       {
         name: "onDone",
         type: "(note: string) => void",
-        description: "Adds Mark done, pressed with `e`.",
+        description:
+          "Adds Mark done, pressed with `e` (or `mod+enter` in the open note when `onSend` is absent).",
       },
       {
         name: "defaultNote",
@@ -287,6 +369,20 @@ export const decisionCardDemos: DemoFragment = {
         default: "true",
         description:
           "Hover over a button or focus it to see its shortcut. Set to false to turn off the shortcuts and their hints.",
+      },
+      {
+        name: "actionsPlacement",
+        type: '"bottom" | "top"',
+        default: '"bottom"',
+        description:
+          'Set to "top" on a tick-off card to place Add a note and Mark done on the first line so Mark done never moves with text length or note state.',
+      },
+      {
+        name: "guardMs",
+        type: "number",
+        default: "0",
+        description:
+          "Milliseconds after mount during which answer clicks and hotkeys are ignored; controls stay enabled, and `n` and More keep working.",
       },
       {
         name: "labels",

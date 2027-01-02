@@ -346,4 +346,128 @@ describe("DecisionCard", () => {
     expect(() => render(<DecisionCard title="Ship?" options={OPTIONS} />)).toThrow("onChoose")
     expect(() => render(<DecisionCard title="Ship?" />)).toThrow("onSend")
   })
+
+  it("places Add a note and Mark done on the first line for a top-actions to-do with kind and position", () => {
+    const html = render(
+      <DecisionCard
+        title="Renew the domain"
+        kind="To-do"
+        position="Item 1 of 4"
+        notice="Kept here only."
+        actionsPlacement="top"
+        onDone={() => {}}
+      />,
+    )
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"))
+    const afterHeader = html.slice(html.indexOf("</header>"))
+    const headingAt = header.indexOf("<h2")
+    const toggleAt = header.indexOf(">Add a note<")
+    const doneAt = header.indexOf(">Mark done<")
+    const noticeId = html.match(/<p[^>]* id="([^"]+)"[^>]*>Kept here only\.<\/p>/)?.[1]
+
+    expect(noticeId).toBeDefined()
+    expect(toggleAt).toBeGreaterThan(-1)
+    expect(doneAt).toBeGreaterThan(toggleAt)
+    expect(doneAt).toBeLessThan(headingAt)
+    expect(header).toContain("To-do")
+    expect(header).toContain("Item 1 of 4")
+    expect(header).toContain("ms-auto")
+    expect(afterHeader).not.toContain("Add a note")
+    expect(afterHeader).not.toContain("Mark done")
+    expect(buttonTags(html)).toHaveLength(2)
+
+    const [toggleTag, doneTag] = buttonTags(header)
+    expect(classOf(toggleTag)).toContain("max-sm:min-h-11")
+    expect(classOf(toggleTag)).not.toContain("-ms-3")
+    expect(toggleTag).not.toContain("aria-describedby")
+    expect(classOf(doneTag)).toContain("max-sm:min-h-11")
+    expect(classOf(doneTag)).toContain("bg-primary-fill")
+    expect(doneTag).toContain(`aria-describedby="${noticeId}"`)
+    expect(doneTag).toContain(`aria-keyshortcuts="E"`)
+  })
+
+  it("renders a right-aligned top action row when kind and position are omitted", () => {
+    const html = render(
+      <DecisionCard title="Renew the domain" actionsPlacement="top" onDone={() => {}} />,
+    )
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"))
+    expect(header).toContain("ms-auto")
+    expect(header.indexOf(">Mark done<")).toBeLessThan(header.indexOf("<h2"))
+    expect(buttonTags(html)).toHaveLength(2)
+  })
+
+  it("keeps the opened note field below the context when actionsPlacement is top", () => {
+    const html = render(
+      <DecisionCard
+        title="Renew the domain"
+        context="Registrar details."
+        defaultNote="  check invoice  "
+        actionsPlacement="top"
+        onDone={() => {}}
+      />,
+    )
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"))
+    const afterHeader = html.slice(html.indexOf("</header>"))
+    expect(header).toMatch(/aria-expanded="true"[^>]*>Add a note/)
+    expect(header).toContain(">Mark done<")
+    expect(header).not.toContain("<textarea")
+    expect(afterHeader.indexOf("Registrar details.")).toBeLessThan(afterHeader.indexOf("<textarea"))
+    expect(afterHeader).toMatch(/<textarea[^>]*> {2}check invoice {2}<\/textarea>/)
+    expect(afterHeader).not.toContain("Add a note")
+    expect(afterHeader).not.toContain("Mark done")
+  })
+
+  it("disables only Mark done in top placement while pending", () => {
+    const html = render(
+      <DecisionCard
+        title="Renew the domain"
+        actionsPlacement="top"
+        pending
+        onDone={() => {}}
+      />,
+    )
+    const [toggleTag, doneTag] = buttonTags(html)
+    expect(toggleTag).not.toMatch(/\sdisabled(=""|\s|>)/)
+    expect(toggleTag).toContain(`aria-keyshortcuts="N"`)
+    expect(doneTag).toMatch(/\sdisabled(=""|\s|>)/)
+    expect(doneTag).not.toContain("aria-keyshortcuts")
+  })
+
+  it("keeps the bottom layout when actionsPlacement is top on a decision or question", () => {
+    const withOptions = decision({ actionsPlacement: "top", onDone: () => {} })
+    const optionsHeader = withOptions.slice(
+      withOptions.indexOf("<header"),
+      withOptions.indexOf("</header>"),
+    )
+    expect(optionsHeader).not.toContain("Mark done")
+    expect(optionsHeader).not.toContain("Add a note")
+    const optionsToggle = buttonTags(withOptions).find((tag) => tag.includes("aria-expanded"))
+    expect(classOf(optionsToggle!)).toContain("-ms-3")
+
+    const question = render(
+      <DecisionCard
+        title="Which region?"
+        actionsPlacement="top"
+        onSend={() => {}}
+        onDone={() => {}}
+      />,
+    )
+    const questionHeader = question.slice(
+      question.indexOf("<header"),
+      question.indexOf("</header>"),
+    )
+    expect(questionHeader).not.toContain("Mark done")
+    expect(question.slice(question.indexOf("</header>"))).toContain(">Mark done<")
+  })
+
+  it("renders without disabling actions when guardMs is positive, zero or negative", () => {
+    for (const guardMs of [undefined, -10, 0, 350]) {
+      const html = render(
+        <DecisionCard title="Renew the domain" guardMs={guardMs} onDone={() => {}} />,
+      )
+      for (const tag of buttonTags(html)) {
+        expect(tag).not.toMatch(/\sdisabled(=""|\s|>)/)
+      }
+    }
+  })
 })
