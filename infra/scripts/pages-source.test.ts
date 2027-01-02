@@ -18,6 +18,22 @@ const run = (number: number, commit: string, rest: Record<string, unknown> = {})
 })
 const hourly = (number: number, commit: string, status: string) =>
   run(number, commit, { cron: "hourly", status })
+/** A scheduled run of `browser.yml` on GitHub. */
+const browserRun = (
+  run_number: number,
+  head_sha: string,
+  conclusion: string | null = "success",
+) => ({
+  run_number,
+  head_sha,
+  head_branch: "main",
+  event: "schedule",
+  status: conclusion ? "completed" : "in_progress",
+  conclusion,
+  created_at: "2027-01-01T00:00:00Z",
+  path: ".github/workflows/browser.yml",
+  html_url: "https://github.example.test/run",
+})
 
 const site = "https://ui.antonshubin.com/"
 const at = (commit: string) => `${site}?commit=${commit}`
@@ -37,13 +53,26 @@ interface World {
   /** Deployment records in the order GitHub returns them, instead of `live`. */
   deployments?: Deployment[]
   history?: () => Promise<Response>
+  /** GitHub's scheduled browser runs; every commit passed one unless set. */
+  browser?: unknown[]
+  /** The commit that moved the browser parts from Woodpecker to GitHub. */
+  movedAt?: string
   /** Replaces the answer of one of GitHub's two endpoints. */
   github?: { list?: () => Promise<Response>; statuses?: () => Promise<Response> }
 }
 
 /** Run the picker against a fake Woodpecker and fake GitHub deployment records. */
 async function pick(
-  { inputs = {}, rows = [], live = oldest, deployments, history, github }: World,
+  {
+    inputs = {},
+    rows = [],
+    live = oldest,
+    deployments,
+    history,
+    github,
+    browser = commits.map((commit, i) => browserRun(i + 1, commit)),
+    movedAt,
+  }: World,
 ) {
   const records = deployments ?? (live ? [{ id: 1, statuses: succeeded(at(live)) }] : [])
   const logs: string[] = []
@@ -51,6 +80,7 @@ async function pick(
   const chosen = await pagesSource(inputs, {
     commits,
     token: "test-token",
+    movedAt,
     log: (line) => logs.push(line),
     fetch: (input, init) => {
       const url = new URL(String(input))
@@ -60,6 +90,11 @@ async function pick(
         expect(authorization).toBe("Bearer test-token")
         expect(init?.redirect).toBe("error")
         expect(init?.signal).toBeInstanceOf(AbortSignal)
+        if (url.pathname.endsWith("/actions/workflows/browser.yml/runs")) {
+          return Promise.resolve(
+            Response.json({ total_count: browser.length, workflow_runs: browser }),
+          )
+        }
         const base = "/repos/spy4x/preact-components/deployments"
         if (url.pathname === base) {
           expect(url.search).toBe("?environment=github-pages&per_page=100")
@@ -226,7 +261,7 @@ Deno.test("rollback does not read the deployments", async () => {
   const inputs = { commit: oldest, rollback: true }
   const { chosen, urls } = await pick({ inputs, rows: [run(1, oldest)] })
   expect(chosen).toBe(oldest)
-  expect(urls.filter((url) => url.origin === "https://api.github.com")).toEqual([])
+  expect(urls.filter((url) => url.pathname.includes("/deployments"))).toEqual([])
 })
 
 Deno.test("an explicit passed commit deploys when newer than or equal to the live one", async () => {
@@ -272,6 +307,29 @@ Deno.test("a Woodpecker error or malformed row stops the deploy", async () => {
       await expect(pick({ inputs, history })).rejects.toThrow(message)
     }
   }
+})
+
+Deno.test("a commit whose browser run is red, unfinished or missing is not deployed", async () => {
+  for (const browser of [[browserRun(1, newest, "failure")], [browserRun(1, newest, null)], []]) {
+    const rows = [run(1, newest)]
+    expect((await pick({ rows, browser })).chosen).toBeNull()
+    await expect(pick({ rows, browser, inputs: { commit: newest } }))
+      .rejects.toThrow("has not passed a full run")
+  }
+})
+
+Deno.test("a later green browser run that ran nothing does not cover the red first one", async () => {
+  const browser = [browserRun(2, newest), browserRun(1, newest, "failure")]
+  expect((await pick({ rows: [run(1, newest)], browser })).chosen).toBeNull()
+})
+
+Deno.test("a commit from before the move is judged by Woodpecker alone", async () => {
+  const rows = [run(1, middle)]
+  const inputs = { commit: middle, rollback: true }
+  expect((await pick({ rows, inputs, browser: [], movedAt: newest })).chosen).toBe(middle)
+  await expect(pick({ rows, inputs, browser: [], movedAt: middle })).rejects.toThrow(
+    "has not passed",
+  )
 })
 
 interface Step {
@@ -348,5 +406,6 @@ Deno.test("the deployment record carries the chosen commit, readable by the pick
       "format('https://ui.antonshubin.com/?commit={0}', steps.source.outputs.commit) || '' }}",
   )
   expect(workflow.jobs.deploy.permissions.deployments).toBe("read")
+  expect(workflow.jobs.deploy.permissions.actions).toBe("read")
   expect(steps.filter((step) => step.env?.GITHUB_TOKEN)).toEqual([steps[sourceAt]])
 })

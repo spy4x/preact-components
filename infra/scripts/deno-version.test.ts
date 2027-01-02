@@ -38,8 +38,8 @@ interface VersionEntry {
 }
 
 const WOODPECKER_IMAGE = /^denoland\/deno:(\d+\.\d+\.\d+)@(sha256:[0-9a-f]{64})$/
-const DOWNLOAD_URL = /github\.com\/denoland\/deno\/releases\/download\/v?(\d+\.\d+\.\d+)\//g
 const ZIP_CHECKSUM = /(?:^|[^0-9a-fA-F])([0-9a-f]{64})[ \t]+\/woodpecker\/deno\.zip/
+const VERSIONED_CHECKSUM = /(\d+\.\d+\.\d+) ([0-9a-f]{64})[ \t]+\/woodpecker\/deno\.zip/
 const SETUP_DENO_VERSION = /^v?(\d+\.\d+\.\d+)$/
 
 /** Extracts pinned Deno image and download versions from one Woodpecker workflow file. */
@@ -50,7 +50,6 @@ function readWoodpeckerVersions(
 ): VersionEntry[] {
   const workflow = parse(raw) as WoodpeckerWorkflow
   const entries: VersionEntry[] = []
-  let pagesChecksum: string | undefined
 
   for (const [name, step] of Object.entries(workflow.steps ?? {})) {
     if (step.image?.startsWith("denoland/deno:")) {
@@ -62,31 +61,25 @@ function readWoodpeckerVersions(
       }
       entries.push({ source: `${file} step ${name}`, version: match[1], digest: match[2] })
     }
-    for (const command of step.commands ?? []) {
-      for (const match of command.matchAll(DOWNLOAD_URL)) {
-        entries.push({ source: `${file} step ${name} download`, version: match[1] })
-      }
-      if (name === "pages-build" && pagesChecksum === undefined) {
-        pagesChecksum = ZIP_CHECKSUM.exec(command)?.[1]
-      }
-    }
   }
 
   if (requireChecksum) {
-    if (pagesChecksum === undefined) {
+    const pinned = VERSIONED_CHECKSUM.exec(raw)
+    if (!pinned) {
       throw new Error(
-        `${file} step pages-build: missing a 64-hex SHA-256 checksum for /woodpecker/deno.zip ` +
+        `${file}: missing "<X.Y.Z> <64-hex SHA-256>  /woodpecker/deno.zip" under variables ` +
           "(infra/scripts/pinned-deno.sh reads it to verify local downloads).",
       )
     }
     const firstChecksum = ZIP_CHECKSUM.exec(raw)?.[1]
-    if (firstChecksum !== pagesChecksum) {
+    if (firstChecksum !== pinned[2]) {
       throw new Error(
         `${file}: first SHA-256 checksum for /woodpecker/deno.zip (${firstChecksum ?? "none"}) ` +
-          `does not match step pages-build (${pagesChecksum}); infra/scripts/pinned-deno.sh reads ` +
+          `does not match the pinned one (${pinned[2]}); infra/scripts/pinned-deno.sh reads ` +
           "the first match in the file.",
       )
     }
+    entries.push({ source: `${file} deno.zip checksum`, version: pinned[1] })
   }
   return entries
 }
@@ -130,15 +123,9 @@ function checkCiDenoVersions(files: CiFiles): { version: string; entries: Versio
   const browser = readGitHubVersions(".github/workflows/browser.yml", files.browser)
 
   const wpImages = wp.filter((entry) => entry.digest !== undefined)
-  const wpDownloads = wp.filter((entry) => entry.digest === undefined)
   if (wpImages.length < 5) {
     throw new Error(
       `.woodpecker/woodpecker.yml: expected at least 5 denoland/deno images, found ${wpImages.length}.`,
-    )
-  }
-  if (wpDownloads.length < 1) {
-    throw new Error(
-      `.woodpecker/woodpecker.yml: expected at least 1 Deno release download URL, found ${wpDownloads.length}.`,
     )
   }
   if (wip.length < 1) {
@@ -168,7 +155,7 @@ function checkCiDenoVersions(files: CiFiles): { version: string; entries: Versio
     const detail = entries.map((entry) => `${entry.source}: ${entry.version}`).join(", ")
     throw new Error(
       `Deno versions differ across CI files (${versions.join(", ")}); update all five workflow ` +
-        `files and the pages-build checksum together. Found: ${detail}.`,
+        `files and the deno.zip checksum together. Found: ${detail}.`,
     )
   }
 
@@ -202,17 +189,17 @@ const SUM = "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490"
 function syntheticFiles(overrides: Partial<CiFiles> = {}): CiFiles {
   return {
     woodpecker: [
+      "variables:",
+      `  - "2.9.7 ${SUM}  /woodpecker/deno.zip"`,
       "steps:",
+      "  full-run:",
+      `    image: denoland/deno:2.9.7@${DIGEST}`,
       "  check:",
       `    image: denoland/deno:2.9.7@${DIGEST}`,
       "  audit:",
       `    image: denoland/deno:2.9.7@${DIGEST}`,
       "  publish-dry:",
       `    image: denoland/deno:2.9.7@${DIGEST}`,
-      "  pages-build:",
-      "    commands:",
-      "      - curl -o /woodpecker/deno.zip https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip",
-      `      - echo "${SUM}  /woodpecker/deno.zip" | sha256sum -c -`,
       "  notify-nightly:",
       `    image: denoland/deno:2.9.7@${DIGEST}`,
       "  publish:",
@@ -261,9 +248,9 @@ Deno.test("fails when a Woodpecker image version differs", () => {
   )
 })
 
-Deno.test("fails when the pages-build download URL version differs", () => {
+Deno.test("fails when the deno.zip checksum names another Deno version", () => {
   const base = syntheticFiles()
-  const woodpecker = base.woodpecker.replace("/download/v2.9.7/", "/download/v2.9.8/")
+  const woodpecker = base.woodpecker.replace(`2.9.7 ${SUM}`, `2.9.8 ${SUM}`)
   expect(() => checkCiDenoVersions({ ...base, woodpecker })).toThrow(
     "Deno versions differ across CI files",
   )
@@ -309,36 +296,32 @@ Deno.test("fails when Woodpecker image digests differ", () => {
   )
 })
 
-Deno.test("fails when pages-build lacks the /woodpecker/deno.zip checksum", () => {
+Deno.test("fails when woodpecker.yml lacks the /woodpecker/deno.zip checksum", () => {
   const base = syntheticFiles()
   const woodpecker = base.woodpecker.replace(
     `${SUM}  /woodpecker/deno.zip`,
     "/woodpecker/other.zip",
   )
-  expect(() => checkCiDenoVersions({ ...base, woodpecker })).toThrow(
-    "missing a 64-hex SHA-256 checksum for /woodpecker/deno.zip",
-  )
+  expect(() => checkCiDenoVersions({ ...base, woodpecker })).toThrow("missing")
 })
 
-Deno.test("fails when the pages-build checksum has more than 64 hex characters", () => {
+Deno.test("fails when the checksum has more than 64 hex characters", () => {
   const base = syntheticFiles()
   const woodpecker = base.woodpecker.replace(
     `${SUM}  /woodpecker/deno.zip`,
     `a${SUM}  /woodpecker/deno.zip`,
   )
-  expect(() => checkCiDenoVersions({ ...base, woodpecker })).toThrow(
-    "missing a 64-hex SHA-256 checksum for /woodpecker/deno.zip",
-  )
+  expect(() => checkCiDenoVersions({ ...base, woodpecker })).toThrow("missing")
 })
 
-Deno.test("fails when an earlier /woodpecker/deno.zip checksum differs from pages-build", () => {
+Deno.test("fails when an earlier /woodpecker/deno.zip checksum differs from the pinned one", () => {
   const base = syntheticFiles()
   const other = "0".repeat(64)
   const woodpecker = base.woodpecker.replace(
-    "  pages-build:",
-    `  earlier:\n    commands:\n      - echo "${other}  /woodpecker/deno.zip"\n  pages-build:`,
+    "variables:",
+    `# ${other}  /woodpecker/deno.zip\nvariables:`,
   )
   expect(() => checkCiDenoVersions({ ...base, woodpecker })).toThrow(
-    "does not match step pages-build",
+    "does not match the pinned one",
   )
 })

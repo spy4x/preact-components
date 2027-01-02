@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
 import { shardGaps } from "../../pages/e2e/shard.ts"
-import { changedFiles, PARTS, plan } from "./browser-plan.ts"
+import { changedFiles, PARTS, plan, scheduledPlan } from "./browser-plan.ts"
 import { runHourly } from "./hourly.ts"
 
 interface Step {
@@ -112,14 +112,12 @@ Deno.test("reads git's NUL separated list, and knows nothing when git fails", as
   expect(await changedFiles(() => Promise.reject(new Error("no git")))).toBeUndefined()
 })
 
-Deno.test("GitHub runs the same ten parts and commands as the nightly, each shard once", () => {
-  const nightly = Object.entries(woodpecker.steps)
-    .filter(([name]) => name.startsWith("verify-"))
-    .map(([name, step]) => [name, step.commands.at(-1)])
-  expect(
-    PARTS.map((part) => [part.name, `deno task --cwd pages verify ${part.args}`]).sort(),
-    "Keep PARTS in infra/scripts/browser-plan.ts equal to woodpecker.yml's verify steps",
-  ).toEqual(nightly.sort())
+Deno.test("GitHub runs ten parts of verify: ui, eight e2e shards and the rest", () => {
+  expect(PARTS.map((part) => `${part.name} ${part.args}`)).toEqual([
+    "verify-ui --only=ui",
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `verify-e2e-${i} --only=e2e --e2e-shard=${i}/8`),
+    "verify-rest --except=ui,e2e",
+  ])
   const shards = PARTS.flatMap((part) => {
     const found = /--e2e-shard=(\d+)\/(\d+)/.exec(part.args)
     return found ? [{ index: Number(found[1]), count: Number(found[2]) }] : []
@@ -139,7 +137,7 @@ Deno.test("only duplicate hourly runs skip every heavy step after checking histo
       cron: "hourly",
       commit,
     }))
-    const steps = ["check", "publish-dry", "pages-build", ...PARTS.map((part) => part.name)]
+    const steps = ["check", "publish-dry"]
     // Leave the duplicate's marker in place for the nightly and pull request.
     const scenarios = [
       ["cron", true, 1, false],
@@ -189,6 +187,48 @@ Deno.test("only duplicate hourly runs skip every heavy step after checking histo
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
+})
+
+const head = "a".repeat(40)
+const runEnv = (number: string) => (name: string) =>
+  ({ GITHUB_SHA: head, GITHUB_RUN_NUMBER: number, GITHUB_TOKEN: "t" })[name]
+const earlier = (run_number: number, conclusion: string | null) => ({
+  run_number,
+  head_sha: head,
+  head_branch: "main",
+  event: "schedule",
+  status: conclusion ? "completed" : "in_progress",
+  conclusion,
+  created_at: "2027-01-01T00:00:00Z",
+  path: ".github/workflows/browser.yml",
+  html_url: "https://github.example.test/run",
+})
+const planned = async (number: string, ...runs: unknown[]) =>
+  (await scheduledPlan(runEnv(number), (input, init) => {
+    expect(String(input)).toContain(`head_sha=${head}`)
+    expect(init?.headers).toEqual({ Authorization: "Bearer t" })
+    return Promise.resolve(Response.json({ total_count: runs.length, workflow_runs: runs }))
+  })).parts
+
+Deno.test("a scheduled run plans all ten parts of a commit not run yet", async () => {
+  expect(await planned("5", earlier(5, null))).toEqual(PARTS)
+  // A re-run of the run that owns the commit keeps its number, and runs the parts again.
+  expect(await planned("5", earlier(6, "success"), earlier(5, "failure"))).toEqual(PARTS)
+  expect(await planned("5", earlier(5, null), earlier(4, "cancelled"))).toEqual(PARTS)
+})
+
+Deno.test("a scheduled run does not run a commit already tested, red or green", async () => {
+  for (const conclusion of ["success", "failure"]) {
+    expect(await planned("5", earlier(5, null), earlier(4, conclusion))).toEqual([])
+  }
+})
+
+Deno.test("a scheduled run that cannot ask GitHub runs every part", async () => {
+  const { parts } = await scheduledPlan(
+    runEnv("5"),
+    () => Promise.resolve(new Response(null, { status: 502 })),
+  )
+  expect(parts).toEqual(PARTS)
 })
 
 Deno.test("the matrix comes from the plan and runs each part's arguments", () => {
@@ -285,7 +325,7 @@ Deno.test("the CLI plans from the diff on a pull request alone, and runs every p
           "--no-lock",
           "--allow-run=git",
           "--allow-read",
-          "--allow-env=GITHUB_OUTPUT,GITHUB_EVENT_NAME",
+          "--allow-env=GITHUB_OUTPUT,GITHUB_EVENT_NAME,GITHUB_SHA,GITHUB_RUN_NUMBER,GITHUB_TOKEN",
           `--allow-write=${out}`,
           script,
         ],
@@ -331,28 +371,43 @@ Deno.test("the CLI plans from the diff on a pull request alone, and runs every p
   }
 })
 
-Deno.test("the workflow runs on pull request code changes and release tags, never on an edit", () => {
+Deno.test("the workflow runs on code changes, tags and an hourly schedule, never on an edit", () => {
   expect(workflow.on, "A newer run replaces the older one, so add no `types` or other trigger")
-    .toEqual({ pull_request: { branches: ["main"] }, push: { tags: ["v*"] } })
+    .toEqual({
+      pull_request: { branches: ["main"] },
+      push: { tags: ["v*"] },
+      schedule: [{ cron: "17 * * * *" }],
+    })
+  // A scheduled run is never cancelled by a newer tick; `github.ref` keeps it apart from PRs.
   expect(workflow.concurrency).toEqual({
     group: "browser-${{ github.event.pull_request.number || github.ref }}",
-    "cancel-in-progress": true,
+    "cancel-in-progress": "${{ github.event_name != 'schedule' }}",
   })
-  expect(workflow.jobs.changes.steps.at(-1)!.run).toContain(
-    "--allow-env=GITHUB_OUTPUT,GITHUB_EVENT_NAME",
+  const step = workflow.jobs.changes.steps.at(-1)!
+  expect(step.run).toContain(
+    "--allow-env=GITHUB_OUTPUT,GITHUB_EVENT_NAME,GITHUB_SHA,GITHUB_RUN_NUMBER,GITHUB_TOKEN",
   )
+  expect(step.run).toContain("--allow-net=api.github.com")
 })
 
 Deno.test("the workflow holds no secret and can only read the repository", () => {
-  expect(text).not.toMatch(/secrets\s*[.[:]|pull_request_target|github\.token/)
+  expect(text).not.toMatch(/secrets\s*[.[:]|pull_request_target/)
+  expect(text.match(/github\.token/g)).toHaveLength(1)
+  expect(workflow.jobs.changes.steps.at(-1)!.env).toEqual({
+    GITHUB_TOKEN: "${{ github.event_name == 'schedule' && github.token || '' }}",
+  })
   expect(workflow.permissions).toEqual({ contents: "read" })
-  for (const job of Object.values(workflow.jobs)) expect(job.permissions).toBeUndefined()
+  const { changes, ...others } = workflow.jobs
+  expect(changes.permissions).toEqual({ contents: "read", actions: "read" })
+  for (const job of Object.values(others)) expect(job.permissions).toBeUndefined()
 })
 
-Deno.test("GitHub and Woodpecker use the same Playwright image and Deno version", () => {
-  expect(workflow.jobs.verify.container?.image).toBe(woodpecker.steps["verify-ui"].image)
+Deno.test("GitHub uses playwright-core's image and Woodpecker's Deno version", async () => {
+  const pin = /playwright-core@([\d.]+)/.exec(await read("pages/deno.json"))![1]
+  expect(workflow.jobs.verify.container?.image).toMatch(
+    new RegExp(`^mcr\\.microsoft\\.com/playwright:v${pin}-noble@sha256:[0-9a-f]{64}$`),
+  )
   const deno = /denoland\/deno:([\d.]+)/.exec(woodpecker.steps.check.image)![1]
-  expect(woodpecker.steps["pages-build"].commands[1]).toContain(`/download/v${deno}/`)
   const setups = [...Object.values(workflow.jobs), pages.jobs.deploy]
     .flatMap((job) => job.steps)
     .filter((step) => step.uses?.startsWith("denoland/setup-deno@"))

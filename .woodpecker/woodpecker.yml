@@ -65,12 +65,10 @@ matrix:
   include:
     - { SELECT: "<<", ROUTE: "*route_" }
 
-# The browser steps (`pages-build` and the ten `verify-*`) run on nightly and hourly crons. A `v*`
-# tag, or a pull request that changes sign-in, payment or migration code, runs them on GitHub
-# Actions (`.github/workflows/browser.yml`), whose machines are free for a public repository. Any
-# other pull request and a push to `main` run none: the hourly run covers `main`. The nightly run is
-# a second opinion on `main`, on these machines, and catches a break that shows only there within a
-# day.
+# The browser checks (the demo build and the ten parts of `pages` `verify`) run on GitHub Actions
+# alone (`.github/workflows/browser.yml`), whose machines are free for a public repository: on a
+# `v*` tag, on a pull request that changes sign-in, payment or migration code, and once for each
+# commit of `main`, on an hourly schedule. The crons here run everything else.
 variables:
   # The agent lane of each event. A release tag and `now/<slug>` pull requests take the reserved
   # `now/` lane, so a release never waits behind the queue of pull requests. On a push or a cron
@@ -85,10 +83,9 @@ variables:
   - &route_release { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   - &route_deployment { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   - &route_manual { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
-  - &browser_when
-    - event: cron
-      cron: nightly
-    - *hourly
+  # SHA-256 of that Deno release's `deno-x86_64-unknown-linux-gnu.zip`, which
+  # `infra/scripts/pinned-deno.sh` verifies its local download against. Change it with the image tag.
+  - "2.9.7 c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /woodpecker/deno.zip"
 
 # Below `variables`, which defines the anchors it names.
 labels:
@@ -171,158 +168,13 @@ steps:
           cd "$${scan_dir}"
           GIT_DIR="$${git_dir}" gitleaks git --redact --verbose --no-banner --ignore-gitleaks-allow --log-opts="$${range}" .
 
-  # The browser checks (`pages/README.md`, "Running a full run in parts"). They run in Playwright's
-  # image, which carries Chromium and its system libraries; its tag matches the `playwright-core`
-  # pin in `pages/deno.json`. The image has no Deno, so this step installs one pinned release,
-  # checked against the checksum published beside it
-  # (`deno-x86_64-unknown-linux-gnu.zip.sha256sum`), into `/woodpecker`: every step of the
-  # pipeline shares that folder, and it lies outside the checkout. Change the version and the
-  # checksum together. Not on a tag: GitHub Actions runs these for the tagged commit, and the
-  # `full-run` step waits for that run.
-  pages-build:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - |
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /woodpecker/deno.zip https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip
-          echo "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /woodpecker/deno.zip" | sha256sum -c -
-          python3 -m zipfile -e /woodpecker/deno.zip /woodpecker/bin
-          chmod +x /woodpecker/bin/deno
-      - export PATH="/woodpecker/bin:$${PATH}"
-      - deno --version
-      - deno task --cwd pages build
-    depends_on: [check]
-
-  # The parts run one at a time in sequence: `verify-ui`, `verify-rest`, then `verify-e2e-1`
-  # through `verify-e2e-8`. Woodpecker runs `depends_on` as levels: each step starts only once the
-  # step before it has finished, and a red step skips every later step. Running two at a time on
-  # the shared runner doubled Chromium contention and timed out checks (#2412); previously, running
-  # all at once pushed heavy checks past their limits (#1052).
-  # `e2e` runs as eight shards: as one step it ran past its 900-second ceiling whenever other
-  # pipelines shared the agent (#975), and as four shards it ran past the 30-minute ceiling once
-  # the agent's backlog grew (#1830). `pages/e2e/shard.test.ts` fails when a shard is missing here
-  # or listed twice. `CHROME_PATH` names the image's Chromium, so the browser `verify` drives is
-  # the one it reports.
-  verify-ui:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=ui
-    depends_on: [pages-build]
-
-  verify-rest:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --except=ui,e2e
-    depends_on: [verify-ui]
-
-  verify-e2e-1:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=1/8
-    depends_on: [verify-rest]
-
-  verify-e2e-2:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=2/8
-    depends_on: [verify-e2e-1]
-
-  verify-e2e-3:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=3/8
-    depends_on: [verify-e2e-2]
-
-  verify-e2e-4:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=4/8
-    depends_on: [verify-e2e-3]
-
-  verify-e2e-5:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=5/8
-    depends_on: [verify-e2e-4]
-
-  verify-e2e-6:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=6/8
-    depends_on: [verify-e2e-5]
-
-  verify-e2e-7:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=7/8
-    depends_on: [verify-e2e-6]
-
-  verify-e2e-8:
-    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
-    environment:
-      DENO_DIR: /woodpecker/deno-dir
-    commands:
-      - *skip_duplicate
-      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=8/8
-    depends_on: [verify-e2e-7]
-
   # A red nightly run blocks nothing, so this pushes the pipeline's link to ntfy instead. It runs
   # only on the nightly cron and only when an earlier step failed; a skipped step still counts as
   # finished for `depends_on`. The repository's `ntfy_url`, `ntfy_topic` and `ntfy_token` secrets must
   # allow the `cron` event. `$$` stops Woodpecker substituting the variables itself.
   notify-nightly:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: [publish-dry, verify-e2e-8, audit]
+    depends_on: [publish-dry, audit]
     when:
       event: cron
       cron: nightly

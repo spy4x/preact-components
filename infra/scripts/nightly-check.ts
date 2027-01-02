@@ -4,10 +4,13 @@
  * default).
  *
  * Woodpecker runs this from `.woodpecker/nightly-check.yml` on a separate `nightly-check` cron so a
- * killed or cancelled `nightly` pipeline cannot silence its own alert.
+ * killed or cancelled `nightly` pipeline cannot silence its own alert. It also alerts when the
+ * scheduled browser runs of `main` on GitHub are red, missing or overdue.
  *
  * @module
  */
+
+import { type BrowserRun, fetchScheduledRuns, results } from "./main-browser-runs.ts"
 
 /** Default maximum age of the newest `nightly` run before alerting (26 hours). */
 export const DEFAULT_MAX_AGE_SECONDS = 26 * 3600
@@ -307,6 +310,105 @@ export function evaluateNightlyPipelines(
   }
 }
 
+/** What the scheduled browser runs say about `main`. */
+export type BrowserEvaluation =
+  | { ok: true; run: string }
+  | { ok: false; title: string; message: string }
+
+/**
+ * Fails when no scheduled run started within `maxAgeSeconds`, when the newest tested commit is red
+ * or there is none, or when commits after it have waited that long for a result.
+ */
+export function evaluateBrowserRuns(
+  runs: readonly BrowserRun[],
+  nowSeconds: number,
+  maxAgeSeconds: number,
+): BrowserEvaluation {
+  const fail = (kind: string, message: string) => ({
+    ok: false as const,
+    title: `preact-components: main browser run ${kind}`,
+    message,
+  })
+  const age = (run: BrowserRun) => nowSeconds - Date.parse(run.created_at) / 1000
+  const newest = [...runs].sort((a, b) => b.run_number - a.run_number)[0]
+  if (!newest) return fail("missing", "No scheduled run of browser.yml on main.")
+  if (age(newest) > maxAgeSeconds) {
+    return fail(
+      "overdue",
+      `The newest scheduled run started ${formatHours(age(newest))}h ago. ${newest.html_url}`,
+    )
+  }
+  const done = [...results(runs).values()].filter((run) => run.status === "completed")
+    .sort((a, b) => b.run_number - a.run_number)
+  const tested = done[0]
+  if (!tested) return fail("missing", `No scheduled run has a result yet. ${newest.html_url}`)
+  if (tested.conclusion !== "success") {
+    return fail("failure", `${tested.head_sha} ended ${tested.conclusion}. ${tested.html_url}`)
+  }
+  const covered = new Set(done.map((run) => run.head_sha))
+  const waiting = runs.find((run) =>
+    run.run_number > tested.run_number && !covered.has(run.head_sha) && age(run) > maxAgeSeconds
+  )
+  if (waiting) {
+    return fail(
+      "overdue",
+      `${waiting.head_sha} has waited ${formatHours(age(waiting))}h for a result. ` +
+        waiting.html_url,
+    )
+  }
+  return { ok: true, run: tested.html_url }
+}
+
+/**
+ * Reads the scheduled runs from GitHub's public API, without a token, and alerts when they fail
+ * {@link evaluateBrowserRuns} or cannot be read. Returns `0` when healthy, else `1`.
+ */
+async function runBrowserCheck(
+  getEnv: (name: string) => string | undefined,
+  options: NightlyCheckCliOptions,
+): Promise<number> {
+  const errorLog = options.errorLog ?? console.error
+  const fetchImpl = options.fetchImpl ?? fetch
+  let evaluation: BrowserEvaluation
+  try {
+    evaluation = evaluateBrowserRuns(
+      await fetchScheduledRuns(fetchImpl),
+      options.nowSeconds ?? Math.floor(Date.now() / 1000),
+      parseMaxAgeSeconds(getEnv("NIGHTLY_MAX_AGE_HOURS")),
+    )
+  } catch (error) {
+    evaluation = {
+      ok: false,
+      title: "preact-components: main browser runs unknown",
+      message: formatSafeError(error),
+    }
+  }
+  if (evaluation.ok) {
+    const log = options.log ?? console.log
+    log(`Main's browser run passed: ${evaluation.run}`)
+    return 0
+  }
+  errorLog(evaluation.message)
+  const ntfy = readOptionalNtfyConfig(getEnv)
+  if (ntfy) {
+    try {
+      await sendNtfyAlert(ntfy, evaluation.title, evaluation.message, fetchImpl, options.timeoutMs)
+    } catch (error) {
+      errorLog(`Failed to send ${STEP_NAME} error alert: ${formatSafeError(error)}`)
+    }
+  }
+  return 1
+}
+
+/** Runs the nightly pipeline's check, then the browser runs' check, whatever the first says. */
+export async function runChecks(
+  getEnv: (name: string) => string | undefined,
+  options: NightlyCheckCliOptions = {},
+): Promise<number> {
+  const nightly = await runNightlyCheckCli(getEnv, options)
+  return Math.max(nightly, await runBrowserCheck(getEnv, options))
+}
+
 /** Sends a Bearer-authenticated notification to an ntfy topic without leaking the token. */
 export async function sendNtfyAlert(
   config: NtfyConfig,
@@ -486,5 +588,5 @@ export async function runNightlyCheckCli(
 }
 
 if (import.meta.main) {
-  Deno.exit(await runNightlyCheckCli((name) => Deno.env.get(name)))
+  Deno.exit(await runChecks((name) => Deno.env.get(name)))
 }

@@ -4,9 +4,11 @@ import { parse } from "@std/yaml"
 import {
   DEFAULT_MAX_AGE_SECONDS,
   DEFAULT_REQUEST_TIMEOUT_MS,
+  evaluateBrowserRuns,
   evaluateNightlyPipelines,
   parseMaxAgeSeconds,
   parseWoodpeckerTarget,
+  runChecks,
   runNightlyCheck,
   runNightlyCheckCli,
   sendNtfyAlert,
@@ -893,6 +895,123 @@ describe("runNightlyCheckCli", () => {
     expect(ntfyCalls).toBe(1)
     expect(errors).toHaveLength(1)
     expect(errors[0]).toContain("503 Unavailable")
+  })
+})
+
+const sha = (digit: string) => digit.repeat(40)
+/** A scheduled browser run on GitHub, `hours` old. */
+const browserRun = (
+  run_number: number,
+  commit: string,
+  hours: number,
+  conclusion: string | null = "success",
+) => ({
+  run_number,
+  head_sha: commit,
+  head_branch: "main",
+  event: "schedule",
+  status: conclusion ? "completed" : "in_progress",
+  conclusion,
+  created_at: new Date((NOW - hours * 3600) * 1000).toISOString(),
+  path: ".github/workflows/browser.yml",
+  html_url: `https://github.example.test/runs/${run_number}`,
+})
+const evaluate = (...runs: ReturnType<typeof browserRun>[]) =>
+  evaluateBrowserRuns(runs, NOW, DEFAULT_MAX_AGE_SECONDS)
+
+describe("evaluateBrowserRuns", () => {
+  it("passes a recent run whose commit was tested green, however long ago", () => {
+    expect(evaluate(browserRun(1, sha("a"), 200), browserRun(2, sha("a"), 1)).ok).toBe(true)
+    // A new commit still running, after a quiet week.
+    expect(evaluate(browserRun(1, sha("a"), 200), browserRun(2, sha("b"), 1, null)).ok).toBe(true)
+  })
+
+  it("reports a red commit, even when a later run of it is green", () => {
+    const result = evaluate(browserRun(1, sha("a"), 2, "failure"), browserRun(2, sha("a"), 1))
+    expect(result).toMatchObject({
+      ok: false,
+      title: "preact-components: main browser run failure",
+    })
+    expect(!result.ok && result.message).toContain("https://github.example.test/runs/1")
+  })
+
+  it("reports no run at all, and a schedule that stopped", () => {
+    expect(evaluate()).toMatchObject({ title: "preact-components: main browser run missing" })
+    expect(evaluate(browserRun(1, sha("a"), 27))).toMatchObject({
+      title: "preact-components: main browser run overdue",
+    })
+    expect(evaluate(browserRun(1, sha("a"), 1, null))).toMatchObject({
+      title: "preact-components: main browser run missing",
+    })
+  })
+
+  it("reports commits that have waited a day for a result", () => {
+    const result = evaluate(
+      browserRun(1, sha("a"), 60),
+      browserRun(2, sha("b"), 30, "cancelled"),
+      browserRun(3, sha("c"), 1, "cancelled"),
+    )
+    expect(result).toMatchObject({ title: "preact-components: main browser run overdue" })
+  })
+})
+
+describe("runChecks", () => {
+  const env = envFrom({
+    WOODPECKER_URL: BASE_URL,
+    WOODPECKER_REPO_ID: REPO_ID,
+    NTFY_URL: "https://ntfy.example.test",
+    NTFY_TOPIC: "ci-alerts",
+    NTFY_TOKEN: "tk_test",
+  })
+  const check = async (woodpecker: () => Response, github: () => Response) => {
+    const alerts: (string | null)[] = []
+    const code = await runChecks(env, {
+      nowSeconds: NOW,
+      log: () => {},
+      errorLog: () => {},
+      fetchImpl: (input, init) => {
+        const url = String(input)
+        if (url.startsWith(BASE_URL)) return Promise.resolve(woodpecker())
+        if (url.startsWith("https://api.github.com/")) {
+          // The step has no GitHub token.
+          expect(new Headers(init?.headers).get("authorization")).toBeNull()
+          return Promise.resolve(github())
+        }
+        alerts.push(new Headers(init?.headers).get("Title"))
+        return Promise.resolve(new Response("ok"))
+      },
+    })
+    return { code, alerts }
+  }
+  const nightly = () => Response.json([pipeline()])
+  const runs = (conclusion: string) => () =>
+    Response.json({ total_count: 1, workflow_runs: [browserRun(1, sha("a"), 1, conclusion)] })
+
+  it("is quiet when both the nightly and main's browser run passed", async () => {
+    expect(await check(nightly, runs("success"))).toEqual({ code: 0, alerts: [] })
+  })
+
+  it("alerts on a red browser run while the nightly is green", async () => {
+    expect(await check(nightly, runs("failure"))).toEqual({
+      code: 1,
+      alerts: ["preact-components: main browser run failure"],
+    })
+  })
+
+  it("checks the browser runs even when Woodpecker cannot be read", async () => {
+    const { code, alerts } = await check(
+      () => new Response(null, { status: 500 }),
+      runs("failure"),
+    )
+    expect(code).toBe(1)
+    expect(alerts).toContain("preact-components: main browser run failure")
+  })
+
+  it("alerts when GitHub cannot be read", async () => {
+    expect(await check(nightly, () => new Response(null, { status: 403 }))).toEqual({
+      code: 1,
+      alerts: ["preact-components: main browser runs unknown"],
+    })
   })
 })
 

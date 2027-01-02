@@ -31,11 +31,11 @@
  *
  * **This is the repository's browser test path, and CI runs it.** Every unit test in the workspace
  * renders to an HTML string, so no effect, ref, key press or focus change is executed by any of
- * them; anything that lives behind one is proven here or nowhere. `.woodpecker/woodpecker.yml`
- * runs the build and this script on the nightly and hourly crons; `.github/workflows/browser.yml`
- * runs them for a `v*` tag and for a pull request that changes sign-in, payment or migration code.
- * The Pages deploy waits for a passed cron run. A missing or unusable browser is a failed check,
- * not a skip — `--static` is the one explicit way to leave the browser phase out.
+ * them; anything that lives behind one is proven here or nowhere. `.github/workflows/browser.yml`
+ * runs the build and this script once per commit of `main`, for a `v*` tag and for a pull request
+ * that changes sign-in, payment or migration code. The Pages deploy waits for the passed run of the
+ * commit. A missing or unusable browser is a failed check, not a skip — `--static` is the one
+ * explicit way to leave the browser phase out.
  *
  * The checks that need a hydrated page are not written here: each workspace package that has one
  * owns a file under `pages/checks/`, and `PACKAGE_BLOCKS` below is the one place their run order is
