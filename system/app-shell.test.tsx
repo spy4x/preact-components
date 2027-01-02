@@ -206,6 +206,20 @@ describe("AppShell", () => {
     }
   })
 
+  it("wraps the phone offline strip in a bare bg-surface container only while the connection is news", () => {
+    for (const connection of ["idle", "closed", "reconnecting"] as const) {
+      const html = shell({ connection })
+      const dock = html.slice(html.indexOf('data-e2e="rail-shell-dock"'))
+      expect(dock).toMatch(/<div class="bg-surface"><div [^>]*data-e2e="app-shell-offline-strip"/)
+    }
+    for (const connection of ["open", "connecting", undefined] as const) {
+      const html = shell({ connection })
+      const dock = html.slice(html.indexOf('data-e2e="rail-shell-dock"'))
+      expect(dock).not.toContain("app-shell-offline-strip")
+      expect(dock.slice(0, dock.indexOf("<nav"))).not.toContain('class="bg-surface"')
+    }
+  })
+
   it("gives the connection cell's word its own direction, so a long one is cut at its end", () => {
     expect(shell({ connection: "reconnecting" }))
       .toMatch(/<span class="[^"]*" dir="auto">Reconnecting…<\/span>/)

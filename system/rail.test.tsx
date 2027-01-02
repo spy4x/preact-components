@@ -876,6 +876,43 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     )
   })
 
+  it("wraps tabBarNotice in a bare bg-surface container with and without a footer", () => {
+    const notice = <p data-e2e="notice">offline</p>
+    const wrapped = '<div class="bg-surface"><p data-e2e="notice">offline</p></div>'
+
+    const withoutFooter = render(<Rail items={itemsOf(2)} tabBarNotice={notice}>page</Rail>)
+    const dock = withoutFooter.slice(withoutFooter.indexOf('data-e2e="rail-shell-dock"'))
+    expect(dock).toContain(wrapped)
+    expect(dock.indexOf('data-e2e="rail-shell-dock-fade"')).toBeLessThan(dock.indexOf(wrapped))
+    expect(dock.indexOf(wrapped)).toBeLessThan(dock.indexOf('data-e2e="rail-shell-tabbar"'))
+
+    const withFooter = render(
+      <Rail
+        items={itemsOf(2)}
+        footer={<footer data-e2e="site-footer">foot</footer>}
+        tabBarNotice={notice}
+      >
+        page
+      </Rail>,
+    )
+    const footerDock = withFooter.slice(withFooter.indexOf('data-e2e="rail-shell-dock"'))
+    expect(footerDock).not.toContain("rail-shell-dock-fade")
+    expect(footerDock).toContain(wrapped)
+    expect(footerDock.indexOf(wrapped)).toBeLessThan(
+      footerDock.indexOf('data-e2e="rail-shell-tabbar"'),
+    )
+  })
+
+  it("draws no tabBarNotice wrapper for an empty notice", () => {
+    for (
+      const tabBarNotice of [undefined, null, false, "", [], [null, false, ""], h(Fragment, null)]
+    ) {
+      const html = render(<Rail items={itemsOf(2)} tabBarNotice={tabBarNotice}>page</Rail>)
+      const dock = html.slice(html.indexOf('data-e2e="rail-shell-dock"'))
+      expect(dock.slice(0, dock.indexOf("<nav"))).not.toContain('class="bg-surface"')
+    }
+  })
+
   it("lets a backdrop tap close the sheet with no script", () => {
     const html = render(<Rail items={itemsOf(6)}>page</Rail>)
     expect(html.match(/<dialog[^>]*>/)?.[0]).toContain('closedby="any"')

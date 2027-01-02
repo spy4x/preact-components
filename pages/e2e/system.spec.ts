@@ -2771,6 +2771,114 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AppShell offline strip at 390 px: opaque bg-surface backing blocks scrolling content " +
+      "and keeps 4.5:1 contrast in light, dark and ink",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await inCard(page, APP, "app-shell-demo-connection").selectOption("reconnecting")
+      const demo = inCard(page, APP, "app-shell-demo")
+      const strip = inCard(page, APP, "app-shell-offline-strip")
+      await strip.waitFor()
+      await demo.scrollIntoViewIfNeeded()
+      await demo.evaluate((container) => {
+        const content = container.querySelector('[data-e2e="app-shell-content"]')
+        if (!content) throw new Error("missing app-shell-content")
+        const probe = document.createElement("div")
+        probe.setAttribute("data-e2e", "scroll-probe")
+        probe.style.fontSize = "24px"
+        probe.style.fontWeight = "700"
+        probe.style.lineHeight = "1.4"
+        probe.textContent = Array.from(
+          { length: 30 },
+          (_, index) => `Scrolling content line ${index + 1} `.repeat(2),
+        ).join(" ")
+        content.append(probe)
+        container.scrollTop = Math.floor(container.scrollHeight / 2)
+      })
+      await strip.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        const hit = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        if (!hit.includes(element)) throw new Error("offline strip is not hit-testable")
+        if (!hit.some((node) => node.getAttribute("data-e2e") === "scroll-probe")) {
+          throw new Error("scrolling probe text is not behind the offline strip")
+        }
+      })
+      const failures: string[] = []
+      const results: string[] = []
+      for (const palette of ["light", "dark", "ink"] as const) {
+        await drawRailPalette(page, palette)
+        await demo.evaluate((container, isLight) => {
+          const probe = container.querySelector<HTMLElement>('[data-e2e="scroll-probe"]')
+          if (probe) probe.style.color = isLight ? "#000000" : "#ffffff"
+        }, palette === "light")
+        const read = await strip.evaluate((element) => {
+          const dock = element.closest('[data-e2e="rail-shell-dock"]')
+          if (!dock) throw new Error("offline strip is outside rail-shell-dock")
+          const tabBar = dock.querySelector('[data-e2e="rail-shell-tabbar"]')
+          if (!tabBar) throw new Error("missing rail-shell-tabbar")
+          const backgrounds: string[] = []
+          let node: Element | null = element
+          while (node) {
+            backgrounds.push(getComputedStyle(node).backgroundColor)
+            if (node === dock) break
+            node = node.parentElement
+          }
+          backgrounds.reverse()
+          const wrapper = element.parentElement && element.parentElement !== dock
+            ? getComputedStyle(element.parentElement).backgroundColor
+            : "rgba(0, 0, 0, 0)"
+          return {
+            backgrounds,
+            stripColor: getComputedStyle(element).color,
+            tabBarBg: getComputedStyle(tabBar).backgroundColor,
+            wrapperBg: wrapper,
+          }
+        })
+        const [backing, text, tabBarRgb, wrapperRgb, overWhite, overBlack] = await paintedRgb(
+          page,
+          [
+            read.backgrounds,
+            [...read.backgrounds, read.stripColor],
+            [read.tabBarBg],
+            [read.wrapperBg],
+            ["#ffffff", ...read.backgrounds],
+            ["#000000", ...read.backgrounds],
+          ],
+        )
+        const ratio = Math.round(contrast(text, backing) * 100) / 100
+        const sameOverBoth = overWhite[0] === overBlack[0] &&
+          overWhite[1] === overBlack[1] &&
+          overWhite[2] === overBlack[2]
+        const matchesTabBar = wrapperRgb[3] === 255 &&
+          wrapperRgb[0] === tabBarRgb[0] &&
+          wrapperRgb[1] === tabBarRgb[1] &&
+          wrapperRgb[2] === tabBarRgb[2]
+        if (backing[3] !== 255) {
+          failures.push(`${palette}: backing alpha is ${backing[3]}/255, expected 255`)
+        }
+        if (!sameOverBoth) {
+          failures.push(
+            `${palette}: scrolling content bleeds through ` +
+              `(over white ${overWhite.slice(0, 3)}, over black ${overBlack.slice(0, 3)})`,
+          )
+        }
+        if (!matchesTabBar) {
+          failures.push(
+            `${palette}: wrapper rgba(${wrapperRgb}) does not match tab bar surface ` +
+              `rgba(${tabBarRgb})`,
+          )
+        }
+        if (ratio < 4.5) {
+          failures.push(`${palette}: strip text contrast ${ratio}:1 below 4.5:1`)
+        }
+        results.push(`${palette}: alpha ${backing[3]}/255, contrast ${ratio}:1`)
+      }
+      if (failures.length > 0) throw new Error(failures.join(" | "))
+      return results.join("; ")
+    },
+  },
+  {
     name: "Rail labels: the 88 px column, where every cell prints its label under its icon and " +
       "draws no tooltip",
     pageId: "system",
