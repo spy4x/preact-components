@@ -2,7 +2,7 @@
 # under "Crons" to fire after `nightly` is expected to finish). Keeping it outside
 # `.woodpecker/woodpecker.yml` ensures a killed, cancelled, or never-started `nightly` run cannot
 # silence its own alert: `notify-nightly` inside `woodpecker.yml` runs only on `status: [failure]`
-# and is killed along with the pipeline.
+# and is killed along with the pipeline. It also checks GitHub's browser runs of `main`.
 #
 # The repository's `ntfy_url`, `ntfy_topic`, and `ntfy_token` secrets must allow the `cron` event.
 # `CI_PIPELINE_URL` supplies the Woodpecker origin and repository id; set `WOODPECKER_TOKEN` only

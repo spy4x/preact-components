@@ -81,6 +81,10 @@ jobs:
           ARGS: ${{ matrix.part.args }}
         run: |
           export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+          deno task --cwd pages verify $ARGS && exit
+          # A red `main` holds every merge, and nothing re-runs it, so a flake gets a second chance.
+          [ "$GITHUB_REF" = refs/heads/main ] || exit 1
+          echo "::warning title=First try failed::The first try of this part failed on main. If the second passes, a check is flaky."
           deno task --cwd pages verify $ARGS
 
   browser:

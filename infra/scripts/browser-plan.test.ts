@@ -198,8 +198,8 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   expect(verify["timeout-minutes"]).toBe(25)
   expect(verify.if).toBe("needs.changes.outputs.parts != '[]'")
   const last = verify.steps.at(-1)!
-  expect(last.run?.trim()).toBe(
-    `export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"\ndeno task --cwd pages verify $ARGS`,
+  expect(last.run).toContain(
+    `export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"\n`,
   )
   expect(last.env).toEqual({
     ARGS: "${{ matrix.part.args }}",
@@ -209,6 +209,35 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   expect(changes.steps[0].with?.["fetch-depth"]).toBe(2)
   expect(changes.steps.at(-1)!.run).toContain("--allow-read")
   expect(changes.steps.at(-1)!.run).toContain("infra/scripts/browser-plan.ts")
+})
+
+Deno.test("a failed part runs a second time on main alone, with a warning", async () => {
+  const run = workflow.jobs.verify.steps.at(-1)!.run!
+  const verify = async (ref: string, failures: number) => {
+    // GitHub runs a step's script with `sh -e` in a container.
+    const result = await new Deno.Command("sh", {
+      args: [
+        "-ec",
+        `n=0; deno() { n=$((n + 1)); echo "deno $*"; [ "$n" -gt ${failures} ]; }\n${run}`,
+      ],
+      clearEnv: true,
+      env: { PATH: "/usr/bin:/bin", GITHUB_REF: ref, ARGS: "--e2e --shard=6/8" },
+    }).output()
+    const lines = new TextDecoder().decode(result.stdout).trim().split("\n")
+    return {
+      success: result.success,
+      runs:
+        lines.filter((line) => line === "deno task --cwd pages verify --e2e --shard=6/8").length,
+      warnings: lines.filter((line) => line.startsWith("::warning")).length,
+    }
+  }
+  const main = "refs/heads/main"
+  expect(await verify(main, 0)).toEqual({ success: true, runs: 1, warnings: 0 })
+  expect(await verify(main, 1)).toEqual({ success: true, runs: 2, warnings: 1 })
+  expect(await verify(main, 2)).toEqual({ success: false, runs: 2, warnings: 1 })
+  for (const ref of ["refs/pull/1/merge", "refs/tags/v1.0.0"]) {
+    expect(await verify(ref, 1), ref).toEqual({ success: false, runs: 1, warnings: 0 })
+  }
 })
 
 Deno.test("no job or step in browser.yml can ignore a failure or skip unexpectedly", () => {
